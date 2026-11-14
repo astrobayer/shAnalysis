@@ -330,8 +330,8 @@ jobs:
             addpath('tests');
             pat = extendedTests();
             sel = matlab.unittest.selectors.HasName(pat(1));
-            for k = 2:numel(pat), sel = sel | matlab.unittest.selectors.HasName(pat(k)); end
-            if "${{ inputs.extended && 'extended' || 'unit' }}" == "extended", suite = suite.selectIf(sel); else, suite = suite.selectIf(~sel); end
+            for k = 2:numel(pat), sel = sel | matlab.unittest.selectors.HasName(pat(k)); end;
+            if "${{ inputs.extended && 'extended' || 'unit' }}" == "extended", suite = suite.selectIf(sel); else, suite = suite.selectIf(~sel); end;
             fprintf('suite: %d tests (%s)\n', numel(suite), "${{ inputs.extended && 'extended' || 'unit' }}");
             results = run(matlab.unittest.TestRunner.withTextOutput, suite);
             disp(table(results));
