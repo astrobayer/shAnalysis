@@ -92,6 +92,10 @@ on:
   # them empty, and the test filters.
   workflow_dispatch:
     inputs:
+      extended:
+        description: "Run the benchmarks and one-time studies (tests/extendedTests.m) instead of the unit tests"
+        type: boolean
+        default: false
       closed_loop_nmax:
         description: "WP9 9d: degrees of the full-size closed loop, e.g. 60,96 (empty: skip)"
         required: false
@@ -322,7 +326,14 @@ jobs:
             addpath(pwd);
             fprintf('shLowLevel.legendreCached resolves to: %s\n', ...
                 which('shLowLevel.legendreCached'));
-            results = runtests('tests', IncludeSubfolders = false);
+            suite = matlab.unittest.TestSuite.fromFolder('tests', IncludingSubfolders = false);
+            addpath('tests');
+            pat = extendedTests();
+            sel = matlab.unittest.selectors.HasName(pat(1));
+            for k = 2:numel(pat), sel = sel | matlab.unittest.selectors.HasName(pat(k)); end
+            if "${{ inputs.extended && 'extended' || 'unit' }}" == "extended", suite = suite.selectIf(sel); else, suite = suite.selectIf(~sel); end
+            fprintf('suite: %d tests (%s)\n', numel(suite), "${{ inputs.extended && 'extended' || 'unit' }}");
+            results = run(matlab.unittest.TestRunner.withTextOutput, suite);
             disp(table(results));
             assertSuccess(results);
 
