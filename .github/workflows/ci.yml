@@ -81,8 +81,10 @@ name: shAnalysis CI
 # queues behind the first. Branch commits are now covered once, via
 # pull_request; main is covered once, via push.
 on:
-  push:
-    branches: [main]
+  # No push trigger: main takes changes only through pull requests whose
+  # required checks are strict (the branch contains the latest main), so a
+  # run after the merge would test the same tree again and occupy A8.
+  # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   pull_request:
   # A run by hand can switch on the opt-in full-size closed loop (WP9 9d,
   # testRegionalClosedLoopAtFullSize): its inputs become the
