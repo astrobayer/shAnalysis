@@ -81,8 +81,10 @@ name: shAnalysis CI
 # queues behind the first. Branch commits are now covered once, via
 # pull_request; main is covered once, via push.
 on:
-  push:
-    branches: [main]
+  # No push trigger: main takes changes only through pull requests whose
+  # required checks are strict (the branch contains the latest main), so a
+  # run after the merge would test the same tree again and occupy A8.
+  # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   pull_request:
   # A run by hand can switch on the opt-in full-size closed loop (WP9 9d,
   # testRegionalClosedLoopAtFullSize): its inputs become the
@@ -90,6 +92,10 @@ on:
   # them empty, and the test filters.
   workflow_dispatch:
     inputs:
+      extended:
+        description: "Run the benchmarks and one-time studies (tests/extendedTests.m) instead of the unit tests"
+        type: boolean
+        default: false
       closed_loop_nmax:
         description: "WP9 9d: degrees of the full-size closed loop, e.g. 60,96 (empty: skip)"
         required: false
@@ -320,7 +326,12 @@ jobs:
             addpath(pwd);
             fprintf('shLowLevel.legendreCached resolves to: %s\n', ...
                 which('shLowLevel.legendreCached'));
-            results = runtests('tests', IncludeSubfolders = false);
+            suite = matlab.unittest.TestSuite.fromFolder('tests', IncludingSubfolders = false);
+            addpath('tests');
+            isExt = startsWith(string({suite.Name}), extendedTests());
+            if "${{ inputs.extended && 'extended' || 'unit' }}" == "extended", suite = suite(isExt); else, suite = suite(~isExt); end;
+            fprintf('suite: %d tests (%s)\n', numel(suite), "${{ inputs.extended && 'extended' || 'unit' }}");
+            results = run(matlab.unittest.TestRunner.withTextOutput, suite);
             disp(table(results));
             assertSuccess(results);
 
