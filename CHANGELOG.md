@@ -45,9 +45,7 @@ ambiguous epochs are refused, not paired silently, and only the
   covariance (8e11 flops at nmax 96). It is the rank of the P x T
   differences for "full" without Shrink, and otherwise the number of
   positive diagonal elements.
-- CI: the `matlab-probe` action is pinned to its v1.0.0 commit SHA,
-  like every other action here, so the workflow starts under an
-  organisation policy that requires full-length SHAs. A fork's pull
+- CI: a fork's pull
   request runs the MATLAB suite on A8 like any other: every astrobayer
   repository is private since 14-Nov-2026, collaborators work from
   forks, and the owner approves each fork run.
