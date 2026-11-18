@@ -65,6 +65,13 @@ function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
 %   problem; expect leakage across degrees unless Kaula (or restricting
 %   NMAX to what the sampling supports) is used. S_n0 does not exist
 %   (sin 0 = 0) and is always returned 0.
+%   Speed (v6.1.2): the "rings" per-order systems - design matrices, rank
+%   checks, condition numbers - depend on the latitudes, NMAX, the
+%   kernel, Weights and Kaula, never on GRID. They are built on the first
+%   call for such a set and kept for the next two sets (a set over 256 MB,
+%   e.g. far beyond nmax 180 on 361 rings, is built but not kept), so a
+%   repeated analysis on one grid only does the FFT and the solves. The
+%   result is bitwise the per-call build's.
 %
 %   Error identifiers
 %     shLowLevel:shAnalysisGrid:badGrid
@@ -167,9 +174,15 @@ if method == "rings"
             'nlon=%d aliases orders for nmax=%d; need nlon > 2*nmax (or Method="ls").', ...
             nlon, nmax);
     end
-    P = shLowLevel.legendreALF(nmax, latRad);         % (n+1)x(m+1)xnlat
     w = ones(nlat, 1);
     if opts.Weights == "coslat", w = sqrt(max(cos(latRad), 0)); end
+    % The per-order design matrices, their rank checks and condition
+    % numbers depend on the latitudes, nmax, the kernel, the weights and
+    % Kaula only - never on GRID. They are built once per such set and
+    % kept (ringOrders); a call with the same set only does the FFT and
+    % the solves. Every solve is still A \ b on the same A, so C, S and
+    % info are bitwise those of the per-call build (v6.1.2, WP10).
+    ord = ringOrders(nmax, latRad, kernel, w, opts.Weights, opts.Kaula);
     % FFT across longitude; account for the grid's first longitude
     G = fft(grid, [], 2) / nlon;               % nlat x nlon complex
     condMax = 0; res0 = 0; resM = 0;
@@ -181,23 +194,17 @@ if method == "rings"
         else
             am = 2*real(gm); bm = -2*imag(gm);
         end
-        nn = m:nmax;
-        A = zeros(nlat, numel(nn));
-        for jj = 1:numel(nn)
-            A(:, jj) = squeeze(P(nn(jj)+1, m+1, :)) * kernel(nn(jj)+1);
-        end
-        est = kernel(nn+1) ~= 0;
-        Ae = A(:, est) .* w;
-        [xc, cnd] = solveLS(Ae, w .* am, nn(est), opts.Kaula);
-        C(nn(est)+1, m+1) = xc;
-        condMax = max(condMax, cnd);
+        o = ord(m+1);
+        xc = solveOrder(o, w .* am, opts.Kaula);
+        C(o.idx, m+1) = xc;
+        condMax = max(condMax, o.cnd);
         if m == 0
-            res0 = sum((am - A(:, est) * xc).^2);
+            res0 = sum((am - o.A * xc).^2);
         else
-            resM = resM + sum((am - A(:, est) * xc).^2);
-            xs = solveLS(Ae, w .* bm, nn(est), opts.Kaula);
-            S(nn(est)+1, m+1) = xs;
-            resM = resM + sum((bm - A(:, est) * xs).^2);
+            resM = resM + sum((am - o.A * xc).^2);
+            xs = solveOrder(o, w .* bm, opts.Kaula);
+            S(o.idx, m+1) = xs;
+            resM = resM + sum((bm - o.A * xs).^2);
         end
     end
     info.condEst = condMax;
@@ -255,21 +262,71 @@ else
 end
 end
 
-function [x, cnd] = solveLS(A, b, degs, kaula)
-% per-order solve: plain LS, or Kaula-regularized normal equations
-if isempty(A), x = zeros(0, 1); cnd = 0; return; end
-if kaula > 0
-    sigK = kaula * 1e-5 ./ max(degs(:), 1).^2;
-    Nq = A'*A + diag(1 ./ sigK.^2);
-    x = Nq \ (A' * b);
-    cnd = cond(Nq);
-else
-    if rank(A) < size(A, 2)
-        error('shLowLevel:shAnalysisGrid:rankDeficient', ...
-            ['Rank-deficient per-order system (order block %d..%d): too few ' ...
-             'latitude rings. Reduce nmax or set Kaula>0.'], degs(1), degs(end));
+function ord = ringOrders(nmax, latRad, kernel, w, weights, kaula)
+% The per-order systems of the rings method for one set of (nmax,
+% latitudes, kernel, weights, Kaula), built as the pre-6.1.2 loop built
+% them and kept for the next call with the same set. A hit is decided by
+% an EXACT isequal on every input the systems depend on, so a hit returns
+% the very matrices a fresh build would. At most two sets are kept, and a
+% set over CacheBytes is built but not kept (nmax 96 on 361 latitudes is
+% about 27 MB).
+persistent keys vals
+CacheBytes = 256e6;
+key = {nmax, latRad(:), kernel(:), char(weights), kaula};
+for k = 1:numel(keys)
+    if isequal(keys{k}, key)
+        ord = vals{k};
+        return
     end
-    x = A \ b;
-    cnd = cond(A);
+end
+nlat = numel(latRad);
+P = shLowLevel.legendreALF(nmax, latRad);         % (n+1)x(m+1)xnlat
+ord = repmat(struct('idx', [], 'A', [], 'Ae', [], 'Nq', [], 'cnd', 0), ...
+    nmax + 1, 1);
+bytes = 0;
+for m = 0:nmax
+    nn = m:nmax;
+    % column jj is P(nn(jj)+1, m+1, :) times kernel(nn(jj)+1), element
+    % by element, as the former squeeze loop formed it
+    A = reshape(P(nn+1, m+1, :), numel(nn), nlat).' .* ...
+        reshape(kernel(nn+1), 1, []);
+    est = kernel(nn+1) ~= 0;
+    Ae = A(:, est) .* w;
+    degs = nn(est);
+    o = ord(m+1);
+    o.idx = degs + 1;
+    o.A = A(:, est);
+    o.Ae = Ae;
+    if isempty(Ae)
+        o.cnd = 0;
+    elseif kaula > 0
+        sigK = kaula * 1e-5 ./ max(degs(:), 1).^2;
+        o.Nq = Ae'*Ae + diag(1 ./ sigK.^2);
+        o.cnd = cond(o.Nq);
+    else
+        if rank(Ae) < size(Ae, 2)
+            error('shLowLevel:shAnalysisGrid:rankDeficient', ...
+                ['Rank-deficient per-order system (order block %d..%d): too few ' ...
+                 'latitude rings. Reduce nmax or set Kaula>0.'], degs(1), degs(end));
+        end
+        o.cnd = cond(Ae);
+    end
+    ord(m+1) = o;
+    bytes = bytes + 8 * (numel(o.A) + numel(o.Ae) + numel(o.Nq));
+end
+if bytes <= CacheBytes
+    keys = [{key}, keys(1:min(end, 1))];
+    vals = [{ord}, vals(1:min(end, 1))];
+end
+end
+
+function x = solveOrder(o, b, kaula)
+% one per-order solve: plain least squares, or the Kaula-regularised
+% normal equations (the expressions of the pre-6.1.2 solveLS)
+if isempty(o.Ae), x = zeros(0, 1); return; end
+if kaula > 0
+    x = o.Nq \ (o.Ae' * b);
+else
+    x = o.Ae \ b;
 end
 end

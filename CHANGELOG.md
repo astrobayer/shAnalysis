@@ -1,5 +1,41 @@
 # Changelog
 
+## [6.1.2] - 2026-11-18 - shAnalysisGrid builds its per-order systems once per grid
+
+A PATCH release: WP10 step 3, first part (Matthias: "continue as
+suggested"), bitwise. No call, option or result changes.
+
+### Measured first (6.1.1's profile on A8, run 44210439733)
+- `leakageCorrect` at nmax 60, 159 iterations: 11.9 s, 90% of it in 160
+  calls to `shAnalysisGrid` on the same grid. Per call and order, `rank`
+  and `cond` each ran a full SVD - twice per order for m > 0, the second
+  `cond` discarded - 49% of the lane's profiled time; the Legendre
+  functions were recomputed every call (1.2 s), and each order matrix was
+  assembled with one `squeeze` per column (302,560 calls).
+- A single `shAnalysisGrid` at nmax 96: 0.32 s, 42% in `rank` + `cond`.
+- `shSynthesis` (0.034 s), `synthesisPoints` (0.096 s), `kalmanChain`
+  (0.66 s) and `regionalKalman` (0.43 s) showed no repeated work worth a
+  change; their time is dense linear algebra already in BLAS.
+
+### Changed
+- `shAnalysisGrid`, method "rings": the per-order design matrices, the
+  rank check and the condition number depend on the latitudes, nmax, the
+  kernel, Weights and Kaula only. They are built once per such set (one
+  Legendre evaluation, the order matrices assembled vectorised, `rank`
+  and `cond` once per order) and kept for the next call with the same set;
+  two sets are kept, a set over 256 MB is built but not kept. Every solve
+  is still `A \ b` (or the Kaula normal equations) on the same matrix, so
+  C, S and info are bitwise the pre-6.1.2 results. `leakageCorrect`,
+  `leakageDataDriven` and `gridScaling` call it repeatedly on one grid.
+
+### Validated
+- `testShAnalysisGridIsItsCapturedSelf` (new): the pre-6.1.2 function is
+  kept verbatim in `testCorrectness` (identifiers renamed), and C, S and
+  info agree bitwise on the first call, on a second call with other data
+  (the kept systems), for a zero-kernel quantity, with coslat weights and
+  with Kaula; a rank-deficient grid raises the same message on every call.
+  510 runs predicted (Correctness 246). The proof is A8's: no MATLAB here.
+
 ## [6.1.1] - 2026-11-18 - where the time goes: a profile of the main lanes
 
 A PATCH release: tooling and CI only, no function changes. WP10 step 1
