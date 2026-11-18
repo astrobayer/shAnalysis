@@ -5198,6 +5198,54 @@ repc = shLowLevel.bprCompare(obp, struct('lat', 10.2, 'lon', 359.9, 'epochs', ep
 verifyLessThan(testCase, abs(repc.nse - rep.nse), 1e-12);
 end
 
+function testShAnalysisGridIsItsCapturedSelf(testCase)
+%TESTSHANALYSISGRIDISITSCAPTUREDSELF 6.1.2 (WP10): the rings method
+%   builds its per-order systems once per (latitudes, nmax, kernel,
+%   weights, Kaula) and keeps them; every solve is still A \ b. Its
+%   pre-6.1.2 body is kept below as the captured reference (the A33
+%   pattern), and C, S and info agree BITWISE - on the first call (the
+%   systems built), on a second call with other data on the same grid
+%   (the systems kept), for a zero-kernel quantity, with coslat weights
+%   and with Kaula. A rank-deficient grid raises the same message on
+%   every call, so no broken set is ever kept.
+rng(65);
+lo = 0:5:355;
+la = -87.5:5:87.5;
+la = la + 1e-7 * rand(size(la));       % a grid no other test has used
+L = 30;
+n = (0:L)';
+kn = -0.30 * n ./ (n + 3.0);
+cfg = {{}, {'Quantity', 'gravity_anomaly'}, ...
+    {'Quantity', 'ewh', 'kn', kn, 'Weights', "coslat"}, {'Kaula', 1}};
+for k = 1:numel(cfg)
+    for rep = 1:2
+        g = randn(numel(la), numel(lo)) * 1e-3;
+        [C1, S1, i1] = shLowLevel.shAnalysisGrid(g, la, lo, L, cfg{k}{:});
+        [C0, S0, i0] = capturedShAnalysisGrid(g, la, lo, L, cfg{k}{:});
+        verifyTrue(testCase, isequal(C1, C0) && isequal(S1, S0) && isequaln(i1, i0), ...
+            sprintf('configuration %d, call %d: not the captured analysis, bitwise', k, rep));
+    end
+end
+few = linspace(-80, 80, 20);           % 20 rings for nmax 30: rank-deficient
+g = randn(numel(few), numel(lo));
+for rep = 1:2
+    e1 = ''; e0 = '';
+    try
+        shLowLevel.shAnalysisGrid(g, few, lo, L);
+    catch err
+        verifyEqual(testCase, err.identifier, 'shLowLevel:shAnalysisGrid:rankDeficient');
+        e1 = err.message;
+    end
+    try
+        capturedShAnalysisGrid(g, few, lo, L);
+    catch err
+        e0 = err.message;
+    end
+    verifyNotEmpty(testCase, e1, 'a rank-deficient grid was solved');
+    verifyEqual(testCase, e1, e0);
+end
+end
+
 function testSeaLevelFingerprintIsItsCapturedLoop(testCase)
 %TESTSEALEVELFINGERPRINTISITSCAPTUREDLOOP 6.0.6: seaLevelFingerprint
 %   now calls the one private solver regionalBasis (Ocean) calls too. Its
@@ -7909,5 +7957,201 @@ for i = 1:6
     rows = (i - 1) * idx.P + (1:idx.P);
     th(rows) = shLowLevel.vecFromCS(gs{i}.C, gs{i}.S, idx);
     sg(rows) = shLowLevel.vecFromCS(gs{i}.sigmaC, gs{i}.sigmaS, idx);
+end
+end
+
+function [C, S, info] = capturedShAnalysisGrid(grid, latVec, lonVec, nmax, opts)
+%CAPTUREDSHANALYSISGRID shLowLevel.shAnalysisGrid as it was before 6.1.2,
+%   verbatim but for its help block, its name, the identifiers
+%   (test:capturedSAG:*) and the name of its solver; the reference of
+%   testShAnalysisGridIsItsCapturedSelf.
+
+arguments
+    grid double
+    latVec double
+    lonVec double
+    nmax (1,1) double {mustBeInteger, mustBeNonnegative}
+    opts.Method (1,1) string {mustBeMember(opts.Method, ["auto","rings","ls"])} = "auto"
+    opts.Quantity {mustBeTextScalar} = 'geoid'
+    opts.GM (1,1) double = 3.986004415e14
+    opts.R (1,1) double = 6378136.3
+    opts.kn double = []
+    opts.hn double = []
+    opts.rho_ave (1,1) double = 5517
+    opts.rho_water (1,1) double = 1000
+    opts.Weights (1,1) string {mustBeMember(opts.Weights, ["none","coslat"])} = "none"
+    opts.Kaula (1,1) double {mustBeNonnegative} = 0
+    opts.ChunkSize (1,1) double {mustBePositive} = 2000
+    opts.LatType (1,1) string ...
+        {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
+    opts.Flattening (1,1) double = 1/298.257223563
+end
+if opts.LatType == "geodetic"
+    % user grids (maps, mascons) are typically geodetic; the estimation
+    % operates in geocentric latitude like all SH math here (v2.2)
+    latVec = shLowLevel.geodetic2geocentric(latVec, Flattening = opts.Flattening);
+end
+
+
+lat = latVec(:); lon = lonVec(:);
+kernel = shLowLevel.kernelFactors(opts.Quantity, nmax, opts.GM, opts.R, ...
+    kn = opts.kn, hn = opts.hn, rho_ave = opts.rho_ave, ...
+    rho_water = opts.rho_water);
+unobs = find(kernel == 0) - 1;                 % degrees carrying no signal
+
+% ---- layout detection
+isRing = ismatrix(grid) && isequal(size(grid), [numel(lat), numel(lon)]);
+isScat = ~isRing && isvector(grid) && numel(grid) == numel(lat) ...
+    && numel(lat) == numel(lon);
+if ~isRing && ~isScat
+    error('test:capturedSAG:badInput', ...
+        ['GRID must be numel(lat) x numel(lon) (ring grid) or a vector ' ...
+         'matching lat/lon point lists.']);
+end
+method = opts.Method;
+if method == "auto"
+    if isRing, method = "rings"; else, method = "ls"; end
+end
+if method == "rings" && ~isRing
+    error('test:capturedSAG:badInput', 'Method="rings" needs a ring grid.');
+end
+if method == "ls" && isRing                    % flatten the ring grid
+    [LO, LA] = meshgrid(lon, lat);
+    lat = LA(:); lon = LO(:); grid = grid(:);
+    isScat = true; %#ok<NASGU>
+end
+
+% one NaN in the grid reaches every coefficient: each is a sum over all
+% of it (A30)
+if ~all(isfinite(grid(:)))
+    error('test:capturedSAG:nanInGrid', ...
+        ['GRID holds %d non-finite value(s). Every coefficient is a sum ' ...
+         'over all of it, so one NaN reaches them all: fill or drop ' ...
+         'them first (shCoefficients.analysis takes Fill =).'], ...
+        nnz(~isfinite(grid)));
+end
+
+latRad = deg2rad(lat); lonRad = deg2rad(lon);
+C = zeros(nmax+1); S = zeros(nmax+1);
+info = struct('method', char(method), 'nPoints', numel(grid), ...
+    'unobservedDegrees', unobs(:)', 'regularized', opts.Kaula > 0);
+
+if method == "rings"
+    nlat = numel(lat); nlon = numel(lon);
+    dl = diff(lonRad);
+    if nlon < 2 || any(abs(dl - dl(1)) > 1e-9) || dl(1) <= 0 ...
+            || abs(nlon*dl(1) - 2*pi) > 1e-6
+        error('test:capturedSAG:badGrid', ...
+            'rings method requires a uniform full-circle longitude vector.');
+    end
+    if nlon <= 2*nmax
+        error('test:capturedSAG:badGrid', ...
+            'nlon=%d aliases orders for nmax=%d; need nlon > 2*nmax (or Method="ls").', ...
+            nlon, nmax);
+    end
+    P = shLowLevel.legendreALF(nmax, latRad);         % (n+1)x(m+1)xnlat
+    w = ones(nlat, 1);
+    if opts.Weights == "coslat", w = sqrt(max(cos(latRad), 0)); end
+    % FFT across longitude; account for the grid's first longitude
+    G = fft(grid, [], 2) / nlon;               % nlat x nlon complex
+    condMax = 0; res0 = 0; resM = 0;
+    for m = 0:nmax
+        ph = exp(-1i * m * lonRad(1));
+        gm = G(:, m+1) * ph;
+        if m == 0
+            am = real(gm); bm = [];
+        else
+            am = 2*real(gm); bm = -2*imag(gm);
+        end
+        nn = m:nmax;
+        A = zeros(nlat, numel(nn));
+        for jj = 1:numel(nn)
+            A(:, jj) = squeeze(P(nn(jj)+1, m+1, :)) * kernel(nn(jj)+1);
+        end
+        est = kernel(nn+1) ~= 0;
+        Ae = A(:, est) .* w;
+        [xc, cnd] = capturedSAGSolveLS(Ae, w .* am, nn(est), opts.Kaula);
+        C(nn(est)+1, m+1) = xc;
+        condMax = max(condMax, cnd);
+        if m == 0
+            res0 = sum((am - A(:, est) * xc).^2);
+        else
+            resM = resM + sum((am - A(:, est) * xc).^2);
+            xs = capturedSAGSolveLS(Ae, w .* bm, nn(est), opts.Kaula);
+            S(nn(est)+1, m+1) = xs;
+            resM = resM + sum((bm - A(:, est) * xs).^2);
+        end
+    end
+    info.condEst = condMax;
+    % Parseval: sum_j f_j^2 = nlon*(a0^2 + sum_{m>0}(am^2+bm^2)/2)
+    info.residRMS = sqrt((nlon*(res0 + resM/2)) / max(nlat*nlon, 1));
+else
+    % ---- scattered least squares via chunked normal equations
+    if nmax < 1
+        error('test:capturedSAG:badInput', ...
+            'Method="ls" requires nmax >= 1 (use "rings" for nmax=0).');
+    end
+    idx = shLowLevel.shIndex(nmax, Nmin = 0);
+    est = kernel(idx.n + 1) ~= 0;
+    Pn = nnz(est);
+    ATA = zeros(Pn); ATb = zeros(Pn, 1);
+    w2 = ones(numel(grid), 1);
+    if opts.Weights == "coslat", w2 = max(cos(latRad), 0); end
+    npts = numel(grid);
+    for i0 = 1:opts.ChunkSize:npts
+        ii = i0:min(i0 + opts.ChunkSize - 1, npts);
+        Y = shLowLevel.ylm(latRad(ii), lonRad(ii), idx);       % npts_chunk x P
+        Y = Y .* kernel(idx.n + 1)';
+        Y = Y(:, est);
+        ATA = ATA + Y' * (w2(ii) .* Y);
+        ATb = ATb + Y' * (w2(ii) .* grid(ii));
+    end
+    if opts.Kaula > 0
+        sigK = opts.Kaula * 1e-5 ./ max(idx.n(est), 1).^2;
+        ATA = ATA + diag(1 ./ sigK.^2);
+    end
+    [R_, flag] = chol(ATA);
+    if flag ~= 0
+        error('test:capturedSAG:rankDeficient', ...
+            ['Normal equations are singular: the sampling does not ' ...
+             'determine all %d coefficients. Reduce nmax or set Kaula>0.'], Pn);
+    end
+    rc = rcond(ATA);
+    if rc < 1e-13 && opts.Kaula == 0
+        error('test:capturedSAG:rankDeficient', ...
+            ['Normal equations numerically singular (rcond=%.1e). ' ...
+             'Reduce nmax or set Kaula>0.'], rc);
+    end
+    x = R_ \ (R_' \ ATb);
+    xf = zeros(idx.P, 1); xf(est) = x;
+    [C, S] = shLowLevel.csFromVec(xf, idx);
+    % residual RMS (second pass, chunked)
+    residSS = 0;
+    for i0 = 1:opts.ChunkSize:npts
+        ii = i0:min(i0 + opts.ChunkSize - 1, npts);
+        Y = shLowLevel.ylm(latRad(ii), lonRad(ii), idx) .* kernel(idx.n + 1)';
+        residSS = residSS + sum((grid(ii) - Y * xf).^2);
+    end
+    info.residRMS = sqrt(residSS / npts);
+    info.condEst = 1 / rc;
+end
+end
+
+function [x, cnd] = capturedSAGSolveLS(A, b, degs, kaula)
+% per-order solve: plain LS, or Kaula-regularized normal equations
+if isempty(A), x = zeros(0, 1); cnd = 0; return; end
+if kaula > 0
+    sigK = kaula * 1e-5 ./ max(degs(:), 1).^2;
+    Nq = A'*A + diag(1 ./ sigK.^2);
+    x = Nq \ (A' * b);
+    cnd = cond(Nq);
+else
+    if rank(A) < size(A, 2)
+        error('test:capturedSAG:rankDeficient', ...
+            ['Rank-deficient per-order system (order block %d..%d): too few ' ...
+             'latitude rings. Reduce nmax or set Kaula>0.'], degs(1), degs(end));
+    end
+    x = A \ b;
+    cnd = cond(A);
 end
 end
