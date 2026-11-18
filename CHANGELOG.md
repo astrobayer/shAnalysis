@@ -6,6 +6,13 @@ A MINOR release: WP10 step 3, second part (Matthias: "continue as
 suggested"), at rounding level. One new option, `Algorithm`, whose
 default changes how the result is rounded, not what it is.
 
+### Measured first (6.1.2's profile on A8, run 44250712605)
+- 6.1.2 took `leakageCorrect` from 11.885 to 3.005 s (3.96x) and a single
+  rings analysis from 0.320 to 0.050 s (6.4x), bitwise. Of the 3.0 s
+  left, 50% is the per-order QR solves of 160 analyses and 35% the 160
+  syntheses with their Legendre evaluations - work repeated on the same
+  grid every iteration, which is what this release removes.
+
 ### Changed
 - `leakageCorrect` (and through it `ts.leakageCorrect` and
   `gravisRegionChain`'s Greenland and Antarctica chains): for a degree
