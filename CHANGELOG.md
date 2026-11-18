@@ -52,8 +52,17 @@ default changes how the result is rounded, not what it is.
   reason and its field is within the oracle's 1e-12 of the chain's;
   "auto" picks the operator, keeps the chain for a W struct, and
   "operator" refuses the struct. 512 runs predicted (Correctness 248).
-  The speed on A8 is to be read from a `profile` run; no number is
-  claimed here.
+- A8 at `a5e5d7b` (PR #167): unit suite 483 runs, 475 passed, 0 failed,
+  8 filtered; both new tests passed, so "chain" is BITWISE the v6.1.2
+  function and the operator holds the oracle's bound and the stopping
+  iteration.
+- A8 profile run 44297731475: `leakageCorrect` (nmax 60, 159 iterations)
+  3.005 -> 0.263 s, 11.4x over 6.1.2 and 45x over 6.1.1's 11.885 s. Of
+  the 0.263 s, 52% is now the per-order products themselves. The other
+  lanes were not changed; synthesis, points, kalman and regional read
+  as in 6.1.2 (0.034, 0.091, 0.670, 0.448 s), and the rings analysis
+  read 0.090 s against 0.050 s there - unchanged code, so one run's
+  spread until a second run says otherwise.
 
 ## [6.1.2] - 2026-11-18 - shAnalysisGrid builds its per-order systems once per grid
 
