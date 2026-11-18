@@ -1,5 +1,26 @@
 # Changelog
 
+## [6.1.1] - 2026-11-18 - where the time goes: a profile of the main lanes
+
+A PATCH release: tooling and CI only, no function changes. WP10 step 1
+(Matthias: "Go ahead and profile"): before any lane is made faster, measure
+where its time is spent.
+
+### Added
+- `tools/dev/profileChains.m`: six lanes on seeded synthetic data, at the
+  sizes the chains are used at - grid synthesis (nmax 96, 0.5 deg), grid
+  analysis (rings, nmax 96), point synthesis (nmax 96, 5000 points),
+  `leakageCorrect` (nmax 60, to convergence), `kalmanChain` (nmax 16, full
+  VAR, 360 model and 60 observed months) and `regionalKalman` (nmax 40,
+  RBF on a 25 deg cap). Per lane: the wall time of a plain run after a
+  warm-up, then the ten functions with the largest self time and the ten
+  most expensive lines under the profiler, printed and written to a CSV. A
+  failing lane is reported and does not stop the others. Nothing is
+  asserted; it is a measurement.
+- CI: a manual run with the new input `profile` runs `profileChains`
+  instead of the tests on A8 and uploads `tests/profile_log.csv` with the
+  run's artifacts (ignored by git).
+
 ## [6.1.0] - 2026-11-12 - WP9 9j: ocean mass validated against the sea-level budget and bottom pressure
 
 A MINOR release: two new functions, the last row of WP9 (Matthias: "Fix

@@ -2,6 +2,7 @@
 tools/dev/api_data.py
 tests/perf_log.csv
 tests/closedloop_log.csv
+tests/profile_log.csv
 *.asv
 *.autosave
 *.bak
