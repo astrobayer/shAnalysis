@@ -683,6 +683,27 @@ that need no new data first.
   belongs to the processing toolboxes and HB-STAR; GNSS to the GNSS
   toolbox (WP4). shAnalysis takes in their normal equations.
 
+### WP10 — Speed without loss of precision   `[x] DONE - 6.1.1 profile, 6.1.2 bitwise, 6.2.0 rounding level` (2026-11-18)
+Asked for by Matthias on 2026-11-18 ("Make the calculation 20 times
+faster without loss of precision", for all lanes; "Go ahead and
+profile"). Profile first, then build only where the profile shows
+repeated work, each change held to the captured old code on A8.
+
+| Step | Content | Result on A8 |
+|---|---|---|
+| 1 `[x]` **6.1.1** (#165) | `tools/dev/profileChains.m`, six lanes, CI input `profile` | leakage 11.885 s, 90% in 160 analyses of one grid; the other lanes showed no repeated work |
+| 3a `[x]` **6.1.2** (#166) | `shAnalysisGrid` rings keeps its per-order systems per grid | BITWISE (captured test); leakage 3.005 s (3.96x), analysis 0.320 -> 0.050 s (6.4x) |
+| 3b `[x]` **6.2.0** (#167) | `leakageCorrect` applies its chain as one factored operator per order; `Algorithm` keeps the old path | "chain" BITWISE, operator within 1e-12 (oracle 1.3e-15) and the same stop; leakage 0.263 s (45x over 6.1.1) |
+
+- **Not reached**: synthesis (0.034 s), point synthesis (0.09 s),
+  `kalmanChain` (0.67 s) and `regionalKalman` (0.44 s) have no avoidable
+  recomputation in the profile - their time is dense linear algebra in
+  BLAS. 20x there would cost precision or need MEX (C8), which WP2 keeps
+  out of scope; neither was proposed.
+- **Seen, not explained**: the rings analysis read 0.090 s in the 6.2.0
+  profile run against 0.050 s in 6.1.2's, on unchanged code - one run's
+  spread until a second `profile` run says otherwise.
+
 ### Deliberately not proposed
 - MAGIC/GRACE-C/NGGM readiness — no product format exists to read; revisit
   when simulated L2 products are public.
@@ -1194,7 +1215,7 @@ The last releases only; the full board, in version order, is
 | v6.1.0 (WP9 9j: `seaLevelBudget`, `bprCompare`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally**; predicted 509 runs (Correctness 245, Contract 165). ☑ **CI self-hosted (A8) at `bacf3bd` via PR #164, green**; the two 9j correctness tests passed (0.03, 0.04 s) and the captured-loop test again. The totals line was not read | ☑ PR #164 | ☑ 2026-11-15 |
 | v6.1.1 (WP10 step 1: `tools/dev/profileChains.m`, the CI input `profile`; no function change) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**. ☑ **A8, manual run 44210439733 with `profile`**: all six lanes ran (wall: synthesis 0.034 s, analysis 0.320 s, points 0.096 s, leakage 11.9 s, kalman 0.66 s, regional 0.43 s; numbers in CHANGELOG 6.1.2). ☑ **CI self-hosted (A8) via PR #165, green** | ☑ PR #165 | ☑ 2026-11-18 |
 | v6.1.2 (WP10 step 3a: `shAnalysisGrid` rings keeps its per-order systems per grid; bitwise) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**; predicted 510 runs (Correctness 246). ☑ **CI self-hosted (A8) at `dc20e13` via PR #166, green - unit suite 481 runs, 473 passed, 0 failed, 8 filtered**; `testShAnalysisGridIsItsCapturedSelf` passed, so the rings path is BITWISE the pre-6.1.2 function. ☑ **A8 profile run 44250712605**: leakage 11.885 -> 3.005 s (3.96x), analysis 0.320 -> 0.050 s (6.4x), the other four lanes unchanged | ☑ PR #166 | ☑ 2026-11-18 |
-| v6.2.0 (WP10 step 3b: `leakageCorrect`'s chain as one operator per order; `Algorithm`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally**; predicted 512 runs (Correctness 248). ☑ **CI self-hosted (A8) at `a5e5d7b` via PR #167, green - unit suite 483 runs, 475 passed, 0 failed, 8 filtered**; `testLeakageCorrectChainIsItsCapturedSelf` (BITWISE) and `testLeakageCorrectOperatorIsTheChain` passed. ☑ **A8 profile run 44297731475**: leakage 3.005 -> 0.263 s (11.4x over 6.1.2, 45x over 6.1.1) | ☑ PR #167 | ☐ |
+| v6.2.0 (WP10 step 3b: `leakageCorrect`'s chain as one operator per order; `Algorithm`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally**; predicted 512 runs (Correctness 248). ☑ **CI self-hosted (A8) at `a5e5d7b` via PR #167, green - unit suite 483 runs, 475 passed, 0 failed, 8 filtered**; `testLeakageCorrectChainIsItsCapturedSelf` (BITWISE) and `testLeakageCorrectOperatorIsTheChain` passed. ☑ **A8 profile run 44297731475**: leakage 3.005 -> 0.263 s (11.4x over 6.1.2, 45x over 6.1.1) | ☑ PR #167 | ☑ 2026-11-18 |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☐ | ☐ |
 | v5.26.0 (WP9 9b: `shLowLevel.neqClimatology`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally** (no bridge). ☑ **CI self-hosted (A8) at `4aa3aa9` via PR #139, green — 460 runs, 453 passed, 0 failed, 7 filtered** (the optional real-data fixtures); the count prediction matched EXACTLY, and the four 9b tests passed on their first run - no red round | ☑ PR #139 | ☑ 2026-10-24 |
 
@@ -1268,13 +1289,9 @@ One line per rule; the incident behind each, with its numbers, is in
 
 ### 6.4 Next action
 
-**State, 2026-11-12.** `main` is `9ae0227`, v6.0.4 (#159, the fixture
-list read by the code); v6.0.0 (#155) moved every download to the data
-pool. 9i (5.31.0, #151) is merged; its review's ten findings are fixed
-as v6.0.5 on branch `wp9-9i-review` (#160); v6.0.6 (one sea-level
-equation, `wp9-one-sea-level`) and v6.1.0 (9j, `wp9-ocean-validation`)
-are stacked on it, each to open as its PR once the one below merges.
-WP9 is complete with 6.1.0. Every release since v5.24.1 carries
+**State, 2026-11-18.** `main` is `967ef66`, v6.2.0 (#167); no PR is
+open. WP9 completed with 6.1.0 (#160, #163, #164 merged 2026-11-15) and
+WP10 with 6.2.0 (5, WP10). Nothing approved is unbuilt. Every release since v5.24.1 carries
 `shAnalysis_workflow_guide.pdf`. A re-measurement is a manual run of the
 CI workflow with `closed_loop_nmax`, read from the log's `CLOSEDLOOP`
 lines. Every finding in 4.1 is CLOSED except A42, which holds five low
