@@ -96,6 +96,10 @@ on:
         description: "Run the benchmarks and one-time studies (tests/extendedTests.m) instead of the unit tests"
         type: boolean
         default: false
+      profile:
+        description: "WP10: profile the main lanes (tools/dev/profileChains.m) instead of running tests; the CSV is in the artifacts"
+        type: boolean
+        default: false
       closed_loop_nmax:
         description: "WP9 9d: degrees of the full-size closed loop, e.g. 60,96 (empty: skip)"
         required: false
@@ -326,6 +330,10 @@ jobs:
             addpath(pwd);
             fprintf('shLowLevel.legendreCached resolves to: %s\n', ...
                 which('shLowLevel.legendreCached'));
+            if "${{ inputs.profile && 'profile' || 'tests' }}" == "profile",
+            addpath(fullfile(pwd, 'tools', 'dev'));
+            profileChains(Out = fullfile('tests', 'profile_log.csv'));
+            else,
             suite = matlab.unittest.TestSuite.fromFolder('tests', IncludingSubfolders = false);
             addpath('tests');
             isExt = startsWith(string({suite.Name}), extendedTests());
@@ -334,6 +342,7 @@ jobs:
             results = run(matlab.unittest.TestRunner.withTextOutput, suite);
             disp(table(results));
             assertSuccess(results);
+            end;
 
       - name: Archive test artifacts
         if: always()
@@ -343,4 +352,5 @@ jobs:
           path: |
             tests/perf_log.csv
             tests/closedloop_log.csv
+            tests/profile_log.csv
           if-no-files-found: ignore
