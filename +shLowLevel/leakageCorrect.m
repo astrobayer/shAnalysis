@@ -109,6 +109,20 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %             pair can be matched to the data
 %     R (6378136.3)  reference radius [m], see GM
 %     Quiet (false)  suppress the per-run summary
+%     Algorithm ("auto")  how the chain is applied: "auto" | "operator" |
+%             "chain". "chain" runs shAnalysisGrid -> filter ->
+%             shSynthesis on every iteration, bitwise the function before
+%             v6.2.0. "operator" builds that map once, per order, and
+%             applies it as two matrix products per order and iteration -
+%             the same map, its rounding reordered (4.7e-15 relative per
+%             step, 1.3e-15 after 160 iterations,
+%             tools/dev/validate_leakage_operator.py); it needs a ring
+%             grid and a degree filter ("none", "gauss<radiusKm>" or a
+%             weight vector). "auto" takes the operator where it applies
+%             and its factors fit 2 GB (about nmax 500 on 1001 rings), and
+%             the chain otherwise - a DDK or designed W struct always
+%             keeps the chain. The default changed in v6.2.0; "chain"
+%             keeps the earlier result
 %
 %   Outputs
 %     mCorr      (nLat x nLon) double   leakage-corrected field, same
@@ -139,6 +153,8 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %           nmax         (1,1) double  the degree it worked at
 %           filter       (1,1) string  the filter it inverted
 %           masked       (1,1) logical  whether a mask was in play
+%           algorithm    (1,1) string  "operator" | "chain" - the form
+%                        the chain was applied in; "none" for a zero field
 %
 %   The correction is only as good as the filter description and the
 %   mask. With an exact mask on a synthetic disc it recovers the truth
@@ -176,6 +192,10 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %         Mask selects no pixel - there is nothing to solve for
 %     shLowLevel:leakageCorrect:emptyResidualRegion
 %         ResidualRegion selects no pixel
+%     shLowLevel:leakageCorrect:noOperator
+%         Algorithm = "operator" was given for a grid shAnalysisGrid does
+%         not analyse by rings, or for a filter that is not a degree
+%         filter (a DDK or designed W struct)
 %     shLowLevel:leakageCorrect:nanInput
 %         a non-finite pixel lies inside Mask or ResidualRegion, or
 %         anywhere when no Mask is given (the whole grid is then
@@ -202,6 +222,8 @@ arguments
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
     opts.Quiet (1,1) logical = false
+    opts.Algorithm (1,1) string ...
+        {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
 end
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
@@ -276,9 +298,18 @@ if scale == 0                            % nothing to correct
         'step', [], 'converged', true, 'stoppedBy', "zeroField", ...
         'residualRMS', 0, 'residualRMSGlobal', 0, ...
         'noiseLevel', opts.NoiseLevel, 'nmax', nmax, ...
-        'filter', fname, 'masked', useMask);
+        'filter', fname, 'masked', useMask, 'algorithm', "none");
     return
 end
+
+% The chain F the iteration inverts. "chain" runs analysis -> filter ->
+% synthesis on every call, as before v6.2.0. "operator" builds F once, per
+% order (leakageOperator), and applies it as two products per order: the
+% same map, its floating-point operations in another order. Measured in
+% tools/dev/validate_leakage_operator.py: 4.7e-15 relative per step,
+% 1.3e-15 after 160 iterations.
+[F, algorithm] = chooseChain(opts.Algorithm, size(grid), latDeg, ...
+    lonDeg, nmax, wFilt, opts.GM, opts.R);
 
 m = grid;
 if useMask, m(~mask) = 0; end
@@ -287,7 +318,7 @@ hist = zeros(1, opts.MaxIter);
 step = zeros(1, opts.MaxIter);
 converged = false;
 for k = 1:opts.MaxIter
-    r = grid - applyChain(m, latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+    r = grid - F(m);
     prev = m;
     m = m + opts.Gain * r;
     if useMask, m(~mask) = 0; end
@@ -332,13 +363,13 @@ mCorr = m;
 % cost of a one-iteration call, spent recomputing an identical value.
 % Measured at 3.07 chain-equivalents per MaxIter = 1 call where 2 suffice
 % (A9 diagnosis, 2026-09-10). The output is bitwise unchanged.
-rEnd = grid - applyChain(m, latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+rEnd = grid - F(m);
 info = struct('iterations', k, 'residual', hist(end), 'history', hist, ...
     'step', step, 'converged', converged, 'stoppedBy', stoppedBy, ...
     'residualRMS', rmsOver(rEnd, resSel), ...
     'residualRMSGlobal', rmsOver(rEnd, true(size(grid))), ...
     'noiseLevel', opts.NoiseLevel, 'nmax', nmax, ...
-    'filter', fname, 'masked', useMask);
+    'filter', fname, 'masked', useMask, 'algorithm', algorithm);
 if opts.NoiseLevel == 0
     warning('shLowLevel:leakageCorrect:unregularised', ...
         ['No NoiseLevel given, so the iteration is UNREGULARISED and ' ...
@@ -384,6 +415,118 @@ if ~isempty(wFilt)
     end
 end
 out = shLowLevel.shSynthesis(C, S, GM, R, latDeg, lonDeg);
+end
+
+function [F, algorithm] = chooseChain(choice, sz, latDeg, lonDeg, nmax, ...
+    wFilt, GM, R)
+%CHOOSECHAIN The chain as a function handle, and which form it is.
+%   shAnalysisGrid decides whether the grid is a ring grid - one
+%   authority for that, not a second test here (A17): analysing a zero
+%   field of the grid's size costs one call, raises the errors the chain
+%   would raise on its first iteration, and reports the method.
+chain = @(field) applyChain(field, latDeg, lonDeg, nmax, wFilt, GM, R);
+if choice == "chain"
+    F = chain; algorithm = "chain";
+    return
+end
+isVecFilter = isempty(wFilt) || (isnumeric(wFilt) && isvector(wFilt) ...
+    && numel(wFilt) == nmax + 1);
+if choice == "auto" && ~isVecFilter      % a W struct: no probe needed
+    F = chain; algorithm = "chain";
+    return
+end
+[~, ~, ai] = shLowLevel.shAnalysisGrid(zeros(sz), latDeg, lonDeg, nmax, ...
+    GM = GM, R = R);
+nlat = sz(1);
+% the factors hold 2 * nlat * (nmax+1)(nmax+2)/2 doubles - the size of
+% the Legendre array; beyond 2 GB (about nmax 500 on 1001 rings) "auto"
+% keeps the chain
+bytes = 8 * nlat * (nmax + 1) * (nmax + 2);
+ok = string(ai.method) == "rings" && isVecFilter;
+if choice == "operator" && ~ok
+    error('shLowLevel:leakageCorrect:noOperator', ...
+        ['Algorithm = "operator" needs a ring grid (shAnalysisGrid ' ...
+         'chose "%s") and a degree filter ("none", "gauss<radiusKm>" ' ...
+         'or a weight vector of nmax+1 = %d values); a DDK or designed ' ...
+         'W struct couples coefficients and keeps the chain.'], ...
+        ai.method, nmax + 1);
+end
+if ~ok || (choice == "auto" && bytes > 2e9)
+    F = chain; algorithm = "chain";
+    return
+end
+op = leakageOperator(latDeg, lonDeg, nmax, wFilt, GM, R);
+F = @(field) applyOperator(op, field);
+algorithm = "operator";
+end
+
+function op = leakageOperator(latDeg, lonDeg, nmax, wFilt, GM, R)
+%LEAKAGEOPERATOR The chain analysis -> degree filter -> synthesis per order.
+%   For a degree filter w_n the chain separates by order m: the Fourier
+%   columns a_m, b_m of the grid along longitude go to
+%       M_m = A_m diag(w) pinv(A_m),   A_m = P_m(lat) diag(kernel)
+%   the least-squares analysis of shAnalysisGrid's rings method, the
+%   filter, and shSynthesis' sum over degree, in one map that does not
+%   depend on the field. Kept factored as A_m and
+%   B_m = diag(w) R^-1 Q' (economy QR of A_m), the size of the Legendre
+%   array, rather than the nlat x nlat product. Both sides use the
+%   geoid kernel at GM and R, as applyChain does, so the constants
+%   cancel exactly as there.
+latRad = deg2rad(latDeg(:));
+lonRad = deg2rad(lonDeg(:)).';
+nlat = numel(latRad);
+kernel = shLowLevel.kernelFactors('geoid', nmax, GM, R);
+kernel = kernel(:);
+if isempty(wFilt)
+    w = ones(nmax + 1, 1);
+else
+    w = wFilt(:);
+end
+P = shLowLevel.legendreALF(nmax, latRad);
+op.A = cell(nmax + 1, 1);
+op.B = cell(nmax + 1, 1);
+for m = 0:nmax
+    nn = (m:nmax).';
+    A = reshape(P(nn+1, m+1, :), numel(nn), nlat).' .* kernel(nn+1).';
+    est = kernel(nn+1) ~= 0;               % degrees the analysis solves
+    Ae = A(:, est);
+    if isempty(Ae)
+        op.A{m+1} = zeros(nlat, 0);
+        op.B{m+1} = zeros(0, nlat);
+        continue
+    end
+    [Q, Rq] = qr(Ae, 0);
+    op.A{m+1} = Ae;
+    op.B{m+1} = w(nn(est)+1) .* (Rq \ Q.');
+end
+op.nmax = nmax;
+op.phase = exp(-1i * (0:nmax) * lonRad(1));
+op.cosM = cos((0:nmax).' * lonRad);
+op.sinM = sin((0:nmax).' * lonRad);
+end
+
+function out = applyOperator(op, field)
+%APPLYOPERATOR F(field) through the per-order factors of leakageOperator.
+%   The Fourier columns follow shAnalysisGrid's rings method exactly
+%   (fft / nlon, phase to the first longitude, a_0 = Re, a_m = 2 Re,
+%   b_m = -2 Im); the synthesis is the trigonometric sum shSynthesis
+%   evaluates.
+nlon = size(field, 2);
+G = fft(field, [], 2) / nlon;
+Gm = G(:, 1:op.nmax+1) .* op.phase;
+a = 2 * real(Gm);
+a(:, 1) = real(Gm(:, 1));
+b = -2 * imag(Gm);
+b(:, 1) = 0;
+for m = 0:op.nmax
+    X = op.A{m+1} * (op.B{m+1} * [a(:, m+1), b(:, m+1)]);
+    if isempty(X)
+        X = zeros(size(field, 1), 2);
+    end
+    a(:, m+1) = X(:, 1);
+    b(:, m+1) = X(:, 2);
+end
+out = a * op.cosM + b * op.sinM;
 end
 
 function [w, name] = resolveFilter(F, nmax)

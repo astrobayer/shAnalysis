@@ -1959,6 +1959,8 @@ methods
         %     MaxIter (lane default)  iteration cap
         %     Tol (lane default)  fallback step criterion
         %     Quiet (lane default)  suppress the per-epoch summary
+        %     Algorithm (lane default)  "auto" | "operator" | "chain",
+        %         how the chain is applied
         %
         %   Error identifiers
         %     shSeries:leakageCorrect:noFilter
@@ -1983,6 +1985,7 @@ methods
             opts.MaxIter
             opts.Tol
             opts.Quiet
+            opts.Algorithm
         end
         if ~isfield(opts, 'Filter')
             error('shSeries:leakageCorrect:noFilter', ...

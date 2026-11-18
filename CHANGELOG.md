@@ -1,5 +1,53 @@
 # Changelog
 
+## [6.2.0] - 2026-11-18 - leakageCorrect applies its chain as one operator per order
+
+A MINOR release: WP10 step 3, second part (Matthias: "continue as
+suggested"), at rounding level. One new option, `Algorithm`, whose
+default changes how the result is rounded, not what it is.
+
+### Changed
+- `leakageCorrect` (and through it `ts.leakageCorrect` and
+  `gravisRegionChain`'s Greenland and Antarctica chains): for a degree
+  filter ("none", "gauss<radiusKm>", a weight vector) the chain analysis
+  -> filter -> synthesis separates by order, and each order is one map
+  M_m = A_m diag(w) pinv(A_m) of the grid's Fourier columns that does not
+  depend on the field. It is built once per call - factored as A_m and
+  diag(w) R^-1 Q' from the economy QR of A_m, the size of the Legendre
+  array - and applied as two matrix products per order and iteration, in
+  place of a full `shAnalysisGrid` (a QR solve per order) and
+  `shSynthesis` on every iteration. Same map, rounding reordered:
+  4.7e-15 relative per step and 1.3e-15 after 160 iterations in the
+  oracle. A DDK or designed W struct couples coefficients and keeps the
+  chain, as does a grid `shAnalysisGrid` does not analyse by rings;
+  `shAnalysisGrid` itself decides that (a zero field is analysed once).
+
+### Added
+- `Algorithm = "auto" | "operator" | "chain"` on `leakageCorrect` and
+  `ts.leakageCorrect`. "chain" is the pre-6.2.0 computation, bitwise;
+  "auto" (the default) takes the operator where it applies and its
+  factors fit 2 GB; "operator" refuses otherwise
+  (`shLowLevel:leakageCorrect:noOperator`, new). `info.algorithm` says
+  which form ran ("none" for a zero field).
+
+### Validated
+- `tools/dev/validate_leakage_operator.py` (new oracle, claims written
+  before the run): one chain step against per-order least squares, the
+  filter and the direct synthesis sum to 1e-13 (measured 4.7e-15, nmax 24
+  and 40, two kernels, Gaussian and no filter); with w = 1 each M_m is
+  the orthogonal projector (6.6e-16); 160 masked iterations of the
+  update to 1e-12 (measured 1.3e-15). Timing is printed, not claimed.
+- `testLeakageCorrectChainIsItsCapturedSelf` (new): the v6.1.2 function
+  kept verbatim in `testCorrectness`; "chain" reproduces field and info
+  bitwise on the step, discrepancy and identity stops.
+- `testLeakageCorrectOperatorIsTheChain` (new): on the same cases and a
+  maskless one, the operator stops at the same iteration for the same
+  reason and its field is within the oracle's 1e-12 of the chain's;
+  "auto" picks the operator, keeps the chain for a W struct, and
+  "operator" refuses the struct. 512 runs predicted (Correctness 248).
+  The speed on A8 is to be read from a `profile` run; no number is
+  claimed here.
+
 ## [6.1.2] - 2026-11-18 - shAnalysisGrid builds its per-order systems once per grid
 
 A PATCH release: WP10 step 3, first part (Matthias: "continue as

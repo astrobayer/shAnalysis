@@ -5198,6 +5198,86 @@ repc = shLowLevel.bprCompare(obp, struct('lat', 10.2, 'lon', 359.9, 'epochs', ep
 verifyLessThan(testCase, abs(repc.nse - rep.nse), 1e-12);
 end
 
+function testLeakageCorrectChainIsItsCapturedSelf(testCase)
+%TESTLEAKAGECORRECTCHAINISITSCAPTUREDSELF Algorithm = "chain" is pre-6.2.0.
+%   capturedLeakageCorrect is the function as it was in v6.1.2; the
+%   "chain" path must reproduce it BITWISE - field and every info field
+%   but the new 'algorithm' - on the step, the discrepancy and the
+%   identity-filter stops.
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+wc = warning('off', 'test:capturedLC:unregularised');
+cw = onCleanup(@() warning([ws wc])); %#ok<NASGU>
+[lat, lon, ~, obs, mask, nmax] = leakageFixture();
+rng(23);
+noise = 0.02 * max(abs(obs(:)));
+obsN = obs + noise * randn(size(obs));
+cases = {{obs, 'Filter', "gauss500", 'Mask', mask, 'Gain', 2, 'MaxIter', 400}, ...
+    {obsN, 'Filter', "gauss500", 'Mask', mask, 'Gain', 2, 'MaxIter', 400, ...
+     'NoiseLevel', noise}, ...
+    {obs, 'Filter', "none"}};
+for c = 1:numel(cases)
+    a = cases{c};
+    [mN, iN] = shLowLevel.leakageCorrect(a{1}, lat, lon, a{2:end}, ...
+        'Nmax', nmax, 'Quiet', true, 'Algorithm', "chain");
+    [mO, iO] = capturedLeakageCorrect(a{1}, lat, lon, a{2:end}, ...
+        'Nmax', nmax, 'Quiet', true);
+    verifyEqual(testCase, iN.algorithm, "chain");
+    verifyTrue(testCase, isequal(mN, mO), sprintf('case %d: field', c));
+    verifyTrue(testCase, isequaln(rmfield(iN, 'algorithm'), iO), ...
+        sprintf('case %d: info', c));
+end
+end
+
+function testLeakageCorrectOperatorIsTheChain(testCase)
+%TESTLEAKAGECORRECTOPERATORISTHECHAIN The per-order operator is the chain.
+%   Algorithm = "operator" applies analysis -> degree filter -> synthesis
+%   as one factored map per order. It is the same map with its floating-
+%   point operations reordered: tools/dev/validate_leakage_operator.py
+%   bounds one step at 1e-13 and 160 iterations at 1e-12 relative
+%   (measured 4.7e-15 and 1.3e-15), and that 1e-12 is the bound here, on
+%   the field relative to its maximum. The stops must be the same
+%   iteration. "auto" takes the operator on a ring grid with a degree
+%   filter and keeps the chain for a W struct, which couples
+%   coefficients; "operator" refuses the W struct.
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU>
+[lat, lon, ~, obs, mask, nmax] = leakageFixture();
+rng(23);
+noise = 0.02 * max(abs(obs(:)));
+obsN = obs + noise * randn(size(obs));
+cases = {{obs, 'Filter', "gauss500", 'Mask', mask, 'Gain', 2, 'MaxIter', 400}, ...
+    {obsN, 'Filter', "gauss500", 'Mask', mask, 'Gain', 2, 'MaxIter', 400, ...
+     'NoiseLevel', noise}, ...
+    {obs, 'Filter', "gauss500", 'MaxIter', 60}, ...
+    {obs, 'Filter', "none"}};
+for c = 1:numel(cases)
+    a = cases{c};
+    [mC, iC] = shLowLevel.leakageCorrect(a{1}, lat, lon, a{2:end}, ...
+        'Nmax', nmax, 'Quiet', true, 'Algorithm', "chain");
+    [mA, iA] = shLowLevel.leakageCorrect(a{1}, lat, lon, a{2:end}, ...
+        'Nmax', nmax, 'Quiet', true);
+    verifyEqual(testCase, iA.algorithm, "operator", ...
+        sprintf('case %d: auto must take the operator here', c));
+    verifyEqual(testCase, iA.iterations, iC.iterations, ...
+        sprintf('case %d: the stop moved', c));
+    verifyEqual(testCase, iA.stoppedBy, iC.stoppedBy);
+    sc = max(abs(mC(:)));
+    verifyLessThanOrEqual(testCase, max(abs(mA(:) - mC(:))) / sc, 1e-12, ...
+        sprintf('case %d: operator against chain', c));
+    verifyEqual(testCase, iA.residualRMS, iC.residualRMS, ...
+        'AbsTol', 1e-12 * max(abs(a{1}(:))));
+end
+% a W struct couples coefficients: auto keeps the chain, operator refuses
+sc = 3e-11 * ones(nmax + 1);
+W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+[~, iW] = shLowLevel.leakageCorrect(obs, lat, lon, Filter = W, ...
+    Nmax = nmax, MaxIter = 2, Quiet = true);
+verifyEqual(testCase, iW.algorithm, "chain");
+verifyError(testCase, @() shLowLevel.leakageCorrect(obs, lat, lon, ...
+    Filter = W, Nmax = nmax, MaxIter = 2, Quiet = true, ...
+    Algorithm = "operator"), 'shLowLevel:leakageCorrect:noOperator');
+end
+
 function testShAnalysisGridIsItsCapturedSelf(testCase)
 %TESTSHANALYSISGRIDISITSCAPTUREDSELF 6.1.2 (WP10): the rings method
 %   builds its per-order systems once per (latitudes, nmax, kernel,
@@ -8153,5 +8233,231 @@ else
     end
     x = A \ b;
     cnd = cond(A);
+end
+end
+
+function [mCorr, info] = capturedLeakageCorrect(grid, latDeg, lonDeg, opts)
+%CAPTUREDLEAKAGECORRECT shLowLevel.leakageCorrect as of v6.1.2, verbatim.
+%   The code of the function before v6.2.0 (help removed, identifiers
+%   renamed test:capturedLC:*, local functions prefixed capturedLC), the
+%   reference testLeakageCorrectChainIsItsCapturedSelf holds
+%   Algorithm = "chain" to bitwise.
+arguments
+    grid double
+    latDeg double
+    lonDeg double
+    opts.Filter = "gauss300"
+    opts.Mask = []
+    opts.Nmax (1,1) double = NaN
+    opts.Gain (1,1) double {mustBePositive} = 1
+    opts.NoiseLevel (1,1) double {mustBeNonnegative} = 0
+    opts.ResidualRegion = []
+    opts.Tau (1,1) double {mustBePositive} = 1.2
+    opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 200
+    opts.Tol (1,1) double {mustBePositive} = 1e-4
+    opts.GM (1,1) double = 3.986004415e14
+    opts.R (1,1) double = 6378136.3
+    opts.Quiet (1,1) logical = false
+end
+latDeg = latDeg(:).';
+lonDeg = lonDeg(:).';
+assert(isequal(size(grid), [numel(latDeg), numel(lonDeg)]), ...
+    'test:capturedLC:badSize', ...
+    'grid must be nLat x nLon (%d x %d), got %d x %d.', ...
+    numel(latDeg), numel(lonDeg), size(grid, 1), size(grid, 2));
+nmax = opts.Nmax;
+if ~isfinite(nmax)
+    nmax = floor((numel(latDeg) - 1) / 2);
+end
+assert(nmax >= 2, 'test:capturedLC:badNmax', ...
+    'The grid supports nmax = %d; give at least 3 latitudes.', nmax);
+mask = opts.Mask;
+useMask = ~isempty(mask);
+if useMask
+    assert(isequal(size(mask), size(grid)), ...
+        'test:capturedLC:badMask', ...
+        'Mask must have the same size as grid.');
+    mask = logical(mask);
+    assert(any(mask(:)), 'test:capturedLC:emptyMask', ...
+        'Mask selects no pixels - nothing to solve for.');
+end
+[wFilt, fname] = capturedLCResolveFilter(opts.Filter, nmax);
+% Where the discrepancy principle looks. The residual must be measured
+% WHERE THE MODEL IS RESPONSIBLE. With a mask the model describes one
+% region while the data contains every other mass signal on the globe -
+% Antarctica, Alaska, land hydrology - so a GLOBAL residual can never
+% fall to the noise level however long the iteration runs, and the
+% principle silently never fires. Measured on the GravIS Greenland case:
+% residual 0.0085 globally against 0.0008 near the mask and a noise
+% level of 0.0024.
+resReg = opts.ResidualRegion;
+if isempty(resReg)
+    resReg = mask;                     % [] when unmasked -> global
+else
+    assert(isequal(size(resReg), size(grid)), ...
+        'test:capturedLC:badResidualRegion', ...
+        'ResidualRegion must have the same size as grid.');
+    resReg = logical(resReg);
+    assert(any(resReg(:)), 'test:capturedLC:emptyResidualRegion', ...
+        'ResidualRegion selects no pixels.');
+end
+if isempty(resReg)
+    resSel = true(size(grid));
+else
+    resSel = resReg;
+end
+% non-finite data where the model or the stopping rule looks is fatal:
+% the iteration diverges and reports 'diverged', which points the user
+% at the wrong cause (audit F-20). With a Mask the model is zero outside
+% it, so NaN OUTSIDE both regions is tolerated (masked oceans and land
+% gaps are common in real grids). Without one the whole grid is the
+% model the chain analyses, and a NaN anywhere reaches every
+% coefficient - that case reported 'diverged' until v5.12.1 (A30).
+if useMask
+    sel = resSel | mask;
+else
+    sel = true(size(grid));
+end
+badPix = ~isfinite(grid) & sel;
+assert(~any(badPix(:)), 'test:capturedLC:nanInput', ...
+    ['%d non-finite pixel(s) where the inversion reads them - inside ' ...
+     'Mask or ResidualRegion, or anywhere without a Mask, since then the ' ...
+     'whole grid is analysed. NaN outside both regions is allowed with a ' ...
+     'Mask.'], nnz(badPix));
+
+scale = max(abs(grid(:)));
+if scale == 0                            % nothing to correct
+    mCorr = grid;
+    info = struct('iterations', 0, 'residual', 0, 'history', [], ...
+        'step', [], 'converged', true, 'stoppedBy', "zeroField", ...
+        'residualRMS', 0, 'residualRMSGlobal', 0, ...
+        'noiseLevel', opts.NoiseLevel, 'nmax', nmax, ...
+        'filter', fname, 'masked', useMask);
+    return
+end
+
+m = grid;
+if useMask, m(~mask) = 0; end
+stoppedBy = "maxIter";
+hist = zeros(1, opts.MaxIter);
+step = zeros(1, opts.MaxIter);
+converged = false;
+for k = 1:opts.MaxIter
+    r = grid - capturedLCApplyChain(m, latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+    prev = m;
+    m = m + opts.Gain * r;
+    if useMask, m(~mask) = 0; end
+    hist(k) = max(abs(r(:))) / scale;
+    rmsR = sqrt(mean(r(resSel).^2));
+    % DISCREPANCY PRINCIPLE (Morozov): once the residual has reached the
+    % noise level of the data, further iterations fit noise. This is the
+    % regularisation; see the note on semiconvergence in the help.
+    if opts.NoiseLevel > 0 && rmsR <= opts.Tau * opts.NoiseLevel
+        stoppedBy = "discrepancy";
+        converged = true;
+        break
+    end
+    % Convergence is judged on the CHANGE IN THE SOLUTION, not on the
+    % residual. With a mask the problem is inconsistent - no field
+    % confined to the region reproduces an observation that has energy
+    % outside it - so the residual plateaus at a nonzero floor while the
+    % solution is perfectly converged. Stopping on the residual would
+    % report failure on exactly the case the mask exists for.
+    step(k) = max(abs(m(:) - prev(:))) / max(max(abs(m(:))), eps);
+    % a growing residual means Gain is past the stability bound; say so
+    % instead of returning a field that looks like a result
+    if ~isfinite(hist(k)) || (k > 2 && hist(k) > 10 * hist(1))
+        error('test:capturedLC:diverged', ...
+            ['The iteration diverged at step %d (relative residual ' ...
+             '%.3g, started at %.3g). Gain = %g is too large for this ' ...
+             'filter; 1 is safe and values above ~3 are not.'], ...
+            k, hist(k), hist(1), opts.Gain);
+    end
+    if opts.NoiseLevel == 0 && step(k) < opts.Tol
+        stoppedBy = "step";
+        converged = true;
+        break
+    end
+end
+hist = hist(1:k);
+step = step(1:k);
+mCorr = m;
+% The final residual is reported twice - over ResidualRegion and over the
+% whole grid - but it is ONE field. Until v5.4.1 it was built twice, each
+% time with a full analysis -> filter -> synthesis chain: a third of the
+% cost of a one-iteration call, spent recomputing an identical value.
+% Measured at 3.07 chain-equivalents per MaxIter = 1 call where 2 suffice
+% (A9 diagnosis, 2026-09-10). The output is bitwise unchanged.
+rEnd = grid - capturedLCApplyChain(m, latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+info = struct('iterations', k, 'residual', hist(end), 'history', hist, ...
+    'step', step, 'converged', converged, 'stoppedBy', stoppedBy, ...
+    'residualRMS', capturedLCRmsOver(rEnd, resSel), ...
+    'residualRMSGlobal', capturedLCRmsOver(rEnd, true(size(grid))), ...
+    'noiseLevel', opts.NoiseLevel, 'nmax', nmax, ...
+    'filter', fname, 'masked', useMask);
+if opts.NoiseLevel == 0
+    warning('test:capturedLC:unregularised', ...
+        ['No NoiseLevel given, so the iteration is UNREGULARISED and ' ...
+         'the result depends on where it stops (%d iterations here). ' ...
+         'This is an ill-posed problem: the residual keeps falling ' ...
+         'long after the solution has begun to degrade. Pass ' ...
+         'NoiseLevel= (e.g. the open-ocean RMS of your field) to stop ' ...
+         'on the discrepancy principle instead.'], k);
+end
+if ~opts.Quiet
+    if converged
+        fprintf(['leakageCorrect: converged in %d iterations ' ...
+                 '(step %.2e, residual %.2e)\n'], k, step(end), hist(end));
+    else
+        fprintf(['leakageCorrect: STOPPED at MaxIter = %d with step ' ...
+                 '%.2e > Tol = %.1e - raise MaxIter or Gain\n'], ...
+                k, step(end), opts.Tol);
+    end
+end
+end
+
+% ------------------------------------------------------------- helpers
+function v = capturedLCRmsOver(F, sel)
+v = sqrt(mean(F(sel).^2));
+end
+
+function out = capturedLCApplyChain(field, latDeg, lonDeg, nmax, wFilt, GM, R)
+%APPLYCHAIN analysis -> filter -> synthesis, the operator the data saw.
+%   GM and R must be the SAME on both sides: shAnalysisGrid converts a
+%   quantity into Stokes coefficients using them, and shSynthesis
+%   converts back. They therefore cancel exactly and the result does not
+%   depend on their values - but mismatching them (or leaving synthesis
+%   at GM = R = 1) scales the field by ~1e-7 and silently ruins the
+%   iteration.
+[C, S] = shLowLevel.shAnalysisGrid(field, latDeg, lonDeg, nmax, ...
+    GM = GM, R = R);
+if ~isempty(wFilt)
+    if isstruct(wFilt)
+        [C, S] = shLowLevel.applyDDK(C, S, wFilt);
+    else
+        C = C .* wFilt(:);
+        S = S .* wFilt(:);
+    end
+end
+out = shLowLevel.shSynthesis(C, S, GM, R, latDeg, lonDeg);
+end
+
+function [w, name] = capturedLCResolveFilter(F, nmax)
+%RESOLVEFILTER Build the filter a spec names - shLowLevel.filterSpec
+%   reads the spec, so the vocabulary has one parser (A25).
+[spec, msg] = shLowLevel.filterSpec(F);
+if msg ~= ""
+    error('test:capturedLC:badFilter', '%s', msg);
+end
+name = spec.name;
+switch spec.kind
+    case "W"
+        w = spec.W;
+    case "none"
+        w = [];
+    case "gauss"
+        w = shLowLevel.shGaussianWeights(nmax, spec.radiusKm);
+    otherwise
+        w = shLowLevel.readDDK(char(spec.name), Nmax = nmax);
 end
 end
