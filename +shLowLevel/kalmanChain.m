@@ -144,6 +144,18 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %            weights per center (skips per-epoch VCE); [] runs VCE,
 %            which requires STATISTICS on every file and errors loudly
 %            otherwise (neqCombine contract)
+%     Conventions ("check")  neq mode: "check" | "convert". Every SINEX
+%            file states its GM, radius and tide system in its header
+%            (shLowLevel.readSINEX); "check" refuses files that differ
+%            from each other, or in GM or R from ModelSeries, rather than
+%            combine one field under two meanings - GFZ RL06.3 and ITSG
+%            operational differ in R and in the tide system. "convert"
+%            brings every file to ModelSeries' GM and R and to the first
+%            file's tide system first (shLowLevel.neqConvert). A file that
+%            states none is not checked, and cannot be converted (v6.3.0)
+%     PermanentTide (NaN)  C20(zero_tide) - C20(tide_free) for
+%            Conventions = "convert" when the files' tide systems differ;
+%            no default - shLowLevel.neqConvert explains the choice
 %     SecondSeries      (1 x 1) shSeries  a second, noisier series of
 %            the same field at the same nmax, GM and R, observing every
 %            epoch it has (above); solution mode only. Not given: the
@@ -162,7 +174,9 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %
 %   Outputs
 %     ts   (1 x 1) shSeries  smoothed series on the epoch grid, formal
-%          1-sigma stacks filled, every step in the history
+%          1-sigma stacks filled, every step in the history; in neq mode
+%          it carries ModelSeries' GM and R (v6.3.0; the default
+%          constants before)
 %     rep  (1,1) struct  fields
 %          mode       (1,1) string  "solution" | "neq"
 %          order      (1,1) double  the VAR order used
@@ -214,6 +228,9 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %     shLowLevel:kalmanChain:nmaxMismatch
 %         the observation series and the model differ in nmax - truncate
 %         first
+%     shLowLevel:kalmanChain:mixedConventions
+%         Conventions = "check" and two SINEX files differ in GM, R or
+%         tide system, or a file differs from ModelSeries in GM or R
 %     shLowLevel:kalmanChain:noFiles
 %         a SINEX folder holds no file matching Pattern
 %     shLowLevel:kalmanChain:noNoise
@@ -252,6 +269,8 @@ arguments
     opts.StoreCov (1,1) string {mustBeMember(opts.StoreCov, ["auto","full","matfile"])} = "auto"
     opts.Pattern (1,1) string = "*.snx*"
     opts.NeqWeights (:,1) double = []
+    opts.Conventions (1,1) string {mustBeMember(opts.Conventions, ["check","convert"])} = "check"
+    opts.PermanentTide (1,1) double = NaN
     opts.SecondSeries (1,1) shSeries
     opts.SecondNoise = "overlap"
     opts.SecondScale (1,1) logical = true
@@ -345,6 +364,7 @@ elseif isstring(obsIn) || ischar(obsIn)
             ctrAll(end+1, 1) = c; %#ok<AGROW>
         end
     end
+    snxAll = harmoniseConventions(snxAll, tsm, opts);
     if F > 1 && ~isempty(opts.NeqWeights) && numel(opts.NeqWeights) ~= F
         error('shLowLevel:kalmanChain:badNeqWeights', ...
             'NeqWeights has %d entries for %d centers.', ...
@@ -466,8 +486,14 @@ if hasSecond
     hist = [hist, sprintf(", second series: %d epochs, %d of them alone", ...
         nnz(by == "second" | by == "both"), nnz(by == "second"))];
 end
-ts = shSeries(Cs, Ss=Ss, Epochs=epGrid, SigmaCs=sC, SigmaSs=sS, ...
-    ProductType="KALMAN", History=hist);
+if solMode
+    ts = shSeries(Cs, Ss=Ss, Epochs=epGrid, SigmaCs=sC, SigmaSs=sS, ...
+        ProductType="KALMAN", History=hist);
+else
+    % v6.3.0: the files are in ModelSeries' GM and R (checked or converted)
+    ts = shSeries(Cs, Ss=Ss, Epochs=epGrid, SigmaCs=sC, SigmaSs=sS, ...
+        ProductType="KALMAN", History=hist, GM=tsm.GM, R=tsm.R);
+end
 
 memGB = 8 * numel(epGrid) * (model.order * P)^2 * 2 * double(opts.Smoother) / 1e9;
 rep = struct('mode', tern(solMode, "solution", "neq"), ...
@@ -506,6 +532,36 @@ elseif size(noiseCov, 2) == size(noiseCov, 1)
     o.R = noiseCov;
 else
     o.R = noiseCov(:, k);
+end
+end
+
+function snxAll = harmoniseConventions(snxAll, tsm, opts)
+%HARMONISECONVENTIONS One GM, R and tide system for every SINEX file.
+%   "check" refuses a mix; "convert" moves every file to ModelSeries' GM
+%   and R and to the first stated tide system (shLowLevel.neqConvert).
+%   A file whose header states nothing (NaN, "unknown") is not compared.
+K = numel(snxAll);
+gm = cellfun(@(s) s.GM, snxAll); r = cellfun(@(s) s.R, snxAll);
+td = string(cellfun(@(s) char(s.tideSystem), snxAll, 'UniformOutput', false));
+known = td ~= "unknown" & td ~= "";
+tideT = "";
+if any(known), tideT = td(find(known, 1)); end
+if opts.Conventions == "check"
+    off = @(a, b) isfinite(a) & abs(a - b) > 1e-12 * abs(b);
+    bad = find(off(gm, tsm.GM) | off(r, tsm.R) | (known & td ~= tideT), 1);
+    if ~isempty(bad)
+        error('shLowLevel:kalmanChain:mixedConventions', ...
+            ['SINEX file %d of %d states GM %.10g, R %.10g, tide system ' ...
+             '"%s"; ModelSeries has GM %.10g, R %.10g and the first file ' ...
+             'states "%s". Pass Conventions = "convert" (and ' ...
+             'PermanentTide when the tide systems differ).'], ...
+            bad, K, gm(bad), r(bad), td(bad), tsm.GM, tsm.R, tideT);
+    end
+    return
+end
+for k = 1:K
+    snxAll{k} = shLowLevel.neqConvert(snxAll{k}, GM = tsm.GM, R = tsm.R, ...
+        TideSystem = tideT, PermanentTide = opts.PermanentTide);
 end
 end
 

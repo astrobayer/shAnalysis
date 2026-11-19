@@ -3573,11 +3573,17 @@ verifyEqual(testCase, ts1.epochs, ...
 verifyEqual(testCase, rep1.nGaps, 0);
 end
 
-function localWriteTestNEQ(fn, epochTok, xh, N, nobs, wsos, idx)
+function localWriteTestNEQ(fn, epochTok, xh, N, nobs, wsos, idx, hdr)
 %LOCALWRITETESTNEQ synthetic ITSG-layout NEQ SINEX (values invented).
+%   HDR (optional): "key value" lines of a +FILE/COMMENT block (v6.3.0).
 P = idx.P;
 lines = strings(0, 1);
 lines(end+1) = "%=SNX 2.02 TUG 18:300:38958 TUG 08:092:00000 08:122:00000 C 0000" + P + " 2            2";
+if nargin > 7 && ~isempty(hdr)
+    lines(end+1) = "+FILE/COMMENT";
+    for k = 1:numel(hdr), lines(end+1) = " " + hdr(k); end %#ok<AGROW>
+    lines(end+1) = "-FILE/COMMENT";
+end
 lines(end+1) = "+SOLUTION/STATISTICS";
 lines(end+1) = sprintf(" NUMBER OF OBSERVATIONS               %d", nobs);
 lines(end+1) = sprintf(" NUMBER OF UNKNOWNS                    %d", P);
@@ -3602,6 +3608,145 @@ for i = 1:P
 end
 lines(end+1) = "-SOLUTION/NORMAL_EQUATION_MATRIX U";
 writelines(lines, fn);
+end
+
+% ------------------------------------- NEQ conventions (v6.3.0, WP9 9e)
+function testNeqConvertIsTheOracleIdentities(testCase)
+%TESTNEQCONVERTISTHEORACLEIDENTITIES shLowLevel.neqConvert against the
+%   claims of tools/dev/validate_neq_conventions.py. CLAIM 1: the scaled
+%   normal equation holds for the scaled solution, N2 (D x) = D^-1 N x,
+%   to 1e-13 of b (a product, so conditioning does not enter; the oracle
+%   measured 2.1e-16). CLAIM 3: the tide shift moves C20 by exactly dC
+%   and leaves every other estimate and N bitwise. CLAIM 4: there and
+%   back returns x to 4 eps and N to 16 eps. The way back recomputes
+%   (R2/R1)^n rather than inverting s, and each entry of N passes four
+%   divisions: a numpy run of this exact path measured 1.01 eps on x and
+%   8.55 eps on N over 200 seeds (the oracle's 0.7 eps divides by an exact
+%   1/s). A covariance scales the other way, D C D. No target is a
+%   bitwise no-op.
+rng(71);
+idx = shLowLevel.shIndex(6);
+P = idx.P;
+[Q, ~] = qr(randn(P));
+N = Q * diag(logspace(0, 6, P)) * Q.' * 1e22; N = (N + N.') / 2;
+x = 1e-9 * randn(P, 1); k20 = find(idx.n == 2 & idx.m == 0 & idx.cs == 0);
+x(k20) = -4.8417e-4;
+snx = struct('n', idx.n(:), 'm', idx.m(:), 'cs', idx.cs(:), 'x', x, ...
+    'sig', 1e-12 * ones(P, 1), 'M', N, 'kind', 'NEQ', 'epoch', 2019.3, ...
+    'GM', 3.9860044150e14, 'R', 6378136.46, 'tideSystem', "tide_free");
+snx.stats = struct([]);
+GM2 = 3.986004418e14; R2 = 6378136.3;
+s = (snx.GM / GM2) * (snx.R / R2) .^ idx.n(:);
+out = shLowLevel.neqConvert(snx, GM = GM2, R = R2);
+b2 = (N * x) ./ s;
+verifyLessThan(testCase, max(abs(out.M * out.x - b2)) / max(abs(b2)), 1e-13);
+verifyEqual(testCase, [out.GM, out.R], [GM2, R2]);
+back = shLowLevel.neqConvert(out, GM = snx.GM, R = snx.R);
+verifyLessThanOrEqual(testCase, max(abs(back.x - x)) / max(abs(x)), 4 * eps);
+verifyLessThanOrEqual(testCase, max(abs(back.M(:) - N(:))) / max(abs(N(:))), 16 * eps);
+% tide: C20 alone, by exactly dC, N untouched
+dC = -4.1736e-9;
+tz = shLowLevel.neqConvert(snx, TideSystem = "zero_tide", PermanentTide = dC);
+verifyEqual(testCase, tz.x(k20), x(k20) + dC);
+oth = setdiff(1:P, k20);
+verifyTrue(testCase, isequal(tz.x(oth), x(oth)) && isequal(tz.M, N));
+verifyEqual(testCase, tz.tideSystem, "zero_tide");
+tf = shLowLevel.neqConvert(tz, TideSystem = "tide_free", PermanentTide = dC);
+verifyEqual(testCase, tf.x(k20), x(k20), AbsTol = eps(x(k20)));
+% a covariance scales as D C D; no target changes nothing
+cov = snx; cov.kind = 'COVA'; cov.M = diag(snx.sig .^ 2);
+oc = shLowLevel.neqConvert(cov, R = R2);
+sR = (snx.R / R2) .^ idx.n(:);
+verifyLessThanOrEqual(testCase, max(abs(sqrt(diag(oc.M)) - oc.sig) ./ oc.sig), 4 * eps);
+verifyLessThanOrEqual(testCase, max(abs(oc.sig - sR .* snx.sig) ./ oc.sig), 4 * eps);
+verifyTrue(testCase, isequaln(shLowLevel.neqConvert(snx), snx));
+end
+
+function testReadSINEXReadsTheConventionsHeader(testCase)
+%TESTREADSINEXREADSTHECONVENTIONSHEADER GM, R and tide system from the
+%   +FILE/COMMENT block, as GFZ RL06.3 and ITSG write them, on both read
+%   paths; a file without the block gives NaN and "unknown".
+idx = shLowLevel.shIndex(2);
+d = tempname; mkdir(d); cleanup = onCleanup(@() rmdir(d, 's'));
+f1 = fullfile(d, 'h.snx'); f2 = fullfile(d, 'n.snx');
+hdr = ["earth_gravity_constant 3.9860044150e+14"; ...
+    "radius                 6.3781364600e+06"; ...
+    "tide_system            tide_free"; ...
+    "unconstrained monthly GRACE solution"];
+localWriteTestNEQ(f1, "19:106:00000", 1e-10 * ones(idx.P, 1), eye(idx.P), ...
+    1000, 1000, idx, hdr);
+localWriteTestNEQ(f2, "19:106:00000", 1e-10 * ones(idx.P, 1), eye(idx.P), ...
+    1000, 1000, idx);
+a = shLowLevel.readSINEX(f1);
+verifyEqual(testCase, [a.GM, a.R], [3.9860044150e14, 6378136.46]);
+verifyEqual(testCase, a.tideSystem, "tide_free");
+e = shLowLevel.readSINEX(f1, Only = "estimate");
+verifyEqual(testCase, [e.GM, e.R], [a.GM, a.R]);
+verifyEqual(testCase, e.tideSystem, "tide_free");
+b = shLowLevel.readSINEX(f2);
+verifyTrue(testCase, isnan(b.GM) && isnan(b.R));
+verifyEqual(testCase, b.tideSystem, "unknown");
+end
+
+function testKalmanChainChecksAndConvertsConventions(testCase)
+%TESTKALMANCHAINCHECKSANDCONVERTSCONVENTIONS Two centres observe one
+%   field: A in ModelSeries' GM and R, tide free; B in another R and zero
+%   tide (the GFZ/ITSG situation of 2019-04, mirrored). "check" refuses
+%   the mix; "convert" without PermanentTide refuses it too; "convert"
+%   with it reproduces the identical-centre run - equal VCE factors and
+%   the same series. Tolerance 1e-9 relative: the files print 15
+%   significant digits, and B's are written divided by s_n and multiplied
+%   back, through a P = 5 filter. The output carries ModelSeries' R.
+rng(53);
+nmax = 2;
+idx = shLowLevel.shIndex(nmax);
+P = idx.P;
+epM = (2008 + (0:39).' / 12);
+A = 0.8 * eye(P) + 0.05 * randn(P); A = 0.85 * A / max(abs(eig(A)));
+X = zeros(P, 240);
+for t = 2:240, X(:, t) = A * X(:, t-1) + 1e-9 * randn(P, 1); end
+X = X(:, 201:240);
+[Cs, Ss] = deal(zeros(nmax + 1, nmax + 1, 40));
+for t = 1:40
+    [Cs(:,:,t), Ss(:,:,t)] = shLowLevel.csFromVec(X(:, t), idx);
+end
+tsm = shSeries(Cs, Ss = Ss, Epochs = epM, R = 6378136.3);
+dirA = fullfile(tempname); mkdir(dirA);
+dirB = fullfile(tempname); mkdir(dirB);
+dirC = fullfile(tempname); mkdir(dirC);
+cleanup = onCleanup(@() cellfun(@(d) rmdir(d, 's'), {dirA, dirB, dirC}));
+Araw = randn(P + 3, P); N = Araw.' * Araw;
+RB = 6378136.46; dC = -4.1736e-9;
+s = (tsm.GM / tsm.GM) * (RB / tsm.R) .^ idx.n(:);
+k20 = find(idx.n == 2 & idx.m == 0 & idx.cs == 0);
+hA = ["earth_gravity_constant " + sprintf('%.10e', tsm.GM); ...
+    "radius " + sprintf('%.10e', tsm.R); "tide_system tide_free"];
+hB = ["earth_gravity_constant " + sprintf('%.10e', tsm.GM); ...
+    "radius " + sprintf('%.10e', RB); "tide_system zero_tide"];
+epochToks = ["08:107:00000", "08:137:00000"];
+for e = 1:2
+    xh = 1e-9 * randn(P, 1);
+    wsos = xh.' * N * xh + (1000 - P);
+    localWriteTestNEQ(fullfile(dirA, sprintf('c_%d.snx', e)), epochToks(e), ...
+        xh, N, 1000, wsos, idx, hA);
+    localWriteTestNEQ(fullfile(dirC, sprintf('c_%d.snx', e)), epochToks(e), ...
+        xh, N, 1000, wsos, idx, hA);
+    xB = xh; xB(k20) = xB(k20) + dC; xB = xB ./ s;   % B's own convention
+    localWriteTestNEQ(fullfile(dirB, sprintf('c_%d.snx', e)), epochToks(e), ...
+        xB, N .* (s * s.'), 1000, wsos, idx, hB);
+end
+args = {'ModelSeries', tsm, 'Order', 1, 'Shrink', 1e-3};
+verifyError(testCase, @() shLowLevel.kalmanChain([string(dirA), string(dirB)], ...
+    args{:}), 'shLowLevel:kalmanChain:mixedConventions');
+verifyError(testCase, @() shLowLevel.kalmanChain([string(dirA), string(dirB)], ...
+    args{:}, 'Conventions', "convert"), 'shLowLevel:neqConvert:noPermanentTide');
+[tsC, repC] = shLowLevel.kalmanChain([string(dirA), string(dirB)], args{:}, ...
+    'Conventions', "convert", 'PermanentTide', dC);
+[tsR, repR] = shLowLevel.kalmanChain([string(dirA), string(dirC)], args{:});
+verifyEqual(testCase, tsC.Cs, tsR.Cs, RelTol = 1e-9);
+verifyEqual(testCase, tsC.Ss, tsR.Ss, RelTol = 1e-9, AbsTol = 1e-25);
+verifyEqual(testCase, repC.sigma2, repR.sigma2, RelTol = 1e-6);
+verifyEqual(testCase, [tsC.GM, tsC.R], [tsm.GM, tsm.R]);
 end
 
 % ------------------------------------------- fixed-lag smoother (v3.24)

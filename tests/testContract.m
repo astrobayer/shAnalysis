@@ -4613,6 +4613,30 @@ for k = 1:numel(names)
 end
 end
 
+function testNeqConvertRefusals(testCase)
+%TESTNEQCONVERTREFUSALS DRIVEN: every refusal of shLowLevel.neqConvert
+%   (v6.3.0) - a struct that is no readSINEX result, a conversion from a
+%   convention the file does not state, a tide system other than tide free
+%   or zero tide, and a tide conversion without PermanentTide.
+idx = shLowLevel.shIndex(2);
+P = idx.P;
+snx = struct('n', idx.n(:), 'm', idx.m(:), 'cs', idx.cs(:), ...
+    'x', zeros(P, 1), 'sig', ones(P, 1), 'M', eye(P), 'kind', 'NEQ', ...
+    'GM', NaN, 'R', NaN, 'tideSystem', "unknown");
+verifyError(testCase, @() shLowLevel.neqConvert(rmfield(snx, 'R')), ...
+    'shLowLevel:neqConvert:badInput');
+verifyError(testCase, @() shLowLevel.neqConvert(snx, R = 6378136.3), ...
+    'shLowLevel:neqConvert:unknownSource');
+verifyError(testCase, @() shLowLevel.neqConvert(snx, TideSystem = "zero_tide", ...
+    PermanentTide = -4.17e-9), 'shLowLevel:neqConvert:unknownSource');
+snx.tideSystem = "mean_tide";
+verifyError(testCase, @() shLowLevel.neqConvert(snx, TideSystem = "zero_tide", ...
+    PermanentTide = -4.17e-9), 'shLowLevel:neqConvert:badTide');
+snx.tideSystem = "tide_free";
+verifyError(testCase, @() shLowLevel.neqConvert(snx, TideSystem = "zero_tide"), ...
+    'shLowLevel:neqConvert:noPermanentTide');
+end
+
 function drvBWriteSnx(fn, idx, withNeq)
 %DRVBWRITESNX ITSG-layout SINEX holding every coefficient of IDX in
 %   SOLUTION/ESTIMATE; with WITHNEQ, also a unit normal-equation matrix.

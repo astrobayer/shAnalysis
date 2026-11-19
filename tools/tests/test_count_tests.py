@@ -109,7 +109,8 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 512          # v6.2.0: 510 + the two leakage-operator tests (WP10)
+EXPECTED_RUNS = 516          # v6.3.0: 512 + three neqConvert/conventions correctness tests and one contract test (9e)
+                             # v6.2.0: 510 + the two leakage-operator tests (WP10)
                              # v6.1.2: 509 + the captured-shAnalysisGrid test (WP10)
                              # v6.0.0: 497 + the data-pool resolution and TN-folder tests
                              # (5 correctness, 4 contract, 2 robustness)
