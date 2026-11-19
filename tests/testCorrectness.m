@@ -3581,7 +3581,7 @@ lines = strings(0, 1);
 lines(end+1) = "%=SNX 2.02 TUG 18:300:38958 TUG 08:092:00000 08:122:00000 C 0000" + P + " 2            2";
 if nargin > 7 && ~isempty(hdr)
     lines(end+1) = "+FILE/COMMENT";
-    lines = [lines; " " + hdr(:)];
+    for k = 1:numel(hdr), lines(end+1) = " " + hdr(k); end %#ok<AGROW>
     lines(end+1) = "-FILE/COMMENT";
 end
 lines(end+1) = "+SOLUTION/STATISTICS";
