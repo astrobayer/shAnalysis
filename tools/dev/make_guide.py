@@ -1478,6 +1478,28 @@ obs = struct('n', [2; 3], 'm', [0; 0], 'cs', [0; 0], ...
 [neq, idx2] = shLowLevel.neqAddCoefficients(snx, idx, obs);
 x = neq.N \\ neq.b;                                         % in idx2 order
 """)
+story += [para("Two centres, one convention (v6.3.0)", "h3"),
+          para("Monthly normal equations of two analysis centres can "
+               "describe one field in two conventions. GFZ RL06.3 and ITSG "
+               "operational n96 of 2019-04 share GM and the 9405-parameter "
+               "index, but differ in the reference radius (6378136.46 "
+               "against 6378136.3 m) and the tide system (tide free against "
+               "zero tide). Combined as they are, C20 is off by the "
+               "permanent tide, more than 1000 formal sigmas. "
+               "<font face='Courier'>shLowLevel.readSINEX</font> now "
+               "returns GM, R and the tide system from the file header, "
+               "<font face='Courier'>shLowLevel.neqConvert</font> rescales "
+               "a normal equation to another GM and R and moves C20 between "
+               "the tide systems, and kalmanChain's neq mode refuses a mix "
+               "unless Conventions = \"convert\". The permanent-tide value "
+               "has no default: it depends on the k20 the providers used.")]
+story += code("""
+a = shLowLevel.readSINEX(gfzFile, Index = idx);
+b = shLowLevel.readSINEX(itsgFile, Index = idx);
+a = shLowLevel.neqConvert(a, GM = b.GM, R = b.R, ...
+    TideSystem = b.tideSystem, PermanentTide = dC);   % dC: the providers' value
+x = shLowLevel.neqCombine([a, b]);
+""")
 
 story += [para("33. Regional bases for a selectable basin (v5.14.0)", "h2"),
           para("The first step towards a regional Kalman filter after "

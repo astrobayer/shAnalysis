@@ -1,5 +1,79 @@
 # Changelog
 
+## [6.3.0] - 2026-11-19 - WP9 9e: two centres' normal equations in one convention
+
+A MINOR release: WP9 row 9e, from the desk to the data (Matthias: "Let's
+continue with 9e", then "Go ahead"). New API, and one new refusal that
+can stop a call which ran before (see Changed).
+
+### Measured first (real files, Python, Tier B)
+- GFZ RL06.3 (`GSM-2_2019091-2019120_GRFO_GFZOP_BB01_0603.snx.gz`, ISDC)
+  and ITSG operational n96 (`ITSG-Grace_operational_n96_2019-04.snx.gz`,
+  TU Graz), both 2019-04: 9405 parameters each, exactly shIndex(96)
+  (degrees 2-96); readSINEX's degree/order rule holds on every line; GFZ
+  writes order-major and the lower triangle, ITSG degree-major and the
+  upper - both already handled. In both files the estimate solves the
+  normal equation: x_est - x_apriori = N \ b_file to 5e-10, so
+  kalmanChain's b = N x is the file's own vector to 4e-15.
+- The two differ in convention: GM equal, R 6378136.46 against
+  6378136.3 m (2.4e-6 relative at n = 96, 2.4e-11 in C20 = 8 GFZ formal
+  sigmas), tide_free against zero_tide (C20 apart by -3.79e-9, the
+  permanent tide). Their N differ in scale by 61 (diagonal median) and
+  their sigmas are 0.280 and 0.865 of sqrt(diag N^-1): neither is unit
+  weight, so the combination needs neqCombine's VCE, not equal weights.
+- Their difference against the combined formal sigma, per degree: 2.4 at
+  n = 2, 12.1 at 3, 4.1 at 5, 1.0-1.7 over 10-60, 3.0 at 80, 3.8 at 96.
+  The off-diagonal correlation patterns of the two N agree to 0.35 only.
+  Background models are not stated in either header; not checked.
+- Each file is 437 / 460 MB packed, 1.17 GB unpacked (14.8 M lines). A
+  Python parse took 65 s; readSINEX's time in MATLAB is not measured.
+
+### Added
+- `shLowLevel.neqConvert`: a readSINEX solution, normal equation or
+  covariance to another GM and R (C2 = s C1, s_n = (GM1/GM2)(R1/R2)^n;
+  N2 = D^-1 N1 D^-1, C2 = D C1 D) and between tide_free and zero_tide
+  (C20 only, by PermanentTide). PermanentTide has no default: about
+  -4.173e-9 follows from the EGM96 C20 pair of the IERS Conventions
+  (2003) ch. 6, about -4.20e-9 from A0 H0 k20 with k20 = 0.30190; the
+  right value is the providers'.
+- `readSINEX` returns `GM`, `R` and `tideSystem` from the +FILE/COMMENT
+  block on both read paths (NaN / "unknown" when absent).
+- `kalmanChain`: `Conventions = "check" | "convert"` and `PermanentTide`
+  for neq mode.
+
+### Changed
+- `kalmanChain` neq mode refuses (`shLowLevel:kalmanChain:mixedConventions`)
+  files that state different GM, R or tide systems, or a GM or R other
+  than ModelSeries', where it combined them silently before. Files
+  without the header block are not compared, so no earlier fixture or
+  single-centre ITSG folder changes. `Conventions = "convert"` brings
+  every file to ModelSeries' GM and R and the first file's tide system.
+- `kalmanChain` neq mode labels its output with ModelSeries' GM and R
+  (it carried the default constants whatever the files said). Solution
+  mode is unchanged; there the output also carries the default constants
+  rather than the observations' - recorded, not changed.
+
+### Validated
+- `tools/dev/validate_neq_conventions.py` (new oracle, bounds written
+  before the run): N2 (D x) = b2 to 2.1e-16 (CLAIM 1; its first form,
+  comparing two solves, was refuted at cond 1e6 - two solves differ by
+  cond * eps - and is printed as 1R); the potential at 50 points is the
+  same in both conventions to 1.4e-15 (CLAIM 2); the tide shift moves
+  C20 by exactly dC and nothing else (CLAIM 3); there and back to 0.7 eps
+  (CLAIM 4); closed loop over 40 seeds: unconverted, C20 is 1317-2642
+  combined sigmas off; converted, chi^2/P pooled 0.971 (CLAIM 5). On the
+  real files, ITSG - GFZ in C20 goes from -3.79e-9 to +4.0e-10 after the
+  conversion with dC = -4.1736e-9 - the rest is the two solutions'
+  difference, printed and not claimed.
+- Tests: `testNeqConvertIsTheOracleIdentities`,
+  `testReadSINEXReadsTheConventionsHeader`,
+  `testKalmanChainChecksAndConvertsConventions` (correctness),
+  `testNeqConvertRefusals` (contract, DRIVEN for the four neqConvert
+  identifiers). The way back recomputes (R2/R1)^n, so the round trip on N
+  is bounded at 16 eps from a numpy run of that path (8.55 eps worst of
+  200), x at 4 eps (1.01). 516 runs predicted (Correctness 251, Contract
+  166). Tier B: nothing here ran in MATLAB.
+
 ## [6.2.0] - 2026-11-18 - leakageCorrect applies its chain as one operator per order
 
 A MINOR release: WP10 step 3, second part (Matthias: "continue as

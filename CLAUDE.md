@@ -26,11 +26,11 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **6.2.0**, 18-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **6.3.0**, 19-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
-| Public surface | 3 classes / 108 methods, 140 `+shLowLevel` functions (+6 private), 3 root functions. 96 of the 140 are reachable from a class method; each of the other 44 is a named exception with its reason, and the backlog is empty (v5.24.0) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
-| Tests | 5 classes, **498 methods / 512 runs**: Correctness 248, Contract 165, Robustness 63, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). On A8 8 filter out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
-| Python oracles | 41 `tools/dev/validate_*.py` (+ `regional_oracle_lib.py`, shared by the WP8 oracles) + `tools/audit/*` | listing |
+| Public surface | 3 classes / 108 methods, 141 `+shLowLevel` functions (+6 private), 3 root functions. 97 of the 141 are reachable from a class method; each of the other 44 is a named exception with its reason, and the backlog is empty (v5.24.0) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
+| Tests | 5 classes, **502 methods / 516 runs**: Correctness 251, Contract 166, Robustness 63, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). On A8 8 filter out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
+| Python oracles | 42 `tools/dev/validate_*.py` (+ `regional_oracle_lib.py`, shared by the WP8 oracles) + `tools/audit/*` | listing |
 | Docs | **27** hand-written `html/*.html` (24 per-entity duplicates retired in v5.0.1, WP6 stage 3; `regionalBasis.html` added in v5.14.0) + **255 generated `html/ref/*.html`** (one per entity + index, `make_refpages.py`), one shared `html/shAnalysis.css`, `helptoc.xml`, `info.xml`, guide PDF (built by CI and attached to each GitHub release since v5.24.1, not committed - `doc_sync_audit` refuses a tracked copy), generated `html/apiReference.html`. `docs/` holds `apiExamples.json` and, where it was built, the PDF - no HTML page lives outside `html/` (gated). | listing |
 | CI | `gates` job on ubuntu (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, fixture_tag_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + `runAllTests (self-hosted)` on A8/R2026a; fixtures from tag `fixtures-2026-08` | `.github/workflows/ci.yml` |
 | Namespace | `+shLowLevel` (renamed from `+shx` in v3.0.0). Any memory saying `shx.*` is stale. | README §History |
@@ -658,7 +658,7 @@ shAnalysis, the basin is selectable, and otherwise a test area.
   numbers), `robustness` (dateline basins, polar regions, gaps).
 - **Size**: XL over the rows. **Version**: MINOR per row.
 
-### WP9 — More from existing observations   `[~] 9a DONE (v5.25.0), 9b DONE (v5.26.0), 9c DONE (v5.27.0), 9d MEASURED (v5.27.2), 9e CHECKED (v5.27.4, desk), 9f DONE (v5.28.0, as pseudo-observations), 9g DONE (v5.29.0, the published SPDE), 9h DONE (v5.30.0), 9i DONE (v5.31.0, from release differences; reviewed v6.0.5), 9j DONE (v6.1.0) - WP9 complete` (approved 2026-10-23)
+### WP9 — More from existing observations   `[~] 9a DONE (v5.25.0), 9b DONE (v5.26.0), 9c DONE (v5.27.0), 9d MEASURED (v5.27.2), 9e DONE (v6.3.0, two real files read), 9f DONE (v5.28.0, as pseudo-observations), 9g DONE (v5.29.0, the published SPDE), 9h DONE (v5.30.0), 9i DONE (v5.31.0, from release differences; reviewed v6.0.5), 9j DONE (v6.1.0) - WP9 complete` (approved 2026-10-23)
 Approved by Matthias on 2026-10-23 ("Go ahead") on a ranked proposal of
 2026-10-22 whose premise was that the toolbox mostly consumes finished
 solutions, while much of the information sits in normal equations,
@@ -672,7 +672,7 @@ that need no new data first.
 | 9b `[x]` **DONE v5.26.0** | `shLowLevel.neqClimatology`: the six climatology terms from ALL monthly normal equations, each month's deviation reduced (Schur complement, never inverting N) - instead of fitting filtered solutions. The gain is the month-to-month change of the noise pattern, nil for a constant one; not measured on real NEQs | `validate_neq_climatology.py`: GLS fit with full covariance, joint reduction, closed loop | M |
 | 9c `[x]` **DONE v5.27.0** | basin-scale mascons (spherical caps) as a fourth `regionalBasis` type; T analytic: an rbf with the cap kernel c_n / ((2n+1) f_n), coefficients in EWH metres, equal-area default radius. The `readMascon` comparison is debt (no product reachable) | `validate_regional_mascon.py`: c_n against 40-digit values, the column against scipy's Legendre series, area, telescoping centre, projector | S |
 | 9d `[x]` **MEASURED v5.27.2** (opt-in, Matthias 2026-10-24): one month at a time, the peak is two P x P - 0.21 GB at nmax 60, 1.32 GB at nmax 96, 2.2 s/month - against A8's 21 GB largest array; memory does not stop 8f there. The loop's honesty RMS is 11.7 / 5.6 without a background (outside signal in the basis) | 8f on A8: measure whether a truncated closed loop (nmax 60, 3721^2 doubles = 0.11 GB per month) or order-block covariance storage fits A8 - measured, then decided | memory and wall time on A8 | S |
-| 9e `[x]` **CHECKED v5.27.4, desk only** (approved 2026-10-27: "Go ahead with 9e"): besides ITSG, GFZ publishes monthly RL06/RL06.x NEQs in SINEX to d/o 96 at ISDC, and a Zenodo dataset (PyHawk) monthly reduced NEQs to d/o 60; CNES and AIUB give theirs to COST-G, with no public download found. Nothing built - no second centre's file has been read, and neither this sandbox nor A8 reaches the GFZ hosts (6.1) | normal-equation combination of analysis centres with VCE: `neqCombine` does it already (inside `kalmanChain`'s multi-center mode too); what is missing is DATA - which centres besides ITSG publish usable NEQs. A check first; possibly nothing to build | COST-G combined solutions | M |
+| 9e `[x]` **DONE v6.3.0** (Matthias 2026-11-19: "Let's continue with 9e", "Go ahead"; checked from the desk in v5.27.4): GFZ RL06.3 and ITSG operational n96 of 2019-04 read - both shIndex(96), both self-consistent, but R 6378136.46 against 6378136.3 m and tide_free against zero_tide. `readSINEX` reads GM/R/tide, `shLowLevel.neqConvert` converts, `kalmanChain` refuses a mix unless `Conventions = "convert"`. A combination in MATLAB on real files is acceptance-machine debt (A8 does not reach ISDC) | normal-equation combination of analysis centres with VCE: `neqCombine` does it already (inside `kalmanChain`'s multi-center mode too); what is missing is DATA - which centres besides ITSG publish usable NEQs. A check first; possibly nothing to build | COST-G combined solutions | M |
 | 9f `[x]` **DONE v5.28.0, as pseudo-observations** (approved 2026-10-29: "Go ahead with 9f", then "Also include degree 1"): no public SLR normal equations exist, so `shLowLevel.neqAddCoefficients` adds TN-14 C20/C30 and TN-13 degree 1 (value + sigma) to a GRACE NEQ, extending the index to degree 1. C20/C30 are joint; degree 1 is exactly substitution, the GRACE NEQ carrying no degree-1 information (6.1) | C20, C30 and degree 1 estimated jointly from SLR and GRACE normal equations instead of the TN-14 substitution | blocked on a source of SLR NEQs -> `validate_neq_low_degree.py`: stacked LS, l'Pl, degree 1 = substitution, exact gain against correlation | M |
 | 9g `[x]` **DONE v5.29.0** (Matthias 2026-11-06: "Go ahead with 9g"): `shLowLevel.maternCovariance` (Lindgren et al. 2011, alpha 2, Galerkin in SH, local range and sigma as fields) and `ProcessCov` / `StartCov` on `regionalKalman`; HB-STAR's own field parameterisation was not found, so the fields are the caller's (6.1) | HB-STAR's non-stationary SPDE-Matern prior as a Q / Sigma0 option of `regionalKalman` (8i's block scales are its coarse form) | closed-form stationary Matern covariance on the sphere -> `validate_matern_prior.py`: closed form 1.1e-14, constant fields exact, locality within 0.5%, closed loop z-rms 0.98-1.02 | M-L |
 | 9h `[x]` **DONE v5.30.0** (Matthias 2026-11-06: "Merge and go ahead with 9h"): `regionalBasis(..., Ocean = ...)` - each column the land part of its function plus its elastic sea-level response, mass zero per column; `out.landMean` on `regionalKalman` | land mass and sea-level fingerprint solved jointly: `seaLevelFingerprint` inside T, mass conserved by construction | closed loop with leakage across the coast -> `validate_sea_level_basis.py`: dense solve 7.5e-15, mass 1.2e-15, ocean bias +5.7/+6.6% removed to 0.6/0.2% of the representation floor | M |
@@ -720,6 +720,32 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-11-19 — **9e read from the data, built as 6.3.0** (Matthias:
+  "Let's continue with 9e. Data is available at" the ISDC RL06.3 folder,
+  then "Go ahead" on the findings). The session reached ISDC and TU Graz
+  through a new personal environment, "astrobayer toolboxes"
+  (isdc-data.gfz.de, ftp.tugraz.at), the Default left unchanged. The two
+  files are sound and on one index; what stands between them is the
+  convention - R and the tide system - which nothing in the toolbox read.
+  readSINEX now reads it, `neqConvert` converts it, and kalmanChain's neq
+  mode refuses a mix instead of combining it.
+- 2026-11-19 — **PermanentTide has no default.** Its value depends on the
+  k20 a convention uses (-4.173e-9 from the IERS 2003 EGM96 C20 pair,
+  about -4.20e-9 from A0 H0 k20 = 0.30190); the IERS 2010 text could not
+  be fetched to settle it, and the real files' C20 difference
+  (-3.79e-9) cannot tell 3e-11 apart under 4e-10 of solution difference.
+  A constant chosen from memory is 6.3's confident nonsense, so the
+  caller states it.
+- 2026-11-19 — **The convert target is ModelSeries' GM and R.** The
+  process model is estimated from the model series, so the observations
+  must share its constants; the tide system, which shSeries does not
+  carry, follows the first file that states one. MINOR: the new refusal
+  stops only calls whose files state different conventions, which were
+  wrong before; a MAJOR reading is possible and is Matthias's call.
+- 2026-11-19 — **CLAIM 1 amended after its first run.** Written as "two
+  solves agree to 1e-13"; at cond(N) = 1e6 they differ by cond * eps
+  (1.1e-11), which bounds the solver, not the conversion. Claimed now on
+  the product N2 (D x) = b2 (2.1e-16); 1R prints the refuted form.
 - 2026-11-18 — **WP10 step 3b, 6.2.0: `leakageCorrect` inverts one
   operator per order, at rounding level**, as planned with 6.1.2. For a
   degree filter the chain is M_m = A_m diag(w) pinv(A_m) per order, built
@@ -1216,6 +1242,7 @@ The last releases only; the full board, in version order, is
 | v6.1.1 (WP10 step 1: `tools/dev/profileChains.m`, the CI input `profile`; no function change) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**. ☑ **A8, manual run 44210439733 with `profile`**: all six lanes ran (wall: synthesis 0.034 s, analysis 0.320 s, points 0.096 s, leakage 11.9 s, kalman 0.66 s, regional 0.43 s; numbers in CHANGELOG 6.1.2). ☑ **CI self-hosted (A8) via PR #165, green** | ☑ PR #165 | ☑ 2026-11-18 |
 | v6.1.2 (WP10 step 3a: `shAnalysisGrid` rings keeps its per-order systems per grid; bitwise) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**; predicted 510 runs (Correctness 246). ☑ **CI self-hosted (A8) at `dc20e13` via PR #166, green - unit suite 481 runs, 473 passed, 0 failed, 8 filtered**; `testShAnalysisGridIsItsCapturedSelf` passed, so the rings path is BITWISE the pre-6.1.2 function. ☑ **A8 profile run 44250712605**: leakage 11.885 -> 3.005 s (3.96x), analysis 0.320 -> 0.050 s (6.4x), the other four lanes unchanged | ☑ PR #166 | ☑ 2026-11-18 |
 | v6.2.0 (WP10 step 3b: `leakageCorrect`'s chain as one operator per order; `Algorithm`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally**; predicted 512 runs (Correctness 248). ☑ **CI self-hosted (A8) at `a5e5d7b` via PR #167, green - unit suite 483 runs, 475 passed, 0 failed, 8 filtered**; `testLeakageCorrectChainIsItsCapturedSelf` (BITWISE) and `testLeakageCorrectOperatorIsTheChain` passed. ☑ **A8 profile run 44297731475**: leakage 3.005 -> 0.263 s (11.4x over 6.1.2, 45x over 6.1.1) | ☑ PR #167 | ☑ 2026-11-18 |
+| v6.3.0 (WP9 9e: `readSINEX` GM/R/tide, `neqConvert`, `kalmanChain` `Conventions`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings; the oracle's optional real-file check run on GFZ and ITSG 2019-04 | ◑ **Tier B locally**; predicted 516 runs (Correctness 251, Contract 166); the four new tests are A8's | ☐ | ☐ |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |
 | v5.26.0 (WP9 9b: `shLowLevel.neqClimatology`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally** (no bridge). ☑ **CI self-hosted (A8) at `4aa3aa9` via PR #139, green — 460 runs, 453 passed, 0 failed, 7 filtered** (the optional real-data fixtures); the count prediction matched EXACTLY, and the four 9b tests passed on their first run - no red round | ☑ PR #139 | ☑ 2026-10-24 |
 
@@ -1289,9 +1316,9 @@ One line per rule; the incident behind each, with its numbers, is in
 
 ### 6.4 Next action
 
-**State, 2026-11-18.** `main` is `967ef66`, v6.2.0 (#167); no PR is
-open. WP9 completed with 6.1.0 (#160, #163, #164 merged 2026-11-15) and
-WP10 with 6.2.0 (5, WP10). Nothing approved is unbuilt. Every release since v5.24.1 carries
+**State, 2026-11-19.** `main` is `3c9f4a0` (#168, records); v6.3.0 (9e,
+branch `wp9-9e-conventions`) is the open PR. WP9 completed with 6.1.0
+and WP10 with 6.2.0; 9e moved from desk check to DONE with 6.3.0. Every release since v5.24.1 carries
 `shAnalysis_workflow_guide.pdf`. A re-measurement is a manual run of the
 CI workflow with `closed_loop_nmax`, read from the log's `CLOSEDLOOP`
 lines. Every finding in 4.1 is CLOSED except A42, which holds five low
@@ -1299,12 +1326,12 @@ items that need data or a run, not effort. Read the version from 1's
 table or `Contents.m` line 2, never from this paragraph.
 
 **Open, in the order of what they buy:**
-0. **WP9, in its table's order** (approved 2026-10-23): 9e is checked
-   from the desk (6.1, 2026-10-27); what settles it is one GFZ RL06.3
-   `.snx` and the ITSG file of the same month read with `readSINEX` on
-   the acceptance machine (A8 does not reach the GFZ hosts) - if both
-   parse onto one `shIndex`, `kalmanChain`'s multi-center neq mode runs
-   them. 9f is done as pseudo-observations (6.1, 2026-10-29); its gain on
+0. **WP9, in its table's order** (approved 2026-10-23): 9e is DONE as
+   6.3.0 (6.1, 2026-11-19); what remains is a run in MATLAB on the
+   acceptance machine (A8 does not reach ISDC): `readSINEX` on the two
+   1.17 GB files - its time is not measured - and `kalmanChain` with
+   both folders, `Conventions = "convert"` and the providers'
+   PermanentTide. 9f is done as pseudo-observations (6.1, 2026-10-29); its gain on
    real normal equations - their C20/C30 correlations - is debt for the
    acceptance machine. 9g is done (6.1, 2026-11-06); choosing the range
    and sigma fields from data is not part of it. 9h is done (6.1,

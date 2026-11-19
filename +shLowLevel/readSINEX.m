@@ -42,6 +42,14 @@ function snx = readSINEX(filename, opts)
 %          kind      (1,:) char  'COVA' | 'NEQ' | '' ('estimate' on
 %                    the Only="estimate" path)
 %          epoch     (1,1) double  the solution's reference epoch
+%          GM        (1,1) double  earth_gravity_constant of the
+%                    +FILE/COMMENT block; NaN when the file states none
+%                    (v6.3.0, both read paths)
+%          R         (1,1) double  its radius [m]; NaN when absent
+%          tideSystem  (1,1) string  its tide_system ("tide_free",
+%                    "zero_tide", ...); "unknown" when absent.
+%                    shLowLevel.neqConvert brings two files to one GM, R
+%                    and tide system before they are combined
 %          stats     (1,1) struct  the parsed +SOLUTION/STATISTICS block
 %                    (v3.20): keys and values verbatim, plus nobs, nunk,
 %                    dof, wsos (l'Pl, also matched from "SQUARE SUM OF
@@ -113,7 +121,8 @@ end
 lines = readlines(filename);
 
 % ---- locate blocks
-inEst = false; inMat = false; inStat = false; kind = ''; %#ok<NASGU>
+inEst = false; inMat = false; inStat = false; inCom = false; kind = ''; %#ok<NASGU>
+hdr = struct('GM', NaN, 'R', NaN, 'tideSystem', "unknown");
 statKeys = strings(0, 1); statVals = zeros(0, 1);
 refEpoch = NaN;
 n = []; m = []; cs = []; x = []; sig = [];
@@ -122,8 +131,10 @@ kind = '';
 for k = 1:numel(lines)
     L = strtrim(lines(k));
     if L == "" || startsWith(L, "*"), continue; end
-    if startsWith(L, "+SOLUTION/ESTIMATE")
-        inEst = true; inMat = false; inStat = false; continue;
+    if startsWith(L, "+FILE/COMMENT")
+        inCom = true; inEst = false; inMat = false; inStat = false; continue;
+    elseif startsWith(L, "+SOLUTION/ESTIMATE")
+        inEst = true; inMat = false; inStat = false; inCom = false; continue;
     elseif startsWith(L, "+SOLUTION/MATRIX_ESTIMATE")
         inMat = true; inEst = false;
         if ~contains(L, "COVA")
@@ -136,9 +147,13 @@ for k = 1:numel(lines)
     elseif startsWith(L, "+SOLUTION/STATISTICS")
         inStat = true; inEst = false; inMat = false; continue;
     elseif startsWith(L, "+")
-        inEst = false; inMat = false; inStat = false; continue;
+        inEst = false; inMat = false; inStat = false; inCom = false; continue;
     elseif startsWith(L, "-")
-        inEst = false; inMat = false; inStat = false; continue;
+        inEst = false; inMat = false; inStat = false; inCom = false; continue;
+    end
+    if inCom
+        hdr = headerField(hdr, L);
+        continue
     end
     if inStat
         tok = split(L);
@@ -221,6 +236,7 @@ end
 
 snx = struct('n', n, 'm', m, 'cs', cs, 'x', x, 'sig', sig, 'M', M, ...
     'kind', kind, 'epoch', refEpoch);
+snx.GM = hdr.GM; snx.R = hdr.R; snx.tideSystem = hdr.tideSystem;
 snx.stats = struct([]);
 if ~isempty(statKeys)
     st = struct('keys', statKeys, 'values', statVals);
@@ -273,6 +289,22 @@ if isfield(snx, 'sigma'), snx.sigma = snx.sigma(perm); end
 if ~isempty(snx.M), snx.M = snx.M(perm, perm); end
 end
 
+function hdr = headerField(hdr, L)
+%HEADERFIELD One +FILE/COMMENT line: GM, radius and tide system (v6.3.0).
+%   GFZ and ITSG both write "key value" pairs there; other comment lines
+%   (citations, command lines) are left alone.
+tok = split(strtrim(string(L)));
+if numel(tok) ~= 2, return, end
+switch lower(tok(1))
+    case "earth_gravity_constant"
+        v = str2double(tok(2)); if isfinite(v), hdr.GM = v; end
+    case "radius"
+        v = str2double(tok(2)); if isfinite(v), hdr.R = v; end
+    case "tide_system"
+        hdr.tideSystem = lower(tok(2));
+end
+end
+
 function y = sinexEpoch2Year(tok)
 %SINEXEPOCH2YEAR yy:doy:sssss -> decimal year (leap-year exact).
 p = double(split(string(tok), ":"));
@@ -313,7 +345,8 @@ else
     closer = onCleanup(@() fclose(fid)); %#ok<NASGU>
     getl = @() fgetl(fid);
 end
-inEst = false;
+inEst = false; inCom = false;
+hdr = struct('GM', NaN, 'R', NaN, 'tideSystem', "unknown");
 nEst = 0;
 nA = zeros(20000, 1); mA = nA; csA = nA; xA = nA; sigA = nA;
 while true
@@ -325,6 +358,9 @@ while true
         if ~ischar(L), break; end                % fgetl -1 = EOF
     end
     Ls = strtrim(L);
+    if startsWith(Ls, '+FILE/COMMENT'), inCom = true; continue; end
+    if startsWith(Ls, '-FILE/COMMENT'), inCom = false; continue; end
+    if inCom, hdr = headerField(hdr, string(Ls)); continue; end
     if startsWith(Ls, '+SOLUTION/ESTIMATE'), inEst = true; continue; end
     if startsWith(Ls, '-SOLUTION/ESTIMATE'), break; end
     if ~inEst || isempty(Ls) || Ls(1) == '*', continue; end
@@ -358,5 +394,6 @@ snx = struct('n', nA(1:nEst), 'm', mA(1:nEst), 'cs', csA(1:nEst), ...
     'M', [], 'kind', 'estimate', ...
     'epoch', NaN, ...
     'note', 'streaming Only="estimate": matrix blocks and STATISTICS skipped');
+snx.GM = hdr.GM; snx.R = hdr.R; snx.tideSystem = hdr.tideSystem;
 snx.stats = struct([]);
 end
