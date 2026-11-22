@@ -1,5 +1,23 @@
 # Changelog
 
+## [6.3.1] - 2026-11-22 - CI on the organisation's shared local workflow
+
+A PATCH release: CI only, no function changes (ci-admin `docs/CI_GUIDE.md`,
+stage 2).
+
+### Changed
+- `.github/workflows/ci.yml`: the `runAllTests (self-hosted)` job is a call of
+  `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0`. Its gate
+  job, MATLAB probe, checkout and upload replace the job's own; the fixture
+  tag `fixtures-2026-08` is its sibling checkout into `tests/test_data`. The
+  suite command is unchanged; `SHX_CLOSEDLOOP_NMAX`/`_MONTHS` are set by the
+  command. The required check becomes `local / MATLAB local`.
+- `tools/fixture_tag_audit.py` reads the pin also as the `"ref"` key of the
+  JSON sibling list on a line of its own (new self-test).
+- The local job `needs: gates`, so the Python gates run before MATLAB, and
+  `testContract/testDocSyncAuditIsWired` takes the shared workflow's `uses:`
+  line as the first MATLAB step (it found none and failed on A8).
+
 ## [6.3.0] - 2026-11-19 - WP9 9e: two centres' normal equations in one convention
 
 A MINOR release: WP9 row 9e, from the desk to the data (Matthias: "Let's

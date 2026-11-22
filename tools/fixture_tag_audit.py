@@ -38,7 +38,9 @@ WORKFLOW = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 TAG_RE = re.compile(r"^fixtures-(\d{4})-(\d{2})$")
 # 'ref:' lines in the workflow that name a fixture tag. Anchored on the
 # fixtures- prefix so branch refs and action versions cannot match.
-PIN_RE = re.compile(r"^\s*ref:\s*[\"']?(fixtures-[\w.-]+)[\"']?\s*$", re.M)
+# A YAML `ref:` key, or the "ref" key of a JSON sibling list on a line of its
+# own (the shared local workflow's `siblings` input, since 2026-11-22).
+PIN_RE = re.compile(r"^\s*\"?ref\"?:\s*[\"']?(fixtures-[\w.-]+)[\"']?\s*,?\s*$", re.M)
 
 
 def pinned_tags(text):
