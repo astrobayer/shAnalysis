@@ -111,9 +111,9 @@ on:
 
 # One run per ref. Pushing twice in quick succession used to leave the
 # superseded run occupying the only runner.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   # The static gates need no MATLAB and no licence, so they run on a
@@ -257,100 +257,47 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  test:
-    name: runAllTests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [self-hosted]
-    runs-on: ${{ matrix.os }}
-    # The whole job normally finishes in about three minutes. A cap well
-    # above that turns a hung step into a fast, visible failure instead
-    # of a run that sits pending until somebody notices: the MathWorks
-    # 'Set up MATLAB' step hung four times in one session, taking 5-10
-    # minutes against its usual 1.2 before being cancelled by hand.
-    timeout-minutes: 20
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      # The probe and the reasoning behind it live in
-      # astrobayer/ci-actions. Six repositories carried this step
-      # byte-for-byte identically, and a copied step is what let one
-      # editing mistake cost three repositories a checkout each.
-      #
-      # PINNED TO AN IMMUTABLE TAG, not @v1 and not @main: a moving tag
-      # would let a commit in ci-actions change this repository's CI with
-      # nothing in its diff to explain it.
-      #
-      # timeout-minutes sits here and not in the action: GitHub's
-      # composite-action schema rejects the key on a step.
-      # The guard `if: matrix.os != 'self-hosted'` is gone with the step it
-      # protected. The matrix STAYS, single entry and all: the job name
-      # `runAllTests (${{ matrix.os }})` is the required status context
-      # `runAllTests (self-hosted)`, so collapsing the matrix would rename
-      # the check and block the branch until the ruleset is edited.
-      - uses: astrobayer/ci-actions/matlab-probe@v1.0.0
-        timeout-minutes: 2
-
-      # Fixtures live outside main (v3.26.1) so main need not carry the
-      # 11 MB. They are pinned to a dated TAG, not a branch: a tag makes
-      # this main revision resolve to one exact data set forever, which a
-      # moving branch could never show, and it does not trigger GitHub's
-      # "compare & pull request" banner on every fixture update - a
-      # prompt to open a PR that has no common ancestor and can never be
-      # merged. actions/checkout resolves ref against refs/tags as well
-      # as refs/heads, so nothing else about the step changes.
-      #
-      # To update fixtures: new commit, new tag 'fixtures-YYYY-MM', bump
-      # the ref below in the same PR. Never move an existing tag.
-      #
-      # Development machines do not use this at all - they resolve via
-      # SHX_TESTDATA_FOLDER or the TestDataFolder preference
-      # (shLowLevel.testDataDir).
-      - name: Check out test fixtures (tag)
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: fixtures-2026-08
-          path: tests/test_data
-
-      - name: Run test suite
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        env:
-          SHX_CLOSEDLOOP_NMAX: ${{ github.event.inputs.closed_loop_nmax }}
-          SHX_CLOSEDLOOP_MONTHS: ${{ github.event.inputs.closed_loop_months }}
-        with:
-          command: >
-            fprintf('pwd: %s\n', pwd);
-            assert(isfolder('+shLowLevel'), 'repo layout: +shLowLevel missing in %s', pwd);
-            assert(isfolder('tests'), 'repo layout: tests missing in %s', pwd);
-            d = dir(fullfile('+shLowLevel', '*.m'));
-            fprintf('files in +shLowLevel: %d\n', numel(d));
-            assert(numel(d) >= 80, 'repo layout: only %d files in +shLowLevel', numel(d));
-            addpath(pwd);
-            fprintf('shLowLevel.legendreCached resolves to: %s\n', ...
-                which('shLowLevel.legendreCached'));
-            if "${{ inputs.profile && 'profile' || 'tests' }}" == "profile",
+  # THE MATLAB SUITE on the local runner, through the organisation's shared
+  # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
+  # checkout, the fixtures (this repository's tag fixtures-2026-08 into
+  # tests/test_data, a sibling of the checkout) and the upload live there.
+  # Check: "local / MATLAB local". The closed-loop degrees and months of a
+  # manual run reach the suite as SHX_CLOSEDLOOP_*, set by the command.
+  local:
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      timeout-minutes: 20
+      # The fixture tag stands on a line of its own: tools/fixture_tag_audit.py reads it there.
+      siblings: >-
+        [{"repository": "astrobayer/shAnalysis",
+          "ref": "fixtures-2026-08",
+          "path": "tests/test_data"}]
+      artifact-name: test-results-self-hosted
+      artifacts: |
+        tests/perf_log.csv
+        tests/closedloop_log.csv
+        tests/profile_log.csv
+      command: |
+        setenv('SHX_CLOSEDLOOP_NMAX', '${{ github.event.inputs.closed_loop_nmax }}');
+        setenv('SHX_CLOSEDLOOP_MONTHS', '${{ github.event.inputs.closed_loop_months }}');
+        fprintf('pwd: %s\n', pwd);
+        assert(isfolder('+shLowLevel'), 'repo layout: +shLowLevel missing in %s', pwd);
+        assert(isfolder('tests'), 'repo layout: tests missing in %s', pwd);
+        d = dir(fullfile('+shLowLevel', '*.m'));
+        fprintf('files in +shLowLevel: %d\n', numel(d));
+        assert(numel(d) >= 80, 'repo layout: only %d files in +shLowLevel', numel(d));
+        addpath(pwd);
+        fprintf('shLowLevel.legendreCached resolves to: %s\n', which('shLowLevel.legendreCached'));
+        if "${{ inputs.profile && 'profile' || 'tests' }}" == "profile"
             addpath(fullfile(pwd, 'tools', 'dev'));
             profileChains(Out = fullfile('tests', 'profile_log.csv'));
-            else,
+        else
             suite = matlab.unittest.TestSuite.fromFolder('tests', IncludingSubfolders = false);
             addpath('tests');
             isExt = startsWith(string({suite.Name}), extendedTests());
-            if "${{ inputs.extended && 'extended' || 'unit' }}" == "extended", suite = suite(isExt); else, suite = suite(~isExt); end;
+            if "${{ inputs.extended && 'extended' || 'unit' }}" == "extended", suite = suite(isExt); else, suite = suite(~isExt); end
             fprintf('suite: %d tests (%s)\n', numel(suite), "${{ inputs.extended && 'extended' || 'unit' }}");
             results = run(matlab.unittest.TestRunner.withTextOutput, suite);
             disp(table(results));
             assertSuccess(results);
-            end;
-
-      - name: Archive test artifacts
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 (node24)
-        with:
-          name: test-results-${{ matrix.os }}
-          path: |
-            tests/perf_log.csv
-            tests/closedloop_log.csv
-            tests/profile_log.csv
-          if-no-files-found: ignore
+        end

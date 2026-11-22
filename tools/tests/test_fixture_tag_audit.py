@@ -44,6 +44,14 @@ class TestPinnedTags(unittest.TestCase):
         txt = "          ref: main\n          ref: v3\n"
         self.assertEqual(fta.pinned_tags(txt), [])
 
+    def test_finds_ref_in_json_sibling_list(self):
+        # the shared local workflow's `siblings` input, one key per line
+        txt = ('      siblings: >-\n'
+               '        [{"repository": "astrobayer/shAnalysis",\n'
+               '          "ref": "fixtures-2026-08",\n'
+               '          "path": "tests/test_data"}]\n')
+        self.assertEqual(fta.pinned_tags(txt), ["fixtures-2026-08"])
+
     def test_ignores_ref_inside_prose(self):
         # a comment mentioning a tag must not count as a pin; this is
         # the failure mode that broke testDocSyncAuditIsWired
