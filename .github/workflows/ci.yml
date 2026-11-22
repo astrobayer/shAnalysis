@@ -264,6 +264,7 @@ jobs:
   # Check: "local / MATLAB local". The closed-loop degrees and months of a
   # manual run reach the suite as SHX_CLOSEDLOOP_*, set by the command.
   local:
+    needs: gates          # the Python gates first, MATLAB only after them
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
     with:
       timeout-minutes: 20

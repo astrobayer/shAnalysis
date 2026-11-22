@@ -14,6 +14,9 @@ stage 2).
   command. The required check becomes `local / MATLAB local`.
 - `tools/fixture_tag_audit.py` reads the pin also as the `"ref"` key of the
   JSON sibling list on a line of its own (new self-test).
+- The local job `needs: gates`, so the Python gates run before MATLAB, and
+  `testContract/testDocSyncAuditIsWired` takes the shared workflow's `uses:`
+  line as the first MATLAB step (it found none and failed on A8).
 
 ## [6.3.0] - 2026-11-19 - WP9 9e: two centres' normal equations in one convention
 
