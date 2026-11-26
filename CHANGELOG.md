@@ -1,5 +1,28 @@
 # Changelog
 
+## [6.4.0] - 2026-11-26 - standardChain subtracts a static reference
+
+A MINOR release: one new option, no default changes (Matthias, 2026-11-26:
+the Route B guide's `monthlyAnomaly` moves into the toolboxes; its
+shAnalysis part is this option).
+
+### Added
+- `shLowLevel.standardChain(..., Reference = static)`: a full static field
+  (an shCoefficients or a .gfc/.gfct path) is subtracted from every epoch
+  after TN-14 and degree 1 and before GIA and the filter, so the series is
+  the anomaly filter(month - static). Truncated to the series' nmax and
+  rescaled to its GM and R; a .gfct is read at its reference epoch (the
+  offset, as `shCoefficients.read` always did), the coefficients
+  orbitintegration 0.8.0 and lgdToolbox read from the same file. New
+  identifiers `badReference`, `noReference`, `tideSystem` and the warning
+  `tideSystemUnknown`: two declared tide systems that differ are refused,
+  nothing is converted.
+
+### Oracle
+- No new numerics: the step is `toReference` (rescaleGMR, Python-validated)
+  and one subtraction. `testStandardChainSubtractsTheReference` holds the
+  chain to those two operations bitwise and a field minus itself to 4 eps.
+
 ## [6.3.1] - 2026-11-22 - CI on the organisation's shared local workflow
 
 A PATCH release: CI only, no function changes (ci-admin `docs/CI_GUIDE.md`,

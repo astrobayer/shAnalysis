@@ -6,7 +6,8 @@ function [ts, rep] = standardChain(folder, opts)
 %     1. read all monthly solutions from FOLDER (shSeries.fromFolder)
 %     2. replace C20/C30 with the SLR values (TN-14)
 %     3. add the degree-1 (geocenter) coefficients (TN-13)
-%     4. optionally subtract a GIA trend field
+%     4. optionally subtract a static reference field (Reference, v6.4.0)
+%        and a GIA trend field
 %     5. filter (Gaussian radius, a DDK, or a shLowLevel.designFilter W)
 %   The order matters (TN corrections BEFORE filtering, GIA on the
 %   corrected series) and getting it wrong is the classic beginner
@@ -32,6 +33,19 @@ function [ts, rep] = standardChain(folder, opts)
 %     Degree1 ("GFZ")      TN-13 provider "GFZ" | "CSR" | "JPL" | "none"
 %     Degree1File ("")     explicit TN-13 path (default: <dataFolder>/TN
 %                          copy, TN-13_GEOC_<Degree1>_RL06.3.txt)
+%     Reference ([])       a full static field subtracted from every epoch
+%                          after the corrections and before the filter, so
+%                          the series becomes the anomaly filter(month -
+%                          static): an shCoefficients or a .gfc/.gfct path,
+%                          read by shCoefficients.read - a .gfct at its
+%                          reference epoch, the offset as the file lists it
+%                          (trend and periodic terms not applied), which is
+%                          what orbitintegration (timeTerms "referenceEpoch")
+%                          and lgdToolbox read from the same file. Truncated
+%                          to the series' nmax and rescaled to its GM and R
+%                          (shCoefficients.toReference). The tide systems of
+%                          the field and of the first solution file must
+%                          agree; nothing is converted (v6.4.0)
 %     GIA ([])             shLowLevel trend field (shCoefficients, [1/yr])
 %                          subtracted as (t - GIAEpoch) * GIA
 %     GIAEpoch (NaN)       reference epoch of the GIA trend (NaN: mean
@@ -86,6 +100,17 @@ function [ts, rep] = standardChain(folder, opts)
 %         struct, "none", "gauss<radiusKm>" or "DDK1" to "DDK8"
 %     shLowLevel:standardChain:badGIA
 %         GIA is not an shCoefficients trend field [1/yr]
+%     shLowLevel:standardChain:badReference
+%         Reference is neither an shCoefficients nor a file name, or its
+%         degree is below the series' (degrees it lacks cannot be removed)
+%     shLowLevel:standardChain:noReference
+%         the Reference file does not exist
+%     shLowLevel:standardChain:tideSystem
+%         the tide systems of Reference and of the first solution file are
+%         both declared and differ
+%     shLowLevel:standardChain:tideSystemUnknown  (warning)
+%         one of the two declares no tide system: the subtraction proceeds,
+%         assuming they agree
 %     shLowLevel:standardChain:noCoveredEpochs
 %         no solution epoch falls inside a correction table at all, so
 %         OnMissing="drop" would leave nothing
@@ -98,7 +123,8 @@ function [ts, rep] = standardChain(folder, opts)
 %         Tolerance and OnMissing="error"
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
-%   2026-08-10 (v3.1.0).
+%   2026-08-10 (v3.1.0). Reference added 2026-11-26 (v6.4.0) with the
+%   help of Claude (Opus 5.5).
 arguments
     folder (1,1) string
     opts.Pattern (1,1) string = "*.gfc*"
@@ -108,6 +134,7 @@ arguments
     opts.Degree1 (1,1) string {mustBeMember(opts.Degree1, ...
         ["GFZ", "CSR", "JPL", "none"])} = "GFZ"
     opts.Degree1File (1,1) string = ""
+    opts.Reference = []
     opts.GIA = []
     opts.GIAEpoch (1,1) double = NaN
     opts.Filter = "gauss300"
@@ -179,7 +206,11 @@ if opts.Degree1 ~= "none"
     steps(end+1) = "degree-1 " + opts.Degree1 + " (" + string(d1f) + ")";
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end
-% ---- 4. GIA
+% ---- 4. the static reference (v6.4.0), then GIA
+if ~isempty(opts.Reference)
+    [ts, steps(end+1)] = subtractReference(ts, opts.Reference, folder, files);
+    if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+end
 if ~isempty(opts.GIA)
     if ~isa(opts.GIA, 'shCoefficients')
         error('shLowLevel:standardChain:badGIA', ...
@@ -222,6 +253,43 @@ rep = struct('files', files, 'steps', steps, 'nmax', ts.nmax, ...
 end
 
 % ------------------------------------------------------------- helpers
+function [ts, step] = subtractReference(ts, ref, folder, files)
+%SUBTRACTREFERENCE ts minus a full static field, on the series' nmax, GM and R.
+if (ischar(ref) || isstring(ref)) && isscalar(string(ref))
+    if ~isfile(ref)
+        error('shLowLevel:standardChain:noReference', ...
+            'The Reference file does not exist: %s', string(ref));
+    end
+    ref = shCoefficients.read(string(ref));      % a .gfct: its offset
+elseif ~isa(ref, 'shCoefficients')
+    error('shLowLevel:standardChain:badReference', ...
+        'Reference must be an shCoefficients or the name of a .gfc/.gfct file.');
+end
+if ref.nmax < ts.nmax
+    error('shLowLevel:standardChain:badReference', ...
+        ['Reference has degree %d, below the series'' %d: degrees it lacks ' ...
+         'cannot be removed.'], ref.nmax, ts.nmax);
+end
+own = "unknown";
+if ~isempty(files)
+    own = shCoefficients.read(fullfile(char(folder), char(files(1)))).tideSystem;
+end
+if own ~= "unknown" && ref.tideSystem ~= "unknown" && own ~= ref.tideSystem
+    error('shLowLevel:standardChain:tideSystem', ...
+        ['The solutions are "%s" and Reference is "%s": a difference between two ' ...
+         'tide systems would carry the permanent tide. Nothing is converted.'], ...
+        own, ref.tideSystem);
+elseif own == "unknown" || ref.tideSystem == "unknown"
+    warning('shLowLevel:standardChain:tideSystemUnknown', ...
+        ['The solutions ("%s") or Reference ("%s") declare no tide system; ' ...
+         'they are assumed to agree.'], own, ref.tideSystem);
+end
+r = ref.truncate(ts.nmax).toReference(GM = ts.GM, R = ts.R);
+ts = ts - r;
+step = "reference subtracted: " + r.name + sprintf(" (nmax %d, %s)", ts.nmax, ...
+    ref.tideSystem);
+end
+
 function [ts, nDropped] = dropUncovered(ts, tableEpochs, tol, mode, what)
 %DROPUNCOVERED Remove solution epochs no correction record can reach.
 % the rule applyTN14 / addDegree1 apply: a record within tol of the epoch.
