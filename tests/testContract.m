@@ -4181,12 +4181,15 @@ verifyEqual(testCase, a.Cs, b.Cs - r.C);
 verifyEqual(testCase, a.Ss, b.Ss - r.S);
 verifyTrue(testCase, any(startsWith(rep.steps, "reference subtracted")));
 verifyLessThanOrEqual(testCase, max(abs(a.Cs(:))), 4 * eps(abs(g.C(3, 1))));
-% the file path is the same as the field it holds
+% a file path is read with shCoefficients.read (a .gfct: its offset); the
+% written file holds the digits the ICGEM writer keeps, so the oracle is the
+% field read back, not ref itself
 p = fullfile(fol, 'reference.gfc');
 ref.write(p, Sidecar = false);
 c = shLowLevel.standardChain(fol, Pattern = "ITSG*.gfc", TN14 = false, ...
     Degree1 = "none", Filter = "none", Reference = p, Quiet = true);
-verifyEqual(testCase, c.Cs, a.Cs, 'AbsTol', 4 * eps(abs(g.C(3, 1))));
+rr = shCoefficients.read(p).truncate(b.nmax).toReference(GM = b.GM, R = b.R);
+verifyEqual(testCase, c.Cs, b.Cs - rr.C);
 end
 
 function testStandardChainRefusesAReferenceItCannotUse(testCase)
