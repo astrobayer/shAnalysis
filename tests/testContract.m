@@ -4156,6 +4156,71 @@ verifyError(testCase, @() shLowLevel.standardChain(fol, TN14 = false, ...
     Quiet = true), 'shLowLevel:standardChain:uncoveredEpochs');
 end
 
+function testStandardChainSubtractsTheReference(testCase)
+%TESTSTANDARDCHAINSUBTRACTSTHEREFERENCE v6.4.0: Reference = a static field
+%   turns the series into the anomaly month - static, after the corrections
+%   and before the filter. Oracle: the chain without Reference minus the
+%   field brought to the series' nmax, GM and R by toReference (whose
+%   rescale is the Python-validated rescaleGMR), bitwise - the same two
+%   operations in the same order. The field itself as its own Reference
+%   leaves zero to the rounding of one rescale (4 eps of |C20|).
+dd = shxTestDataDir();
+fol = tempname; mkdir(fol);
+cl = onCleanup(@() rmIfFolder(fol)); %#ok<NASGU>
+g = shCoefficients.read(fullfile(dd, 'ITSG-Grace2018_n60_2008-04.gfc'));
+g.write(fullfile(fol, 'ITSG-Grace2018_n60_2008-04.gfc'), Sidecar = false);
+ref = g.toReference(GM = 1.000001 * g.GM, R = g.R + 10);
+ws = warning('off', 'shLowLevel:standardChain:tideSystemUnknown');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU>
+[a, rep] = shLowLevel.standardChain(fol, TN14 = false, Degree1 = "none", ...
+    Filter = "none", Reference = ref, Quiet = true);
+b = shLowLevel.standardChain(fol, TN14 = false, Degree1 = "none", ...
+    Filter = "none", Quiet = true);
+r = ref.truncate(b.nmax).toReference(GM = b.GM, R = b.R);
+verifyEqual(testCase, a.Cs, b.Cs - r.C);
+verifyEqual(testCase, a.Ss, b.Ss - r.S);
+verifyTrue(testCase, any(startsWith(rep.steps, "reference subtracted")));
+verifyLessThanOrEqual(testCase, max(abs(a.Cs(:))), 4 * eps(abs(g.C(3, 1))));
+% a file path is read with shCoefficients.read (a .gfct: its offset); the
+% written file holds the digits the ICGEM writer keeps, so the oracle is the
+% field read back, not ref itself
+p = fullfile(fol, 'reference.gfc');
+ref.write(p, Sidecar = false);
+c = shLowLevel.standardChain(fol, Pattern = "ITSG*.gfc", TN14 = false, ...
+    Degree1 = "none", Filter = "none", Reference = p, Quiet = true);
+rr = shCoefficients.read(p).truncate(b.nmax).toReference(GM = b.GM, R = b.R);
+verifyEqual(testCase, c.Cs, b.Cs - rr.C);
+end
+
+function testStandardChainRefusesAReferenceItCannotUse(testCase)
+%TESTSTANDARDCHAINREFUSESAREFERENCEITCANNOTUSE v6.4.0: every Reference
+%   identifier from its cause - a missing file, a number, a field of lower
+%   degree than the series, two declared tide systems that differ - and the
+%   warning when one side declares none.
+dd = shxTestDataDir();
+fol = tempname; mkdir(fol);
+cl = onCleanup(@() rmIfFolder(fol)); %#ok<NASGU>
+g = shCoefficients.read(fullfile(dd, 'ITSG-Grace2018_n60_2008-04.gfc'));
+g.write(fullfile(fol, 'ITSG-Grace2018_n60_2008-04.gfc'), Sidecar = false);
+run = @(ref) shLowLevel.standardChain(fol, TN14 = false, Degree1 = "none", ...
+    Filter = "none", Reference = ref, Quiet = true);
+verifyError(testCase, @() run(fullfile(fol, 'absent.gfc')), ...
+    'shLowLevel:standardChain:noReference');
+verifyError(testCase, @() run(5), 'shLowLevel:standardChain:badReference');
+verifyError(testCase, @() run(g.truncate(30)), 'shLowLevel:standardChain:badReference');
+own = g.tideSystem;
+if own == "unknown"
+    verifyWarning(testCase, @() run(g), 'shLowLevel:standardChain:tideSystemUnknown');
+else
+    other = "tide_free";
+    if own == other, other = "zero_tide"; end
+    h = shCoefficients(g.C, g.S, GM = g.GM, R = g.R, TideSystem = other);
+    verifyError(testCase, @() run(h), 'shLowLevel:standardChain:tideSystem');
+    h = shCoefficients(g.C, g.S, GM = g.GM, R = g.R);
+    verifyWarning(testCase, @() run(h), 'shLowLevel:standardChain:tideSystemUnknown');
+end
+end
+
 function testEstimateDegree1UsesTheSeriesRadius(testCase)
 %TESTESTIMATEDEGREE1USESTHESERIESRADIUS v5.23.4: the degree-1 basis takes
 %   the series' R, as the synthesis of the observations does. The EWH
