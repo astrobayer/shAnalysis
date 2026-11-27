@@ -1515,18 +1515,41 @@ methods
         %             Set false when exporting into a folder that will be
         %             read back as a series: the sidecar is metadata, and
         %             a loose read pattern would otherwise pick it up
+        %     TideSystem ("")  "tide_free" | "zero_tide" | "mean_tide" |
+        %             "unknown": the tide system the header states (v6.5.0).
+        %             Omitted, the field's own (g.tideSystem). Given, it
+        %             labels a field whose own is "unknown" - one built in
+        %             memory, or taken from an shSeries, which carries none;
+        %             nothing is converted
+        %
+        %   Error identifiers
+        %     shCoefficients:write:tideSystemConflict
+        %         TideSystem names another system than the field states
+        %         (g.tideSystem is not "unknown"): a label is not a
+        %         conversion
         arguments
             obj
             filename {mustBeTextScalar}
             opts.Comment (1,1) string = ""
             opts.Sidecar (1,1) logical = true
+            opts.TideSystem (1,1) string {mustBeMember(opts.TideSystem, ...
+                ["", "tide_free", "zero_tide", "mean_tide", "unknown"])} = ""
+        end
+        tide = obj.tideSystem;
+        if opts.TideSystem ~= ""
+            if tide ~= "unknown" && opts.TideSystem ~= tide
+                error('shCoefficients:write:tideSystemConflict', ...
+                    ['TideSystem = "%s", but the field states "%s"; write ' ...
+                     'labels, it does not convert.'], opts.TideSystem, tide);
+            end
+            tide = opts.TideSystem;
         end
         cmt = strjoin(obj.history, " | ");
         if strlength(opts.Comment) > 0, cmt = opts.Comment + " | " + cmt; end
         nm = obj.name; if strlength(nm) == 0, nm = "shAnalysis_export"; end
         shLowLevel.writeGFC(filename, obj.C, obj.S, obj.GM, obj.R, ...
             SigmaC = obj.sigmaC, SigmaS = obj.sigmaS, ...
-            ModelName = nm, TideSystem = obj.tideSystem, Comment = cmt, ...
+            ModelName = nm, TideSystem = tide, Comment = cmt, ...
             Sidecar = opts.Sidecar);
     end
 

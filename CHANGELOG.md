@@ -1,5 +1,26 @@
 # Changelog
 
+## [6.5.0] - 2026-11-27 - the written .gfc states its tide system
+
+A MINOR release: one new option on two methods, no default changes
+(Matthias, 2026-11-27: "Fix the tide-system", after the Route B guide's
+run found the anomaly of `standardChain(Reference = ...)` written with
+`tide_system unknown`, which orbitintegration's force model refuses).
+
+### Added
+- `ts.write(folder, ..., TideSystem = "zero_tide")` and
+  `g.write(file, ..., TideSystem = ...)`: the tide system the header
+  states. An shSeries carries none, so its files said "unknown" whatever
+  the data were; omitted, they still do. On a field that states its own
+  system, `g.write` refuses another one
+  (`shCoefficients:write:tideSystemConflict`): a label is not a
+  conversion.
+
+### Tests
+- `testWriteStatesTheTideSystem` (testContract): the header read back,
+  the files equal but for the tide line, the conflict, a value outside the
+  set.
+
 ## [6.4.0] - 2026-11-26 - standardChain subtracts a static reference
 
 A MINOR release: one new option, no default changes (Matthias, 2026-11-26:
