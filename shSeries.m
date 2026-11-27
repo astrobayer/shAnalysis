@@ -1768,6 +1768,12 @@ methods
         %         is meant to be read back as a series, and the default
         %         read pattern "*.gfc*" would pick up every
         %         "<file>.gfc.provenance.json" as well
+        %     TideSystem ("")  forwarded to g.write (v6.5.0): the tide
+        %         system every file's header states. A series carries
+        %         none, so omitted every header says "unknown", as before;
+        %         a reader that needs it (an orbit's force model) refuses
+        %         such a file. State the system of the data the series was
+        %         made from
         %
         %   Error identifiers
         %     shSeries:write:noFolder
@@ -1781,12 +1787,16 @@ methods
         %
         %   Example
         %     ts.write(outFolder, FileNames = "GSM-2_" + spans + "_mine.gfc");
+        %     ts.write(outFolder, FileNames = "anomaly_2020-01.gfc", ...
+        %         TideSystem = "zero_tide");     % the input's tide system
         arguments
             obj
             folder (1,1) string
             opts.FileNames (:,1) string = string.empty(0,1)
             opts.Comment (1,1) string = ""
             opts.Sidecar (1,1) logical = false
+            opts.TideSystem (1,1) string {mustBeMember(opts.TideSystem, ...
+                ["", "tide_free", "zero_tide", "mean_tide", "unknown"])} = ""
         end
         if ~isfolder(folder)
             error('shSeries:write:noFolder', ...
@@ -1825,7 +1835,7 @@ methods
         for k = 1:T
             g = obj.at(k);
             g.write(fullfile(folder, names(k)), Comment = opts.Comment, ...
-                Sidecar = opts.Sidecar);
+                Sidecar = opts.Sidecar, TideSystem = opts.TideSystem);
         end
     end
 

@@ -2611,6 +2611,37 @@ verifyWarning(testCase, @() ts.write(d, FileNames = ["a.gfc"; "b.gfc"]), ...
     'shSeries:write:epochNotInName');
 end
 
+function testWriteStatesTheTideSystem(testCase)
+%TESTWRITESTATESTHETIDESYSTEM v6.5.0: ts.write and g.write take
+%   TideSystem. Omitted, a series' files say "unknown" as before (a series
+%   carries none); given, the header states it and shCoefficients.read
+%   brings it back. The two files differ in the tide_system line only (and
+%   the "# written by" minute). A field that states its own system refuses
+%   another (a label is not a conversion), and accepts its own.
+%   Oracle: the reader's tideSystem of the written file; no tolerance.
+src = wp7Series(4, 1, 76);
+ts = shSeries(src.Cs, Ss = src.Ss, Epochs = NaN);   % no epoch: no name check
+d = tempname; mkdir(d); c = onCleanup(@() rmIfFolder(d));
+ts.write(d, FileNames = "plain_2005-01.gfc");
+ts.write(d, FileNames = "stated_2005-01.gfc", TideSystem = "zero_tide");
+a = shCoefficients.read(fullfile(d, "plain_2005-01.gfc"));
+b = shCoefficients.read(fullfile(d, "stated_2005-01.gfc"));
+verifyEqual(testCase, a.tideSystem, "unknown", 'omitted: still unknown');
+verifyEqual(testCase, b.tideSystem, "zero_tide", 'given: not stated in the header');
+keep = @(x) x(~startsWith(x, "# written by") & ~startsWith(x, "tide_system"));
+fa = splitlines(string(fileread(fullfile(d, "plain_2005-01.gfc"))));
+fb = splitlines(string(fileread(fullfile(d, "stated_2005-01.gfc"))));
+verifyEqual(testCase, keep(fa), keep(fb), 'the files differ beyond the tide line');
+verifyEqual(testCase, b.C, a.C, 'the coefficients changed');
+g = shCoefficients(a.C, a.S, TideSystem = "tide_free");
+verifyError(testCase, @() g.write(fullfile(d, "x.gfc"), TideSystem = "zero_tide", ...
+    Sidecar = false), 'shCoefficients:write:tideSystemConflict');
+g.write(fullfile(d, "y.gfc"), TideSystem = "tide_free", Sidecar = false);
+verifyEqual(testCase, shCoefficients.read(fullfile(d, "y.gfc")).tideSystem, "tide_free");
+verifyError(testCase, @() ts.write(d, FileNames = "z_2005-01.gfc", TideSystem = "zero"), ...
+    'MATLAB:validators:mustBeMember');
+end
+
 function testSeriesGradientStacksEpochs(testCase)
 %TESTSERIESGRADIENTSTACKSEPOCHS page k of ts.gradient is g.gradient of
 %   epoch k, on a grid and at points; INFO is the first epoch's.
