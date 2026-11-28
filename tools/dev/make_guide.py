@@ -273,22 +273,26 @@ story += [Spacer(1, 8),
 # ========================================================== Installation
 story += [para("Installation and data", "h1")]
 story += [para("The toolbox itself needs nothing beyond base MATLAB. One "
-               "call puts it on the path and, optionally, fetches the "
-               "correction files the standard chain uses:")]
+               "call does the whole installation: it saves the path, "
+               "builds the help search index, puts the test fixtures into "
+               "the data pool and fetches every data level (about 150 MB "
+               "at most), stating the size first:")]
 story += code("""
 cd shAnalysis
-setup_shAnalysis(Permanent = true, Download = "core")
-% levels: "none" (path only) | "core" (TN-13/TN-14) | "filters" (+DDK)
+setup_shAnalysis(DataPool = "E:/DATAPOOL")   % everything, once
+% levels: "none" | "core" (TN-13/TN-14) | "filters" (+DDK)
 %         | "starter" (+ a few ITSG months) | "all" (+ the complete ITSG
-%         monthly archive, resumable);  DryRun = true shows the plan
+%         monthly archive, resumable; the default);  DryRun = true shows the plan
 shLowLevel.makeTutorials(Cases = "core");   % Live Scripts to open and run
 """)
 story += [para("Downloads land in the data pool, never in the toolbox: "
                "<font face='Courier'>shLowLevel.dataFolder</font> is "
-               "&lt;DATAPOOL&gt;/GravityField (the DATAPOOL environment "
-               "variable, then READING_DATA_POOL), unless "
-               "<font face='Courier'>DataFolder=</font> stores another "
-               "folder; with none of them a download refuses. The "
+               "&lt;pool&gt;/GravityField, the pool being the DataPool "
+               "argument, the DATAPOOL environment variable or the "
+               "preference astrobayer/dataPool, as in every astrobayer "
+               "toolbox (docs/DATA_POOL.md); with none of them a download "
+               "is skipped with a warning. The test fixtures go to "
+               "&lt;pool&gt;/Fixtures/shAnalysis. The "
                "fetchers throttle themselves and verify every file by "
                "parsing it before it replaces anything, so an interrupted "
                "download is resumable and never leaves a corrupt file in "

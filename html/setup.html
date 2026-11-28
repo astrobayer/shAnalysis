@@ -5,16 +5,22 @@
 <body><div class="content">
 <span class="tag">Function</span><span class="tag">v2.5</span>
 <h1>setup_shAnalysis</h1>
-<p>One-call setup: adds the toolbox to the MATLAB path (temporarily or
-permanently) and <b>orchestrates the data downloads in cumulative levels</b>.
-Re-running is idempotent &mdash; existing files are skipped, every download is
-verified by parse before it is accepted, and an offline machine still gets a
-working path setup plus the shipped fixtures.</p>
+<p>One-call setup that does the whole installation <span class="tag">v7.0.0</span>: by
+default it adds the toolbox to the MATLAB path and saves it, builds the help-browser search
+index, puts the test fixtures into <code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code>
+and <b>runs every data level up to "all"</b> (about 150 MB at most), printing the size before it
+fetches anything. Each step can be turned off. Re-running is idempotent &mdash; existing files are
+skipped, every download is verified by parse or by its SHA-256 before it is accepted, and an
+offline machine, or one without a pool, still gets a working path setup: what cannot be done is
+skipped with a warning and listed in <code class="inline">summary.notDone</code>. The data pool
+follows <code class="inline">docs/DATA_POOL.md</code>, the convention every astrobayer toolbox
+shares.</p>
 
 <h2>Syntax</h2>
-<pre>setup_shAnalysis                        % path, this session only
-setup_shAnalysis(Permanent = true)      % path + savepath
-setup_shAnalysis(Download = "core")     % + TN-14/TN-13 (~250 KB)
+<pre>setup_shAnalysis                        % everything (v7.0.0)
+setup_shAnalysis(DataPool = "E:/DATAPOOL")   % the same, and stores the pool
+setup_shAnalysis(Save = false, Download = "none", Docs = false, Fixtures = false)   % path, this session only
+setup_shAnalysis(Download = "core")     % TN-14/TN-13 only (~0.2 MB)
 setup_shAnalysis(Download = "filters", DDK = [2 3 5])
 setup_shAnalysis(Download = "starter")  % + ITSG starter months
 setup_shAnalysis(Download = "all")      % + the COMPLETE monthly archive
@@ -23,25 +29,45 @@ s = setup_shAnalysis(DryRun = true, Download = "starter")   % plan only</pre>
 <h2>Download levels (cumulative)</h2>
 <table>
 <tr><th>level</th><th>adds</th><th>size</th><th>backend</th></tr>
-<tr><td><code class="inline">"none"</code></td><td>path only (default)</td><td>&mdash;</td><td>&mdash;</td></tr>
-<tr><td><code class="inline">"core"</code></td><td>GSFC TN-14 (C20/C30) + TN-13 geocenter files (GFZ/CSR/JPL) &mdash; the low-degree completion chain</td><td>~250 KB</td><td><code class="inline">shLowLevel.fetchTN</code></td></tr>
-<tr><td><code class="inline">"filters"</code></td><td>anisotropic DDK decorrelation matrices (subset via <code class="inline">DDK=</code>, default 3)</td><td>~10 MB each</td><td><code class="inline">shLowLevel.fetchDDK</code></td></tr>
-<tr><td><code class="inline">"starter"</code></td><td>ITSG monthly-solution starter set (default: the n96 companions of the shipped n60 fixture months, 2008-04 and 2025-12)</td><td>~1 MB/month</td><td><code class="inline">shLowLevel.fetchITSG</code></td></tr>
-<tr><td><code class="inline">"all"</code></td><td>starter + the complete ITSG monthly archive, 2002 &rarr; present (v3.27; existing files skipped, so re-runs resume)</td><td>several GB</td><td><code class="inline">shLowLevel.fetchITSG</code></td></tr>
+<tr><td><code class="inline">"none"</code></td><td>no data download</td><td>&mdash;</td><td>&mdash;</td></tr>
+<tr><td><code class="inline">"core"</code></td><td>GSFC TN-14 (C20/C30) + TN-13 geocenter files (GFZ/CSR/JPL) &mdash; the low-degree completion chain</td><td>~0.2 MB</td><td><code class="inline">shLowLevel.fetchTN</code></td></tr>
+<tr><td><code class="inline">"filters"</code></td><td>anisotropic DDK decorrelation matrices (subset via <code class="inline">DDK=</code>, default 3)</td><td>9.8 MB each</td><td><code class="inline">shLowLevel.fetchDDK</code></td></tr>
+<tr><td><code class="inline">"starter"</code></td><td>ITSG monthly-solution starter set (default: the n96 companions of the shipped n60 fixture months, 2008-04 and 2025-12)</td><td>0.45 MB/month at n96</td><td><code class="inline">shLowLevel.fetchITSG</code></td></tr>
+<tr><td><code class="inline">"all"</code></td><td>starter + the complete ITSG monthly archive, 2002 &rarr; present (v3.27; existing files skipped, so re-runs resume) &mdash; the default since v7.0.0</td><td>~120 MB at n96</td><td><code class="inline">shLowLevel.fetchITSG</code></td></tr>
 </table>
 <p>Downloads land in <code class="inline">shLowLevel.dataFolder()</code> subfolders
 (<code class="inline">TN/</code>, <code class="inline">DDK/</code>,
-<code class="inline">series/itsg/monthly/</code>) - in the data pool,
-<code class="inline">&lt;DATAPOOL&gt;/GravityField</code>, never in the toolbox (v6.0.0).
-<code class="inline">DataFolder=</code> (or <code class="inline">shLowLevel.dataFolder(PATH)</code>)
-stores another folder instead. A download level above <code class="inline">"none"</code>
-with no data folder set refuses (<code class="inline">shLowLevel:dataFolder:noDataPool</code>)
-before anything is fetched; the path setup alone needs none.</p>
+<code class="inline">series/itsg/monthly/</code>) of the pool's product folder
+<code class="inline">&lt;pool&gt;/GravityField</code>, never in the toolbox. The pool is the
+<code class="inline">DataPool</code> option (stored as the preference
+<code class="inline">astrobayer/dataPool</code>, which every astrobayer toolbox reads), then the
+environment variable <code class="inline">DATAPOOL</code>, then that preference
+(<a href="ref/shLowLevel_dataPool.html">shLowLevel.dataPool</a>). With none, the downloads and
+the test data are skipped with the warning <code class="inline">shAnalysis:setup:noDataPool</code>
+and the rest of the setup is done. <code class="inline">DataFolder=</code> and
+<code class="inline">shLowLevel.dataFolder(PATH)</code> are deprecated: they store the old
+preference, which is read only while no pool is set.</p>
+
+<h2>Test data <span class="tag">v7.0.0</span></h2>
+<p>With <code class="inline">Fixtures = true</code> (the default) the files of
+<code class="inline">tests/data/SOURCES.json</code> (19 files, 11 MB) go to
+<code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code>, each checked against its recorded
+SHA-256; a file already there with that digest is skipped. They come from the commit of the
+fixture tag of this toolbox's own repository, read with git &mdash; from the toolbox's own clone
+when it holds the commit, otherwise by a shallow fetch with the git credential you already have
+(a credential helper, <code class="inline">gh auth login</code>). Without one the step is skipped
+with <code class="inline">shAnalysis:setup:testDataSkipped</code>, whose message says how to provide
+it; it never fails the install. The old fixture folders,
+<code class="inline">&lt;toolbox&gt;/tests/test_data</code> (where CI checks them out) and
+<code class="inline">&lt;DataFolder&gt;/test_data</code>, are read for one more release;
+<code class="inline">MovePool = true</code> moves their files into the new folder, never by default.
+A test injects its own fetcher (<code class="inline">FixtureFetcher</code>) and never downloads.</p>
 
 <h2>Path handling</h2>
 <p>Already-on-path is detected (no duplicate entries). With
-<code class="inline">Permanent=true</code>, <code class="inline">savepath</code>
-persists the path; if that fails (no write permission on
+<code class="inline">Save=true</code> (the default since v7.0.0; until then the option
+<code class="inline">Permanent</code>, default false, which is still read for one release with a
+warning), <code class="inline">savepath</code> persists the path; if that fails (no write permission on
 <code class="inline">pathdef.m</code> &mdash; common on managed machines) the
 session path stays set and a warning explains the
 <code class="inline">startup.m</code> alternative.</p>
@@ -63,17 +89,21 @@ Contract-tested.</p>
 <h2>Options</h2>
 <table>
 <tr><th>option</th><th>default</th><th>description</th></tr>
-<tr><td>Permanent</td><td>false</td><td>persist the path via savepath</td></tr>
-<tr><td>Download</td><td>"none"</td><td>"none" | "core" | "filters" | "starter" | "all"</td></tr>
+<tr><td>Save</td><td>true</td><td>persist the path via savepath (Permanent: the deprecated alias)</td></tr>
+<tr><td>Download</td><td>"all"</td><td>"none" | "core" | "filters" | "starter" | "all"</td></tr>
 <tr><td>DDK</td><td>3</td><td>subset of 1..8 for the filters level</td></tr>
 <tr><td>Providers</td><td>["GFZ","CSR","JPL"]</td><td>TN-13 providers</td></tr>
 <tr><td>Months</td><td>["2008-04","2025-12"]</td><td>starter months (yyyy-mm)</td></tr>
 <tr><td>Nmax</td><td>96</td><td>ITSG starter degree (60 or 96)</td></tr>
 <tr><td>Update</td><td>false</td><td>refresh existing files through the fetchers' safe, parse-verified swap (TN-13/TN-14 grow monthly)</td></tr>
-<tr><td>DataFolder</td><td>""</td><td>persistent data folder, applied before any fetcher runs; empty: the data pool, &lt;DATAPOOL&gt;/GravityField</td></tr>
+<tr><td>DataPool</td><td>""</td><td>the pool root, used and stored as the preference astrobayer/dataPool; empty: DATAPOOL, then that preference</td></tr>
+<tr><td>Fixtures</td><td>true</td><td>the fixtures into &lt;pool&gt;/Fixtures/shAnalysis, SHA-256 checked</td></tr>
+<tr><td>FixtureFetcher, FixtureList</td><td>[], ""</td><td>the function that delivers the fixtures and the SOURCES.json it reads (for tests and mirrors)</td></tr>
+<tr><td>MovePool</td><td>false</td><td>move the old fixture folders' files into the pool</td></tr>
+<tr><td>DataFolder</td><td>""</td><td>DEPRECATED: stores the old preference shAnalysis/dataFolder, read only while no pool is set</td></tr>
 <tr><td>Proxy</td><td>""</td><td>per-call proxy URL, e.g. "http://proxy:8080" (empty: MATLAB Web Preferences)</td></tr>
 <tr><td>SeriesFolder, MasconFile, GravisFolder, DDKFolder, TestDataFolder</td><td>""</td><td>data locations for the opt-in tests and the chains: each is exported as its <code class="inline">SHX_*</code> environment variable for the session and stored as a preference; empty, each defaults to a place below DataFolder when it exists (see below)</td></tr>
-<tr><td>Docs</td><td>false</td><td>builddocsearchdb(html/) for help-browser search, the reference pages included</td></tr>
+<tr><td>Docs</td><td>true</td><td>builddocsearchdb(html/) for help-browser search, the reference pages included</td></tr>
 <tr><td>DryRun</td><td>false</td><td>plan only, zero side effects</td></tr>
 <tr><td>Quiet</td><td>false</td><td>suppress progress output</td></tr>
 </table>
@@ -81,10 +111,12 @@ Contract-tested.</p>
 <h2>Output</h2>
 <p><code class="inline">summary</code> struct: <code class="inline">root</code>,
 <code class="inline">pathAction</code> ("already-on-path" | "added-temporarily" |
-"added-permanently" | "planned"), <code class="inline">dataFolder</code>,
-<code class="inline">plan</code>, <code class="inline">fetched</code>,
-<code class="inline">skipped</code>, <code class="inline">failed</code>,
-<code class="inline">testData</code>, <code class="inline">ok</code>.</p>
+"added-permanently" | "planned"), <code class="inline">dataPool</code>,
+<code class="inline">dataFolder</code>, <code class="inline">testDataFolder</code>,
+<code class="inline">sizeMB</code>, <code class="inline">plan</code>, <code class="inline">fetched</code>,
+<code class="inline">skipped</code>, <code class="inline">failed</code>, <code class="inline">moved</code>,
+<code class="inline">notDone</code>, <code class="inline">testData</code>,
+<code class="inline">locations</code>, <code class="inline">ok</code>.</p>
 
 <h2>Opt-in test data <span class="tag">v3.8.2</span></h2>
 <p>Seven tests need data far too large to ship as fixtures. Each reads its location from an
@@ -104,7 +136,7 @@ setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");</pre>
 <tr><td><code class="inline">testGravisChainsRealData</code> (testContract)</td><td>the GravIS folder, a monthly series and the DDK binaries: the validated chains on real data</td><td><code class="inline">SHX_GRAVIS_FOLDER</code>, <code class="inline">SHX_SERIES_FOLDER</code> and <code class="inline">SHX_DDK_FOLDER</code>, or the <code class="inline">GravisFolder</code>, <code class="inline">SeriesFolder</code> and <code class="inline">DDKFolder</code> preferences, else their defaults (<code class="inline">GravIS</code>, <code class="inline">series/itsg/monthly</code>, <code class="inline">DDK</code>)</td></tr>
 <tr><td><code class="inline">testExcitationAgainstESMGFZ</code> (testScience) <span class="tag">v5.11.0</span></td><td>GRACE&rsquo;s excitation (<a href="ref/shSeries_excitation.html">ts.excitation</a>) against the ESMGFZ effective angular momentum functions in <code class="inline">ESMGFZ/HAM</code> and <code class="inline">ESMGFZ/SLAM</code> (esmdata.gfz.de, no login), and a monthly series</td><td><code class="inline">SHX_EARTHROTATION_FOLDER</code> or the <code class="inline">EarthRotationFolder</code> preference, plus the series (<code class="inline">SHX_SERIES_FOLDER</code> or <code class="inline">SeriesFolder</code>)</td></tr>
 <tr><td><code class="inline">testBridgeGapsAgainstGRACE</code> (testScience) <span class="tag">v5.12.0</span></td><td>GRACE months held out and bridged back (<a href="ref/shSeries_bridgeGaps.html">ts.bridgeGaps</a>) from the monthly files of an HLSST series, e.g. the Kalman-filtered QuantumFrontiers HLSST_SLR_COMB2023s (icgem.gfz.de, no login), and a monthly series</td><td><code class="inline">SHX_BRIDGE_FOLDER</code> or the <code class="inline">BridgeFolder</code> preference, plus the series</td></tr>
-<tr><td><code class="inline">testUserSuppliedSINEXFiles</code> (testRobustness)</td><td>SINEX files of your own (<code class="inline">*.snx</code>, <code class="inline">*.snx.gz</code>, up to ~30 MB) beside the fixtures</td><td>the test-data folder: <code class="inline">SHX_TESTDATA_FOLDER</code> or the <code class="inline">TestDataFolder</code> preference, else <code class="inline">&lt;DataFolder&gt;/test_data</code>, else <code class="inline">tests/test_data</code></td></tr>
+<tr><td><code class="inline">testUserSuppliedSINEXFiles</code> (testRobustness)</td><td>SINEX files of your own (<code class="inline">*.snx</code>, <code class="inline">*.snx.gz</code>, up to ~30 MB) beside the fixtures</td><td>the test-data folder: <code class="inline">SHX_TESTDATA_FOLDER</code> or the <code class="inline">TestDataFolder</code> preference, else <code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code>, else (one release) <code class="inline">&lt;DataFolder&gt;/test_data</code> or <code class="inline">tests/test_data</code></td></tr>
 </table>
 <div class="note"><b>This is not tidiness.</b> The fixture suite cannot see the class of failure that
 only appears on real data of real length: three bugs surfaced the first time the toolbox ran against
@@ -123,7 +155,8 @@ with the input <code class="inline">closed_loop_nmax</code>.
 <p><span class="tag">v6.6.0</span> The five setup locations need not be given. Left unset, each
 defaults to a place below the data folder when that place exists:
 <code class="inline">series/itsg/monthly</code> (what fetchITSG fills), <code class="inline">DDK</code> (what fetchDDK fills),
-<code class="inline">GravIS</code>, the first <code class="inline">.nc</code> in <code class="inline">mascon</code>, and <code class="inline">test_data</code>.
+<code class="inline">GravIS</code> and the first <code class="inline">.nc</code> in <code class="inline">mascon</code>; the
+test-data folder defaults to <code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code> (v7.0.0; <code class="inline">test_data</code> below the data folder for one release).
 The order is the setup option, the environment variable, the preference, the default;
 <a href="ref/shLowLevel_dataLocation.html">shLowLevel.dataLocation</a> resolves them and
 <code class="inline">summary.locations</code> reports them. A filled data folder enables the tests that need it;

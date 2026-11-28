@@ -36,10 +36,13 @@ points ask for geoMap, and they say so before doing any work.
   filters then run offline on local paths (the GravIS correction tables
   ship frozen in `data/gravis`). Downloads go to the data pool,
   `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
-  toolbox; with no `DATAPOOL`, `READING_DATA_POOL` or `DataFolder=` set a
-  download refuses. The opt-in data locations default below the data
-  folder (`series/itsg/monthly`, `DDK`, `GravIS`, `mascon`, `test_data`;
-  `shLowLevel.dataLocation`), or persist across sessions via
+  toolbox. The pool root is resolved as in every astrobayer toolbox
+  (`docs/DATA_POOL.md`): the `DataPool` argument, the `DATAPOOL`
+  environment variable, the preference `astrobayer/dataPool`; with none
+  a download is skipped with a warning. The opt-in data locations
+  default below the data folder (`series/itsg/monthly`, `DDK`,
+  `GravIS`, `mascon`) and the fixtures to `<pool>/Fixtures/shAnalysis`
+  (`shLowLevel.dataLocation`), or persist across sessions via
   `setup_shAnalysis(SeriesFolder=..., GravisFolder=..., DDKFolder=...)`.
 - **Synthesis and analysis.** Holmes-Featherstone Legendre functions to
   degree 2190, FFT grid synthesis, Clenshaw point synthesis, gradients and
@@ -147,11 +150,11 @@ shAnalysis/
                      orphan branch 'testdata' - see .github/workflows/
                      ci.yml, which tools/fixture_tag_audit.py keeps on
                      the newest tag; local machines point
-                     setup_shAnalysis(TestDataFolder=...) at a copy -
-                     CC-BY-4.0 contents, see NOTICE; the files are
-                     listed in tests/data/SOURCES.json, which the
-                     installer fetches from and testContract holds to
-                     the names the suites open)
+                     setup_shAnalysis, by default, fills
+                     <pool>/Fixtures/shAnalysis from it with git -
+                     CC-BY-4.0 contents, see NOTICE; the files and their
+                     SHA-256 are listed in tests/data/SOURCES.json, which
+                     testContract holds to the names the suites open)
   tools/             CI gates; tools/dev/ the doc generators and the
                      Python oracles (see its README)
 ```
@@ -160,15 +163,18 @@ shAnalysis/
 
 ```matlab
 cd shAnalysis
-% downloads go to <DATAPOOL>/GravityField: the installer sets DATAPOOL,
-% or name a folder once with setup_shAnalysis(DataFolder = ...)
-setup_shAnalysis(Permanent = true, Download = "core")   % path + TN files
+% everything by default (v7.0.0): the saved path, the docs, the test
+% fixtures and every data level up to "all" (~150 MB at most), into the
+% pool <DATAPOOL>; DataPool = stores the pool for every toolbox
+setup_shAnalysis(DataPool = "E:/DATAPOOL")
+% or just the path and the TN files:
+%   setup_shAnalysis(Download = "core", Docs = false, Fixtures = false)
 shLowLevel.makeTutorials(Cases = "core");   % Live Scripts to open and run
 % later, monthly refresh of the growing TN files (safe, parse-verified swap):
 setup_shAnalysis(Download = "core", Update = true)      % or shLowLevel.fetchTN(Update = true)
-% levels: "none" (path only) | "core" (TN-13/14) | "filters" (+DDK)
+% levels: "none" | "core" (TN-13/14) | "filters" (+DDK)
 %         | "starter" (+ITSG months) | "all" (+the COMPLETE monthly
-%         archive, resumable); DryRun=true shows the plan
+%         archive, resumable; the default); DryRun=true shows the plan
 ts  = shSeries.read("GSM-2_*.gfc");     % monthly solutions, epoch-sorted
 gad = shSeries.read("GAD-2_*.gfc");
 ts  = ts.restore(gad);                  % GSM+GAD, epoch-matched

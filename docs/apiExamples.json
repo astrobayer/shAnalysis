@@ -11,7 +11,7 @@
  },
  {
   "name": "setup_shAnalysis",
-  "example": "    setup_shAnalysis(Permanent = true, Download = \"core\")\n    setup_shAnalysis(Download = \"filters\", DDK = [2 3 5])\n    s = setup_shAnalysis(DryRun = true, Download = \"starter\")",
+  "example": "    setup_shAnalysis(DataPool = \"E:/DATAPOOL\")   % everything, once\n    setup_shAnalysis(Download = \"filters\", DDK = [2 3 5])\n    s = setup_shAnalysis(DryRun = true)          % the plan and its size",
   "run": false
  },
  {

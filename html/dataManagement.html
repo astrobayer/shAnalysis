@@ -11,41 +11,50 @@
 <code class="inline">SHX_TESTDATA_FOLDER</code> environment variable first, then the
 <code class="inline">TestDataFolder</code> preference
 (<code class="inline">setup_shAnalysis(TestDataFolder=...)</code>, persistent), then
-<code class="inline">&lt;dataFolder&gt;/test_data</code> if it exists (v6.6.0,
-<a href="ref/shLowLevel_dataLocation.html">dataLocation</a>), then
+<code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code> if it exists (v7.0.0, the data-pool
+convention; <code class="inline">setup_shAnalysis</code> fills it by default), then, for one release,
+<code class="inline">&lt;dataFolder&gt;/test_data</code> (v6.6.0,
+<a href="ref/shLowLevel_dataLocation.html">dataLocation</a>) and
 <code class="inline">&lt;toolbox&gt;/tests/test_data</code>, where CI checks the fixtures out. One resolver serves three consumers: toolbox code
 (<code class="inline">readDDK("DDK3")</code> finds the DDK3 Wbd sample there), the demos, and the
 test suites (whose <code class="inline">tests/shxTestDataDir</code> is a thin delegate). The fixtures are not part of a
-plain clone: they live on the orphan branch <code class="inline">testdata</code>, and CI checks out its pinned
-<code class="inline">fixtures-YYYY-MM</code> tag. Point the resolver at a copy on a data drive.</p>
-<pre>setup_shAnalysis(TestDataFolder = "E:\DATAPOOL\GravityField\test_data")
+plain clone: they live on the orphan branch <code class="inline">testdata</code>, CI checks out its pinned
+<code class="inline">fixtures-YYYY-MM</code> tag, and <code class="inline">setup_shAnalysis</code> copies the
+tag's files, SHA-256 checked, into the pool.</p>
+<pre>setup_shAnalysis(Download = "none", Docs = false)   % the fixtures, into &lt;pool&gt;/Fixtures/shAnalysis
 W = shLowLevel.readDDK("DDK3");     % resolves through testDataDir</pre>
 <p>Which files the fixture folder must hold is stated once, in
 <code class="inline">tests/data/SOURCES.json</code> (v6.0.3): a
 <code class="inline">{"schema": 1, "sources": [...]}</code> list with, per download,
-<code class="inline">id</code>, <code class="inline">url</code>, <code class="inline">files</code>,
+<code class="inline">id</code>, <code class="inline">url</code>, <code class="inline">folder</code>,
+<code class="inline">files</code>, <code class="inline">sha256</code> (one per file, v7.0.0),
 <code class="inline">MB</code>, <code class="inline">licence</code>,
-<code class="inline">licenceText</code> and <code class="inline">description</code>. The toolbox
-installer fetches the fixtures from it. It is tracked, and deliberately not inside
+<code class="inline">licenceText</code> and <code class="inline">description</code>.
+<code class="inline">setup_shAnalysis</code> fetches the fixtures from it. It is tracked, and deliberately not inside
 <code class="inline">tests/test_data</code>, which git ignores. Four
 <code class="inline">testContract</code> tests hold it to the suites: every fixture name a suite
 opens is listed, every listed file is named by a suite or present in the fixture folder, and
 the fixture folder holds every listed file.</p>
 
 <h2>shLowLevel.dataFolder</h2>
-<pre>shLowLevel.dataFolder()                    % &lt;DATAPOOL&gt;/GravityField by default
-shLowLevel.dataFolder("D:/geodata/shAnalysis")   % or a folder of your own, persisted
-shLowLevel.dataFolder("reset")             % back to the data pool
+<pre>shLowLevel.dataPool()                      % the pool root, shared by every toolbox
+shLowLevel.dataFolder()                    % &lt;pool&gt;/GravityField
+shLowLevel.dataFolder("reset")             % removes the old preference
 shLowLevel.dataFolder(Probe = true)        % look up only: "" when nothing is set</pre>
-<p>Data go to the data pool, never into the toolbox (v6.0.0). The folder is, in
-this order, the stored preference (<code class="inline">shLowLevel.dataFolder(PATH)</code> or
-<code class="inline">setup_shAnalysis(DataFolder=...)</code>), then
-<code class="inline">&lt;DATAPOOL&gt;/GravityField</code>, then
-<code class="inline">&lt;READING_DATA_POOL&gt;/GravityField</code>. With none of them a call
+<p>Data go to the data pool, never into the toolbox (v6.0.0). Since v7.0.0 the pool root follows
+the convention every astrobayer toolbox shares (<code class="inline">docs/DATA_POOL.md</code>):
+the <code class="inline">DataPool</code> argument, then the environment variable
+<code class="inline">DATAPOOL</code>, then the preference <code class="inline">astrobayer/dataPool</code>
+(written by <code class="inline">setup_shAnalysis(DataPool=...)</code>), and, for one release with a
+warning, <code class="inline">READING_DATA_POOL</code>; the data folder is
+<code class="inline">&lt;pool&gt;/GravityField</code>. The old preference
+<code class="inline">shAnalysis/dataFolder</code> (<code class="inline">shLowLevel.dataFolder(PATH)</code>,
+now deprecated) is read only while no pool is set, with a warning. With none of them a call
 that needs the folder refuses (<code class="inline">shLowLevel:dataFolder:noDataPool</code>);
 there is no <code class="inline">&lt;toolbox&gt;/data</code> default any more, and a folder
 inside the toolbox is refused (<code class="inline">shLowLevel:dataFolder:insideToolbox</code>).
-The installer's <code class="inline">startup.m</code> block sets <code class="inline">DATAPOOL</code>.
+Set the pool once with <code class="inline">setx DATAPOOL E:\DATAPOOL</code> or
+<code class="inline">setup_shAnalysis(DataPool = "E:/DATAPOOL")</code>.
 The committed GravIS tables in <code class="inline">data/gravis</code>
 (<code class="inline">shLowLevel.gravisDataFolder</code>) and the test fixtures
 (<code class="inline">shLowLevel.testDataDir</code>) are found independently of it.</p>

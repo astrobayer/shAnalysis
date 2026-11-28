@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v6.6.0)</h1>
+<h1>shAnalysis API reference (v7.0.0)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -27,6 +27,7 @@ code itself.</p>
 <a href="#shLowLevel.csFromVec">csFromVec</a>
 <a href="#shLowLevel.dataFolder">dataFolder</a>
 <a href="#shLowLevel.dataLocation">dataLocation</a>
+<a href="#shLowLevel.dataPool">dataPool</a>
 <a href="#shLowLevel.ddkNames">ddkNames</a>
 <a href="#shLowLevel.designFilter">designFilter</a>
 <a href="#shLowLevel.diffSpectrum">diffSpectrum</a>
@@ -362,20 +363,20 @@ code itself.</p>
 </div>
 <div class="entry" id="shLowLevel.dataFolder">
 <h3><code>shLowLevel.dataFolder(newFolder, opts)</code></h3>
-<p class="h1line">Get or set the data folder of the toolbox, in the data pool.</p>
-<p>F = shLowLevel.dataFolder()          returns the current data folder (created on demand), resolved in this order (the data-pool contract, v6.0.0): 1. the stored preference getpref(&#x27;shAnalysis&#x27;,&#x27;dataFolder&#x27;), set by PATH below or by setup_shAnalysis(DataFolder = PATH) 2. &lt;getenv(&quot;DATAPOOL&quot;)&gt;/GravityField 3. &lt;getenv(&quot;READING_DATA_POOL&quot;)&gt;/GravityField (the older name, still honoured) 4. otherwise it REFUSES with shLowLevel:dataFolder:noDataPool. There is no &lt;toolbox root&gt;/data default any more: nothing downloaded lands in the toolbox folder. F = shLowLevel.dataFolder(PATH)      sets and persists a user folder (MATLAB preference, survives sessions: setpref(&#x27;shAnalysis&#x27;,&#x27;dataFolder&#x27;)). F = shLowLevel.dataFolder(&quot;reset&quot;)   removes the preference and returns what the pool resolves to now (&quot;&quot; when neither variable is set); it neither refuses nor creates a folder. F = shLowLevel.dataFolder(Probe = true)  the same lookup with no side effect: no folder is created, and &quot;&quot; is returned instead of either refusal. For lookups that have a fallback (readDDK&#x27;s &quot;DDK&lt;n&gt;&quot;, twsChain, the demos, setup_shAnalysis&#x27; summary).</p>
+<p class="h1line">The toolbox&#x27;s product folder in the data pool, &lt;pool&gt;/GravityField.</p>
+<p>F = shLowLevel.dataFolder()          returns the current data folder (created on demand), resolved in this order (the data-pool convention, docs/DATA_POOL.md, v7.0.0): 1. &lt;DataPool option&gt;/GravityField 2. &lt;getenv(&quot;DATAPOOL&quot;)&gt;/GravityField 3. &lt;getpref(&#x27;astrobayer&#x27;,&#x27;dataPool&#x27;)&gt;/GravityField (written by setup_shAnalysis(DataPool = PATH)) 4. &lt;getenv(&quot;READING_DATA_POOL&quot;)&gt;/GravityField, for one release, with a warning (steps 1-4 are shLowLevel.dataPool) 5. the old preference getpref(&#x27;shAnalysis&#x27;,&#x27;dataFolder&#x27;), for one release, with a warning 6. otherwise it REFUSES with shLowLevel:dataFolder:noDataPool. Until v6.6.0 the old preference came FIRST; a pool now wins over it, and a stored one that is not used is named in a warning once per session. There is no &lt;toolbox root&gt;/data default: nothing downloaded lands in the toolbox folder. F = shLowLevel.dataFolder(PATH)      DEPRECATED (v7.0.0): stores PATH as the old preference, which is read only while no pool is set (step 5), and warns. Set the pool instead: setup_shAnalysis(DataPool = POOL). F = shLowLevel.dataFolder(&quot;reset&quot;)   removes the old preference and returns what the pool resolves to now (&quot;&quot; when none is set); it neither refuses nor creates a folder. F = shLowLevel.dataFolder(Probe = true)  the same lookup with no side effect: no folder is created, and &quot;&quot; is returned instead of either refusal. For lookups that have a fallback (readDDK&#x27;s &quot;DDK&lt;n&gt;&quot;, twsChain, the demos, setup_shAnalysis&#x27; summary).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>newFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Probe</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Probe</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>folder</code></td><td>(1 x 1) string   current data folder (created on demand unless Probe)</td></tr>
 </table>
-<b>Example</b><pre>    setenv(&quot;DATAPOOL&quot;, &quot;D:/DATAPOOL&quot;);      % normally done by startup.m
+<b>Example</b><pre>    setenv(&quot;DATAPOOL&quot;, &quot;D:/DATAPOOL&quot;);      % or once: setx DATAPOOL D:\DATAPOOL
     f = shLowLevel.dataFolder()             % -&gt; D:/DATAPOOL/GravityField</pre>
 </div>
 <div class="entry" id="shLowLevel.dataLocation">
 <h3><code>shLowLevel.dataLocation(name, opts)</code></h3>
 <p class="h1line">Where an opt-in data location is, with its default below the data folder.</p>
-<p>P = shLowLevel.dataLocation(NAME) returns the folder (or, for &quot;MasconFile&quot;, the file) that the opt-in real-data tests and setup_shAnalysis call NAME, resolved in this order (v6.6.0): 1. the environment variable    getenv(&lt;SHX_ variable below&gt;) 2. the stored preference       getpref(&#x27;shAnalysis&#x27;, NAME) (1 and 2 are what setup_shAnalysis(NAME = PATH) sets) 3. the default below shLowLevel.dataFolder, if it exists: &quot;SeriesFolder&quot;    SHX_SERIES_FOLDER    &lt;dataFolder&gt;/series/itsg/monthly &quot;DDKFolder&quot;       SHX_DDK_FOLDER       &lt;dataFolder&gt;/DDK &quot;GravisFolder&quot;    SHX_GRAVIS_FOLDER    &lt;dataFolder&gt;/GravIS &quot;MasconFile&quot;      SHX_MASCON_FILE      the first *.nc, by name, in &lt;dataFolder&gt;/mascon &quot;TestDataFolder&quot;  SHX_TESTDATA_FOLDER  &lt;dataFolder&gt;/test_data The names are the ones the fetchers write (fetchITSG: series/ itsg/monthly, fetchDDK: DDK/) and the data pool&#x27;s own for the rest. The data folder is looked up with Probe = true, so no folder is created and nothing refuses. 4. otherwise &quot;&quot;: the location is absent, and the tests that need it filter themselves out. Absent is never an error. [P, SOURCE] = shLowLevel.dataLocation(NAME) also says which step answered: &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;. P = shLowLevel.dataLocation(NAME, MustExist = true) skips a step 1 or 2 value that is not an existing folder (file) and goes on to the next step, as shLowLevel.testDataDir does. By default a value set in steps 1 or 2 is returned as given, so a test can say that it does not exist.</p>
+<p>P = shLowLevel.dataLocation(NAME) returns the folder (or, for &quot;MasconFile&quot;, the file) that the opt-in real-data tests and setup_shAnalysis call NAME, resolved in this order (v6.6.0): 1. the environment variable    getenv(&lt;SHX_ variable below&gt;) 2. the stored preference       getpref(&#x27;shAnalysis&#x27;, NAME) (1 and 2 are what setup_shAnalysis(NAME = PATH) sets) 3. the default below shLowLevel.dataFolder, if it exists: &quot;SeriesFolder&quot;    SHX_SERIES_FOLDER    &lt;dataFolder&gt;/series/itsg/monthly &quot;DDKFolder&quot;       SHX_DDK_FOLDER       &lt;dataFolder&gt;/DDK &quot;GravisFolder&quot;    SHX_GRAVIS_FOLDER    &lt;dataFolder&gt;/GravIS &quot;MasconFile&quot;      SHX_MASCON_FILE      the first *.nc, by name, in &lt;dataFolder&gt;/mascon &quot;TestDataFolder&quot;  SHX_TESTDATA_FOLDER  &lt;pool&gt;/Fixtures/shAnalysis (v7.0.0: the data-pool convention&#x27;s fixture folder, NOT below the data folder; for one release the 6.6.0 default &lt;dataFolder&gt;/ test_data is read when the new one is absent) The names are the ones the fetchers write (fetchITSG: series/ itsg/monthly, fetchDDK: DDK/, setup_shAnalysis(Fixtures = true): Fixtures/shAnalysis) and the data pool&#x27;s own for the rest. The pool and the data folder are looked up with Probe = true, so no folder is created and nothing refuses. 4. otherwise &quot;&quot;: the location is absent, and the tests that need it filter themselves out. Absent is never an error. [P, SOURCE] = shLowLevel.dataLocation(NAME) also says which step answered: &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;. P = shLowLevel.dataLocation(NAME, MustExist = true) skips a step 1 or 2 value that is not an existing folder (file) and goes on to the next step, as shLowLevel.testDataDir does. By default a value set in steps 1 or 2 is returned as given, so a test can say that it does not exist.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>name</code></td><td>1 x 1</td><td>string</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>MustExist</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -384,9 +385,23 @@ code itself.</p>
 </table>
 <b>Example</b><pre>    sf = shLowLevel.dataLocation(&quot;SeriesFolder&quot;)
     % -&gt; &lt;DATAPOOL&gt;/GravityField/series/itsg/monthly, when it exists
+    td = shLowLevel.dataLocation(&quot;TestDataFolder&quot;)
+    % -&gt; &lt;DATAPOOL&gt;/Fixtures/shAnalysis, when it exists
     [f, src] = shLowLevel.dataLocation(&quot;MasconFile&quot;)
 
-  See also shLowLevel.dataFolder, shLowLevel.testDataDir, setup_shAnalysis</pre>
+  See also shLowLevel.dataPool, shLowLevel.dataFolder, shLowLevel.testDataDir, setup_shAnalysis</pre>
+</div>
+<div class="entry" id="shLowLevel.dataPool">
+<h3><code>shLowLevel.dataPool(opts)</code></h3>
+<p class="h1line">The root of the data pool every astrobayer toolbox shares.</p>
+<p>P = shLowLevel.dataPool() returns the pool root, resolved in the order of the data-pool convention (docs/DATA_POOL.md section 1, v7.0.0): 1. the DataPool option of this call, if given 2. the environment variable DATAPOOL 3. the MATLAB preference getpref(&#x27;astrobayer&#x27;, &#x27;dataPool&#x27;), which setup_shAnalysis(DataPool = PATH) writes (as every toolbox&#x27;s setup does) 4. the environment variable READING_DATA_POOL, read for one release only and with a warning naming DATAPOOL 5. otherwise it REFUSES with shLowLevel:dataPool:noDataPool, saying how to set it. shAnalysis owns the product folder &lt;pool&gt;/GravityField (shLowLevel.dataFolder) and its fixtures &lt;pool&gt;/Fixtures/shAnalysis (shLowLevel.testDataDir). Nothing is created here. [P, SOURCE] = shLowLevel.dataPool() also says which step answered: &quot;argument&quot; | &quot;environment&quot; | &quot;preference&quot; | &quot;legacy&quot; | &quot;&quot;. P = shLowLevel.dataPool(Probe = true) returns &quot;&quot; instead of refusing.</p>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Probe</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
+<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
+<tr><td><code>pool</code></td><td>(1,1) string  the pool root; &quot;&quot; only with Probe</td></tr>
+<tr><td><code>source</code></td><td>(1,1) string  &quot;argument&quot; | &quot;environment&quot; | &quot;preference&quot; | &quot;legacy&quot; | &quot;&quot;</td></tr>
+</table>
+<b>Example</b><pre>    setenv(&quot;DATAPOOL&quot;, &quot;E:/DATAPOOL&quot;);
+    p = shLowLevel.dataPool()          % -&gt; &quot;E:/DATAPOOL&quot;</pre>
 </div>
 <div class="entry" id="shLowLevel.ddkNames">
 <h3><code>shLowLevel.ddkNames()</code></h3>
@@ -1868,7 +1883,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.testDataDir">
 <h3><code>shLowLevel.testDataDir()</code></h3>
 <p class="h1line">Resolve the sample/fixture data folder (relocatable).</p>
-<p>D = shLowLevel.testDataDir() returns, in order of precedence: 1. getenv(&#x27;SHX_TESTDATA_FOLDER&#x27;)          if set and a folder 2. getpref(&#x27;shAnalysis&#x27;,&#x27;TestDataFolder&#x27;) if set and a folder 3. &lt;shLowLevel.dataFolder&gt;/test_data     if it exists (v6.6.0; the three steps are shLowLevel.dataLocation(&quot;TestDataFolder&quot;, MustExist = true)) 4. &lt;toolbox&gt;/tests/test_data              the fallback location; it is NOT tracked in the repository - CI checks the fixtures out of the fixtures tag into it, and a plain clone has none Same contract as tests/shxTestDataDir (which the test suites use); this packaged twin exists because TOOLBOX code also consults the fixture folder - readDDK&#x27;s &quot;DDK&lt;n&gt;&quot; name form and the demos - and must not depend on the tests folder being on the path. The v3.25 relocation missed exactly that: with the fixtures moved to a data drive, readDDK(&quot;DDK3&quot;) failed on the acceptance machine while all suite-internal paths worked (caught by the 2026-08-18 acceptance run, testDataFolderAndDDKNames).</p>
+<p>D = shLowLevel.testDataDir() returns, in order of precedence: 1. getenv(&#x27;SHX_TESTDATA_FOLDER&#x27;)          if set and a folder 2. getpref(&#x27;shAnalysis&#x27;,&#x27;TestDataFolder&#x27;) if set and a folder 3. &lt;pool&gt;/Fixtures/shAnalysis             if it exists (v7.0.0, the data-pool convention; setup_shAnalysis(Fixtures = true), the default, fills it from the fixture tag) 4. &lt;shLowLevel.dataFolder&gt;/test_data     if it exists - the 6.6.0 default, read for one release (steps 1-4 are shLowLevel.dataLocation(&quot;TestDataFolder&quot;, MustExist = true)) 5. &lt;toolbox&gt;/tests/test_data              the fallback location, read for one release; it is NOT tracked in the repository - CI checks the fixtures out of the fixtures tag into it, and a plain clone has none Same contract as tests/shxTestDataDir (which the test suites use); this packaged twin exists because TOOLBOX code also consults the fixture folder - readDDK&#x27;s &quot;DDK&lt;n&gt;&quot; name form and the demos - and must not depend on the tests folder being on the path. The v3.25 relocation missed exactly that: with the fixtures moved to a data drive, readDDK(&quot;DDK3&quot;) failed on the acceptance machine while all suite-internal paths worked (caught by the 2026-08-18 acceptance run, testDataFolderAndDDKNames).</p>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>d</code></td><td>(1 x :) char  folder path (existence NOT enforced for the fallback - callers keep their own diagnostics)</td></tr>
 </table>
@@ -2023,26 +2038,30 @@ code itself.</p>
 </div>
 <div class="entry" id="setup_shAnalysis">
 <h3><code>setup_shAnalysis(opts)</code></h3>
-<p class="h1line">One-call setup: path + staged data downloads.</p>
-<p>setup_shAnalysis                        adds the toolbox to the path for THIS session only setup_shAnalysis(Permanent = true)      also persists it (savepath) setup_shAnalysis(Download = &quot;core&quot;)     + TN-14 and TN-13 files setup_shAnalysis(Download = &quot;filters&quot;)  + DDK filter matrices setup_shAnalysis(Download = &quot;starter&quot;)  + ITSG starter months setup_shAnalysis(Download = &quot;all&quot;)      + EVERY monthly ITSG solution setup_shAnalysis(DryRun = true, ...)    print/return the plan, do NOTHING (no path change, no folders, no network)</p>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Permanent</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Download</code></td><td>1 x 1</td><td>string</td><td>&quot;none&quot;</td></tr><tr><td><code>DDK</code></td><td>1 x :</td><td>double</td><td>3</td></tr><tr><td><code>Providers</code></td><td>1 x :</td><td>string</td><td>[&quot;GFZ&quot;, &quot;CSR&quot;, &quot;JPL&quot;]</td></tr><tr><td><code>Months</code></td><td>1 x :</td><td>string</td><td>[&quot;2008-04&quot;, &quot;2025-12&quot;]</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>96</td></tr><tr><td><code>Docs</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DryRun</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>SeriesFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MasconFile</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>GravisFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DDKFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>TestDataFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
+<p class="h1line">One-call setup: path, saved path, docs, test data and data downloads.</p>
+<p>setup_shAnalysis                        EVERYTHING, by default (v7.0.0, the data-pool convention, docs/DATA_POOL.md section 5): the path, saved (savepath); the help-browser search index; the test fixtures into &lt;pool&gt;/Fixtures/shAnalysis; and every data level up to &quot;all&quot;. The sizes are printed before anything is fetched. setup_shAnalysis(DataPool = &quot;E:/DATAPOOL&quot;)  the same, and stores the pool root for every toolbox (preference astrobayer/dataPool) setup_shAnalysis(Save = false, Download = &quot;none&quot;, Docs = false, ... Fixtures = false)                   the path for this session only setup_shAnalysis(Download = &quot;core&quot;)     + TN-14 and TN-13 files only setup_shAnalysis(DryRun = true, ...)    print/return the plan, do NOTHING (no path change, no folders, no network)</p>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Save</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Permanent</code></td><td>1 x :</td><td>logical</td><td>logical.empty</td></tr><tr><td><code>Download</code></td><td>1 x 1</td><td>string</td><td>&quot;all&quot;</td></tr><tr><td><code>DDK</code></td><td>1 x :</td><td>double</td><td>3</td></tr><tr><td><code>Providers</code></td><td>1 x :</td><td>string</td><td>[&quot;GFZ&quot;, &quot;CSR&quot;, &quot;JPL&quot;]</td></tr><tr><td><code>Months</code></td><td>1 x :</td><td>string</td><td>[&quot;2008-04&quot;, &quot;2025-12&quot;]</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>96</td></tr><tr><td><code>Docs</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Fixtures</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>FixtureFetcher</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>FixtureList</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MovePool</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DryRun</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>SeriesFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MasconFile</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>GravisFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DDKFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>TestDataFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>root</code></td><td>(1,1) string   toolbox root folder</td></tr>
 <tr><td><code>pathAction</code></td><td>(1,1) string   &quot;already-on-path&quot; | &quot;added-temporarily&quot; | &quot;added-permanently&quot; | &quot;planned&quot;</td></tr>
-<tr><td><code>dataFolder</code></td><td>(1,1) string   download target root; &quot;&quot; when no data folder is set and nothing is downloaded</td></tr>
-<tr><td><code>plan</code></td><td>(1,:) string   human-readable action list</td></tr>
+<tr><td><code>dataPool</code></td><td>(1,1) string   the pool root; &quot;&quot; when none is set</td></tr>
+<tr><td><code>dataFolder</code></td><td>(1,1) string   download target root; &quot;&quot; when no data folder is set testDataFolder (1,1) string  where the fixtures went (&lt;pool&gt;/Fixtures/shAnalysis); &quot;&quot; when Fixtures is false or no pool is set</td></tr>
+<tr><td><code>sizeMB</code></td><td>(1,1) double   the planned download, at most, in MB (files already present are skipped)</td></tr>
+<tr><td><code>plan</code></td><td>(1,:) string   human-readable action list, sizes included</td></tr>
 <tr><td><code>fetched</code></td><td>(1,:) string   files newly downloaded (verified)</td></tr>
 <tr><td><code>skipped</code></td><td>(1,:) string   files already present (re-verified)</td></tr>
-<tr><td><code>failed</code></td><td>(1,:) string   files that failed (download or parse)</td></tr>
+<tr><td><code>failed</code></td><td>(1,:) string   files that failed (download, parse or digest)</td></tr>
+<tr><td><code>moved</code></td><td>(1,:) string   files MovePool moved into the fixture folder</td></tr>
+<tr><td><code>notDone</code></td><td>(1,:) string   steps skipped, each with its reason (no pool, no git credential, ...); a fixture fetch that failed names the fetcher&#x27;s error identifier and message</td></tr>
 <tr><td><code>testData</code></td><td>(1,:) string   data locations that were set, if any, one line per option given among SeriesFolder, MasconFile, GravisFolder, DDKFolder and TestDataFolder; each is set with setenv (this session only) AND setpref (kept across restarts). DryRun lists SeriesFolder and MasconFile only</td></tr>
 <tr><td><code>locations</code></td><td>(1,:) string   what each of the five data locations resolves to, one line &quot;&lt;Name&gt; = &lt;path&gt;   (&lt;source&gt;)&quot; each, source environment | preference | default, or &quot;&lt;Name&gt; = (absent)&quot; (shLowLevel.dataLocation; DryRun too)</td></tr>
 <tr><td><code>ok</code></td><td>(1,1) logical  isempty(failed)</td></tr>
 </table>
-<b>Example</b><pre>    setup_shAnalysis(Permanent = true, Download = &quot;core&quot;)
+<b>Example</b><pre>    setup_shAnalysis(DataPool = &quot;E:/DATAPOOL&quot;)   % everything, once
     setup_shAnalysis(Download = &quot;filters&quot;, DDK = [2 3 5])
-    s = setup_shAnalysis(DryRun = true, Download = &quot;starter&quot;)
-    setup_shAnalysis(SeriesFolder = &quot;D:/grace/itsg&quot;, ...
-        MasconFile = &quot;D:/grace/GRCTellus_JPL.nc&quot;)   % opt-in test data</pre>
+    s = setup_shAnalysis(DryRun = true)          % the plan and its size
+    setup_shAnalysis(Save = false, Download = &quot;none&quot;, Docs = false, ...
+        Fixtures = false)                        % path only, this session</pre>
 </div>
 <h2>shCoefficients methods</h2><p class="toc">
 <a href="#shCoefficients.addDegree1">addDegree1</a>
@@ -3282,4 +3301,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 28-Nov-2026 (v6.6.0). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 28-Nov-2026 (v7.0.0). Generated by tools - do not edit.</p></div></body></html>

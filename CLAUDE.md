@@ -26,10 +26,10 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **6.6.0**, 28-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **7.0.0**, 28-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
-| Public surface | 3 classes / 108 methods, 142 `+shLowLevel` functions (+6 private), 3 root functions. 98 of the 142 are reachable from a class method; each of the other 44 is a named exception with its reason, and the backlog is empty (v5.24.0) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
-| Tests | 5 classes, **506 methods / 520 runs**: Correctness 251, Contract 170, Robustness 63, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). On A8 8 filter out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
+| Public surface | 3 classes / 108 methods, 143 `+shLowLevel` functions (+6 private), 3 root functions. 99 of the 143 are reachable from a class method; each of the other 44 is a named exception with its reason, and the backlog is empty (v5.24.0) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
+| Tests | 5 classes, **507 methods / 521 runs**: Correctness 251, Contract 171, Robustness 63, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). On A8 8 filter out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
 | Python oracles | 42 `tools/dev/validate_*.py` (+ `regional_oracle_lib.py`, shared by the WP8 oracles) + `tools/audit/*` | listing |
 | Docs | **27** hand-written `html/*.html` (24 per-entity duplicates retired in v5.0.1, WP6 stage 3; `regionalBasis.html` added in v5.14.0) + **255 generated `html/ref/*.html`** (one per entity + index, `make_refpages.py`), one shared `html/shAnalysis.css`, `helptoc.xml`, `info.xml`, guide PDF (built by CI and attached to each GitHub release since v5.24.1, not committed - `doc_sync_audit` refuses a tracked copy), generated `html/apiReference.html`. `docs/` holds `apiExamples.json` and, where it was built, the PDF - no HTML page lives outside `html/` (gated). | listing |
 | CI | `gates` job on ubuntu (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, fixture_tag_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + `runAllTests (self-hosted)` on A8/R2026a; fixtures from tag `fixtures-2026-08` | `.github/workflows/ci.yml` |
@@ -720,6 +720,46 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-11-28 — **The data-pool convention, 7.0.0** (Matthias, through
+  the coordinating session: toolboxInstaller is deprecated, "another
+  layer of a job that a git command is doing"; each toolbox's own setup
+  does the whole installation, and all data follow
+  `toolboxInstaller/DATA_POOL_CONVENTION.md`, approved the same day).
+  `docs/DATA_POOL.md` holds its sections 1-5 verbatim and this
+  toolbox's section 6. `shLowLevel.dataPool` is the one pool resolver
+  (argument > `DATAPOOL` > `astrobayer/dataPool` > `READING_DATA_POOL`
+  with a warning); `dataFolder` is `<pool>/GravityField`, the old
+  preference read only without a pool. `setup_shAnalysis` does
+  everything by default (`Save`, `Download = "all"`, `Docs`, `Fixtures`)
+  and states the size first (~150 MB upper bound); no pool is a warning
+  and a skip, never a refusal. The fixtures go to
+  `<pool>/Fixtures/shAnalysis`, SHA-256 checked, read with git from the
+  fixture tag's commit with the user's own credential.
+- 2026-11-28 — **The switch is `Fixtures`, not `TestData`.** The
+  convention names `TestData=false` as an example; `nv_casing_audit`
+  refuses it because `TestData` is a prefix of the existing location
+  option `TestDataFolder` (an abbreviation would raise
+  AmbiguousInputName). Renaming `TestDataFolder` would break a
+  documented option, its preference and its `SHX_` variable, so the new
+  switch took the other name; its helpers are `FixtureFetcher` and
+  `FixtureList` (`FixtureSources` was refused the same way: `fixtures`
+  is a prefix of `fixturesources`).
+- 2026-11-28 — **MAJOR, not MINOR.** A bare `setup_shAnalysis` now saves
+  the path and downloads, the old preference no longer wins over a
+  pool, and a download without a pool no longer refuses. Every old call
+  still runs, so a MINOR reading is possible; it is Matthias' call in
+  the PR, as at 6.0.0.
+- 2026-11-28 — **MovePool moves listed files only out of the toolbox.**
+  From `<pool>/GravityField/test_data` it moves every file (the
+  user-supplied SINEX archives live there); from `<toolbox>/tests/test_data`,
+  the CI checkout, only the listed files with their recorded digest, so
+  a run cannot carry anything else out of the repository folder. A
+  listed file whose digest differs (a CRLF copy) stays and is fetched.
+- 2026-11-28 — **CI keeps `tests/test_data` for this release.** The
+  shared `matlab-local` workflow checks the tag out there; `testDataDir`
+  reads it after the pool folder. Moving CI to the pool is a change of
+  `ci.yml` and of `astrobayer/ci-actions`, due when the one-release
+  fallback ends.
 - 2026-11-28 — **The data locations default below DataFolder, 6.6.0**
   (Matthias, through the installer session: the toolbox installer shows
   shAnalysis with ONE folder option, DataFolder; "all other folders live

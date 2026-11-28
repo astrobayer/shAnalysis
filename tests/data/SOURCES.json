@@ -4,6 +4,7 @@
     {
       "id": "fixtures-2026-08",
       "url": "git+https://github.com/astrobayer/shAnalysis.git#f14d4f24b36ac0ea0b1bff6b0172253440d74e65",
+      "folder": "Fixtures/shAnalysis",
       "files": [
         "GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm",
         "GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm.gz",
@@ -25,10 +26,31 @@
         "test_static.gfc",
         "test_variable.gfct"
       ],
+      "sha256": [
+        "412b193ae29f523d9afd2b5654048fadd1c04b4160fcb4d03a008dc6c975cde7",
+        "e6c10661d229fbd466fa732063c19a32cf0eef861e6206f573fbff64566bd424",
+        "13378cd407c6309cb719fca78ae9c2c184edf309037a149a33d09fbb833f20ba",
+        "cd0d88272c331ee11dd8f3e77a393541345b0eca6453cd3062a4543e4e70b1b7",
+        "c464ac221a9a71e263e682f7c7d56ef41fcae9284ca75d5befaacd316b58ec6c",
+        "8246ecd558869b57199bcb97c91b726adb60ffd7b34633fa43cd9239216a268c",
+        "1e1737640b09fef28ea1ffbd096df5c09cb6f3f9342ab477a0151fe1c3ed94ea",
+        "061b13caae3ea635c80e0c236d75852b24307adeedd2767ed8532ee21e09eabf",
+        "8c11e372da322893f042a6c687b698d28da40c8f2533c6b1e307d7d2ce848621",
+        "81eb5c6f747f391a2d1c4b5ceea0cf3f5379dccef669fe6ad85ae1db28751c6e",
+        "99a0cf2240d1840de388d9f09260dc748abe3e084b4fb8f71e21be36960845ad",
+        "d1c29b08dadd51d2cbd1f6c3b51bfc52dfee98976ceb9aaced6c6910f12c744d",
+        "6de3a2bbe96278d7a0a3680a04e863fa375b72c3e43dcd7c8c79ea99ba6198e3",
+        "2ae7f0c9220ef2fcefa6e5283c78fbca90ec27ad5e81f6c199b90378fe569795",
+        "ca91b4d93d4d0508c46ee8d019994197d43903f0da60523284ecc8962e190877",
+        "c2d0e8eaf5c88d069e7cb7089edeb505f1026d30b77bd88389ffa2492eac1beb",
+        "a358a725ade2e0900f76a9ad39790a488a8d58b063456689bf5a6978c3839735",
+        "e0bf4ebcf93a58c8bd3e9201dce7b168a1942c0f7a831d9acd4a71d2e197c395",
+        "e9e06b399783df544af2a43fc3197a5030d1ad878ce602d5019661c70c73f0ff"
+      ],
       "MB": 11,
       "licence": "open",
       "licenceText": "CC-BY-4.0 (the fixture set's README); attribution of the individual products (ITSG, GRAVIS, CSR/GFZ/JPL technical notes, DDK filter matrices) in shAnalysis' NOTICE.",
-      "description": "shAnalysis' CI fixture set: the commit of the tag fixtures-2026-08 that its ci.yml checks out into tests/test_data (20 files, 11.06 MB; the tag's README is not copied). 19 are listed: those the repository's code reads (6.0.4: test_static.gfc.gz, read by nothing, is carried by the tag but not listed). Fetched by a clone of the private repository with the credentials of the package's own clone (D33)."
+      "description": "shAnalysis' CI fixture set: the commit of the tag fixtures-2026-08 that its ci.yml checks out into tests/test_data, and setup_shAnalysis (Fixtures = true, 7.0.0) into <pool>/Fixtures/shAnalysis, each file checked against its sha256 (same order as files) (20 files, 11.06 MB; the tag's README is not copied). 19 are listed: those the repository's code reads (6.0.4: test_static.gfc.gz, read by nothing, is carried by the tag but not listed). Fetched by a clone of the private repository with the credentials of the package's own clone (D33)."
     }
   ]
 }

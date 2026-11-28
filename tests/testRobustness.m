@@ -378,10 +378,13 @@ end
 
 function testSetupPathIdempotent(tc)
 % in the test environment the toolbox is already on the path: setup must
-% detect that, change nothing, and report ok (Download="none" default).
+% detect that, change nothing, and report ok.
 p0 = path;
 restore = onCleanup(@() path(p0)); %#ok<NASGU>
-s = setup_shAnalysis(Quiet = true);
+% everything else off: v7.0.0's defaults would save the path, build
+% the docs and download (a test never does either)
+s = setup_shAnalysis(Save = false, Download = "none", Docs = false, ...
+    Fixtures = false, Quiet = true);
 verifyEqual(tc, s.pathAction, "already-on-path");
 verifyEqual(tc, path, p0);
 verifyTrue(tc, s.ok);

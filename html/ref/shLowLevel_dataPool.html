@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shLowLevel.dataPool &mdash; shAnalysis</title>
+<link rel="stylesheet" href="../shAnalysis.css">
+</head>
+<body>
+<div class="page">
+<nav class="crumb"><a href="../shAnalysis.html">shAnalysis</a> &rsaquo; <a href="index.html">Reference</a> &rsaquo; shLowLevel.dataPool</nav>
+<h1>shLowLevel.dataPool</h1>
+<p class="h1line">The root of the data pool every astrobayer toolbox shares.</p>
+<h2>Syntax</h2>
+<div class="syntax"><code>[pool, source] = shLowLevel.dataPool()</code><code>[pool, source] = shLowLevel.dataPool(DataPool=&quot;&quot;, Probe=false)</code></div>
+<h2>Description</h2>
+<p>P = shLowLevel.dataPool() returns the pool root, resolved in the order of the data-pool convention (docs/DATA_POOL.md section 1, v7.0.0): 1. the DataPool option of this call, if given 2. the environment variable DATAPOOL 3. the MATLAB preference getpref(&#x27;astrobayer&#x27;, &#x27;dataPool&#x27;), which <a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a>(DataPool = PATH) writes (as every toolbox&#x27;s setup does) 4. the environment variable READING_DATA_POOL, read for one release only and with a warning naming DATAPOOL 5. otherwise it REFUSES with shLowLevel:dataPool:noDataPool, saying how to set it. shAnalysis owns the product folder &lt;pool&gt;/GravityField (<a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a>) and its fixtures &lt;pool&gt;/Fixtures/shAnalysis (<a href="shLowLevel_testDataDir.html"><code>shLowLevel.testDataDir</code></a>). Nothing is created here. [P, SOURCE] = shLowLevel.dataPool() also says which step answered: &quot;argument&quot; | &quot;environment&quot; | &quot;preference&quot; | &quot;legacy&quot; | &quot;&quot;. P = shLowLevel.dataPool(Probe = true) returns &quot;&quot; instead of refusing.</p>
+<h2>Examples</h2>
+<details class="example"><summary>From the help block</summary><div><pre><code>    setenv(&quot;DATAPOOL&quot;, &quot;E:/DATAPOOL&quot;);
+    p = shLowLevel.dataPool()          % -&gt; &quot;E:/DATAPOOL&quot;</code></pre></div></details>
+<h2>Input Arguments</h2>
+<p class="none">None.</p>
+<h2>Name-Value Arguments</h2>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td><code>&quot;&quot;</code></td><td class="desc">the pool root to use; empty: steps 2-5</td></tr><tr><td><code>Probe</code></td><td>1 x 1</td><td>logical</td><td><code>false</code></td><td class="desc">true: return &quot;&quot; instead of refusing</td></tr></table>
+<h2>Output Arguments</h2>
+<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>pool</code></td><td class="desc">(1,1) string  the pool root; &quot;&quot; only with Probe</td></tr><tr><td><code>source</code></td><td class="desc">(1,1) string  &quot;argument&quot; | &quot;environment&quot; | &quot;preference&quot; | &quot;legacy&quot; | &quot;&quot;</td></tr></table>
+<h2>Error Identifiers</h2>
+<table><tr><th>Identifier</th><th>Raised when</th></tr><tr><td><code>shLowLevel:dataPool:noDataPool</code></td><td class="desc">no DataPool argument, neither DATAPOOL nor READING_DATA_POOL set, no astrobayer/dataPool preference: set DATAPOOL, or run setup_shAnalysis(DataPool = PATH)</td></tr><tr><td><code>shLowLevel:dataPool:legacyVariable</code></td><td class="desc">warning, once per session - the pool came from READING_DATA_POOL, which is read for one release only</td></tr></table>
+<h2>Version History</h2>
+<p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
+<h2>See Also</h2>
+<ul class="seealso"><li><a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a></li><li><a href="shLowLevel_dataLocation.html"><code>shLowLevel.dataLocation</code></a></li><li><a href="shLowLevel_testDataDir.html"><code>shLowLevel.testDataDir</code></a></li><li><a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a></li></ul>
+<p class="prov">shAnalysis v7.0.0 (28-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+</div>
+</body>
+</html>

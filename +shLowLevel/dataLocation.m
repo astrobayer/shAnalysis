@@ -13,10 +13,19 @@ function [p, source] = dataLocation(name, opts)
 %          "GravisFolder"    SHX_GRAVIS_FOLDER    <dataFolder>/GravIS
 %          "MasconFile"      SHX_MASCON_FILE      the first *.nc, by name,
 %                                                 in <dataFolder>/mascon
-%          "TestDataFolder"  SHX_TESTDATA_FOLDER  <dataFolder>/test_data
+%          "TestDataFolder"  SHX_TESTDATA_FOLDER  <pool>/Fixtures/shAnalysis
+%                                                 (v7.0.0: the data-pool
+%                                                 convention's fixture
+%                                                 folder, NOT below the
+%                                                 data folder; for one
+%                                                 release the 6.6.0
+%                                                 default <dataFolder>/
+%                                                 test_data is read when
+%                                                 the new one is absent)
 %        The names are the ones the fetchers write (fetchITSG: series/
-%        itsg/monthly, fetchDDK: DDK/) and the data pool's own for the
-%        rest. The data folder is looked up with Probe = true, so no
+%        itsg/monthly, fetchDDK: DDK/, setup_shAnalysis(Fixtures = true):
+%        Fixtures/shAnalysis) and the data pool's own for the rest. The
+%        pool and the data folder are looked up with Probe = true, so no
 %        folder is created and nothing refuses.
 %     4. otherwise "": the location is absent, and the tests that need
 %        it filter themselves out. Absent is never an error.
@@ -39,12 +48,14 @@ function [p, source] = dataLocation(name, opts)
 %   Example
 %     sf = shLowLevel.dataLocation("SeriesFolder")
 %     % -> <DATAPOOL>/GravityField/series/itsg/monthly, when it exists
+%     td = shLowLevel.dataLocation("TestDataFolder")
+%     % -> <DATAPOOL>/Fixtures/shAnalysis, when it exists
 %     [f, src] = shLowLevel.dataLocation("MasconFile")
 %
-%   See also shLowLevel.dataFolder, shLowLevel.testDataDir, setup_shAnalysis
+%   See also shLowLevel.dataPool, shLowLevel.dataFolder, shLowLevel.testDataDir, setup_shAnalysis
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-11-28 (v6.6.0).
+%   2026-11-28 (v6.6.0; the fixture folder in the pool, v7.0.0).
 arguments
     name (1,1) string {mustBeMember(name, ["SeriesFolder", "MasconFile", ...
         "GravisFolder", "DDKFolder", "TestDataFolder"])}
@@ -79,8 +90,19 @@ for k = 1:2
     end
 end
 
-% 3. the default below the data folder, only when it is there
+% 3. the default, only when it is there
 p = ""; source = "";
+if name == "TestDataFolder"
+    % the convention's fixture folder, then (one release) the 6.6.0 one
+    pool = shLowLevel.dataPool(Probe = true);
+    if strlength(pool) > 0
+        d = string(fullfile(char(pool), 'Fixtures', 'shAnalysis'));
+        if isfolder(d)
+            p = d; source = "default";
+            return
+        end
+    end
+end
 root = shLowLevel.dataFolder(Probe = true);
 if strlength(root) == 0, return; end
 d = string(fullfile(char(root), sub{:}));
