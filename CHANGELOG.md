@@ -1,5 +1,85 @@
 # Changelog
 
+## [7.0.0] - 2026-11-28 - the data-pool convention: one root, everything by default
+
+A MAJOR release (Matthias, 2026-11-28: toolboxInstaller is deprecated -
+each toolbox's own setup does the whole installation - and every toolbox
+follows one data-pool convention, `docs/DATA_POOL.md`). Three documented
+behaviours change, so MAJOR by the semantic-versioning rule of CLAUDE.md
+2: a bare `setup_shAnalysis` now saves the path and downloads; the old
+preference `shAnalysis/dataFolder` (and so `shLowLevel.dataFolder(PATH)`
+and `setup_shAnalysis(DataFolder = ...)`) no longer wins over a pool;
+and a download without a pool is skipped with a warning instead of
+refused. A MINOR reading is possible - every old call still runs - and
+is Matthias' call in the PR.
+
+### Added
+- `shLowLevel.dataPool`: the pool root of every astrobayer toolbox, in
+  the convention's order - the `DataPool` argument, the environment
+  variable `DATAPOOL`, the preference `astrobayer/dataPool`, then (one
+  release, warning `shLowLevel:dataPool:legacyVariable`)
+  `READING_DATA_POOL`, else `shLowLevel:dataPool:noDataPool`.
+- `setup_shAnalysis(DataPool = ...)`: used for the call and stored as
+  `astrobayer/dataPool`, which every toolbox's setup reads and writes; a
+  pool inside the toolbox is refused (`shAnalysis:setup:badDataPool`).
+- `setup_shAnalysis(Fixtures = true)`, the default: the 19 files of
+  `tests/data/SOURCES.json` go to `<pool>/Fixtures/shAnalysis`, each
+  checked against its SHA-256 (new `sha256` and `folder` fields in
+  SOURCES.json, computed from the tag's blobs). They are read with git
+  from the fixture tag's commit - from the toolbox's own clone when it
+  holds it, otherwise by a shallow fetch with the user's git credential,
+  never a prompt. Without one the step is skipped with
+  `shAnalysis:setup:testDataSkipped`, which says how to provide one; the
+  install never fails on it. `FixtureFetcher` injects the fetcher (the
+  tests never download), `FixtureList` names another SOURCES.json.
+- `setup_shAnalysis(MovePool = true)` moves the old fixture folders'
+  files into `<pool>/Fixtures/shAnalysis` - never by default.
+- `summary.dataPool`, `testDataFolder`, `sizeMB`, `moved`, `notDone`.
+- `docs/DATA_POOL.md`: the convention's sections 1-5 verbatim, and
+  section 6 - every folder shAnalysis owns, its fetcher, host, default
+  extent, size and licence, its test data and the old names it reads.
+- `tests/shxTempDataPool`: a temporary pool for a test, restoring the
+  variables and preferences it touches.
+
+### Changed
+- `setup_shAnalysis` does everything by default (DATA_POOL.md section
+  5): `Save = true` (was `Permanent = false`), `Download = "all"` (was
+  `"none"`), `Docs = true` (was `false`), `Fixtures = true`. The plan
+  states every step's size, and the total, before anything is fetched:
+  about 150 MB at most at n96 (TN 0.2, DDK3 9.8, two starter months 0.9,
+  the ITSG archive ~128, the fixtures 11), about 140 MB in fact. With no
+  pool the downloads and the test data are skipped with
+  `shAnalysis:setup:noDataPool` and the rest is done (until now a
+  download refused with `shLowLevel:dataFolder:noDataPool`).
+- `shLowLevel.dataFolder` is `<pool>/GravityField` with the pool from
+  `shLowLevel.dataPool`; the old preference `shAnalysis/dataFolder` is
+  read only when no pool is set, for one release, with the warning
+  `shLowLevel:dataFolder:legacyPreference` (also raised, once a
+  session, when it is stored but overridden). It takes a `DataPool`
+  option.
+- The fixtures' default is `<pool>/Fixtures/shAnalysis`
+  (`shLowLevel.dataLocation("TestDataFolder")`, `shLowLevel.testDataDir`);
+  `<pool>/GravityField/test_data` (6.6.0) and `<toolbox>/tests/test_data`
+  (where CI checks the tag out, unchanged) are read after it for one
+  release.
+- The tests that pointed the data folder somewhere with
+  `shLowLevel.dataFolder(PATH)` use a temporary pool instead, and every
+  test call of `setup_shAnalysis` turns off `Save`, `Docs`, `Download`
+  and `Fixtures` explicitly.
+
+### Deprecated (read for one release, with a warning)
+- `setup_shAnalysis(Permanent = ...)`: now `Save`
+  (`shAnalysis:setup:permanentDeprecated`).
+- `shLowLevel.dataFolder(PATH)`, `setup_shAnalysis(DataFolder = ...)`,
+  the preference `shAnalysis/dataFolder`, `READING_DATA_POOL`.
+
+### Kept
+- The `SHX_*` environment variables and the five location preferences
+  override the defaults below the pool, as before.
+- CI still checks the fixtures out into `tests/test_data`; moving it to
+  the pool folder is a change of `ci.yml` and the shared workflow, left
+  for when the one-release fallback ends.
+
 ## [6.6.0] - 2026-11-28 - the data locations default below DataFolder
 
 A MINOR release: one new function and one new summary field; no call

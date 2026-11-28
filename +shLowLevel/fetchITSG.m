@@ -37,7 +37,7 @@ function [files, info] = fetchITSG(months, opts)
 %   Options
 %     Product ("monthly")  "monthly" | "daily": the ITSG solution kind
 %     Dest (fullfile(shLowLevel.dataFolder(), "series", "itsg", "monthly"))  target folder
-%              (set a shared location once via shLowLevel.dataFolder(path))
+%              (the pool decides it: setup_shAnalysis(DataPool = POOL) once)
 %     Nmax (NaN)     monthly: 60 | 96 | 120 (server folder monthly_nXX;
 %                    NaN resolves to 96). Daily solutions are n40 only
 %                    and NaN resolves to 40; any other value errors

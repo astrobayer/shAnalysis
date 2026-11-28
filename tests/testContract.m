@@ -588,11 +588,9 @@ end
 % so fetchLoveNumbers() takes its skip-if-present path offline, runs
 % where no data pool is set (A8), and writes nothing into the user's
 % pool or - as until v6.0.0 - the toolbox's data/ folder.
-prefBack = keepDataFolderPref(); %#ok<NASGU>
-pool = fullfile(tmp, 'pool');
+[pool, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 mkdir(fullfile(pool, 'loveNumbers'));
 copyfile(fullfile(d, 'loadLoveNumbers_Gegout97.txt'), fullfile(pool, 'loveNumbers'));
-shLowLevel.dataFolder(pool);
 ws = buildAPIWorkspace(tmp);
 set(groot, 'defaultFigureVisible', 'off');
 cleanup3 = onCleanup(@() set(groot, 'defaultFigureVisible', 'on')); %#ok<NASGU>
@@ -699,7 +697,7 @@ function testSetupDryRunPlan(testCase)
 p0 = path;
 restore = onCleanup(@() path(p0)); %#ok<NASGU>
 s = setup_shAnalysis(DryRun = true, Download = "starter", ...
-    DDK = [2 5], Permanent = true, Docs = true, Quiet = true);
+    DDK = [2 5], Save = true, Docs = true, Fixtures = false, Quiet = true);
 verifyEqual(testCase, path, p0);                 % path untouched
 verifyEqual(testCase, s.pathAction, "planned");
 txt = strjoin(s.plan, newline);
@@ -710,18 +708,43 @@ verifyTrue(testCase, contains(txt, "ITSG n96"));
 verifyTrue(testCase, contains(txt, "2008-04, 2025-12"));
 verifyTrue(testCase, contains(txt, "builddocsearchdb"));
 verifyTrue(testCase, s.ok && isempty(s.fetched) && isempty(s.failed));
+verifyTrue(testCase, contains(txt, "savepath"));
+% the size is stated first: per level, and in all (DDK 9.8 MB each,
+% two n96 months 0.45 MB each, TN 0.2 MB)
+verifyTrue(testCase, contains(txt, "9.8 MB each, 19.6 MB"));
+verifyEqual(testCase, s.sizeMB, 0.2 + 19.6 + 0.9, 'AbsTol', 1e-9);
+verifyTrue(testCase, startsWith(s.plan(end), "download: at most ~20.7 MB"));
 % cumulative levels: "core" plans TN but no DDK/ITSG lines
-s2 = setup_shAnalysis(DryRun = true, Download = "core", Quiet = true);
+s2 = setup_shAnalysis(DryRun = true, Download = "core", Quiet = true, ...
+    Fixtures = false);
 t2 = strjoin(s2.plan, newline);
 verifyTrue(testCase, contains(t2, "TN-13") && ~contains(t2, "DDK") ...
     && ~contains(t2, "ITSG"));
-% default: path line only
+% the default (v7.0.0, DATA_POOL.md section 5): everything - savepath,
+% every level up to "all", the test data, the docs - and its size
 s3 = setup_shAnalysis(DryRun = true, Quiet = true);
-verifyEqual(testCase, numel(s3.plan), 1);
-verifyTrue(testCase, startsWith(s3.plan(1), "path:"));
+t3 = strjoin(s3.plan, newline);
+for want = ["savepath", "TN-13", "DDK3", "ITSG n96", ...
+        "COMPLETE ITSG monthly archive", "Fixtures/shAnalysis", ...
+        "SHA-256", "builddocsearchdb", "download: at most"]
+    verifyTrue(testCase, contains(t3, want), want);
+end
+verifyGreaterThan(testCase, s3.sizeMB, 100);
+% everything off: the path line and a zero size
+s5 = setup_shAnalysis(DryRun = true, Quiet = true, Save = false, ...
+    Download = "none", Docs = false, Fixtures = false);
+verifyEqual(testCase, numel(s5.plan), 2);
+verifyTrue(testCase, startsWith(s5.plan(1), "path:") && ...
+    ~contains(s5.plan(1), "savepath"));
+verifyEqual(testCase, s5.sizeMB, 0);
+% Permanent, the pre-7.0.0 name of Save, is still read, with a warning
+s6 = verifyWarning(testCase, @() setup_shAnalysis(DryRun = true, ...
+    Quiet = true, Permanent = false, Download = "none", Docs = false, ...
+    Fixtures = false), 'shAnalysis:setup:permanentDeprecated');
+verifyFalse(testCase, contains(s6.plan(1), "savepath"));
 % Update=true is announced in the plan lines
 s4 = setup_shAnalysis(DryRun = true, Download = "core", ...
-    Update = true, Quiet = true);
+    Update = true, Quiet = true, Fixtures = false);
 verifyTrue(testCase, contains(strjoin(s4.plan, newline), ...
     "(update existing)"));
 end
@@ -911,27 +934,12 @@ verifyEmpty(testCase, findobj(ax2, 'Type', 'constantline'));
 end
 
 function testDataFolderAndDDKNames(testCase)
-% preserve any user preference across the test
-had = ispref('shAnalysis', 'dataFolder');
-if had
-    old = getpref('shAnalysis', 'dataFolder');
-    restore = onCleanup(@() setpref('shAnalysis', 'dataFolder', old)); %#ok<NASGU>
-else
-    restore = onCleanup(@() shLowLevel.dataFolder("reset")); %#ok<NASGU>
-end
-tmp = tempname;
-f = shLowLevel.dataFolder(tmp);
+% a temporary pool (v7.0.0: the pool, not the old preference, names the
+% data folder); the user's variables and preferences are restored
+[tmp, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+f = shLowLevel.dataFolder();
 verifyEqual(testCase, char(f), char(string(tmp)));
 verifyTrue(testCase, isfolder(f));
-verifyEqual(testCase, char(shLowLevel.dataFolder()), char(string(tmp)));
-% "reset" removes the preference and reports what the data pool
-% resolves to - "" with neither variable set. Until v6.0.0 it returned
-% <toolbox>/data, which the data-pool contract retired.
-envBack = keepPoolEnv(); %#ok<NASGU>
-setenv('DATAPOOL', ''); setenv('READING_DATA_POOL', '');
-f2 = shLowLevel.dataFolder("reset");
-verifyEqual(testCase, f2, "");
-verifyFalse(testCase, ispref('shAnalysis', 'dataFolder'));
 % DDK mapping: 8 unique released names, DDK3 matches the shipped file
 nm = shLowLevel.ddkNames();
 verifyEqual(testCase, numel(nm), 8);
@@ -939,7 +947,6 @@ verifyEqual(testCase, numel(unique(nm)), 8);
 verifyEqual(testCase, nm(3), "Wbd_2-120.a_1d12p_4");
 % name resolution: DDK3 loads from shipped test data even with a fresh
 % (empty) data folder; an unfetched filter errors with the fetch hint
-shLowLevel.dataFolder(tmp);
 W = shLowLevel.readDDK("DDK3", Nmax = 30);
 verifyEqual(testCase, W.nmax, 30);
 verifyError(testCase, @() shLowLevel.readDDK("DDK7"), 'shLowLevel:readDDK:notFetched');
@@ -948,58 +955,109 @@ end
 
 
 function testDataFolderResolvesThePool(testCase)
-%TESTDATAFOLDERRESOLVESTHEPOOL v6.0.0, the data-pool contract: the stored
-%   preference, then <DATAPOOL>/GravityField, then
-%   <READING_DATA_POOL>/GravityField, else a refusal naming DATAPOOL -
-%   never <toolbox>/data. Probe looks up without creating or refusing; a
-%   folder inside the toolbox is refused, given or stored;
-%   setup_shAnalysis sets the path with no data folder but refuses a
-%   download before fetching anything. The preference, both variables
-%   and the path are restored afterwards.
-prefBack = keepDataFolderPref(); %#ok<NASGU>
-envBack = keepPoolEnv(); %#ok<NASGU>
+%TESTDATAFOLDERRESOLVESTHEPOOL v7.0.0, the data-pool convention
+%   (docs/DATA_POOL.md section 1): the pool is the DataPool argument,
+%   then DATAPOOL, then the shared preference astrobayer/dataPool, then
+%   READING_DATA_POOL with a warning, else a refusal; the data folder is
+%   <pool>/GravityField, and the old preference shAnalysis/dataFolder is
+%   read only without a pool, with a warning - never <toolbox>/data.
+%   Probe looks up without creating or refusing; a folder inside the
+%   toolbox is refused, given or stored. setup_shAnalysis stores a
+%   DataPool it is given and skips, with a warning, the download it
+%   cannot do without a pool. The variables, the preferences and the
+%   path are restored afterwards.
+[~, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
-shLowLevel.dataFolder("reset");
-setenv('DATAPOOL', ''); setenv('READING_DATA_POOL', '');
+setenv('DATAPOOL', '');
+rearmPoolWarnings();
 % nothing set: refuse; Probe answers "" instead
 verifyError(testCase, @() shLowLevel.dataFolder(), 'shLowLevel:dataFolder:noDataPool');
+verifyError(testCase, @() shLowLevel.dataPool(), 'shLowLevel:dataPool:noDataPool');
 verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), "");
-p1 = tempname; p2 = tempname; p3 = tempname;
-cl = onCleanup(@() cellfun(@rmIfFolder, {p1, p2, p3})); %#ok<NASGU>
-% the older name alone; Probe creates nothing
-setenv('READING_DATA_POOL', p2);
-verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), ...
-    string(fullfile(p2, 'GravityField')));
-verifyFalse(testCase, isfolder(fullfile(p2, 'GravityField')));
-% DATAPOOL wins over READING_DATA_POOL; the folder is made on demand
-setenv('DATAPOOL', p1);
+verifyEqual(testCase, shLowLevel.dataPool(Probe = true), "");
+p = string({tempname, tempname, tempname, tempname, tempname});
+cl = onCleanup(@() arrayfun(@rmIfFolder, p)); %#ok<NASGU>
+gf = p + filesep + "GravityField";
+% the old preference alone (step 5): read, with a warning
+setpref('shAnalysis', 'dataFolder', char(p(3)));
+f = verifyWarning(testCase, @() shLowLevel.dataFolder(Probe = true), ...
+    'shLowLevel:dataFolder:legacyPreference');
+verifyEqual(testCase, f, p(3));
+% READING_DATA_POOL (step 4) comes before it, with its own warning;
+% Probe creates nothing
+setenv('READING_DATA_POOL', p(2));
+[q, src] = verifyWarning(testCase, @() shLowLevel.dataPool(), ...
+    'shLowLevel:dataPool:legacyVariable');
+verifyEqual(testCase, [q, src], [p(2), "legacy"]);
+verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), gf(2));
+verifyFalse(testCase, isfolder(gf(2)));
+% the shared preference (step 3) before READING_DATA_POOL; the unused
+% old preference is named in a warning
+setpref('astrobayer', 'dataPool', char(p(4)));
+rearmPoolWarnings();
+f = verifyWarning(testCase, @() shLowLevel.dataFolder(Probe = true), ...
+    'shLowLevel:dataFolder:legacyPreference');
+verifyEqual(testCase, f, gf(4));
+[q, src] = shLowLevel.dataPool();
+verifyEqual(testCase, [q, src], [p(4), "preference"]);
+% DATAPOOL (step 2) before the preference; the folder is made on demand
+setenv('DATAPOOL', p(1));
 f = shLowLevel.dataFolder();
-verifyEqual(testCase, f, string(fullfile(p1, 'GravityField')));
+verifyEqual(testCase, f, gf(1));
 verifyTrue(testCase, isfolder(f));
-% the stored preference wins over both; "reset" hands back to the pool
-verifyEqual(testCase, shLowLevel.dataFolder(p3), string(p3));
-verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), string(p3));
-verifyEqual(testCase, shLowLevel.dataFolder("reset"), ...
-    string(fullfile(p1, 'GravityField')));
+[q, src] = shLowLevel.dataPool();
+verifyEqual(testCase, [q, src], [p(1), "environment"]);
+% the DataPool argument (step 1) before everything
+[q, src] = shLowLevel.dataPool(DataPool = p(5));
+verifyEqual(testCase, [q, src], [p(5), "argument"]);
+verifyEqual(testCase, shLowLevel.dataFolder(DataPool = p(5), Probe = true), gf(5));
+% the deprecated setter stores the old preference, warns, and does not
+% move the folder while a pool is set; "reset" removes it
+f = verifyWarning(testCase, @() shLowLevel.dataFolder(p(3)), ...
+    'shLowLevel:dataFolder:legacyPreference');
+verifyEqual(testCase, f, gf(1));
+verifyEqual(testCase, string(getpref('shAnalysis', 'dataFolder')), p(3));
+verifyEqual(testCase, shLowLevel.dataFolder("reset"), gf(1));
+verifyFalse(testCase, ispref('shAnalysis', 'dataFolder'));
 % inside the toolbox: refused when given (and nothing is stored) ...
 root = fileparts(fileparts(which('shLowLevel.dataFolder')));
 verifyError(testCase, @() shLowLevel.dataFolder(fullfile(root, 'data')), ...
     'shLowLevel:dataFolder:insideToolbox');
 verifyFalse(testCase, ispref('shAnalysis', 'dataFolder'));
-% ... and when found stored (an old preference); Probe does not refuse
+% ... and when found stored with no pool; Probe does not refuse
+setenv('DATAPOOL', ''); setenv('READING_DATA_POOL', '');
+rmpref('astrobayer', 'dataPool');
 setpref('shAnalysis', 'dataFolder', fullfile(root, 'data'));
 verifyError(testCase, @() shLowLevel.dataFolder(), ...
     'shLowLevel:dataFolder:insideToolbox');
 verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), "");
 shLowLevel.dataFolder("reset");
-% setup: the path alone needs no data folder, a download refuses first
-setenv('DATAPOOL', ''); setenv('READING_DATA_POOL', '');
-s = setup_shAnalysis(Quiet = true);
+% setup without a pool: the path alone needs none; a download is
+% skipped with a warning and reported, and the setup does not fail
+off = {'Save', false, 'Docs', false, 'Fixtures', false, 'Quiet', true};
+s = setup_shAnalysis(off{:}, Download = "none");
+verifyEqual(testCase, [s.dataPool, s.dataFolder], ["", ""]);
+s = setup_shAnalysis(off{:}, DryRun = true, Download = "core");
 verifyEqual(testCase, s.dataFolder, "");
-s = setup_shAnalysis(DryRun = true, Download = "core", Quiet = true);
-verifyEqual(testCase, s.dataFolder, "");
-verifyError(testCase, @() setup_shAnalysis(Download = "core", Quiet = true), ...
-    'shLowLevel:dataFolder:noDataPool');
+s = verifyWarning(testCase, @() setup_shAnalysis(off{:}, Download = "core"), ...
+    'shAnalysis:setup:noDataPool');
+verifyEqual(testCase, s.notDone, "downloads (core): no data pool");
+verifyTrue(testCase, s.ok && isempty(s.fetched));
+% DataPool: inside the toolbox refused; a dry run stores nothing; a run
+% stores it as the shared preference every toolbox reads
+verifyError(testCase, @() setup_shAnalysis(off{:}, Download = "none", ...
+    DataPool = root), 'shAnalysis:setup:badDataPool');
+s = setup_shAnalysis(off{:}, DryRun = true, DataPool = p(5));
+verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
+verifyFalse(testCase, ispref('astrobayer', 'dataPool'));
+s = setup_shAnalysis(off{:}, Download = "none", DataPool = p(5));
+verifyEqual(testCase, string(getpref('astrobayer', 'dataPool')), p(5));
+verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
+end
+
+function rearmPoolWarnings()
+% the once-per-session warnings of the pool resolvers, armed again
+clear('+shLowLevel/dataFolder', '+shLowLevel/dataPool');
 end
 
 function testStandardChainReadsTheTNFolderFetchTNWrites(testCase)
@@ -1018,9 +1076,7 @@ verifyTrue(testCase, isfile(fullfile(d, tn13)), 'missing fixture: ' + string(tn1
 mir = tempname; mkdir(mir); c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
 copyfile(fullfile(d, tn14), mir);
 copyfile(fullfile(d, tn13), mir);
-prefBack = keepDataFolderPref(); %#ok<NASGU>
-df = tempname; c2 = onCleanup(@() rmIfFolder(df)); %#ok<NASGU>
-shLowLevel.dataFolder(df);
+[df, c2] = shxTempDataPool(); %#ok<ASGLU>
 [~, info] = shLowLevel.fetchTN(Providers = "CSR", BaseURL = string(mir), ...
     Quiet = true);
 verifyEmpty(testCase, info.failed);
@@ -1068,24 +1124,25 @@ function testDataLocationsDefaultBelowTheDataFolder(testCase)
 %   shLowLevel.dataFolder, and the default counts only where it exists -
 %   absent is "", never an error, and nothing is created. The names are
 %   the fetchers' (series/itsg/monthly, DDK) and the pool's (GravIS,
-%   mascon, test_data); the mascon file is the first .nc by name.
+%   mascon); the mascon file is the first .nc by name. The fixtures'
+%   default is the pool's Fixtures/shAnalysis (v7.0.0), before the
+%   6.6.0 <dataFolder>/test_data, which is read for one release.
 %   testDataDir takes the default before its toolbox fallback, and
 %   setup_shAnalysis reports every location in summary.locations. The
-%   data-folder preference, the pool variables and the five locations'
-%   variables and preferences are restored afterwards.
+%   pool variables and preferences and the five locations' variables
+%   and preferences are restored afterwards.
 names = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder", ...
          "TestDataFolder"];
 vars = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", ...
         "SHX_DDK_FOLDER", "SHX_TESTDATA_FOLDER"];
-prefBack = keepDataFolderPref(); %#ok<NASGU>
-envBack = keepPoolEnv(); %#ok<NASGU>
+[root, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+pool = fileparts(root);
 locBack = keepLocations(names, vars); %#ok<NASGU>
 for k = 1:numel(names)
     setenv(vars(k), '');
     if ispref('shAnalysis', char(names(k))), rmpref('shAnalysis', char(names(k))); end
 end
-shLowLevel.dataFolder("reset");
-setenv('DATAPOOL', ''); setenv('READING_DATA_POOL', '');
+setenv('DATAPOOL', '');
 % no data folder at all: every location is absent, without an error
 for k = 1:numel(names)
     [p, src] = shLowLevel.dataLocation(names(k));
@@ -1095,9 +1152,7 @@ toolboxFallback = fullfile(fileparts(fileparts( ...
     which('shLowLevel.testDataDir'))), 'tests', 'test_data');
 verifyEqual(testCase, shLowLevel.testDataDir(), toolboxFallback);
 % a data pool whose folders do not exist yet: still absent, none created
-pool = tempname; cl = onCleanup(@() rmIfFolder(pool)); %#ok<NASGU>
 setenv('DATAPOOL', pool);
-root = fullfile(pool, 'GravityField');
 for k = 1:numel(names)
     verifyEqual(testCase, shLowLevel.dataLocation(names(k)), "", names(k));
 end
@@ -1119,6 +1174,12 @@ end
 verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
 s = setup_shAnalysis(DryRun = true, Quiet = true);
 verifyEqual(testCase, s.locations, names + " = " + want + "   (default)");
+% the convention's fixture folder, once there, wins over the 6.6.0 one
+mkdir(fullfile(pool, 'Fixtures', 'shAnalysis'));
+want(5) = string(fullfile(pool, 'Fixtures', 'shAnalysis'));
+[p, src] = shLowLevel.dataLocation("TestDataFolder");
+verifyEqual(testCase, [p, src], [want(5), "default"]);
+verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
 % the preference wins over the default, the environment over both
 alt = tempname; mkdir(alt); c2 = onCleanup(@() rmIfFolder(alt)); %#ok<NASGU>
 setpref('shAnalysis', 'DDKFolder', alt);
@@ -1139,6 +1200,112 @@ setenv('SHX_TESTDATA_FOLDER', gone);
 verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
 verifyError(testCase, @() shLowLevel.dataLocation("SeriesFolders"), ...
     'MATLAB:validators:mustBeMember');
+end
+
+function testSetupPutsTheTestDataInThePool(testCase)
+%TESTSETUPPUTSTHETESTDATAINTHEPOOL v7.0.0: Fixtures = true puts the files
+%   of a SOURCES.json into <pool>/Fixtures/shAnalysis, each checked
+%   against its recorded SHA-256 - a wrong file never lands, a right
+%   one already there is not fetched again. The fetcher is INJECTED
+%   (a test never downloads): it writes into a staging folder, and only
+%   what it was asked for. A fetcher that fails is a warning and a
+%   step not done, never an error; no pool is a warning and a skip.
+%   MovePool moves a listed file with its digest, and every file of the
+%   6.6.0 folder <dataFolder>/test_data, and nothing by default. The
+%   digest is the published SHA-256 of "abc" (FIPS 180-2, B.1), so the
+%   check is held to an outside value, not to the code's own.
+[df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+pool = fileparts(df);
+p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
+abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+work = tempname; mkdir(work); c1 = onCleanup(@() rmIfFolder(work)); %#ok<NASGU>
+srcFile = fullfile(work, 'SOURCES.json');
+S = struct('schema', 1, 'sources', {{struct('id', 'unit', ...
+    'url', 'git+https://example.invalid/none.git#0', ...
+    'folder', 'Fixtures/shAnalysis', ...
+    'files', {{'a.txt'; 'b.txt'; 'c.txt'}}, 'sha256', {{abc; abc; abc}}, ...
+    'MB', 1e-6, 'licence', 'open', 'licenceText', 'test', ...
+    'description', 'test')}});
+writeText(srcFile, jsonencode(S));
+logFile = fullfile(work, 'asked.txt');
+fetch = @(src, stage) fakeFetch(src, stage, logFile);
+off = {'Save', false, 'Docs', false, 'Download', "none", 'Quiet', true, ...
+    'FixtureList', srcFile};
+target = string(fullfile(pool, 'Fixtures', 'shAnalysis'));
+s = setup_shAnalysis(off{:}, FixtureFetcher = fetch);
+verifyEqual(testCase, s.testDataFolder, target);
+verifyEqual(testCase, s.fetched, target + filesep + ["a.txt", "b.txt"]);
+verifyEqual(testCase, numel(s.failed), 1);
+verifyTrue(testCase, contains(s.failed, "c.txt") && ~s.ok);
+verifyFalse(testCase, isfile(fullfile(target, 'c.txt')));   % wrong: not kept
+verifyEqual(testCase, readText(fullfile(target, 'a.txt')), "abc");
+% again: the right files are skipped, only the wrong one is asked for
+delete(logFile);
+s = setup_shAnalysis(off{:}, FixtureFetcher = fetch);
+verifyEqual(testCase, s.skipped, target + filesep + ["a.txt", "b.txt"]);
+verifyEqual(testCase, readText(logFile), "c.txt");
+% a fetcher that fails: a warning that says how, a step not done
+s = verifyWarning(testCase, @() setup_shAnalysis(off{:}, ...
+    FixtureFetcher = @(src, stage) error('t:x', 'no credential')), ...
+    'shAnalysis:setup:testDataSkipped');
+verifyTrue(testCase, contains(s.notDone, "t:x: no credential"));
+% the default (git) fetcher refuses a source that is not git+URL#commit
+% before it runs git at all, so this touches no network
+bad = S; bad.sources{1}.url = 'https://example.invalid/none.git';
+badFile = fullfile(work, 'BAD.json');
+writeText(badFile, jsonencode(bad));
+s = verifyWarning(testCase, @() setup_shAnalysis(off{1:end-2}, ...
+    'FixtureList', badFile), 'shAnalysis:setup:testDataSkipped');
+verifyTrue(testCase, contains(s.notDone, "shAnalysis:setup:gitFailed"));
+% MovePool: a listed file with its digest, and the 6.6.0 folder's
+% others; a listed file without it stays and is fetched instead
+delete(fullfile(target, '*'));
+old = fullfile(df, 'test_data'); mkdir(old);
+writeText(fullfile(old, 'a.txt'), "abc");
+writeText(fullfile(old, 'c.txt'), "abc");
+writeText(fullfile(old, 'b.txt'), "abc" + newline);   % re-encoded copy
+writeText(fullfile(old, 'user.snx'), "user");
+s = setup_shAnalysis(off{:}, FixtureFetcher = fetch);   % no MovePool
+verifyEmpty(testCase, s.moved);
+verifyTrue(testCase, isfile(fullfile(old, 'user.snx')));
+delete(fullfile(target, '*'));
+s = setup_shAnalysis(off{:}, FixtureFetcher = fetch, MovePool = true);
+verifyEqual(testCase, sort(s.moved), target + filesep + ...
+    ["a.txt", "c.txt", "user.snx"]);
+verifyTrue(testCase, isfile(fullfile(old, 'b.txt')));
+verifyEqual(testCase, readText(fullfile(target, 'b.txt')), "abc");
+verifyEqual(testCase, s.fetched, target + filesep + "b.txt");
+verifyTrue(testCase, s.ok);
+% no pool at all: a warning and a skip, the rest of the setup is done
+setenv('DATAPOOL', '');
+s = verifyWarning(testCase, @() setup_shAnalysis(off{:}, ...
+    FixtureFetcher = fetch), 'shAnalysis:setup:noDataPool');
+verifyEqual(testCase, s.notDone, "test data: no data pool");
+verifyEqual(testCase, s.testDataFolder, "");
+end
+
+function fakeFetch(src, stage, logFile)
+% writes "abc" for a.txt and b.txt, something else for c.txt, and logs
+% what it was asked for (one name per line)
+names = string(src.files);
+writeText(logFile, strjoin(names, newline));
+for f = names
+    txt = "abc";
+    if f == "c.txt", txt = "not abc"; end
+    writeText(fullfile(stage, char(f)), txt);
+end
+end
+
+function writeText(f, txt)
+fid = fopen(f, 'w');
+fwrite(fid, char(txt));
+fclose(fid);
+end
+
+function t = readText(f)
+fid = fopen(f, 'r');
+t = string(fread(fid, '*char')');
+fclose(fid);
 end
 
 function c = keepLocations(names, vars)
@@ -4775,15 +4942,7 @@ verifyError(testCase, @() shLowLevel.twsChain(d, kn = kn, Filter = "none", ...
 verifyError(testCase, @() shLowLevel.twsChain(d, kn = kn, Filter = "none", ...
     Basins = "Elbe River", GridStep = 100, Quiet = true), ...
     'shLowLevel:twsChain:emptyBasin');
-had = ispref('shAnalysis', 'dataFolder');
-if had
-    old = getpref('shAnalysis', 'dataFolder');
-    c4 = onCleanup(@() setpref('shAnalysis', 'dataFolder', old)); %#ok<NASGU>
-else
-    c4 = onCleanup(@() shLowLevel.dataFolder("reset")); %#ok<NASGU>
-end
-df = tempname; c5 = onCleanup(@() rmIfFolder(df)); %#ok<NASGU>
-shLowLevel.dataFolder(df);
+[~, c4] = shxTempDataPool(); %#ok<ASGLU>
 ddk = tempname; mkdir(ddk); c6 = onCleanup(@() rmIfFolder(ddk)); %#ok<NASGU>
 verifyError(testCase, @() shLowLevel.twsChain(d, kn = kn, Filter = "DDK3", ...
     DDKFolder = ddk, Quiet = true), 'shLowLevel:twsChain:missingDDK');
@@ -4996,17 +5155,9 @@ function testDrivenGuardsOfLegacyLayouts(testCase)
 %   afterwards, as in testDataFolderAndDDKNames. fetchICGEM copies a valid
 %   local model (fetchWithBackoff's isfile path); fetchITSG reads an empty
 %   local mirror, so the month is only reported missing.
-had = ispref('shAnalysis', 'dataFolder');
-if had
-    old = getpref('shAnalysis', 'dataFolder');
-    restore = onCleanup(@() setpref('shAnalysis', 'dataFolder', old)); %#ok<NASGU>
-else
-    restore = onCleanup(@() shLowLevel.dataFolder("reset")); %#ok<NASGU>
-end
 d = tempname; mkdir(d);
 cl = onCleanup(@() rmIfFolder(d)); %#ok<NASGU>
-df = fullfile(d, 'data');
-shLowLevel.dataFolder(string(df));
+[df, restore] = shxTempDataPool(); %#ok<ASGLU>
 mkdir(fullfile(df, 'icgem')); mkdir(fullfile(df, 'itsg_series'));
 src = fullfile(d, 'src'); mkdir(src);
 good = fullfile(src, 'drvC.gfc');

@@ -4,12 +4,16 @@ function d = testDataDir()
 %   D = shLowLevel.testDataDir() returns, in order of precedence:
 %     1. getenv('SHX_TESTDATA_FOLDER')          if set and a folder
 %     2. getpref('shAnalysis','TestDataFolder') if set and a folder
-%     3. <shLowLevel.dataFolder>/test_data     if it exists (v6.6.0;
-%        the three steps are shLowLevel.dataLocation("TestDataFolder",
-%        MustExist = true))
-%     4. <toolbox>/tests/test_data              the fallback location;
-%        it is NOT tracked in the repository - CI checks the fixtures out
-%        of the fixtures tag into it, and a plain clone has none
+%     3. <pool>/Fixtures/shAnalysis             if it exists (v7.0.0, the
+%        data-pool convention; setup_shAnalysis(Fixtures = true), the
+%        default, fills it from the fixture tag)
+%     4. <shLowLevel.dataFolder>/test_data     if it exists - the 6.6.0
+%        default, read for one release (steps 1-4 are
+%        shLowLevel.dataLocation("TestDataFolder", MustExist = true))
+%     5. <toolbox>/tests/test_data              the fallback location,
+%        read for one release; it is NOT tracked in the repository - CI
+%        checks the fixtures out of the fixtures tag into it, and a plain
+%        clone has none
 %   Same contract as tests/shxTestDataDir (which the test suites use);
 %   this packaged twin exists because TOOLBOX code also consults the
 %   fixture folder - readDDK's "DDK<n>" name form and the demos - and
@@ -29,7 +33,7 @@ function d = testDataDir()
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-18, 13:55 UTC; the data-folder default by Claude (Opus 5.5),
-%   2026-11-28 (v6.6.0).
+%   2026-11-28 (v6.6.0), the pool's Fixtures folder 2026-11-28 (v7.0.0).
 
 d = char(shLowLevel.dataLocation("TestDataFolder", MustExist = true));
 if ~isempty(d)
