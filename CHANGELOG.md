@@ -45,6 +45,11 @@ live below it with their default names").
   default once present, the first `.nc` by name, preference over
   default and environment over both, `MustExist`, `testDataDir`'s new
   step, `summary.locations`.
+- `testGravisChainsRealData` filters when its series folder is the
+  default and holds no `GSM-2_*.gfc*` files: the Amazonas anchor was
+  measured on the COST-G GSM series twsChain reads, while the default
+  `series/itsg/monthly` holds ITSG files. Found on the local runner,
+  whose data pool has that folder; a folder set by hand still errors.
 
 ## [6.5.0] - 2026-11-27 - the written .gfc states its tide system
 
