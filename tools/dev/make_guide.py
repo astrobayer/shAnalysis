@@ -307,17 +307,21 @@ story += [para("Seven tests need data far too large to ship as fixtures, "
 story += tbl(["Test", "What it needs", "Where it looks"], [
     ["testPublishedTrendOnARealSeries (testScience)",
      "a folder of monthly GSM .gfc files, more than 24 epochs",
-     "SHX_SERIES_FOLDER, the environment only"],
+     "SHX_SERIES_FOLDER or preference SeriesFolder, else "
+     "&lt;DataFolder&gt;/series/itsg/monthly"],
     ["testMasconReaderOnARealFile (testRobustness)",
      "a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC",
-     "SHX_MASCON_FILE"],
+     "SHX_MASCON_FILE or preference MasconFile, else the first .nc "
+     "in &lt;DataFolder&gt;/mascon"],
     ["testReadGridOnTheGravISGrid (testRobustness)",
      "the GravIS Level-3 TWS grid in the GravIS folder",
-     "SHX_GRAVIS_FOLDER or preference GravisFolder"],
+     "SHX_GRAVIS_FOLDER or preference GravisFolder, else "
+     "&lt;DataFolder&gt;/GravIS"],
     ["testGravisChainsRealData (testContract)",
      "the GravIS folder, a monthly series and the DDK binaries",
      "SHX_GRAVIS_FOLDER, SHX_SERIES_FOLDER and SHX_DDK_FOLDER, or the "
-     "preferences GravisFolder, SeriesFolder and DDKFolder"],
+     "preferences GravisFolder, SeriesFolder and DDKFolder, else their "
+     "defaults (GravIS, series/itsg/monthly, DDK)"],
     ["testExcitationAgainstESMGFZ (testScience)",
      "the ESMGFZ angular momentum functions (ESMGFZ/HAM, ESMGFZ/SLAM) "
      "and a monthly series",
@@ -329,7 +333,8 @@ story += tbl(["Test", "What it needs", "Where it looks"], [
     ["testUserSuppliedSINEXFiles (testRobustness)",
      "SINEX files of your own (*.snx, *.snx.gz, up to ~30 MB)",
      "the test-data folder: SHX_TESTDATA_FOLDER or preference "
-     "TestDataFolder"],
+     "TestDataFolder, else &lt;DataFolder&gt;/test_data, else "
+     "tests/test_data"],
 ], [5.8 * cm, 4.9 * cm, TEXT_W - 10.7 * cm])
 story += code("""
 % five locations through setup: setenv for this session AND setpref
@@ -340,12 +345,17 @@ setup_shAnalysis(SeriesFolder = "D:/grace/itsg", ...
 setpref("shAnalysis", "EarthRotationFolder", "D:/grace/earthRotation");
 setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
 """)
-story += [para("<font face='Courier'>SHX_SERIES_FOLDER</font> is the one "
-               "location read from the environment only, and only by the "
-               "trend regression: a routine acceptance run must never "
-               "reach for a network or archive drive, so that test runs "
-               "only in a session that asked for it (setup exports the "
-               "variable for the session; a setenv line in startup.m "
+story += [para("Since v6.6.0 the five setup locations need not be given: "
+               "left unset, each defaults to a place below the data "
+               "folder when that place exists, the order being the setup "
+               "option, the environment variable, the preference, the "
+               "default (<font face='Courier'>shLowLevel.dataLocation</font>"
+               " resolves them; <font face='Courier'>summary.locations</font>"
+               " reports them). A filled data folder therefore enables the "
+               "tests that need it; no test downloads anything, and a "
+               "default that is not there filters as before. "
+               "(Setup exports a given location for the session and stores "
+               "it as a preference; a setenv line in startup.m also "
                "keeps it). None of the seven is required: without their "
                "data the suite runs complete and each reports as "
                "filtered rather than passing silently."),
@@ -3433,7 +3443,7 @@ _CATS = [
    "readDDK", "readMascon", "readSHM", "readGrid", "readLoveNumbers",
    "listICGEM", "listITSG", "fetchITSG", "fetchICGEM", "fetchDDK", "fetchTN",
    "fetchGAX", "fetchITSGSINEX", "fetchITSGBackground", "fetchLoveNumbers",
-   "dataFolder", "gravisDataFolder", "testDataDir", "ddkNames",
+   "dataFolder", "dataLocation", "gravisDataFolder", "testDataDir", "ddkNames",
    "parseGraceFilename", "icgemDate2Year", "writeGFC", "writeGrid",
    "writeAnimation", "writeFrames", "gridHandover", "requireGeoMap"]),
  ("Legendre, spectral tools &amp; indexing",

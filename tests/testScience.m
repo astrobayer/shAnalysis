@@ -186,8 +186,9 @@ function testPublishedTrendOnARealSeries(testCase)
 %   A trend regression needs a monthly SERIES, which is far too large to
 %   ship as a fixture. This test is therefore OPT-IN: point
 %   SHX_SERIES_FOLDER at a folder of monthly .gfc files and it runs.
-%   It is deliberately not wired to the persistent data folder, so a
-%   routine acceptance run never touches a network or archive drive.
+%   Since v6.6.0 it also runs when <dataFolder>/series/itsg/monthly
+%   exists (shLowLevel.dataLocation): the folder the fetchers fill is the
+%   series a machine holds. It never downloads; an absent folder filters.
 %
 %   What it checks are published, uncontroversial facts rather than a
 %   specific number: Greenland loses mass over the GRACE era (which a
@@ -195,14 +196,14 @@ function testPublishedTrendOnARealSeries(testCase)
 %   is conserved to a small fraction of the regional signal, and the
 %   secular change over the GRACE era is dominated by degree 2 and the
 %   polar regions.
-% the environment first, then the preference setup_shAnalysis stores
-% (SeriesFolder=), as the other real-data tests do (v5.23.4: this one read
-% the environment only, so a stored preference did not enable it)
-folder = getenv('SHX_SERIES_FOLDER');
-if isempty(folder), folder = getpref('shAnalysis', 'SeriesFolder', ''); end
-assumeNotEmpty(testCase, folder, ...
+% the environment, the preference setup_shAnalysis stores (SeriesFolder=),
+% then the default below the data folder (v6.6.0), as the other
+% real-data tests do
+folder = shLowLevel.dataLocation("SeriesFolder");
+assumeTrue(testCase, strlength(folder) > 0, ...
     ['set SHX_SERIES_FOLDER (or setup_shAnalysis(SeriesFolder=...)) to ' ...
-     'a folder of monthly .gfc files to run this']);
+     'a folder of monthly .gfc files, or fill ' ...
+     '<dataFolder>/series/itsg/monthly, to run this']);
 assumeTrue(testCase, isfolder(folder), ...
     sprintf('SHX_SERIES_FOLDER is not a folder: %s', folder));
 
@@ -261,8 +262,7 @@ function testExcitationAgainstESMGFZ(testCase)
 %   other real-data tests: set SHX_SERIES_FOLDER and
 %   SHX_EARTHROTATION_FOLDER, or the SeriesFolder and EarthRotationFolder
 %   preferences.
-sf = getenv('SHX_SERIES_FOLDER');
-if isempty(sf), sf = getpref('shAnalysis', 'SeriesFolder', ''); end
+sf = shLowLevel.dataLocation("SeriesFolder");   % default series/itsg/monthly
 ef = getenv('SHX_EARTHROTATION_FOLDER');
 if isempty(ef), ef = getpref('shAnalysis', 'EarthRotationFolder', ''); end
 assumeTrue(testCase, isfolder(sf) && isfolder(fullfile(ef, 'ESMGFZ', 'HAM')) ...
@@ -374,8 +374,7 @@ function testBridgeGapsAgainstGRACE(testCase)
 %   error, with room for another GSM series. Opt-in: set SHX_SERIES_FOLDER
 %   and SHX_BRIDGE_FOLDER (the monthly files of an HLSST series), or the
 %   SeriesFolder and BridgeFolder preferences.
-sf = getenv('SHX_SERIES_FOLDER');
-if isempty(sf), sf = getpref('shAnalysis', 'SeriesFolder', ''); end
+sf = shLowLevel.dataLocation("SeriesFolder");   % default series/itsg/monthly
 bf = getenv('SHX_BRIDGE_FOLDER');
 if isempty(bf), bf = getpref('shAnalysis', 'BridgeFolder', ''); end
 assumeTrue(testCase, isfolder(sf) && isfolder(bf), ['set SHX_SERIES_FOLDER ' ...

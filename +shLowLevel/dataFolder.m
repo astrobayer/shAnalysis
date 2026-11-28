@@ -39,9 +39,20 @@ function folder = dataFolder(newFolder, opts)
 %   shLowLevel.fetchDDK (DDK/), shLowLevel.fetchTN (TN/),
 %   shLowLevel.fetchICGEM (static/ and series/), shLowLevel.readDDK("DDK<n>")
 %   name resolution, standardChain's TN defaults, and the demo's
-%   real-data discovery. Files committed to the repository (data/gravis,
-%   shLowLevel.gravisDataFolder) and the test fixtures
-%   (shLowLevel.testDataDir) are not looked up here.
+%   real-data discovery.
+%
+%   The opt-in data locations default below this folder (v6.6.0), when
+%   neither their setup_shAnalysis option, their environment variable
+%   nor their preference is set and the place exists:
+%     SeriesFolder    series/itsg/monthly   (what fetchITSG fills)
+%     DDKFolder       DDK                   (what fetchDDK fills)
+%     GravisFolder    GravIS
+%     MasconFile      the first *.nc, by name, in mascon
+%     TestDataFolder  test_data
+%   One resolver reads them: shLowLevel.dataLocation. Files committed
+%   to the repository (data/gravis, shLowLevel.gravisDataFolder) are not
+%   looked up here; the test fixtures (shLowLevel.testDataDir) only as
+%   test_data above.
 %
 %   Claude (Fable 5), 2026-08-07 (v2.4.1); the data-pool resolution by
 %   Claude (Opus 5.5), 2026-11-08 (v6.0.0).

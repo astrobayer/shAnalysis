@@ -1,5 +1,56 @@
 # Changelog
 
+## [6.6.0] - 2026-11-28 - the data locations default below DataFolder
+
+A MINOR release: one new function and one new summary field; no call
+stops working (Matthias, 2026-11-28: the toolbox installer shall show
+shAnalysis with ONE folder option, DataFolder, and "all other folders
+live below it with their default names").
+
+### Added
+- `shLowLevel.dataLocation(Name)`: the one resolver of the five opt-in
+  data locations - the environment variable, then the preference, then
+  a default below `shLowLevel.dataFolder` when it exists, else `""`
+  (absent, never an error; nothing is created). The defaults:
+  `SeriesFolder` `<DataFolder>/series/itsg/monthly` (what `fetchITSG`
+  fills), `DDKFolder` `<DataFolder>/DDK` (what `fetchDDK` fills),
+  `GravisFolder` `<DataFolder>/GravIS`, `MasconFile` the first `*.nc` by
+  name in `<DataFolder>/mascon`, `TestDataFolder` `<DataFolder>/test_data`
+  - the spellings the fetchers and the data pool already use.
+  `MustExist = true` skips a set value that does not exist.
+- `setup_shAnalysis`'s `summary.locations`: what each location resolves
+  to and which step answered, DryRun included.
+
+### Changed
+- The opt-in real-data tests (`testGravisChainsRealData`,
+  `testMasconReaderOnARealFile`, `testReadGridOnTheGravISGrid`,
+  `testPublishedTrendOnARealSeries`, `testExcitationAgainstESMGFZ`,
+  `testBridgeGapsAgainstGRACE`) read their locations through
+  `dataLocation`, so a filled data folder enables them without any
+  option. The trend regression's old rule - "deliberately not wired to
+  the persistent data folder" - is withdrawn: no test downloads, and an
+  absent default filters as before.
+- `shLowLevel.testDataDir`: `<DataFolder>/test_data` comes after the
+  environment and the preference and before the toolbox's
+  `tests/test_data` fallback. `ci.yml` sets no data pool; the runner
+  reads the tag checkout unless its own environment names a pool that
+  holds a `test_data` folder.
+- The setup options `SeriesFolder`, `MasconFile`, `GravisFolder`,
+  `DDKFolder` and `TestDataFolder` stay, with the same order: the option
+  > the environment > the preference > the default.
+
+### Tests
+- `testDataLocationsDefaultBelowTheDataFolder` (testContract): absent
+  without a data folder and without the subfolders (none created), each
+  default once present, the first `.nc` by name, preference over
+  default and environment over both, `MustExist`, `testDataDir`'s new
+  step, `summary.locations`.
+- `testGravisChainsRealData` filters when its series folder is the
+  default and holds no `GSM-2_*.gfc*` files: the Amazonas anchor was
+  measured on the COST-G GSM series twsChain reads, while the default
+  `series/itsg/monthly` holds ITSG files. Found on the local runner,
+  whose data pool has that folder; a folder set by hand still errors.
+
 ## [6.5.0] - 2026-11-27 - the written .gfc states its tide system
 
 A MINOR release: one new option on two methods, no default changes

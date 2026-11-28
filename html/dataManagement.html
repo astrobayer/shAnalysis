@@ -11,6 +11,8 @@
 <code class="inline">SHX_TESTDATA_FOLDER</code> environment variable first, then the
 <code class="inline">TestDataFolder</code> preference
 (<code class="inline">setup_shAnalysis(TestDataFolder=...)</code>, persistent), then
+<code class="inline">&lt;dataFolder&gt;/test_data</code> if it exists (v6.6.0,
+<a href="ref/shLowLevel_dataLocation.html">dataLocation</a>), then
 <code class="inline">&lt;toolbox&gt;/tests/test_data</code>, where CI checks the fixtures out. One resolver serves three consumers: toolbox code
 (<code class="inline">readDDK("DDK3")</code> finds the DDK3 Wbd sample there), the demos, and the
 test suites (whose <code class="inline">tests/shxTestDataDir</code> is a thin delegate). The fixtures are not part of a
