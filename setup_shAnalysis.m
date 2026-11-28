@@ -34,6 +34,22 @@ function summary = setup_shAnalysis(opts)
 %   offline machine still gets a working path setup plus the shipped
 %   fixtures.
 %
+%   The five data locations (SeriesFolder, MasconFile, GravisFolder,
+%   DDKFolder, TestDataFolder) need not be given (v6.6.0): left empty,
+%   and with neither their environment variable nor their preference
+%   set, each defaults to a place below DataFolder (the resolved
+%   shLowLevel.dataFolder), when that place exists:
+%     SeriesFolder    <DataFolder>/series/itsg/monthly  (fetchITSG fills it)
+%     DDKFolder       <DataFolder>/DDK                  (fetchDDK fills it)
+%     GravisFolder    <DataFolder>/GravIS
+%     MasconFile      the first *.nc, by name, in <DataFolder>/mascon
+%     TestDataFolder  <DataFolder>/test_data
+%   Order: the option here > the environment variable > the preference >
+%   that default. A default that does not exist is absent - the opt-in
+%   tests that need it filter themselves out - and never an error. The
+%   one resolver is shLowLevel.dataLocation; summary.locations reports
+%   what each resolves to.
+%
 %   Options
 %     Permanent (false)   addpath + savepath; if savepath fails (no
 %                         write permission on pathdef.m) a warning
@@ -71,10 +87,9 @@ function summary = setup_shAnalysis(opts)
 %                         large to ship as a
 %                         fixture, and the fixture suite cannot see the
 %                         class of failure that only appears on a real
-%                         series of real length. Deliberately NOT wired
-%                         to the persistent data folder, so a routine
-%                         acceptance run never touches a network or
-%                         archive drive
+%                         series of real length. Empty: the default
+%                         <DataFolder>/series/itsg/monthly, if it exists
+%                         (no test downloads anything)
 %     MasconFile ("")     a mascon .nc, exported as SHX_MASCON_FILE and
 %                         stored as preference 'MasconFile'. The opt-in
 %                         readMascon check reads the environment
@@ -84,18 +99,21 @@ function summary = setup_shAnalysis(opts)
 %                         (lon, lat, time) while the JPL file writes
 %                         (time, lat, lon), and a size check passes
 %                         either way. Sources: CSR (no login), GSFC, or
-%                         JPL PO.DAAC (free Earthdata login)
+%                         JPL PO.DAAC (free Earthdata login). Empty: the
+%                         first *.nc in <DataFolder>/mascon, if any
 %     GravisFolder ("")   GravIS aux folder for the validated chains,
 %                         exported as SHX_GRAVIS_FOLDER + preference
-%                         'GravisFolder' (opt-in real-data tests)
+%                         'GravisFolder' (opt-in real-data tests).
+%                         Empty: <DataFolder>/GravIS, if it exists
 %     DDKFolder ("")      DDK filter binaries folder, exported as
-%                         SHX_DDK_FOLDER + preference 'DDKFolder'
+%                         SHX_DDK_FOLDER + preference 'DDKFolder'.
+%                         Empty: <DataFolder>/DDK, if it exists
 %     TestDataFolder ("")  folder holding the test fixtures when they
 %                         live outside the repository (exported as
 %                         SHX_TESTDATA_FOLDER + preference; the test
 %                         suites resolve it via tests/shxTestDataDir,
-%                         falling back to tests/test_data - CI is
-%                         unaffected)
+%                         then <DataFolder>/test_data if it exists,
+%                         falling back to tests/test_data)
 %     Quiet (false)       suppress progress output
 %     DataFolder ("")  persistent data folder, applied BEFORE any fetcher
 %                      runs (stored as the preference shLowLevel.dataFolder
@@ -126,6 +144,12 @@ function summary = setup_shAnalysis(opts)
 %                                  AND setpref (kept across restarts).
 %                                  DryRun lists SeriesFolder and
 %                                  MasconFile only
+%       locations   (1,:) string   what each of the five data locations
+%                                  resolves to, one line
+%                                  "<Name> = <path>   (<source>)" each,
+%                                  source environment | preference |
+%                                  default, or "<Name> = (absent)"
+%                                  (shLowLevel.dataLocation; DryRun too)
 %       ok          (1,1) logical  isempty(failed)
 %
 %   Example
@@ -226,7 +250,7 @@ end
 summary = struct('root', root, 'pathAction', "planned", ...
     'dataFolder', "", 'plan', plan, 'fetched', strings(1, 0), ...
     'skipped', strings(1, 0), 'failed', strings(1, 0), ...
-    'testData', strings(1, 0), 'ok', true);
+    'testData', strings(1, 0), 'locations', strings(1, 0), 'ok', true);
 
 % ---- data folder override BEFORE any fetcher runs (v3.0.0): the
 % pre-v3 chicken-and-egg (dataFolder had to be set via a function that
@@ -248,6 +272,7 @@ if opts.DryRun
     if strlength(opts.MasconFile) > 0
         summary.testData(end+1) = "SHX_MASCON_FILE = " + opts.MasconFile;
     end
+    summary.locations = describeLocations();   % a probe: no side effect
     if ~opts.Quiet
         fprintf('setup_shAnalysis DRY RUN - planned actions:\n');
         fprintf('  %s\n', plan);
@@ -378,6 +403,9 @@ if ~isempty(summary.testData) && ~opts.Quiet
     fprintf('data locations (session env + persistent preference):\n');
     fprintf('  %s\n', summary.testData);
 end
+% what each location resolves to now, defaults below DataFolder included
+% (v6.6.0)
+summary.locations = describeLocations();
 
 % ---------------------------------------------------------------- docs
 if opts.Docs
@@ -398,6 +426,22 @@ if ~opts.Quiet
     if ~summary.ok
         fprintf('  failures:\n');
         fprintf('    %s\n', summary.failed);
+    end
+end
+end
+
+function lines = describeLocations()
+% one line per data location: the path shLowLevel.dataLocation resolves
+% and the step that answered; nothing is created
+names = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder", ...
+         "TestDataFolder"];
+lines = strings(1, numel(names));
+for k = 1:numel(names)
+    [p, src] = shLowLevel.dataLocation(names(k));
+    if strlength(p) == 0
+        lines(k) = names(k) + " = (absent)";
+    else
+        lines(k) = names(k) + " = " + p + "   (" + src + ")";
     end
 end
 end

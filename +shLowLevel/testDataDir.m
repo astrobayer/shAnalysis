@@ -4,7 +4,10 @@ function d = testDataDir()
 %   D = shLowLevel.testDataDir() returns, in order of precedence:
 %     1. getenv('SHX_TESTDATA_FOLDER')          if set and a folder
 %     2. getpref('shAnalysis','TestDataFolder') if set and a folder
-%     3. <toolbox>/tests/test_data              the fallback location;
+%     3. <shLowLevel.dataFolder>/test_data     if it exists (v6.6.0;
+%        the three steps are shLowLevel.dataLocation("TestDataFolder",
+%        MustExist = true))
+%     4. <toolbox>/tests/test_data              the fallback location;
 %        it is NOT tracked in the repository - CI checks the fixtures out
 %        of the fixtures tag into it, and a plain clone has none
 %   Same contract as tests/shxTestDataDir (which the test suites use);
@@ -25,17 +28,12 @@ function d = testDataDir()
 %     f = fullfile(shLowLevel.testDataDir(), 'test_static.gfc');
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
-%   2026-08-18, 13:55 UTC.
+%   2026-08-18, 13:55 UTC; the data-folder default by Claude (Opus 5.5),
+%   2026-11-28 (v6.6.0).
 
-d = getenv('SHX_TESTDATA_FOLDER');
-if ~isempty(d) && isfolder(d)
+d = char(shLowLevel.dataLocation("TestDataFolder", MustExist = true));
+if ~isempty(d)
     return
-end
-if ispref('shAnalysis', 'TestDataFolder')
-    d = getpref('shAnalysis', 'TestDataFolder');
-    if ~isempty(d) && isfolder(d)
-        return
-    end
 end
 d = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'tests', 'test_data');
 end

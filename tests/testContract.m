@@ -1062,6 +1062,108 @@ function restorePoolEnv(e1, e2)
 setenv('DATAPOOL', e1); setenv('READING_DATA_POOL', e2);
 end
 
+function testDataLocationsDefaultBelowTheDataFolder(testCase)
+%TESTDATALOCATIONSDEFAULTBELOWTHEDATAFOLDER v6.6.0: each opt-in data
+%   location resolves environment > preference > a default below
+%   shLowLevel.dataFolder, and the default counts only where it exists -
+%   absent is "", never an error, and nothing is created. The names are
+%   the fetchers' (series/itsg/monthly, DDK) and the pool's (GravIS,
+%   mascon, test_data); the mascon file is the first .nc by name.
+%   testDataDir takes the default before its toolbox fallback, and
+%   setup_shAnalysis reports every location in summary.locations. The
+%   data-folder preference, the pool variables and the five locations'
+%   variables and preferences are restored afterwards.
+names = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder", ...
+         "TestDataFolder"];
+vars = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", ...
+        "SHX_DDK_FOLDER", "SHX_TESTDATA_FOLDER"];
+prefBack = keepDataFolderPref(); %#ok<NASGU>
+envBack = keepPoolEnv(); %#ok<NASGU>
+locBack = keepLocations(names, vars); %#ok<NASGU>
+for k = 1:numel(names)
+    setenv(vars(k), '');
+    if ispref('shAnalysis', char(names(k))), rmpref('shAnalysis', char(names(k))); end
+end
+shLowLevel.dataFolder("reset");
+setenv('DATAPOOL', ''); setenv('READING_DATA_POOL', '');
+% no data folder at all: every location is absent, without an error
+for k = 1:numel(names)
+    [p, src] = shLowLevel.dataLocation(names(k));
+    verifyEqual(testCase, [p, src], ["", ""], names(k));
+end
+toolboxFallback = fullfile(fileparts(fileparts( ...
+    which('shLowLevel.testDataDir'))), 'tests', 'test_data');
+verifyEqual(testCase, shLowLevel.testDataDir(), toolboxFallback);
+% a data pool whose folders do not exist yet: still absent, none created
+pool = tempname; cl = onCleanup(@() rmIfFolder(pool)); %#ok<NASGU>
+setenv('DATAPOOL', pool);
+root = fullfile(pool, 'GravityField');
+for k = 1:numel(names)
+    verifyEqual(testCase, shLowLevel.dataLocation(names(k)), "", names(k));
+end
+verifyFalse(testCase, isfolder(root));
+% each default, once it is there
+sub = {fullfile('series', 'itsg', 'monthly'), 'mascon', 'GravIS', ...
+       'DDK', 'test_data'};
+for k = 1:numel(sub), mkdir(fullfile(root, sub{k})); end
+% a mascon folder without a .nc holds no mascon file
+verifyEqual(testCase, shLowLevel.dataLocation("MasconFile"), "");
+fclose(fopen(fullfile(root, 'mascon', 'b_mascon.nc'), 'w'));
+fclose(fopen(fullfile(root, 'mascon', 'a_mascon.nc'), 'w'));
+want = string(fullfile(root, sub));
+want(2) = string(fullfile(root, 'mascon', 'a_mascon.nc'));   % first by name
+for k = 1:numel(names)
+    [p, src] = shLowLevel.dataLocation(names(k));
+    verifyEqual(testCase, [p, src], [want(k), "default"], names(k));
+end
+verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
+s = setup_shAnalysis(DryRun = true, Quiet = true);
+verifyEqual(testCase, s.locations, names + " = " + want + "   (default)");
+% the preference wins over the default, the environment over both
+alt = tempname; mkdir(alt); c2 = onCleanup(@() rmIfFolder(alt)); %#ok<NASGU>
+setpref('shAnalysis', 'DDKFolder', alt);
+[p, src] = shLowLevel.dataLocation("DDKFolder");
+verifyEqual(testCase, [p, src], [string(alt), "preference"]);
+alt2 = tempname; mkdir(alt2); c3 = onCleanup(@() rmIfFolder(alt2)); %#ok<NASGU>
+setenv('SHX_DDK_FOLDER', alt2);
+[p, src] = shLowLevel.dataLocation("DDKFolder");
+verifyEqual(testCase, [p, src], [string(alt2), "environment"]);
+% a set value is returned as given, so a test can name it; MustExist
+% skips it and goes on, as testDataDir does
+gone = fullfile(tempname, 'nothing');
+setenv('SHX_DDK_FOLDER', gone);
+verifyEqual(testCase, shLowLevel.dataLocation("DDKFolder"), string(gone));
+[p, src] = shLowLevel.dataLocation("DDKFolder", MustExist = true);
+verifyEqual(testCase, [p, src], [string(alt), "preference"]);
+setenv('SHX_TESTDATA_FOLDER', gone);
+verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
+verifyError(testCase, @() shLowLevel.dataLocation("SeriesFolders"), ...
+    'MATLAB:validators:mustBeMember');
+end
+
+function c = keepLocations(names, vars)
+% restores the five locations' environment variables and preferences
+envs = strings(size(vars));
+for k = 1:numel(vars), envs(k) = string(getenv(vars(k))); end
+has = false(size(names)); vals = cell(size(names));
+for k = 1:numel(names)
+    has(k) = ispref('shAnalysis', char(names(k)));
+    if has(k), vals{k} = getpref('shAnalysis', char(names(k))); end
+end
+c = onCleanup(@() restoreLocations(names, vars, envs, has, vals));
+end
+
+function restoreLocations(names, vars, envs, has, vals)
+for k = 1:numel(vars), setenv(vars(k), envs(k)); end
+for k = 1:numel(names)
+    if has(k)
+        setpref('shAnalysis', char(names(k)), vals{k});
+    elseif ispref('shAnalysis', char(names(k)))
+        rmpref('shAnalysis', char(names(k)));
+    end
+end
+end
+
 % ------------------------------------------------- tvANS option forwarding
 function testFilterForwardsTvANSOptions(testCase)
 %TESTFILTERFORWARDSTVANSOPTIONS ts.filter is the full single point of access.
@@ -1502,15 +1604,15 @@ function testGravisChainsRealData(testCase)
 % opt-in via env vars OR persistent MATLAB preferences - the latter
 % survive sessions without touching the environment:
 %   setpref("shAnalysis", "GravisFolder", "E:/.../GravIS") etc.
-gf = getenv('SHX_GRAVIS_FOLDER');
-if isempty(gf), gf = getpref('shAnalysis', 'GravisFolder', ''); end
-sf = getenv('SHX_SERIES_FOLDER');
-if isempty(sf), sf = getpref('shAnalysis', 'SeriesFolder', ''); end
-df = getenv('SHX_DDK_FOLDER');
-if isempty(df), df = getpref('shAnalysis', 'DDKFolder', ''); end
-assumeTrue(testCase, ~isempty(gf) && ~isempty(sf) && ~isempty(df), ...
+% since v6.6.0 also the defaults below the data folder (GravIS/,
+% series/itsg/monthly/, DDK/): shLowLevel.dataLocation
+gf = shLowLevel.dataLocation("GravisFolder");
+sf = shLowLevel.dataLocation("SeriesFolder");
+df = shLowLevel.dataLocation("DDKFolder");
+assumeTrue(testCase, strlength(gf) > 0 && strlength(sf) > 0 && strlength(df) > 0, ...
     ['set SHX_* env vars or setpref("shAnalysis", ...) preferences ' ...
-     '(GravisFolder/SeriesFolder/DDKFolder) to enable']);
+     '(GravisFolder/SeriesFolder/DDKFolder), or fill their defaults ' ...
+     'below shLowLevel.dataFolder, to enable']);
 kn = readmatrix(fullfile(shxTestDataDir(), ...
     'loadLoveNumbers_Gegout97.txt'), FileType = 'text', NumHeaderLines = 2);
 out = shLowLevel.twsChain(sf, gf, kn = kn, DDKFolder = df, ...

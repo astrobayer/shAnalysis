@@ -37,8 +37,10 @@ points ask for geoMap, and they say so before doing any work.
   ship frozen in `data/gravis`). Downloads go to the data pool,
   `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
   toolbox; with no `DATAPOOL`, `READING_DATA_POOL` or `DataFolder=` set a
-  download refuses. Data locations persist across sessions
-  via `setup_shAnalysis(SeriesFolder=..., GravisFolder=..., DDKFolder=...)`.
+  download refuses. The opt-in data locations default below the data
+  folder (`series/itsg/monthly`, `DDK`, `GravIS`, `mascon`, `test_data`;
+  `shLowLevel.dataLocation`), or persist across sessions via
+  `setup_shAnalysis(SeriesFolder=..., GravisFolder=..., DDKFolder=...)`.
 - **Synthesis and analysis.** Holmes-Featherstone Legendre functions to
   degree 2190, FFT grid synthesis, Clenshaw point synthesis, gradients and
   the full tensor at altitude, evaluation on the sphere or the ellipsoid,
@@ -190,8 +192,10 @@ tsm = shSeries.read("ESM_*.gfc");               % a model series: the process
 ## Opt-in test data
 
 Seven tests need data too large to ship. Each reads its location from an
-environment variable or a MATLAB preference and reports as *filtered*,
-never as passed, when there is none:
+environment variable or a MATLAB preference - or, for the five setup
+locations, from a default below the data folder when it exists (v6.6.0,
+`shLowLevel.dataLocation`) - and reports as *filtered*, never as passed,
+when there is none:
 
 ```matlab
 % five locations through setup: setenv for this session AND setpref
@@ -205,13 +209,13 @@ setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
 
 | Test | Needs | Looks in |
 |---|---|---|
-| `testPublishedTrendOnARealSeries` | monthly GSM `.gfc` files, > 24 epochs | `SHX_SERIES_FOLDER`, the environment only |
-| `testMasconReaderOnARealFile` | a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC | `SHX_MASCON_FILE` |
-| `testReadGridOnTheGravISGrid` | the GravIS Level-3 TWS grid | `SHX_GRAVIS_FOLDER` or preference `GravisFolder` |
-| `testGravisChainsRealData` | the GravIS folder, a monthly series and the DDK binaries | `SHX_GRAVIS_FOLDER`, `SHX_SERIES_FOLDER`, `SHX_DDK_FOLDER` or the matching preferences |
+| `testPublishedTrendOnARealSeries` | monthly GSM `.gfc` files, > 24 epochs | `SHX_SERIES_FOLDER` or preference `SeriesFolder`, else `<DataFolder>/series/itsg/monthly` |
+| `testMasconReaderOnARealFile` | a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC | `SHX_MASCON_FILE` or preference `MasconFile`, else the first `.nc` in `<DataFolder>/mascon` |
+| `testReadGridOnTheGravISGrid` | the GravIS Level-3 TWS grid | `SHX_GRAVIS_FOLDER` or preference `GravisFolder`, else `<DataFolder>/GravIS` |
+| `testGravisChainsRealData` | the GravIS folder, a monthly series and the DDK binaries | `SHX_GRAVIS_FOLDER`, `SHX_SERIES_FOLDER`, `SHX_DDK_FOLDER` or the matching preferences, else their defaults (`GravIS`, `series/itsg/monthly`, `DDK`) |
 | `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions (`ESMGFZ/HAM`, `ESMGFZ/SLAM`) and a series | `SHX_EARTHROTATION_FOLDER` or preference `EarthRotationFolder`, plus the series |
 | `testBridgeGapsAgainstGRACE` | an HLSST series such as HLSST_SLR_COMB2023s, and a series | `SHX_BRIDGE_FOLDER` or preference `BridgeFolder`, plus the series |
-| `testUserSuppliedSINEXFiles` | SINEX files of your own, up to ~30 MB | the test-data folder (`SHX_TESTDATA_FOLDER` or preference `TestDataFolder`) |
+| `testUserSuppliedSINEXFiles` | SINEX files of your own, up to ~30 MB | the test-data folder (`SHX_TESTDATA_FOLDER` or preference `TestDataFolder`, else `<DataFolder>/test_data`) |
 
 One more opt-in test needs no data, only time and memory:
 `testRegionalClosedLoopAtFullSize` (testRobustness, v5.27.2) runs the

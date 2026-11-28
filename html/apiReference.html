@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v6.5.0)</h1>
+<h1>shAnalysis API reference (v6.6.0)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -26,6 +26,7 @@ code itself.</p>
 <a href="#shLowLevel.compareSolutions">compareSolutions</a>
 <a href="#shLowLevel.csFromVec">csFromVec</a>
 <a href="#shLowLevel.dataFolder">dataFolder</a>
+<a href="#shLowLevel.dataLocation">dataLocation</a>
 <a href="#shLowLevel.ddkNames">ddkNames</a>
 <a href="#shLowLevel.designFilter">designFilter</a>
 <a href="#shLowLevel.diffSpectrum">diffSpectrum</a>
@@ -370,6 +371,22 @@ code itself.</p>
 </table>
 <b>Example</b><pre>    setenv(&quot;DATAPOOL&quot;, &quot;D:/DATAPOOL&quot;);      % normally done by startup.m
     f = shLowLevel.dataFolder()             % -&gt; D:/DATAPOOL/GravityField</pre>
+</div>
+<div class="entry" id="shLowLevel.dataLocation">
+<h3><code>shLowLevel.dataLocation(name, opts)</code></h3>
+<p class="h1line">Where an opt-in data location is, with its default below the data folder.</p>
+<p>P = shLowLevel.dataLocation(NAME) returns the folder (or, for &quot;MasconFile&quot;, the file) that the opt-in real-data tests and setup_shAnalysis call NAME, resolved in this order (v6.6.0): 1. the environment variable    getenv(&lt;SHX_ variable below&gt;) 2. the stored preference       getpref(&#x27;shAnalysis&#x27;, NAME) (1 and 2 are what setup_shAnalysis(NAME = PATH) sets) 3. the default below shLowLevel.dataFolder, if it exists: &quot;SeriesFolder&quot;    SHX_SERIES_FOLDER    &lt;dataFolder&gt;/series/itsg/monthly &quot;DDKFolder&quot;       SHX_DDK_FOLDER       &lt;dataFolder&gt;/DDK &quot;GravisFolder&quot;    SHX_GRAVIS_FOLDER    &lt;dataFolder&gt;/GravIS &quot;MasconFile&quot;      SHX_MASCON_FILE      the first *.nc, by name, in &lt;dataFolder&gt;/mascon &quot;TestDataFolder&quot;  SHX_TESTDATA_FOLDER  &lt;dataFolder&gt;/test_data The names are the ones the fetchers write (fetchITSG: series/ itsg/monthly, fetchDDK: DDK/) and the data pool&#x27;s own for the rest. The data folder is looked up with Probe = true, so no folder is created and nothing refuses. 4. otherwise &quot;&quot;: the location is absent, and the tests that need it filter themselves out. Absent is never an error. [P, SOURCE] = shLowLevel.dataLocation(NAME) also says which step answered: &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;. P = shLowLevel.dataLocation(NAME, MustExist = true) skips a step 1 or 2 value that is not an existing folder (file) and goes on to the next step, as shLowLevel.testDataDir does. By default a value set in steps 1 or 2 is returned as given, so a test can say that it does not exist.</p>
+<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>name</code></td><td>1 x 1</td><td>string</td><td>required</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>MustExist</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
+<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
+<tr><td><code>p</code></td><td>(1,1) string  the folder or file; &quot;&quot; when absent</td></tr>
+<tr><td><code>source</code></td><td>(1,1) string  &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;</td></tr>
+</table>
+<b>Example</b><pre>    sf = shLowLevel.dataLocation(&quot;SeriesFolder&quot;)
+    % -&gt; &lt;DATAPOOL&gt;/GravityField/series/itsg/monthly, when it exists
+    [f, src] = shLowLevel.dataLocation(&quot;MasconFile&quot;)
+
+  See also shLowLevel.dataFolder, shLowLevel.testDataDir, setup_shAnalysis</pre>
 </div>
 <div class="entry" id="shLowLevel.ddkNames">
 <h3><code>shLowLevel.ddkNames()</code></h3>
@@ -1851,7 +1868,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.testDataDir">
 <h3><code>shLowLevel.testDataDir()</code></h3>
 <p class="h1line">Resolve the sample/fixture data folder (relocatable).</p>
-<p>D = shLowLevel.testDataDir() returns, in order of precedence: 1. getenv(&#x27;SHX_TESTDATA_FOLDER&#x27;)          if set and a folder 2. getpref(&#x27;shAnalysis&#x27;,&#x27;TestDataFolder&#x27;) if set and a folder 3. &lt;toolbox&gt;/tests/test_data              the fallback location; it is NOT tracked in the repository - CI checks the fixtures out of the fixtures tag into it, and a plain clone has none Same contract as tests/shxTestDataDir (which the test suites use); this packaged twin exists because TOOLBOX code also consults the fixture folder - readDDK&#x27;s &quot;DDK&lt;n&gt;&quot; name form and the demos - and must not depend on the tests folder being on the path. The v3.25 relocation missed exactly that: with the fixtures moved to a data drive, readDDK(&quot;DDK3&quot;) failed on the acceptance machine while all suite-internal paths worked (caught by the 2026-08-18 acceptance run, testDataFolderAndDDKNames).</p>
+<p>D = shLowLevel.testDataDir() returns, in order of precedence: 1. getenv(&#x27;SHX_TESTDATA_FOLDER&#x27;)          if set and a folder 2. getpref(&#x27;shAnalysis&#x27;,&#x27;TestDataFolder&#x27;) if set and a folder 3. &lt;shLowLevel.dataFolder&gt;/test_data     if it exists (v6.6.0; the three steps are shLowLevel.dataLocation(&quot;TestDataFolder&quot;, MustExist = true)) 4. &lt;toolbox&gt;/tests/test_data              the fallback location; it is NOT tracked in the repository - CI checks the fixtures out of the fixtures tag into it, and a plain clone has none Same contract as tests/shxTestDataDir (which the test suites use); this packaged twin exists because TOOLBOX code also consults the fixture folder - readDDK&#x27;s &quot;DDK&lt;n&gt;&quot; name form and the demos - and must not depend on the tests folder being on the path. The v3.25 relocation missed exactly that: with the fixtures moved to a data drive, readDDK(&quot;DDK3&quot;) failed on the acceptance machine while all suite-internal paths worked (caught by the 2026-08-18 acceptance run, testDataFolderAndDDKNames).</p>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>d</code></td><td>(1 x :) char  folder path (existence NOT enforced for the fallback - callers keep their own diagnostics)</td></tr>
 </table>
@@ -2018,6 +2035,7 @@ code itself.</p>
 <tr><td><code>skipped</code></td><td>(1,:) string   files already present (re-verified)</td></tr>
 <tr><td><code>failed</code></td><td>(1,:) string   files that failed (download or parse)</td></tr>
 <tr><td><code>testData</code></td><td>(1,:) string   data locations that were set, if any, one line per option given among SeriesFolder, MasconFile, GravisFolder, DDKFolder and TestDataFolder; each is set with setenv (this session only) AND setpref (kept across restarts). DryRun lists SeriesFolder and MasconFile only</td></tr>
+<tr><td><code>locations</code></td><td>(1,:) string   what each of the five data locations resolves to, one line &quot;&lt;Name&gt; = &lt;path&gt;   (&lt;source&gt;)&quot; each, source environment | preference | default, or &quot;&lt;Name&gt; = (absent)&quot; (shLowLevel.dataLocation; DryRun too)</td></tr>
 <tr><td><code>ok</code></td><td>(1,1) logical  isempty(failed)</td></tr>
 </table>
 <b>Example</b><pre>    setup_shAnalysis(Permanent = true, Download = &quot;core&quot;)
@@ -3264,4 +3282,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 27-Nov-2026 (v6.5.0). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 28-Nov-2026 (v6.6.0). Generated by tools - do not edit.</p></div></body></html>

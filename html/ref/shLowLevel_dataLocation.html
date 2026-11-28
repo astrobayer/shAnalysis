@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shLowLevel.dataLocation &mdash; shAnalysis</title>
+<link rel="stylesheet" href="../shAnalysis.css">
+</head>
+<body>
+<div class="page">
+<nav class="crumb"><a href="../shAnalysis.html">shAnalysis</a> &rsaquo; <a href="index.html">Reference</a> &rsaquo; shLowLevel.dataLocation</nav>
+<h1>shLowLevel.dataLocation</h1>
+<p class="h1line">Where an opt-in data location is, with its default below the data folder.</p>
+<h2>Syntax</h2>
+<div class="syntax"><code>[p, source] = shLowLevel.dataLocation(name)</code><code>[p, source] = shLowLevel.dataLocation(name, MustExist=false)</code></div>
+<h2>Description</h2>
+<p>P = shLowLevel.dataLocation(NAME) returns the folder (or, for &quot;MasconFile&quot;, the file) that the opt-in real-data tests and <a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a> call NAME, resolved in this order (v6.6.0): 1. the environment variable    getenv(&lt;SHX_ variable below&gt;) 2. the stored preference       getpref(&#x27;shAnalysis&#x27;, NAME) (1 and 2 are what <a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a>(NAME = PATH) sets) 3. the default below <a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a>, if it exists: &quot;SeriesFolder&quot;    SHX_SERIES_FOLDER    &lt;dataFolder&gt;/series/itsg/monthly &quot;DDKFolder&quot;       SHX_DDK_FOLDER       &lt;dataFolder&gt;/DDK &quot;GravisFolder&quot;    SHX_GRAVIS_FOLDER    &lt;dataFolder&gt;/GravIS &quot;MasconFile&quot;      SHX_MASCON_FILE      the first *.nc, by name, in &lt;dataFolder&gt;/mascon &quot;TestDataFolder&quot;  SHX_TESTDATA_FOLDER  &lt;dataFolder&gt;/test_data The names are the ones the fetchers write (fetchITSG: series/ itsg/monthly, fetchDDK: DDK/) and the data pool&#x27;s own for the rest. The data folder is looked up with Probe = true, so no folder is created and nothing refuses. 4. otherwise &quot;&quot;: the location is absent, and the tests that need it filter themselves out. Absent is never an error. [P, SOURCE] = shLowLevel.dataLocation(NAME) also says which step answered: &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;. P = shLowLevel.dataLocation(NAME, MustExist = true) skips a step 1 or 2 value that is not an existing folder (file) and goes on to the next step, as <a href="shLowLevel_testDataDir.html"><code>shLowLevel.testDataDir</code></a> does. By default a value set in steps 1 or 2 is returned as given, so a test can say that it does not exist.</p>
+<h2>Examples</h2>
+<details class="example"><summary>From the help block</summary><div><pre><code>    sf = shLowLevel.dataLocation(&quot;SeriesFolder&quot;)
+    % -&gt; &lt;DATAPOOL&gt;/GravityField/series/itsg/monthly, when it exists
+    [f, src] = shLowLevel.dataLocation(&quot;MasconFile&quot;)
+
+  See also shLowLevel.dataFolder, shLowLevel.testDataDir, setup_shAnalysis</code></pre></div></details>
+<h2>Input Arguments</h2>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>name</code></td><td>1 x 1</td><td>string</td><td><code>required</code></td><td class="desc">string  &quot;SeriesFolder&quot; | &quot;MasconFile&quot; | &quot;GravisFolder&quot; | &quot;DDKFolder&quot; | &quot;TestDataFolder&quot;</td></tr></table>
+<h2>Name-Value Arguments</h2>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>MustExist</code></td><td>1 x 1</td><td>logical</td><td><code>false</code></td><td class="desc">true: skip an environment or preference value that does not exist</td></tr></table>
+<h2>Output Arguments</h2>
+<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>p</code></td><td class="desc">(1,1) string  the folder or file; &quot;&quot; when absent</td></tr><tr><td><code>source</code></td><td class="desc">(1,1) string  &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;</td></tr></table>
+<h2>Error Identifiers</h2>
+<p class="none">None documented in the help block. Argument validation raises the <code>MATLAB:*</code> identifiers of the <code>arguments</code> block.</p>
+<h2>Version History</h2>
+<p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
+<h2>See Also</h2>
+<ul class="seealso"><li><a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a></li><li><a href="shLowLevel_testDataDir.html"><code>shLowLevel.testDataDir</code></a></li><li><a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a></li></ul>
+<p class="prov">shAnalysis v6.6.0 (28-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+</div>
+</body>
+</html>

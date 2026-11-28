@@ -965,13 +965,12 @@ function testMasconReaderOnARealFile(tc)
 %   Sources: CSR (www2.csr.utexas.edu/grace, no login), GSFC
 %   (earth.gsfc.nasa.gov/geo/data/grace-mascons), JPL (PO.DAAC, needs a
 %   free Earthdata login).
-% the environment first, then the preference setup_shAnalysis stores
-% (MasconFile=), as the other real-data tests do (v5.23.4)
-f = getenv('SHX_MASCON_FILE');
-if isempty(f), f = getpref('shAnalysis', 'MasconFile', ''); end
-assumeNotEmpty(tc, f, ...
+% the environment, the preference setup_shAnalysis stores (MasconFile=),
+% then the first .nc in <dataFolder>/mascon (v6.6.0): dataLocation
+f = shLowLevel.dataLocation("MasconFile");
+assumeTrue(tc, strlength(f) > 0, ...
     ['set SHX_MASCON_FILE (or setup_shAnalysis(MasconFile=...)) to a ' ...
-     'mascon .nc to run this']);
+     'mascon .nc, or put one into <dataFolder>/mascon, to run this']);
 assumeTrue(tc, isfile(f), sprintf('not a file: %s', f));
 
 mas = shLowLevel.readMascon(f);
@@ -1692,8 +1691,7 @@ function testReadGridOnTheGravISGrid(testCase)
 %   to what does not change: the axes, the units, the ocean NaN, the
 %   oracle's epochs found by value, and readGrid's cells equal, bit for
 %   bit, to the netCDF library's raw read of the same cells.
-gf = getenv('SHX_GRAVIS_FOLDER');
-if isempty(gf), gf = getpref('shAnalysis', 'GravisFolder', ''); end
+gf = shLowLevel.dataLocation("GravisFolder");   % default <dataFolder>/GravIS
 f = fullfile(gf, 'GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc');
 assumeTrue(testCase, isfile(f), ['set SHX_GRAVIS_FOLDER (or the ' ...
     'GravisFolder preference) to a folder holding ' ...
