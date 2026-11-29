@@ -1,5 +1,120 @@
 # Changelog
 
+## [8.0.0] - 2026-11-29 - the user provides the data; the tests read committed excerpts
+
+A MAJOR release (PLAN_USER_DATA_LEAN_CI, approved by Matthias on
+2026-11-29, wave 1): no toolbox fetches data. The user downloads the data
+and places them in the pool; the setup says where. Public functions and
+setup options are removed, so MAJOR by CLAUDE.md 2.
+
+### Removed
+- `shLowLevel.fetchTN`, `fetchDDK`, `fetchITSG`, `fetchITSGBackground`,
+  `fetchITSGSINEX`, `fetchGAX`, `fetchICGEM`, `fetchLoveNumbers`,
+  `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`, and the private
+  `webFetch`, `fetchFileSet` and `normalizeMonthList` (D1). No reader
+  took a URL, so none changed for that.
+- `setup_shAnalysis` options `Download`, `DDK`, `Providers`, `Months`,
+  `Nmax`, `Update`, `Proxy` (the downloads) and `Fixtures`,
+  `FixtureFetcher`, `FixtureList`, `TestDataFolder` (the fixture fetch
+  with git from the private tag). Passing one raises the new
+  `shAnalysis:setup:optionRemoved`, which says why. The summary fields
+  `sizeMB`, `fetched`, `skipped`, `failed`, `notDone`, `testDataFolder`
+  and `ok` went with them, and the warnings `noDataPool`,
+  `testDataSkipped`, `noTestDataFolder` and the identifier `gitFailed`.
+- `shLowLevel.dataLocation("TestDataFolder")`, `SHX_TESTDATA_FOLDER` and
+  the `TestDataFolder` preference: the excerpts are committed.
+- `shLowLevel:readDDK:notFetched` became `shLowLevel:readDDK:notInPool`.
+- `html/fetchITSG.html`, `html/icgemSeries.html`; the one-shot
+  download script `tools/dev/machine_accept_v3110.m`;
+  `tools/fixture_tag_audit.py` and its self-test, whose subject (the
+  fixture tag CI checked out) is gone.
+
+### Added
+- `shLowLevel.dataCatalogue`: every product of `<pool>/GravityField` -
+  the TN notes, DDK filters, ITSG monthly/daily/SINEX/background, ICGEM
+  series and static models, GAX, Love numbers, GravIS, mascons - with
+  where to download it, which files, the folder, how to unpack it, its
+  licence and whether it is there. `setup_shAnalysis` prints it
+  (`summary.catalogue`, `summary.data`) in the plan's wording,
+  `[ok]`/`[missing]`, and without a pool how to set `DATAPOOL`; missing
+  data never fail it. `docs/DATA_POOL.md` 6.1 is the same table, held to
+  the code by `testDataCatalogueMatchesDataPoolMd`.
+- `tests/data/excerpts` (1.02 MB, 16 files): cut by
+  `tests/data/make_excerpts.m` from the tag's blobs, 15 copied whole and
+  the DDK3 filter cut to degree 30 in its own BIN format - bitwise what
+  `readDDK(full, Nmax = 30)` returns. `tests/data/SOURCES.json` (schema
+  2) records source, licence, cut, the original's SHA-256 and the
+  excerpt's; every original digest equals the one v7.0.0 recorded,
+  checked independently in Python. `.gitattributes` marks the folder
+  `-text`: the main clone's CRLF copies had a different digest for every
+  text fixture and a broken `.gz`.
+- `readLoveNumbers(Format = "auto" | "table" | "groops")`: the GROOPS
+  layouts, moved from `fetchLoveNumbers` - the `groops matrix` header with
+  one row per degree from 0, k' or h' l', and the bare single-column
+  ak135 files; `badGroops` refuses a body that disagrees with its header,
+  and a frame conversion that needs k refuses a deformation table
+  (`needsDegree1`) instead of returning NaN.
+- Test tiers (D5): `tests/shxTestTier.m` (was `extendedTests.m`) names
+  the `realdata` (9 tests: read the pool, skip when absent) and `speed`
+  (30 runs: `testPerformance`, the 8j studies, the full-size closed loop)
+  tiers; everything else is `fast`. `runAllTests(Tier = ...)`; CI's
+  manual input `tier` replaces `extended`, the fast job stops at 8 min.
+- `tools/network_call_audit.py` (CI gate, 10 self-tests): no `websave`,
+  `webread`, `webwrite`, `urlread`, `urlwrite`, `weboptions`, `ftp(` or
+  `matlab.net.http` in any `.m` file, no curl/wget or fixture tag in a
+  workflow, and the excerpts within 5 MB, 1 MB a file, all recorded. On
+  the v7.0.0 tree it reports 45 network calls; on this one none.
+
+### Changed
+- `shLowLevel.testDataDir` is `tests/data/excerpts`, nothing else.
+- `readDDK("DDK<n>")` resolves in the DDK location only
+  (`dataLocation("DDKFolder")`, default `<dataFolder>/DDK`) - never the
+  degree-30 excerpt, which would have answered silently.
+- `setup_shAnalysis(MovePool = true)` moves the user's SINEX files and
+  released DDK filters out of `<pool>/Fixtures/shAnalysis` and
+  `<DataFolder>/test_data` into `series/itsg/sinex` and `DDK`.
+- The realdata tests read the pool's product folders:
+  `testUserSuppliedSINEXFiles` `<DataFolder>/series/itsg/sinex`,
+  `testUserSuppliedDDKFiles` and the new `testRealDDKWbdBinaryFullFile`
+  (the full-file assertions of the old fixture test, unchanged, plus the
+  excerpt's identity) the DDK location. `testRealDDKWbdBinary` runs on
+  the excerpt.
+- CI checks no fixture tag out. `demo_shAnalysis` looks for a real
+  series through `dataLocation("SeriesFolder")`.
+- `docs/DATA_POOL.md` sections 4 and 5 are the plan's text; section 6
+  documents products instead of fetchers.
+
+### Tests
+- Deleted with their code (21): `testFetchITSGInputIDs`,
+  `testFetchRetryOptionsReachHttpFetch`, `testDrivenGuardsOfHttpPlumbing`,
+  `testDrivenGuardsOfCatalogues`, `testDrivenGuardsOfLegacyLayouts`,
+  `testFetchITSGSINEXContract`, `testFetchITSGBackgroundContract`,
+  `testFetchGAXContract`, `testHttpRetryDelaySchedule`,
+  `testHttpFetchRejectsHardClientError`, `testFetchITSGMonthsArrayOffline`,
+  `testFetchTNSkipAndVerify`, `testFetchTNUpdateFromMirror`,
+  `testFetchProxyPlumbing`, `testFetchICGEMSeriesOffline`,
+  `testFetchICGEMSeriesResumesAndStopsWhenRateLimited`,
+  `testFetchLoveNumbersMirror`, `testListITSGAndFetchAllMirror`,
+  `testICGEMListFixtureAndResolve`,
+  `testFetchITSGBackgroundReportsAMonthOneProductLacks`, and
+  `testFetchLoveNumbersHeaderlessColumn`, whose parser assertions moved
+  to the new `testReadLoveNumbersReadsTheGroopsLayouts`.
+- Rewritten: `testSetupDryRunPlan`, `testSetupPrintsTheDataCatalogue`
+  (was `testSetupPutsTheTestDataInThePool`),
+  `testStandardChainReadsTheTNFolder`, `testDataFolderAndDDKNames`,
+  `testDataLocationsDefaultBelowTheDataFolder`, the four excerpt-record
+  tests, `testSetupPathIdempotent`; every setup test now runs in a
+  temporary pool.
+- Count: 503 runs (Contract 167, Correctness 245, Robustness 55,
+  Science 9, Performance 27); fast 464, realdata 9, speed 30. Before:
+  521, of which 492 ran on a pull request.
+
+### Measured
+- Fast tier on MATTHIASPC (R2026a, Tier A): 464 runs predicted, 464 ran,
+  81.5 s wall, 72.0 s test time; the slowest test 7.1 s
+  (`testAPIExamplesRun`). On A8 the v7.0.0 MATLAB job took 4.1 min for 492
+  runs (182 s of test time), 35 s of it the network tests deleted here.
+
 ## [7.0.0] - 2026-11-28 - the data-pool convention: one root, everything by default
 
 A MAJOR release (Matthias, 2026-11-28: toolboxInstaller is deprecated -

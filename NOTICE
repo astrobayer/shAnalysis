@@ -1,47 +1,50 @@
-Third-party data redistributed with shAnalysis (test fixtures)
-================================================================
+Third-party data redistributed with shAnalysis (test excerpts)
+===============================================================
 
-These files are not part of a plain clone: they live on the orphan
-branch 'testdata' of this repository, pinned by a 'fixtures-YYYY-MM'
-tag that CI checks out into tests/test_data. Locally,
-shLowLevel.testDataDir resolves a copy (SHX_TESTDATA_FOLDER or the
-TestDataFolder preference).
+Since v8.0.0 these files are committed to the repository, in
+tests/data/excerpts: small excerpts of the products, cut by
+tests/data/make_excerpts.m from the fixture set of the tag
+fixtures-2026-08 (15 files copied whole, the DDK3 filter cut to degree
+30). tests/data/SOURCES.json records each file's source, licence, cut
+and SHA-256; tests/data/excerpts/README.md says the same for a reader.
+shAnalysis downloads nothing; the full products are downloaded by the
+user (setup_shAnalysis prints where).
 
-tests/test_data/Wbd_2-120.a_1d12p_4 (DDK3 decorrelation filter)
-  Redistributed under its own MIT license from
+tests/data/excerpts/Wbd_2-120.a_1d12p_4 (DDK3 decorrelation filter, cut
+  to degree 30) Redistributed under its own MIT license from
   github.com/strawpants/GRACE-filter (R. Rietbroek).
 
-tests/test_data/ITSG-Grace2018_* (monthly, daily Kalman, GRACE-FO files)
+tests/data/excerpts/ITSG-Grace2018_* (monthly, daily Kalman, GRACE-FO files)
   ITSG-Grace2018/ITSG-Grace_operational gravity field solutions,
   Institute of Geodesy, Graz University of Technology (TU Graz).
   Included as test fixtures only; data remain the property of TU Graz.
 
-tests/test_data/TN-13_GEOC_GFZ_RL06_3.txt, TN-13_GEOC_{CSR,JPL}_RL06.3.txt
+tests/data/excerpts/TN-13_GEOC_GFZ_RL06_3.txt, TN-13_GEOC_{CSR,JPL}_RL06.3.txt
   (note the GFZ file spells the release with an underscore) and
-tests/test_data/TN-14_C30_C20_SLR_GSFC.txt
+tests/data/excerpts/TN-14_C30_C20_SLR_GSFC.txt
   GRACE/GRACE-FO Technical Notes (geocenter and SLR C20/C30), publicly
   distributed by the providers (GFZ, CSR, JPL, NASA GSFC) via the GFZ
   ISDC. Included as test fixtures only.
 
-tests/test_data/ITSG-Grace2018_n96_2008-04_head12.snx
+tests/data/excerpts/ITSG-Grace2018_n96_2008-04_head12.snx
   Truncated head of an ITSG SINEX file (TU Graz), test fixture only.
 
-tests/test_data/loadLoveNumbers_Gegout97.txt
+tests/data/excerpts/loadLoveNumbers_Gegout97.txt
   Load Love numbers (Gegout 1997 set) from the GROOPS data collection,
   Graz University of Technology / GROOPS developers,
   https://ftp.tugraz.at/pub/ITSG/groops/data/loading/. Test fixture only.
 
 The shAnalysis source code itself is MIT-licensed; see LICENSE.
 
-GravIS test fixtures
+GravIS test excerpts
 --------------------
-tests/test_data/GRAVIS-2B_MEAN_n10_trimmed.shm
-tests/test_data/GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm(.gz)
-tests/test_data/gravis_gis_basins.geojson
+tests/data/excerpts/GRAVIS-2B_MEAN_n10_trimmed.shm
+tests/data/excerpts/GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm(.gz)
+tests/data/excerpts/gravis_gis_basins.geojson
 
 Derived from the GravIS COST-G RL02 Level-2B auxiliary products and the
 Greenland drainage-basin definitions published at https://gravis.gfz.de,
-truncated to degree 10 for use as format fixtures. Licensed CC-BY-4.0
+truncated to degree 10 for use as format excerpts. Licensed CC-BY-4.0
 (https://creativecommons.org/licenses/by/4.0/).
 
   Dahle, C., Murboeck, M. (2025): Post-processed GRACE/GRACE-FO

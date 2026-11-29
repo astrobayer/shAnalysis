@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 7.0.0 (R2026a-compatible) 28-Nov-2026
+% Version 8.0.0 (R2026a-compatible) 29-Nov-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
