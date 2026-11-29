@@ -10,7 +10,7 @@ ROOT = os.environ.get('SHX_ROOT',
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 OPTDESC = {
- 'kn': 'load Love numbers, degrees 0..nmax (user-supplied; e.g. shLowLevel.fetchLoveNumbers)',
+ 'kn': 'load Love numbers, degrees 0..nmax (user-supplied; e.g. shLowLevel.readLoveNumbers)',
  'hn': 'vertical-deformation Love numbers, degrees 0..nmax (user-supplied)',
  'ln': 'horizontal-deformation Love numbers, degrees 0..nmax (user-supplied)',
  'Timeout': 'network timeout [s]',
@@ -31,7 +31,6 @@ OPTDESC = {
  'tYears': 'epochs [decimal years] ([]: taken from the series)',
  'LatDeg': 'latitude grid [deg, geocentric]',
  'LonDeg': 'longitude grid [deg]',
- 'Catalog': 'row numbers of the shLowLevel.listITSG catalogue to fetch completely',
  'Release': 'explicit ITSG release (empty: 2018 before 2017.5, operational after)',
  'List': 'pre-fetched catalogue table (avoids repeated server queries)',
  'DataFolder': 'persistent data folder, applied BEFORE any fetcher runs',

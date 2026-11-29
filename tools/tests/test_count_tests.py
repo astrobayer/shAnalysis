@@ -109,7 +109,9 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 521          # v7.0.0: 520 + testSetupPutsTheTestDataInThePool
+EXPECTED_RUNS = 503          # v8.0.0: 521 - 21 network tests + the GROOPS,
+                             #   full-file DDK and catalogue-vs-DATA_POOL tests
+                             # v7.0.0: 520 + testSetupPutsTheTestDataInThePool
                              # v6.2.0: 510 + the two leakage-operator tests (WP10)
                              # v6.1.2: 509 + the captured-shAnalysisGrid test (WP10)
                              # v6.0.0: 497 + the data-pool resolution and TN-folder tests

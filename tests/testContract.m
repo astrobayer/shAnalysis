@@ -583,14 +583,19 @@ for f = ["ITSG-Grace2018_n60_2008-04.gfc", ...
          "ITSG-Grace2018_n96_2008-04_head12.snx"]
     copyfile(fullfile(d, f), tmp);
 end
-% the examples that fetch with their default Dest write to the data
-% folder. Point it at a temporary pool holding the Love-number fixture,
-% so fetchLoveNumbers() takes its skip-if-present path offline, runs
-% where no data pool is set (A8), and writes nothing into the user's
-% pool or - as until v6.0.0 - the toolbox's data/ folder.
-[pool, poolBack] = shxTempDataPool(); %#ok<ASGLU>
-mkdir(fullfile(pool, 'loveNumbers'));
-copyfile(fullfile(d, 'loadLoveNumbers_Gegout97.txt'), fullfile(pool, 'loveNumbers'));
+% a temporary, empty pool, and the four data locations unset: no example
+% may read the user's pool (A8 has none, and a DDK3 example passed here
+% only through the DDKFolder preference), and an example that writes to
+% the data folder writes nothing into it
+[~, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+locNames = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder"];
+locVars = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", ...
+    "SHX_DDK_FOLDER"];
+locBack = keepLocations(locNames, locVars); %#ok<NASGU>
+for k = 1:numel(locNames)
+    setenv(locVars(k), '');
+    if ispref('shAnalysis', char(locNames(k))), rmpref('shAnalysis', char(locNames(k))); end
+end
 ws = buildAPIWorkspace(tmp);
 set(groot, 'defaultFigureVisible', 'off');
 cleanup3 = onCleanup(@() set(groot, 'defaultFigureVisible', 'on')); %#ok<NASGU>
@@ -693,60 +698,44 @@ end
 
 function testSetupDryRunPlan(testCase)
 % setup_shAnalysis(DryRun=true) must have ZERO side effects and return
-% the full cumulative plan for the requested level.
+% its plan and the data catalogue. v8.0.0: nothing is downloaded, and
+% every download or fixture option of v7.0.0 is refused by name.
 p0 = path;
 restore = onCleanup(@() path(p0)); %#ok<NASGU>
-s = setup_shAnalysis(DryRun = true, Download = "starter", ...
-    DDK = [2 5], Save = true, Docs = true, Fixtures = false, Quiet = true);
+[~, poolBack] = shxTempDataPool(); %#ok<ASGLU>   % never the user's pool
+s = setup_shAnalysis(DryRun = true, Save = true, Docs = true, Quiet = true);
 verifyEqual(testCase, path, p0);                 % path untouched
 verifyEqual(testCase, s.pathAction, "planned");
 txt = strjoin(s.plan, newline);
-verifyTrue(testCase, contains(txt, "TN-14"));
-verifyTrue(testCase, contains(txt, "TN-13"));
-verifyTrue(testCase, contains(txt, "DDK2, DDK5"));
-verifyTrue(testCase, contains(txt, "ITSG n96"));
-verifyTrue(testCase, contains(txt, "2008-04, 2025-12"));
-verifyTrue(testCase, contains(txt, "builddocsearchdb"));
-verifyTrue(testCase, s.ok && isempty(s.fetched) && isempty(s.failed));
 verifyTrue(testCase, contains(txt, "savepath"));
-% the size is stated first: per level, and in all (DDK 9.8 MB each,
-% two n96 months 0.45 MB each, TN 0.2 MB)
-verifyTrue(testCase, contains(txt, "9.8 MB each, 19.6 MB"));
-verifyEqual(testCase, s.sizeMB, 0.2 + 19.6 + 0.9, 'AbsTol', 1e-9);
-verifyTrue(testCase, startsWith(s.plan(end), "download: at most ~20.7 MB"));
-% cumulative levels: "core" plans TN but no DDK/ITSG lines
-s2 = setup_shAnalysis(DryRun = true, Download = "core", Quiet = true, ...
-    Fixtures = false);
-t2 = strjoin(s2.plan, newline);
-verifyTrue(testCase, contains(t2, "TN-13") && ~contains(t2, "DDK") ...
-    && ~contains(t2, "ITSG"));
-% the default (v7.0.0, DATA_POOL.md section 5): everything - savepath,
-% every level up to "all", the test data, the docs - and its size
-s3 = setup_shAnalysis(DryRun = true, Quiet = true);
-t3 = strjoin(s3.plan, newline);
-for want = ["savepath", "TN-13", "DDK3", "ITSG n96", ...
-        "COMPLETE ITSG monthly archive", "Fixtures/shAnalysis", ...
-        "SHA-256", "builddocsearchdb", "download: at most"]
-    verifyTrue(testCase, contains(t3, want), want);
-end
-verifyGreaterThan(testCase, s3.sizeMB, 100);
-% everything off: the path line and a zero size
+verifyTrue(testCase, contains(txt, "builddocsearchdb"));
+verifyTrue(testCase, contains(txt, "nothing is downloaded"));
+verifyFalse(testCase, contains(txt, "fetch"));
+verifyFalse(testCase, isfield(s, 'fetched') || isfield(s, 'sizeMB'));
+cat = shLowLevel.dataCatalogue(DataPool = s.dataPool);
+verifyEqual(testCase, [s.catalogue.id], [cat.id]);
+verifyTrue(testCase, startsWith(s.data(1), "Data ("));
+% everything off: the path line and the data check
 s5 = setup_shAnalysis(DryRun = true, Quiet = true, Save = false, ...
-    Download = "none", Docs = false, Fixtures = false);
+    Docs = false);
 verifyEqual(testCase, numel(s5.plan), 2);
 verifyTrue(testCase, startsWith(s5.plan(1), "path:") && ...
     ~contains(s5.plan(1), "savepath"));
-verifyEqual(testCase, s5.sizeMB, 0);
 % Permanent, the pre-7.0.0 name of Save, is still read, with a warning
 s6 = verifyWarning(testCase, @() setup_shAnalysis(DryRun = true, ...
-    Quiet = true, Permanent = false, Download = "none", Docs = false, ...
-    Fixtures = false), 'shAnalysis:setup:permanentDeprecated');
+    Quiet = true, Permanent = false, Docs = false), ...
+    'shAnalysis:setup:permanentDeprecated');
 verifyFalse(testCase, contains(s6.plan(1), "savepath"));
-% Update=true is announced in the plan lines
-s4 = setup_shAnalysis(DryRun = true, Download = "core", ...
-    Update = true, Quiet = true, Fixtures = false);
-verifyTrue(testCase, contains(strjoin(s4.plan, newline), ...
-    "(update existing)"));
+% the options of the downloads and the fixtures are gone, each refused
+% by name - also in a dry run, also with a value that meant "off"
+gone = {'Download', "none"; 'DDK', 3; 'Providers', "GFZ"; ...
+    'Months', "2008-04"; 'Nmax', 96; 'Update', false; 'Proxy', "x"; ...
+    'Fixtures', false; 'FixtureFetcher', @disp; 'FixtureList', "x.json"; ...
+    'TestDataFolder', tempdir};
+for k = 1:size(gone, 1)
+    verifyError(testCase, @() setup_shAnalysis('DryRun', true, 'Quiet', true, ...
+        gone{k, 1}, gone{k, 2}), 'shAnalysis:setup:optionRemoved', gone{k, 1});
+end
 end
 
 function testComparePlotsSmoke(testCase)
@@ -885,19 +874,6 @@ verifyEqual(testCase, v.Date, string(tok{2}));
 verifyTrue(testCase, contains(v.Provenance, "Claude"));
 end
 
-function testFetchITSGInputIDs(testCase)
-% input validation only - no network in unit tests
-verifyError(testCase, @() shLowLevel.fetchITSG("2010-4"), 'shLowLevel:fetchITSG:badMonth');
-verifyError(testCase, @() shLowLevel.fetchITSG("April 2010"), 'shLowLevel:fetchITSG:badMonth');
-verifyError(testCase, @() shLowLevel.fetchITSG(1990), 'shLowLevel:fetchITSG:badMonth');
-% daily product (v2.4.1): n40 only; monthly rejects n40
-verifyError(testCase, ...
-    @() shLowLevel.fetchITSG("2010-04", Product = "daily", Nmax = 96), ...
-    'shLowLevel:fetchITSG:badNmax');
-verifyError(testCase, @() shLowLevel.fetchITSG("2010-04", Nmax = 40), ...
-    'shLowLevel:fetchITSG:badNmax');
-end
-
 function testSpectrumPlotOptionsAndAxes(testCase)
 rng(102);
 fig = figure('Visible', 'off');
@@ -937,22 +913,29 @@ function testDataFolderAndDDKNames(testCase)
 % a temporary pool (v7.0.0: the pool, not the old preference, names the
 % data folder); the user's variables and preferences are restored
 [tmp, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+% the DDK location's own variable and preference would win over the pool
+locBack = keepLocations("DDKFolder", "SHX_DDK_FOLDER"); %#ok<NASGU>
+setenv('SHX_DDK_FOLDER', '');
+if ispref('shAnalysis', 'DDKFolder'), rmpref('shAnalysis', 'DDKFolder'); end
 f = shLowLevel.dataFolder();
 verifyEqual(testCase, char(f), char(string(tmp)));
 verifyTrue(testCase, isfolder(f));
-% DDK mapping: 8 unique released names, DDK3 matches the shipped file
+% DDK mapping: 8 unique released names, DDK3 matches the excerpt's name
 nm = shLowLevel.ddkNames();
 verifyEqual(testCase, numel(nm), 8);
 verifyEqual(testCase, numel(unique(nm)), 8);
 verifyEqual(testCase, nm(3), "Wbd_2-120.a_1d12p_4");
-% name resolution: DDK3 loads from shipped test data even with a fresh
-% (empty) data folder; an unfetched filter errors with the fetch hint
-W = shLowLevel.readDDK("DDK3", Nmax = 30);
-verifyEqual(testCase, W.nmax, 30);
-verifyError(testCase, @() shLowLevel.readDDK("DDK7"), 'shLowLevel:readDDK:notFetched');
-verifyError(testCase, @() shLowLevel.fetchDDK(0), 'MATLAB:validators:mustBeInRange');
+% name resolution (v8.0.0): the DDK folder only. The committed excerpt
+% is cut to degree 30 and must NEVER answer a name - an empty pool is an
+% error that says where to download the filter
+verifyError(testCase, @() shLowLevel.readDDK("DDK3"), 'shLowLevel:readDDK:notInPool');
+dd = fullfile(tmp, 'DDK'); mkdir(dd);
+copyfile(fullfile(shxTestDataDir(), char(nm(3))), dd);
+W = shLowLevel.readDDK("DDK3", Nmax = 20);
+verifyEqual(testCase, W.nmax, 20);
+verifyEqual(testCase, W.name, string(fullfile(dd, char(nm(3)))));
+verifyError(testCase, @() shLowLevel.readDDK("DDK7"), 'shLowLevel:readDDK:notInPool');
 end
-
 
 function testDataFolderResolvesThePool(testCase)
 %TESTDATAFOLDERRESOLVESTHEPOOL v7.0.0, the data-pool convention
@@ -1032,25 +1015,24 @@ verifyError(testCase, @() shLowLevel.dataFolder(), ...
     'shLowLevel:dataFolder:insideToolbox');
 verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), "");
 shLowLevel.dataFolder("reset");
-% setup without a pool: the path alone needs none; a download is
-% skipped with a warning and reported, and the setup does not fail
-off = {'Save', false, 'Docs', false, 'Fixtures', false, 'Quiet', true};
-s = setup_shAnalysis(off{:}, Download = "none");
+% setup without a pool: nothing needs one; the catalogue says how to
+% set it and marks every product missing, and the setup does not fail
+off = {'Save', false, 'Docs', false, 'Quiet', true};
+s = setup_shAnalysis(off{:});
 verifyEqual(testCase, [s.dataPool, s.dataFolder], ["", ""]);
-s = setup_shAnalysis(off{:}, DryRun = true, Download = "core");
+verifyTrue(testCase, contains(s.data(1), "no pool set") && ...
+    contains(s.data(1), "setx DATAPOOL"));
+verifyFalse(testCase, any([s.catalogue.present]));
+s = setup_shAnalysis(off{:}, DryRun = true);
 verifyEqual(testCase, s.dataFolder, "");
-s = verifyWarning(testCase, @() setup_shAnalysis(off{:}, Download = "core"), ...
-    'shAnalysis:setup:noDataPool');
-verifyEqual(testCase, s.notDone, "downloads (core): no data pool");
-verifyTrue(testCase, s.ok && isempty(s.fetched));
 % DataPool: inside the toolbox refused; a dry run stores nothing; a run
 % stores it as the shared preference every toolbox reads
-verifyError(testCase, @() setup_shAnalysis(off{:}, Download = "none", ...
+verifyError(testCase, @() setup_shAnalysis(off{:}, ...
     DataPool = root), 'shAnalysis:setup:badDataPool');
 s = setup_shAnalysis(off{:}, DryRun = true, DataPool = p(5));
 verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
 verifyFalse(testCase, ispref('astrobayer', 'dataPool'));
-s = setup_shAnalysis(off{:}, Download = "none", DataPool = p(5));
+s = setup_shAnalysis(off{:}, DataPool = p(5));
 verifyEqual(testCase, string(getpref('astrobayer', 'dataPool')), p(5));
 verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
 end
@@ -1060,26 +1042,24 @@ function rearmPoolWarnings()
 clear('+shLowLevel/dataFolder', '+shLowLevel/dataPool');
 end
 
-function testStandardChainReadsTheTNFolderFetchTNWrites(testCase)
-%TESTSTANDARDCHAINREADSTHETNFOLDERFETCHTNWRITES v6.0.0: standardChain's
-%   default TN-13/TN-14 paths read <dataFolder>/tn while fetchTN writes
-%   <dataFolder>/TN - one folder on Windows, two on Linux, where the
-%   chain never found a fetched file. fetchTN itself fills a fresh data
-%   folder from a local mirror of the fixtures, then the chain runs on
-%   its defaults. The path it records must be the one fetchTN wrote,
-%   compared case-exactly, which catches the mismatch on Windows too,
-%   where the file lookup alone cannot.
+function testStandardChainReadsTheTNFolder(testCase)
+%TESTSTANDARDCHAINREADSTHETNFOLDER v6.0.0: standardChain's default
+%   TN-13/TN-14 paths read <dataFolder>/TN, the folder the data pool names
+%   (docs/DATA_POOL.md 6.1) - until v6.0.0 they read <dataFolder>/tn, one
+%   folder on Windows, two on Linux. The files are placed by hand, as a
+%   user does since v8.0.0; then the chain runs on its defaults. The path
+%   it records must be <dataFolder>/TN, compared case-exactly, which
+%   catches the mismatch on Windows too, where the file lookup alone
+%   cannot.
 d = shxTestDataDir();
 tn14 = 'TN-14_C30_C20_SLR_GSFC.txt'; tn13 = 'TN-13_GEOC_CSR_RL06.3.txt';
-verifyTrue(testCase, isfile(fullfile(d, tn14)), 'missing fixture: ' + string(tn14));
-verifyTrue(testCase, isfile(fullfile(d, tn13)), 'missing fixture: ' + string(tn13));
-mir = tempname; mkdir(mir); c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
-copyfile(fullfile(d, tn14), mir);
-copyfile(fullfile(d, tn13), mir);
+verifyTrue(testCase, isfile(fullfile(d, tn14)), 'missing excerpt: ' + string(tn14));
+verifyTrue(testCase, isfile(fullfile(d, tn13)), 'missing excerpt: ' + string(tn13));
 [df, c2] = shxTempDataPool(); %#ok<ASGLU>
-[~, info] = shLowLevel.fetchTN(Providers = "CSR", BaseURL = string(mir), ...
-    Quiet = true);
-verifyEmpty(testCase, info.failed);
+tnDir = string(fullfile(df, 'TN'));
+mkdir(tnDir);
+copyfile(fullfile(d, tn14), tnDir);
+copyfile(fullfile(d, tn13), tnDir);
 fol = tempname; mkdir(fol); c3 = onCleanup(@() rmIfFolder(fol)); %#ok<NASGU>
 src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
 copyfile(src, fullfile(fol, 'ITSG-Grace2018_n60_2008-04.gfc'));
@@ -1087,7 +1067,6 @@ copyfile(src, fullfile(fol, 'ITSG-Grace2018_n60_2008-05.gfc'));
 [ts, rep] = shLowLevel.standardChain(fol, Degree1 = "CSR", Filter = "none", ...
     Quiet = true);
 verifyEqual(testCase, ts.nEpochs, 2);
-tnDir = string(fullfile(df, 'TN'));
 verifyTrue(testCase, any(rep.steps == "TN-14 C20/C30 (" + ...
     string(fullfile(tnDir, tn14)) + ")"), strjoin(rep.steps, " | "));
 verifyTrue(testCase, any(rep.steps == "degree-1 CSR (" + ...
@@ -1131,10 +1110,9 @@ function testDataLocationsDefaultBelowTheDataFolder(testCase)
 %   setup_shAnalysis reports every location in summary.locations. The
 %   pool variables and preferences and the five locations' variables
 %   and preferences are restored afterwards.
-names = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder", ...
-         "TestDataFolder"];
+names = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder"];
 vars = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", ...
-        "SHX_DDK_FOLDER", "SHX_TESTDATA_FOLDER"];
+        "SHX_DDK_FOLDER"];
 [root, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 pool = fileparts(root);
 locBack = keepLocations(names, vars); %#ok<NASGU>
@@ -1148,9 +1126,10 @@ for k = 1:numel(names)
     [p, src] = shLowLevel.dataLocation(names(k));
     verifyEqual(testCase, [p, src], ["", ""], names(k));
 end
-toolboxFallback = fullfile(fileparts(fileparts( ...
-    which('shLowLevel.testDataDir'))), 'tests', 'test_data');
-verifyEqual(testCase, shLowLevel.testDataDir(), toolboxFallback);
+% the test excerpts are the committed folder, whatever the pool says
+excerpts = fullfile(fileparts(fileparts( ...
+    which('shLowLevel.testDataDir'))), 'tests', 'data', 'excerpts');
+verifyEqual(testCase, shLowLevel.testDataDir(), excerpts);
 % a data pool whose folders do not exist yet: still absent, none created
 setenv('DATAPOOL', pool);
 for k = 1:numel(names)
@@ -1158,8 +1137,7 @@ for k = 1:numel(names)
 end
 verifyFalse(testCase, isfolder(root));
 % each default, once it is there
-sub = {fullfile('series', 'itsg', 'monthly'), 'mascon', 'GravIS', ...
-       'DDK', 'test_data'};
+sub = {fullfile('series', 'itsg', 'monthly'), 'mascon', 'GravIS', 'DDK'};
 for k = 1:numel(sub), mkdir(fullfile(root, sub{k})); end
 % a mascon folder without a .nc holds no mascon file
 verifyEqual(testCase, shLowLevel.dataLocation("MasconFile"), "");
@@ -1171,15 +1149,9 @@ for k = 1:numel(names)
     [p, src] = shLowLevel.dataLocation(names(k));
     verifyEqual(testCase, [p, src], [want(k), "default"], names(k));
 end
-verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
+verifyEqual(testCase, shLowLevel.testDataDir(), excerpts);
 s = setup_shAnalysis(DryRun = true, Quiet = true);
 verifyEqual(testCase, s.locations, names + " = " + want + "   (default)");
-% the convention's fixture folder, once there, wins over the 6.6.0 one
-mkdir(fullfile(pool, 'Fixtures', 'shAnalysis'));
-want(5) = string(fullfile(pool, 'Fixtures', 'shAnalysis'));
-[p, src] = shLowLevel.dataLocation("TestDataFolder");
-verifyEqual(testCase, [p, src], [want(5), "default"]);
-verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
 % the preference wins over the default, the environment over both
 alt = tempname; mkdir(alt); c2 = onCleanup(@() rmIfFolder(alt)); %#ok<NASGU>
 setpref('shAnalysis', 'DDKFolder', alt);
@@ -1196,104 +1168,95 @@ setenv('SHX_DDK_FOLDER', gone);
 verifyEqual(testCase, shLowLevel.dataLocation("DDKFolder"), string(gone));
 [p, src] = shLowLevel.dataLocation("DDKFolder", MustExist = true);
 verifyEqual(testCase, [p, src], [string(alt), "preference"]);
-setenv('SHX_TESTDATA_FOLDER', gone);
-verifyEqual(testCase, string(shLowLevel.testDataDir()), want(5));
+verifyError(testCase, @() shLowLevel.dataLocation("TestDataFolder"), ...
+    'MATLAB:validators:mustBeMember');           % retired in v8.0.0
 verifyError(testCase, @() shLowLevel.dataLocation("SeriesFolders"), ...
     'MATLAB:validators:mustBeMember');
 end
 
-function testSetupPutsTheTestDataInThePool(testCase)
-%TESTSETUPPUTSTHETESTDATAINTHEPOOL v7.0.0: Fixtures = true puts the files
-%   of a SOURCES.json into <pool>/Fixtures/shAnalysis, each checked
-%   against its recorded SHA-256 - a wrong file never lands, a right
-%   one already there is not fetched again. The fetcher is INJECTED
-%   (a test never downloads): it writes into a staging folder, and only
-%   what it was asked for. A fetcher that fails is a warning and a
-%   step not done, never an error; no pool is a warning and a skip.
-%   MovePool moves a listed file with its digest, and every file of the
-%   6.6.0 folder <dataFolder>/test_data, and nothing by default. The
-%   digest is the published SHA-256 of "abc" (FIPS 180-2, B.1), so the
-%   check is held to an outside value, not to the code's own.
+function testSetupPrintsTheDataCatalogue(testCase)
+%TESTSETUPPRINTSTHEDATACATALOGUE v8.0.0 (PLAN_USER_DATA_LEAN_CI D3):
+%   setup prints, for every product, [ok] with its folder or [missing]
+%   with from/file/to lines; without a pool the head line says how to
+%   set DATAPOOL and the folders are written <pool>/... A product is ok
+%   once a file matching its pattern is in its folder, a series once any
+%   series folder but itsg and GAX holds a .gfc. MovePool moves the
+%   user's SINEX files and released DDK filters out of the old fixture
+%   folders, nothing else and nothing by default. Nothing is downloaded.
 [df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
-pool = fileparts(df);
+pool = string(fileparts(df));
 p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
-abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-work = tempname; mkdir(work); c1 = onCleanup(@() rmIfFolder(work)); %#ok<NASGU>
-srcFile = fullfile(work, 'SOURCES.json');
-S = struct('schema', 1, 'sources', {{struct('id', 'unit', ...
-    'url', 'git+https://example.invalid/none.git#0', ...
-    'folder', 'Fixtures/shAnalysis', ...
-    'files', {{'a.txt'; 'b.txt'; 'c.txt'}}, 'sha256', {{abc; abc; abc}}, ...
-    'MB', 1e-6, 'licence', 'open', 'licenceText', 'test', ...
-    'description', 'test')}});
-writeText(srcFile, jsonencode(S));
-logFile = fullfile(work, 'asked.txt');
-fetch = @(src, stage) fakeFetch(src, stage, logFile);
-off = {'Save', false, 'Docs', false, 'Download', "none", 'Quiet', true, ...
-    'FixtureList', srcFile};
-target = string(fullfile(pool, 'Fixtures', 'shAnalysis'));
-s = setup_shAnalysis(off{:}, FixtureFetcher = fetch);
-verifyEqual(testCase, s.testDataFolder, target);
-verifyEqual(testCase, s.fetched, target + filesep + ["a.txt", "b.txt"]);
-verifyEqual(testCase, numel(s.failed), 1);
-verifyTrue(testCase, contains(s.failed, "c.txt") && ~s.ok);
-verifyFalse(testCase, isfile(fullfile(target, 'c.txt')));   % wrong: not kept
-verifyEqual(testCase, readText(fullfile(target, 'a.txt')), "abc");
-% again: the right files are skipped, only the wrong one is asked for
-delete(logFile);
-s = setup_shAnalysis(off{:}, FixtureFetcher = fetch);
-verifyEqual(testCase, s.skipped, target + filesep + ["a.txt", "b.txt"]);
-verifyEqual(testCase, readText(logFile), "c.txt");
-% a fetcher that fails: a warning that says how, a step not done
-s = verifyWarning(testCase, @() setup_shAnalysis(off{:}, ...
-    FixtureFetcher = @(src, stage) error('t:x', 'no credential')), ...
-    'shAnalysis:setup:testDataSkipped');
-verifyTrue(testCase, contains(s.notDone, "t:x: no credential"));
-% the default (git) fetcher refuses a source that is not git+URL#commit
-% before it runs git at all, so this touches no network
-bad = S; bad.sources{1}.url = 'https://example.invalid/none.git';
-badFile = fullfile(work, 'BAD.json');
-writeText(badFile, jsonencode(bad));
-s = verifyWarning(testCase, @() setup_shAnalysis(off{1:end-2}, ...
-    'FixtureList', badFile), 'shAnalysis:setup:testDataSkipped');
-verifyTrue(testCase, contains(s.notDone, "shAnalysis:setup:gitFailed"));
-% MovePool: a listed file with its digest, and the 6.6.0 folder's
-% others; a listed file without it stays and is fetched instead
-delete(fullfile(target, '*'));
-old = fullfile(df, 'test_data'); mkdir(old);
-writeText(fullfile(old, 'a.txt'), "abc");
-writeText(fullfile(old, 'c.txt'), "abc");
-writeText(fullfile(old, 'b.txt'), "abc" + newline);   % re-encoded copy
-writeText(fullfile(old, 'user.snx'), "user");
-s = setup_shAnalysis(off{:}, FixtureFetcher = fetch);   % no MovePool
-verifyEmpty(testCase, s.moved);
-verifyTrue(testCase, isfile(fullfile(old, 'user.snx')));
-delete(fullfile(target, '*'));
-s = setup_shAnalysis(off{:}, FixtureFetcher = fetch, MovePool = true);
-verifyEqual(testCase, sort(s.moved), target + filesep + ...
-    ["a.txt", "c.txt", "user.snx"]);
-verifyTrue(testCase, isfile(fullfile(old, 'b.txt')));
-verifyEqual(testCase, readText(fullfile(target, 'b.txt')), "abc");
-verifyEqual(testCase, s.fetched, target + filesep + "b.txt");
-verifyTrue(testCase, s.ok);
-% no pool at all: a warning and a skip, the rest of the setup is done
+off = {'Save', false, 'Docs', false, 'Quiet', true};
 setenv('DATAPOOL', '');
-s = verifyWarning(testCase, @() setup_shAnalysis(off{:}, ...
-    FixtureFetcher = fetch), 'shAnalysis:setup:noDataPool');
-verifyEqual(testCase, s.notDone, "test data: no data pool");
-verifyEqual(testCase, s.testDataFolder, "");
+[cat, L] = shLowLevel.dataCatalogue();
+verifyEqual(testCase, numel(cat), 12);
+verifyEqual(testCase, L(1), "Data (no pool set: setx DATAPOOL <folder>, " + ...
+    "or setup_shAnalysis(DataPool = <folder>))");
+verifyEqual(testCase, nnz(startsWith(L, "  [missing] ")), 12);
+verifyEqual(testCase, nnz(startsWith(L, "            to    <pool>" + filesep + ...
+    "GravityField" + filesep)), 12);
+verifyEqual(testCase, numel(L), 1 + 4 * 12);
+% with a pool: missing until a matching file is there, then ok
+setenv('DATAPOOL', pool);
+s = setup_shAnalysis(off{:});
+verifyEqual(testCase, s.data(1), "Data (pool " + pool + ")");
+verifyFalse(testCase, any([s.catalogue.present]));
+tn = fullfile(df, 'TN'); mkdir(tn);
+writeText(fullfile(tn, 'README'), "not a TN file");
+verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "tn"));
+writeText(fullfile(tn, 'TN-14_C30_C20_SLR_GSFC.txt'), "x");
+mkdir(fullfile(df, 'series', 'itsg', 'monthly'));
+writeText(fullfile(df, 'series', 'itsg', 'monthly', 'a.gfc'), "x");
+[cat, L] = shLowLevel.dataCatalogue();
+verifyTrue(testCase, cat2present(cat, "tn") && cat2present(cat, "itsgMonthly"));
+verifyFalse(testCase, cat2present(cat, "icgemSeries"));   % itsg is not a series
+verifyTrue(testCase, any(L == "  [ok]      " + cat([cat.id] == "tn").name + ...
+    "   " + string(tn)));
+mkdir(fullfile(df, 'series', 'COST-G_RL02'));
+writeText(fullfile(df, 'series', 'COST-G_RL02', 'b.gfc'), "x");
+verifyTrue(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"));
+% MovePool: SINEX and released DDK files only, never by default, never
+% over a file the target holds; a cut DDK excerpt stays where it is
+old = fullfile(df, 'test_data'); mkdir(old);
+writeText(fullfile(old, 'user.snx'), "user");
+writeText(fullfile(old, 'notes.txt'), "keep");
+copyfile(fullfile(shLowLevel.testDataDir(), 'Wbd_2-120.a_1d12p_4'), old);
+s = setup_shAnalysis(off{:});
+verifyEmpty(testCase, s.moved);
+s = setup_shAnalysis(off{:}, MovePool = true);
+verifyEqual(testCase, s.moved, string(fullfile(df, 'series', 'itsg', ...
+    'sinex', 'user.snx')));
+verifyTrue(testCase, isfile(fullfile(old, 'notes.txt')));
+verifyTrue(testCase, isfile(fullfile(old, 'Wbd_2-120.a_1d12p_4')));
 end
 
-function fakeFetch(src, stage, logFile)
-% writes "abc" for a.txt and b.txt, something else for c.txt, and logs
-% what it was asked for (one name per line)
-names = string(src.files);
-writeText(logFile, strjoin(names, newline));
-for f = names
-    txt = "abc";
-    if f == "c.txt", txt = "not abc"; end
-    writeText(fullfile(stage, char(f)), txt);
+function testDataCatalogueMatchesDataPoolMd(testCase)
+%TESTDATACATALOGUEMATCHESDATAPOOLMD D3: setup prints the catalogue in
+%   code (shLowLevel.dataCatalogue), docs/DATA_POOL.md section 6.1 holds
+%   it as a table; the two must name the same products, in the same
+%   order, with the same folder and the same source. Read from the
+%   document, not restated here.
+txt = string(fileread(fullfile(testCase.TestData.root, 'docs', 'DATA_POOL.md')));
+sec = extractBetween(txt, "### 6.1", "### 6.2");
+assertNotEmpty(testCase, sec, 'DATA_POOL.md has no section 6.1');
+L = splitlines(sec(1));
+L = L(startsWith(L, "| `GravityField/"));
+assertNotEmpty(testCase, L, 'no product row in DATA_POOL.md 6.1');
+folder = strings(numel(L), 1); from = folder;
+for k = 1:numel(L)
+    row = replace(L(k), "\|", char(1));              % escaped bars stay in a cell
+    c = strtrim(split(extractBetween(row, 2, strlength(row) - 1), "|"));
+    c = replace(c, char(1), "|");
+    folder(k) = strip(erase(c(1), "`"), 'right', '/');
+    from(k) = c(3);
 end
+cat = shLowLevel.dataCatalogue(DataPool = "");
+verifyEqual(testCase, folder, [cat.folder]', 'folders: DATA_POOL.md 6.1 vs dataCatalogue');
+verifyEqual(testCase, from, [cat.from]', 'sources: DATA_POOL.md 6.1 vs dataCatalogue');
+end
+
+function tf = cat2present(cat, id)
+tf = cat([cat.id] == id).present;
 end
 
 function writeText(f, txt)
@@ -1419,7 +1382,14 @@ verifyTrue(testCase, contains(api, "API reference (v" + v.Version + ")"), ...
 mv = ver('shAnalysis');
 assumeNotEmpty(testCase, mv, ...
     'ver() needs the toolbox folder to be named shAnalysis');
-verifyEqual(testCase, numel(mv), 1);
+% a second shAnalysis on the path makes ver return two; name them, so a
+% red run says which folder the machine's path holds besides this one
+onPath = split(string(path), pathsep);
+here = onPath(isfile(fullfile(onPath, 'Contents.m')) & ...
+    isfile(fullfile(onPath, 'setup_shAnalysis.m')));
+verifyEqual(testCase, numel(mv), 1, "shAnalysis installations on the " + ...
+    "path: " + strjoin(here, "; "));
+assumeEqual(testCase, numel(mv), 1, 'cannot check the version of two installations');
 verifyEqual(testCase, string(mv.Version), v.Version);
 verifyLessThan(testCase, strlength(string(mv.Name)), 60);
 verifyFalse(testCase, contains(string(mv.Name), digitsPattern));
@@ -2711,27 +2681,6 @@ verifyTrue(testCase, isequaln(ra, rb), 'the report differs from kalmanChain''s')
 [b0, rb0] = shLowLevel.kalmanChain(tsObs, ModelSeries = tsModel);
 verifyTrue(testCase, isequaln(a0, b0) && isequaln(ra0, rb0), ...
     'with the lane defaults, ts.kalman differs from kalmanChain');
-end
-
-function testFetchRetryOptionsReachHttpFetch(testCase)
-%TESTFETCHRETRYOPTIONSREACHHTTPFETCH A36: fetchTN forwards MaxTries and
-%   BaseDelay to shLowLevel.httpFetch, and forwards nothing it was not
-%   given - so an omitted MaxTries is httpFetch's own default (4). Offline:
-%   BaseDelay = 0.01 keeps the backoff below 0.1 s, but a refused
-%   connection to 127.0.0.1:1 is NOT instant on Windows - A8 measured 18 s
-%   for the six attempts here, about 3 s each (v5.23.0, PR #130).
-dst = tempname;
-c = onCleanup(@() rmdir(dst, 's')); %#ok<NASGU>
-[~, i2] = shLowLevel.fetchTN(Dest = dst, BaseURL = "https://127.0.0.1:1", ...
-    Providers = "CSR", TN14 = false, Timeout = 2, Quiet = true, ...
-    MaxTries = 2, BaseDelay = 0.01);
-verifyEqual(testCase, numel(i2.failed), 1);
-verifyTrue(testCase, contains(i2.failed, "after 2 attempts"), i2.failed);
-[~, i4] = shLowLevel.fetchTN(Dest = dst, BaseURL = "https://127.0.0.1:1", ...
-    Providers = "CSR", TN14 = false, Timeout = 2, Quiet = true, BaseDelay = 0.01);
-verifyTrue(testCase, contains(i4.failed, "after 4 attempts"), i4.failed);
-verifyError(testCase, @() shLowLevel.fetchTN(Dest = dst, MaxTries = 0), ...
-    'MATLAB:validators:mustBePositive');
 end
 
 function testFitClimatologyRoutes(testCase)
@@ -5030,150 +4979,6 @@ end
 fclose(fid);
 end
 
-function testDrivenGuardsOfHttpPlumbing(testCase)
-%TESTDRIVENGUARDSOFHTTPPLUMBING DRIVEN, group C: the download plumbing's
-%   failure guards, offline. httpFetch gives up on a refused connection
-%   with one attempt and no websave fallback; fetchFileSet (through
-%   fetchITSGBackground, websave, one try per file) stops at
-%   MaxFailures = 1; fetchDDK keeps a present file when its update cannot
-%   reach an unreachable proxy; fetchTN records a file missing from a
-%   local mirror. 127.0.0.1:1 and the proxy 127.0.0.1:9 refuse, so no
-%   byte leaves the machine (about 3 s per refusal on Windows, A36).
-d = tempname; mkdir(d);
-cl = onCleanup(@() rmIfFolder(d)); %#ok<NASGU>
-% httpFetch: no HTTP status ever arrived, fallback off -> failed
-verifyError(testCase, @() shLowLevel.httpFetch("http://127.0.0.1:1/x", ...
-    string(fullfile(d, 'x.bin')), MaxTries = 1, Timeout = 2, ...
-    WebsaveFallback = false), 'shLowLevel:httpFetch:failed');
-% fetchFileSet: the first failure reaches MaxFailures = 1; the caller finishes
-verifyWarning(testCase, @() shLowLevel.fetchITSGBackground("2018-06", ...
-    Dest = string(fullfile(d, 'bg')), BaseURL = "http://127.0.0.1:1", ...
-    MaxFailures = 1, PauseSec = 0, Quiet = true), ...
-    'shLowLevel:fetchFileSet:tooManyFailures');
-% fetchDDK: a PRESENT file, Update = true, the proxy refuses -> the old
-% file is kept with a warning instead of the error a new file would raise
-dd = fullfile(d, 'DDK'); mkdir(dd);
-nm = shLowLevel.ddkNames();
-drvCWriteFile(fullfile(dd, char(nm(3))), sprintf('placeholder\n'));
-verifyWarning(testCase, @() shLowLevel.fetchDDK(3, Dest = string(dd), ...
-    Update = true, Proxy = "http://127.0.0.1:9", Timeout = 2, Quiet = true), ...
-    'shLowLevel:fetchDDK:updateFailed');
-verifyEqual(testCase, fileread(fullfile(dd, char(nm(3)))), sprintf('placeholder\n'), ...
-    'a failed update must leave the present file untouched');
-% fetchTN: an EMPTY local mirror. Its mirrorMissing guard is raised and
-% caught by fetchTN's own loop, so only the message reaches info.failed;
-% the identifier stays in the DRIVEN backlog for that reason
-mir = fullfile(d, 'mirror'); mkdir(mir);
-[f, iTN] = shLowLevel.fetchTN(Dest = string(fullfile(d, 'TN')), ...
-    BaseURL = string(mir), Providers = "CSR", TN14 = false, Quiet = true);
-verifyEmpty(testCase, f);
-verifyNumElements(testCase, iTN.failed, 1);
-verifyTrue(testCase, contains(iTN.failed, "not in mirror"), ...
-    ['the empty mirror was not the failure recorded: ' char(strjoin(iTN.failed, '; '))]);
-end
-
-function testDrivenGuardsOfCatalogues(testCase)
-%TESTDRIVENGUARDSOFCATALOGUES DRIVEN, group C: the catalogue readers and
-%   the fetchers' selection guards, on local files and folders only.
-%   listICGEM parses a saved page without a model or a series link;
-%   listITSG walks an empty mirror; fetchITSG takes "all" with the daily
-%   product, an empty release folder, and a mirror holding only a static
-%   folder (Catalog row 1 skipped, row 2 outside the table);
-%   fetchITSGBackground an empty month list; fetchICGEM a table that is not
-%   one listICGEM row, and a present model whose re-download (a local
-%   copy) does not parse; fetchLoveNumbers a present Love-number file that
-%   is neither layout, read back on the skip path (outside the fetch
-%   loop's try, so the error reaches the caller).
-d = tempname; mkdir(d);
-cl = onCleanup(@() rmIfFolder(d)); %#ok<NASGU>
-% listICGEM: a page with no rows / no /sp/ links
-pg = fullfile(d, 'page.html');
-drvCWriteFile(pg, sprintf('<html><body>nothing here</body></html>\n'));
-verifyError(testCase, @() shLowLevel.listICGEM(Source = string(pg)), ...
-    'shLowLevel:listICGEM:parseFailed');                         % static branch
-verifyError(testCase, @() shLowLevel.listICGEM(Type = "temporal", ...
-    Source = string(pg)), 'shLowLevel:listICGEM:parseFailed');   % catalogue branch
-% listITSG: no ITSG-Grace* folder under the mirror
-empt = fullfile(d, 'empty'); mkdir(empt);
-verifyError(testCase, @() shLowLevel.listITSG(BaseURL = string(empt)), ...
-    'shLowLevel:listITSG:empty');
-% fetchITSG: "all" with the daily product is refused before any listing
-verifyError(testCase, @() shLowLevel.fetchITSG("all", Product = "daily", ...
-    BaseURL = string(empt), Quiet = true), 'shLowLevel:fetchITSG:allDaily');
-% fetchITSG: "all" on a local release folder holding no .gfc
-verifyError(testCase, @() shLowLevel.fetchITSG("all", Release = "ITSG-Grace2018", ...
-    BaseURL = string(empt), Dest = string(fullfile(d, 'itsg')), Quiet = true), ...
-    'shLowLevel:fetchITSG:emptyFolder');
-% fetchITSG Catalog: the only catalogue row is a static model folder
-mir = fullfile(d, 'mir'); mkdir(fullfile(mir, 'ITSG-Grace2018', 'static'));
-T = shLowLevel.listITSG(BaseURL = string(mir));
-verifyEqual(testCase, height(T), 1);
-verifyEqual(testCase, T.product, "static");
-verifyWarning(testCase, @() shLowLevel.fetchITSG(Catalog = 1, ...
-    BaseURL = string(mir), Dest = string(fullfile(d, 'itsg')), Quiet = true), ...
-    'shLowLevel:fetchITSG:staticSkipped');
-verifyError(testCase, @() shLowLevel.fetchITSG(Catalog = 2, ...
-    BaseURL = string(mir), Dest = string(fullfile(d, 'itsg')), Quiet = true), ...
-    'shLowLevel:fetchITSG:badCatalog');
-% fetchITSGBackground: an empty month list passes badMonth, resolves to nothing
-verifyError(testCase, @() shLowLevel.fetchITSGBackground(strings(0, 1), ...
-    Dest = string(fullfile(d, 'bg')), Quiet = true), ...
-    'shLowLevel:fetchITSGBackground:noMonths');
-% fetchICGEM: a one-row table without a url column is not a listICGEM row
-verifyError(testCase, @() shLowLevel.fetchICGEM(table("m", ...
-    'VariableNames', {'name'}), Dest = string(d), Quiet = true), ...
-    'shLowLevel:fetchICGEM:badRow');
-% fetchICGEM: a present model, Update = true, the "download" (a local
-% copy, fetchWithBackoff's isfile path) is header-only -> shReadGFC refuses
-src = fullfile(d, 'src'); mkdir(src);
-bad = fullfile(src, 'bad.gfc');
-drvCWriteFile(bad, sprintf('product_type gravity_field\nend_of_head\n'));
-dst = fullfile(d, 'static'); mkdir(dst);
-drvCWriteFile(fullfile(dst, 'bad.gfc'), sprintf('kept\n'));
-row = table("bad", string(bad), 'VariableNames', {'name', 'url'});
-verifyWarning(testCase, @() shLowLevel.fetchICGEM(row, Dest = string(dst), ...
-    Update = true, Quiet = true), 'shLowLevel:fetchICGEM:updateFailed');
-verifyEqual(testCase, fileread(fullfile(dst, 'bad.gfc')), sprintf('kept\n'));
-% fetchLoveNumbers: a present file is re-read for info.parsed (nargout 2)
-lv = fullfile(d, 'love'); mkdir(lv);
-lf = fullfile(lv, 'loadLoveNumbers_Gegout97.txt');
-drvCWriteFile(lf, sprintf('not a love number table\n'));         % neither layout
-verifyError(testCase, @() drvCTwoOut(@() shLowLevel.fetchLoveNumbers( ...
-    "loadLoveNumbers_Gegout97.txt", Dest = string(lv), BaseURL = string(empt), ...
-    Quiet = true)), 'shLowLevel:fetchLoveNumbers:badFormat');
-drvCWriteFile(lf, sprintf('groops matrix version=1\nMatrix( 3 x 2 )\n1 2\n3 4\n5 6\n'));
-verifyError(testCase, @() drvCTwoOut(@() shLowLevel.fetchLoveNumbers( ...
-    "loadLoveNumbers_Gegout97.txt", Dest = string(lv), BaseURL = string(empt), ...
-    Quiet = true)), 'shLowLevel:fetchLoveNumbers:badFormat');   % 2 columns for a load file
-end
-
-function testDrivenGuardsOfLegacyLayouts(testCase)
-%TESTDRIVENGUARDSOFLEGACYLAYOUTS DRIVEN, group C: fetchICGEM and fetchITSG
-%   warn when Dest is left empty and the data folder still holds the
-%   pre-v3.16 folder ('icgem', 'itsg_series') but not the new one. The data
-%   folder preference is pointed at a fresh temporary folder and restored
-%   afterwards, as in testDataFolderAndDDKNames. fetchICGEM copies a valid
-%   local model (fetchWithBackoff's isfile path); fetchITSG reads an empty
-%   local mirror, so the month is only reported missing.
-d = tempname; mkdir(d);
-cl = onCleanup(@() rmIfFolder(d)); %#ok<NASGU>
-[df, restore] = shxTempDataPool(); %#ok<ASGLU>
-mkdir(fullfile(df, 'icgem')); mkdir(fullfile(df, 'itsg_series'));
-src = fullfile(d, 'src'); mkdir(src);
-good = fullfile(src, 'drvC.gfc');
-drvCWriteFile(good, sprintf(['product_type gravity_field\nmodelname drvC\n' ...
-    'earth_gravity_constant 3.986004415e14\nradius 6378136.3\n' ...
-    'max_degree 2\nnorm fully_normalized\nend_of_head\n' ...
-    'gfc 0 0 1.0 0.0\ngfc 2 0 -4.84e-4 0.0\n']));
-row = table("drvC", string(good), 'VariableNames', {'name', 'url'});
-verifyWarning(testCase, @() shLowLevel.fetchICGEM(row, Quiet = true), ...
-    'shLowLevel:fetchICGEM:legacyLayout');
-verifyTrue(testCase, isfile(fullfile(df, 'static', 'drvC.gfc')));
-mir = fullfile(d, 'mirror'); mkdir(mir);
-verifyWarning(testCase, @() shLowLevel.fetchITSG("2008-04", ...
-    BaseURL = string(mir), Quiet = true), 'shLowLevel:fetchITSG:legacyLayout');
-end
-
 function testDrivenGuardsOfTutorials(testCase)
 %TESTDRIVENGUARDSOFTUTORIALS DRIVEN, group C: makeTutorials refuses a
 %   tutorial path it cannot open (a folder sits where the .m goes). The
@@ -5424,58 +5229,48 @@ verifyWarning(testCase, @() ts.mean(Range = [2004 2010], ...
     Estimator = "model"), 'shSeries:mean:sparseWindow');
 end
 
-% ------------------------------------------- the fixture list (6.0.3)
-% tests/data/SOURCES.json lists the third-party files the suites read
-% from the fixture folder (shxTestDataDir), and the toolbox installer
-% fetches them from that list. It used to live in the installer's
-% registry, where nothing tied it to the names these suites open; the
-% four tests below hold it to the code in both directions, reading the
-% names from the suites rather than restating them here.
-%
-% It is NOT in tests/test_data: that folder is the fixture checkout
-% itself, ignored by git (6.0.1), and a list kept there would be neither
-% tracked nor safe from the checkout that fills it.
+% ------------------------------------------- the excerpt record (8.0.0)
+% tests/data/SOURCES.json records every excerpt committed in
+% tests/data/excerpts (shxTestDataDir): its source, licence, cut, the
+% original's SHA-256 and its own, cut by tests/data/make_excerpts.m. The
+% four tests below hold it to the folder and to the code in both
+% directions, reading the names from the suites rather than restating
+% them here, and hold the folder to the plan's limits (D4: 5 MB in all,
+% 1 MB per file).
 
 function testFixtureListIsWellFormed(testCase)
-%TESTFIXTURELISTISWELLFORMED The installer's contract: schema 1, and every
-%   source names id, url, files, MB, licence, licenceText, description.
-%   Ids are unique because the installer keys its state on them; file
-%   names are unique across sources because they land in ONE folder.
+%TESTFIXTURELISTISWELLFORMED The record's contract: schema 2, the folder
+%   tests/data/excerpts, and per file a bare unique name, its source,
+%   licence and cut as text, two SHA-256 digests (64 lower-case hex) and
+%   its size. A file copied whole has the original's digest.
 S = fixtureList(testCase);
-verifyEqual(testCase, S.schema, 1, 'SOURCES.json: schema');
-src = S.sources;
-assertNotEmpty(testCase, src, 'SOURCES.json lists no source');
-textFields = ["id" "url" "licence" "licenceText" "description"];
-ids = strings(1, numel(src));
-names = cell(numel(src), 1);
-for k = 1:numel(src)
-    s = src{k};
-    absent = setdiff([textFields "files" "MB"], string(fieldnames(s)'));
-    verifyEmpty(testCase, absent, sprintf('source %d lacks: %s', k, ...
+verifyEqual(testCase, S.schema, 2, 'SOURCES.json: schema');
+verifyEqual(testCase, string(S.folder), "tests/data/excerpts");
+F = S.files;
+assertNotEmpty(testCase, F, 'SOURCES.json lists no excerpt');
+textFields = ["file" "source" "licence" "cut" "originalSha256" "sha256"];
+for k = 1:numel(F)
+    absent = setdiff([textFields "bytes"], string(fieldnames(F(k))'));
+    verifyEmpty(testCase, absent, sprintf('file %d lacks: %s', k, ...
         strjoin(absent, ', ')));
-    if ~isempty(absent)
-        continue
-    end
+    if ~isempty(absent), continue; end
     for fld = textFields
-        verifyTrue(testCase, ischar(s.(fld)) && ~isempty(s.(fld)), ...
-            sprintf('source %d: %s must be non-empty text', k, fld));
+        verifyTrue(testCase, ischar(F(k).(fld)) && ~isempty(F(k).(fld)), ...
+            sprintf('file %d: %s must be non-empty text', k, fld));
     end
-    verifyTrue(testCase, iscellstr(s.files) && ~isempty(s.files), ...
-        sprintf('source %d: files must be a non-empty list', k));
-    verifyTrue(testCase, isnumeric(s.MB) && isscalar(s.MB) && ...
-        isfinite(s.MB) && s.MB > 0, ...
-        sprintf('source %d: MB must be one positive number', k));
-    ids(k) = string(s.id);
-    names{k} = string(s.files(:));
-    % a bare name: the fixture folder is flat
-    verifyFalse(testCase, any(contains(names{k}, ["/" "\"])), ...
-        sprintf('source %d: a file must be a bare name', k));
+    for fld = ["originalSha256" "sha256"]
+        verifyTrue(testCase, ~isempty(regexp(F(k).(fld), '^[0-9a-f]{64}$', ...
+            'once')), sprintf('%s: %s is not a SHA-256', F(k).file, fld));
+    end
+    verifyFalse(testCase, contains(F(k).file, ["/" "\"]), ...
+        sprintf('%s: a file must be a bare name', F(k).file));
+    if F(k).cut == "whole file"
+        verifyEqual(testCase, F(k).sha256, F(k).originalSha256, F(k).file);
+    end
 end
-names = vertcat(strings(0, 1), names{:});
-verifyEqual(testCase, numel(unique(ids)), numel(ids), ...
-    "SOURCES.json: duplicate id among " + strjoin(ids, ", "));
+names = string({F.file});
 verifyEqual(testCase, numel(unique(names)), numel(names), ...
-    'SOURCES.json: a file name appears in two sources');
+    'SOURCES.json: a file name appears twice');
 end
 
 function testFixtureListCoversEveryFixtureTheSuitesOpen(testCase)
@@ -5495,44 +5290,61 @@ verifyEqual(testCase, setdiff(opened, fixtureListFiles(testCase)), ...
 end
 
 function testEveryListedFixtureIsNamedOrCarried(testCase)
-%TESTEVERYLISTEDFIXTUREISNAMEDORCARRIED The converse: a listed file is
-%   named by the repository's code - a suite, or a tool under tools/ - or
-%   it is carried by the fixture set the suites run against (the tag's
-%   content, as checked out). Since 6.0.4 every listed file is named:
-%   gravis_gis_basins.geojson is read by tools/audit/audit_gravis.m, and
-%   test_static.gfc.gz, read by nothing, left the list. With no fixture
-%   folder an unnamed file filters, naming it, rather than passing on a
-%   claim the test cannot check.
+%TESTEVERYLISTEDFIXTUREISNAMEDORCARRIED The converse: a listed excerpt is
+%   named by the repository's code - a suite, or a tool under tools/
+%   (gravis_gis_basins.geojson is read by tools/audit/audit_gravis.m).
+%   Since v8.0.0 the excerpts are committed, so there is no fixture set
+%   that could carry an unnamed one: a file nothing reads is dead weight
+%   in the 5 MB.
 listed = fixtureListFiles(testCase);
 code = suiteCode(testCase) + newline + toolCode(testCase);
 named = arrayfun(@(f) contains(code, f), listed);
-unnamed = listed(~named);
-if isempty(unnamed)
-    return
-end
-d = shxTestDataDir();
-assumeTrue(testCase, isfolder(d), "no fixture folder (" + d + ...
-    "): cannot confirm the fixture set carries " + strjoin(unnamed, ", "));
-carried = arrayfun(@(f) isfile(fullfile(d, f)), unnamed);
-verifyEmpty(testCase, unnamed(~carried), ...
-    "listed in SOURCES.json, named by no suite or tool and not in " + d);
+verifyEmpty(testCase, listed(~named), ...
+    'listed in SOURCES.json, named by no suite or tool');
 end
 
 function testFixtureFolderHoldsEveryListedFile(testCase)
-%TESTFIXTUREFOLDERHOLDSEVERYLISTEDFILE What the list promises is what the
-%   fixture set delivers: each listed file is in the fixture folder. The
-%   folder may hold more (user-supplied SINEX archives go there too).
-%   Filters where no fixture folder exists; CI and an install have one.
+%TESTFIXTUREFOLDERHOLDSEVERYLISTEDFILE What the record promises is what
+%   the folder holds, byte for byte: each listed excerpt with its size and
+%   SHA-256, and nothing else but README.md. The folder keeps to the plan's
+%   limits (D4): 5 MB in all, 1 MB per file. A CRLF checkout would change
+%   the digests; .gitattributes marks the folder -text for that reason.
 d = shxTestDataDir();
-assumeTrue(testCase, isfolder(d), "no fixture folder: " + d);
-listed = fixtureListFiles(testCase);
-present = arrayfun(@(f) isfile(fullfile(d, f)), listed);
-verifyEmpty(testCase, listed(~present), ...
-    "listed in SOURCES.json but absent from " + d);
+assertTrue(testCase, isfolder(d), "no excerpt folder: " + d);
+S = fixtureList(testCase);
+F = S.files;
+for k = 1:numel(F)
+    f = fullfile(d, F(k).file);
+    verifyTrue(testCase, isfile(f), "missing excerpt: " + F(k).file);
+    if ~isfile(f), continue; end
+    info = dir(f);
+    verifyEqual(testCase, info.bytes, F(k).bytes, F(k).file);
+    verifyLessThanOrEqual(testCase, info.bytes, 1e6, ...
+        F(k).file + ": more than 1 MB (D4)");
+    verifyEqual(testCase, sha256OfFile(f), string(F(k).sha256), F(k).file);
+end
+L = dir(d); L = L(~[L.isdir]);
+verifyEqual(testCase, sort(string({L.name})), ...
+    sort([fixtureListFiles(testCase), "README.md"]), ...
+    'the excerpt folder holds exactly the recorded files and README.md');
+verifyLessThanOrEqual(testCase, sum([L.bytes]), 5e6, ...
+    'the excerpts exceed 5 MB (D4)');
+end
+
+function h = sha256OfFile(f)
+% the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
+% reinterpreted as int8, never converted (a conversion saturates >127)
+fid = fopen(f, 'r');
+b = fread(fid, Inf, '*uint8');
+fclose(fid);
+md = java.security.MessageDigest.getInstance('SHA-256');
+if ~isempty(b), md.update(typecast(b(:), 'int8')); end
+d = typecast(md.digest(), 'uint8');
+h = string(lower(reshape(dec2hex(d, 2)', 1, [])));
 end
 
 function S = fixtureList(testCase)
-%FIXTURELIST tests/data/SOURCES.json, decoded; sources always a cell.
+%FIXTURELIST tests/data/SOURCES.json, decoded; files always a struct array.
 p = fullfile(testCase.TestData.root, 'tests', 'data', 'SOURCES.json');
 assertTrue(testCase, isfile(p), 'tests/data/SOURCES.json is missing');
 % read as UTF-8 by fopen, which every supported release has (R2021a+)
@@ -5540,21 +5352,14 @@ fid = fopen(p, 'r', 'n', 'UTF-8');
 txt = fread(fid, '*char')';
 fclose(fid);
 S = jsondecode(txt);
-assertTrue(testCase, isfield(S, 'schema') && isfield(S, 'sources'), ...
-    'SOURCES.json needs schema and sources');
-% jsondecode gives a struct array when the sources share their fields
-% and a cell when they do not; one shape for both
-if isstruct(S.sources)
-    S.sources = num2cell(S.sources);
-end
+assertTrue(testCase, isfield(S, 'schema') && isfield(S, 'files') && ...
+    isstruct(S.files), 'SOURCES.json needs schema and a files array');
 end
 
 function f = fixtureListFiles(testCase)
-%FIXTURELISTFILES Every file name the list carries, as a row.
+%FIXTURELISTFILES Every excerpt name the record carries, as a row.
 S = fixtureList(testCase);
-has = cellfun(@(s) isfield(s, 'files'), S.sources);
-f = cellfun(@(s) string(s.files(:)'), S.sources(has), UniformOutput = false);
-f = [strings(1, 0) f{:}];
+f = string({S.files.file});
 end
 
 function code = toolCode(testCase)

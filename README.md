@@ -29,20 +29,21 @@ points ask for geoMap, and they say so before doing any work.
 
 ## What it covers
 
-- **Reading and fetching.** GFC, SHM (GravIS Level-2B), SINEX normal
-  equations, mascon and CF-netCDF grids, TN-13/TN-14, DDK matrices, Love
-  numbers, AOD1B products. The `fetch*` family provisions once with
-  skip-if-present semantics and retries politely on 429/5xx; chains and
-  filters then run offline on local paths (the GravIS correction tables
-  ship frozen in `data/gravis`). Downloads go to the data pool,
-  `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
-  toolbox. The pool root is resolved as in every astrobayer toolbox
-  (`docs/DATA_POOL.md`): the `DataPool` argument, the `DATAPOOL`
-  environment variable, the preference `astrobayer/dataPool`; with none
-  a download is skipped with a warning. The opt-in data locations
-  default below the data folder (`series/itsg/monthly`, `DDK`,
-  `GravIS`, `mascon`) and the fixtures to `<pool>/Fixtures/shAnalysis`
-  (`shLowLevel.dataLocation`), or persist across sessions via
+- **Reading.** GFC, SHM (GravIS Level-2B), SINEX normal equations,
+  mascon and CF-netCDF grids, TN-13/TN-14, DDK matrices, Love numbers
+  (the GROOPS layouts too), AOD1B products. **shAnalysis downloads
+  nothing** (v8.0.0): you download the data and place them in the data
+  pool, `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never in the
+  toolbox, and `setup_shAnalysis` prints, for every product, whether it
+  is there and, if not, where to download it, which files and the folder
+  they go to (`shLowLevel.dataCatalogue`, the table of
+  `docs/DATA_POOL.md` section 6). The GravIS correction tables ship
+  frozen in `data/gravis`. The pool root is resolved as in every
+  astrobayer toolbox: the `DataPool` argument, the `DATAPOOL`
+  environment variable, the preference `astrobayer/dataPool`. The data
+  locations default below the data folder (`series/itsg/monthly`,
+  `DDK`, `GravIS`, `mascon`; `shLowLevel.dataLocation`), or persist
+  across sessions via
   `setup_shAnalysis(SeriesFolder=..., GravisFolder=..., DDKFolder=...)`.
 - **Synthesis and analysis.** Holmes-Featherstone Legendre functions to
   degree 2190, FFT grid synthesis, Clenshaw point synthesis, gradients and
@@ -145,16 +146,12 @@ shAnalysis/
   html/              doc pages for MATLAB's `doc` browser (html/ref/:
                      one generated page per public entity)
   tests/             correctness / contract / robustness / science /
-                     performance (fixtures live OUTSIDE the repo: CI
-                     checks out the pinned tag 'fixtures-YYYY-MM' of the
-                     orphan branch 'testdata' - see .github/workflows/
-                     ci.yml, which tools/fixture_tag_audit.py keeps on
-                     the newest tag; local machines point
-                     setup_shAnalysis, by default, fills
-                     <pool>/Fixtures/shAnalysis from it with git -
-                     CC-BY-4.0 contents, see NOTICE; the files and their
-                     SHA-256 are listed in tests/data/SOURCES.json, which
-                     testContract holds to the names the suites open)
+                     performance; tests/data/excerpts holds the small
+                     real-data excerpts (1.0 MB) the tests read, cut by
+                     tests/data/make_excerpts.m and recorded with source,
+                     licence and SHA-256 in tests/data/SOURCES.json
+                     (attribution in NOTICE); tests/shxTestTier.m names
+                     the realdata and speed tiers
   tools/             CI gates; tools/dev/ the doc generators and the
                      Python oracles (see its README)
 ```
@@ -163,25 +160,21 @@ shAnalysis/
 
 ```matlab
 cd shAnalysis
-% everything by default (v7.0.0): the saved path, the docs, the test
-% fixtures and every data level up to "all" (~150 MB at most), into the
-% pool <DATAPOOL>; DataPool = stores the pool for every toolbox
+% the saved path, the docs, and the data catalogue: for every product,
+% [ok] or [missing] with where to download it and the folder below the
+% pool it goes to (nothing is downloaded); DataPool = stores the pool
 setup_shAnalysis(DataPool = "E:/DATAPOOL")
-% or just the path and the TN files:
-%   setup_shAnalysis(Download = "core", Docs = false, Fixtures = false)
+% or just the path, for this session:
+%   setup_shAnalysis(Save = false, Docs = false)
 shLowLevel.makeTutorials(Cases = "core");   % Live Scripts to open and run
-% later, monthly refresh of the growing TN files (safe, parse-verified swap):
-setup_shAnalysis(Download = "core", Update = true)      % or shLowLevel.fetchTN(Update = true)
-% levels: "none" | "core" (TN-13/14) | "filters" (+DDK)
-%         | "starter" (+ITSG months) | "all" (+the COMPLETE monthly
-%         archive, resumable; the default); DryRun=true shows the plan
 ts  = shSeries.read("GSM-2_*.gfc");     % monthly solutions, epoch-sorted
 gad = shSeries.read("GAD-2_*.gfc");
 ts  = ts.restore(gad);                  % GSM+GAD, epoch-matched
 dts = ts - ts.mean;                     % anomalies about the mean field
 
-[~, li] = shLowLevel.fetchLoveNumbers();          % Love numbers are never built in
-kn = li.parsed(1).kn(1:ts.nmax + 1);              % degrees 0..nmax
+LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+    "loveNumbers", "loadLoveNumbers_Gegout97.txt"));   % never built in
+kn = LN.kn(1:ts.nmax + 1);                        % degrees 0..nmax
 
 [clim, resid] = dts.climatology(Robust=true);   % shClimatology + residuals
 A = clim.amplitudeMap("annual", -89:89, 0:359, Quantity="ewh", kn=kn);
@@ -195,16 +188,21 @@ tsm = shSeries.read("ESM_*.gfc");               % a model series: the process
 [tsK, rep] = dts.kalman(ModelSeries = tsm - tsm.mean);   % Kalman filter + smoother
 ```
 
-## Opt-in test data
+## Test tiers and real data
 
-Seven tests need data too large to ship. Each reads its location from an
-environment variable or a MATLAB preference - or, for the five setup
-locations, from a default below the data folder when it exists (v6.6.0,
-`shLowLevel.dataLocation`) - and reports as *filtered*, never as passed,
-when there is none:
+Every pull request runs the **fast** tier: only the excerpts committed in
+`tests/data/excerpts`, never the network or the pool, in five minutes or
+less. The **realdata** tier reads your pool and the **speed** tier runs
+the budgets, benchmarks and studies; both run only when started by hand
+(a manual CI run with the input `tier`, or `runAllTests(Tier = ...)`),
+and `tests/shxTestTier.m` is the one list. Each realdata test reads its
+location from an environment variable or a MATLAB preference - or, for
+the four setup locations, from a default below the data folder when it
+exists (`shLowLevel.dataLocation`) - and reports as *filtered*, never as
+passed, when there is none:
 
 ```matlab
-% five locations through setup: setenv for this session AND setpref
+% four locations through setup: setenv for this session AND setpref
 setup_shAnalysis(SeriesFolder = "D:/grace/itsg", ...
                  MasconFile = "D:/grace/GRCTellus_JPL.nc", ...
                  GravisFolder = "D:/grace/gravis", DDKFolder = "D:/grace/DDK");
@@ -221,15 +219,17 @@ setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
 | `testGravisChainsRealData` | the GravIS folder, a monthly series and the DDK binaries | `SHX_GRAVIS_FOLDER`, `SHX_SERIES_FOLDER`, `SHX_DDK_FOLDER` or the matching preferences, else their defaults (`GravIS`, `series/itsg/monthly`, `DDK`) |
 | `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions (`ESMGFZ/HAM`, `ESMGFZ/SLAM`) and a series | `SHX_EARTHROTATION_FOLDER` or preference `EarthRotationFolder`, plus the series |
 | `testBridgeGapsAgainstGRACE` | an HLSST series such as HLSST_SLR_COMB2023s, and a series | `SHX_BRIDGE_FOLDER` or preference `BridgeFolder`, plus the series |
-| `testUserSuppliedSINEXFiles` | SINEX files of your own, up to ~30 MB | the test-data folder (`SHX_TESTDATA_FOLDER` or preference `TestDataFolder`, else `<DataFolder>/test_data`) |
+| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `<DataFolder>/series/itsg/sinex` |
+| `testUserSuppliedDDKFiles`, `testRealDDKWbdBinaryFullFile` | the released DDK filters (Lmax 120) | `SHX_DDK_FOLDER` or preference `DDKFolder`, else `<DataFolder>/DDK` |
 
-One more opt-in test needs no data, only time and memory:
+One speed-tier test needs no data, only time and memory:
 `testRegionalClosedLoopAtFullSize` (testRobustness, v5.27.2) runs the
 regional Kalman filter's closed loop at full size - one full SH normal
 matrix per month, carried into an RBF basis of the Elbe - and logs memory
 and wall time per degree to `tests/closedloop_log.csv`. Switch it on with
 `SHX_CLOSEDLOOP_NMAX` (e.g. `"60,96"`) or the preference `ClosedLoopNmax`;
-on CI, run the workflow by hand with the input `closed_loop_nmax`.
+on CI, run the workflow by hand with the tier `speed` and the input
+`closed_loop_nmax`.
 `tools/dev/closed_loop_budget.py` prints what it should find.
 
 They exist because the fixture suite cannot see the class of failure that
@@ -385,25 +385,28 @@ documented call is contract-checked, including option value *types*.
 
 ## Data sources
 
-| What | Where | Toolbox route |
+You download every product yourself; `setup_shAnalysis` prints the
+folder below the pool each goes to (`docs/DATA_POOL.md` section 6.1).
+
+| What | Where | Read by |
 |---|---|---|
-| ITSG monthly / daily solutions | ftp.tugraz.at | `shLowLevel.listITSG`, `fetchITSG` |
-| ICGEM static models and time series | icgem.gfz.de | `shLowLevel.listICGEM`, `fetchICGEM` |
-| TN-13 (degree 1), TN-14 (C20/C30) | GFZ ISDC | `shLowLevel.fetchTN` |
-| DDK filter matrices | upstream repository | `shLowLevel.fetchDDK` |
-| Load Love numbers (GROOPS set) | ftp.tugraz.at | `shLowLevel.fetchLoveNumbers` |
-| GravIS Level-2B and Level-3 | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid` (manual download) |
-| AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shLowLevel.fetchGAX` |
-| ITSG monthly SINEX normals and background models | ftp.tugraz.at | `shLowLevel.fetchITSGSINEX`, `fetchITSGBackground` |
-| HLSST + SLR series for the mission gap | icgem.gfz.de | `shLowLevel.listICGEM(Type="temporal")`, `fetchICGEM` |
-| ESMGFZ angular momentum functions | esmdata.gfz.de | manual download (the excitation check) |
+| ITSG monthly / daily solutions | ftp.tugraz.at/pub/ITSG/GRACE | `shSeries.fromFolder`, `shCoefficients.read` |
+| ICGEM static models and time series | icgem.gfz.de | `shCoefficients.read`, `shSeries.fromFolder` |
+| TN-13 (degree 1), TN-14 (C20/C30) | GFZ ISDC technical notes | `shLowLevel.readTN13`, `readTN14` |
+| DDK filter matrices | github.com/strawpants/GRACE-filter | `shLowLevel.readDDK` |
+| Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` |
+| GravIS Level-2B and Level-3 | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid` |
+| AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shSeries.read`, the ocean chains |
+| ITSG monthly SINEX normals and background models | ftp.tugraz.at/pub/ITSG/GRACE | `shLowLevel.readSINEX` |
+| HLSST + SLR series for the mission gap | icgem.gfz.de | `shSeries.fromFolder`, `ts.bridgeGaps` |
+| ESMGFZ angular momentum functions | esmdata.gfz.de | the excitation check |
 
 **On COST-G covariances.** COST-G publishes its combined *solutions*
 through ICGEM, and combines on the normal-equation level internally, but
 does not distribute per-month SINEX normal equations or covariance
 matrices as a public product - Dahle et al. (2025) note the
 variance-covariance information is not available for the combined
-solutions. There is therefore no COST-G SINEX endpoint to fetch. For a
+solutions. There is therefore no COST-G SINEX product to read. For a
 full covariance use **ITSG**, which does publish monthly SINEX normal
 equations (`shLowLevel.readSINEX`), or the GravIS **VDK-filtered**
 Level-2B products if what you want is the filtered result rather than
@@ -420,7 +423,8 @@ classes.
 
 ## Citing
 
-See [CITATION.cff](CITATION.cff). Bundled third-party fixtures and their
-licences are listed in [NOTICE](NOTICE).
+See [CITATION.cff](CITATION.cff). The committed third-party test
+excerpts and their licences are listed in [NOTICE](NOTICE) and
+`tests/data/excerpts/README.md`.
 
 Developed by Matthias Weigelt with the help of Claude.

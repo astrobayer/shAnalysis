@@ -4,37 +4,26 @@
 </head>
 <body><div class="content">
 <span class="tag">Data management</span>
-<h1>Data folder, DDK family, ICGEM access (v2.4.1)</h1>
-<p>One persistent storage location, all released DDK filters, and the ICGEM model catalogue.</p>
-<h2>shLowLevel.testDataDir</h2>
-<p>Resolves the sample/fixture folder (v3.26.2): the
-<code class="inline">SHX_TESTDATA_FOLDER</code> environment variable first, then the
-<code class="inline">TestDataFolder</code> preference
-(<code class="inline">setup_shAnalysis(TestDataFolder=...)</code>, persistent), then
-<code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code> if it exists (v7.0.0, the data-pool
-convention; <code class="inline">setup_shAnalysis</code> fills it by default), then, for one release,
-<code class="inline">&lt;dataFolder&gt;/test_data</code> (v6.6.0,
-<a href="ref/shLowLevel_dataLocation.html">dataLocation</a>) and
-<code class="inline">&lt;toolbox&gt;/tests/test_data</code>, where CI checks the fixtures out. One resolver serves three consumers: toolbox code
-(<code class="inline">readDDK("DDK3")</code> finds the DDK3 Wbd sample there), the demos, and the
-test suites (whose <code class="inline">tests/shxTestDataDir</code> is a thin delegate). The fixtures are not part of a
-plain clone: they live on the orphan branch <code class="inline">testdata</code>, CI checks out its pinned
-<code class="inline">fixtures-YYYY-MM</code> tag, and <code class="inline">setup_shAnalysis</code> copies the
-tag's files, SHA-256 checked, into the pool.</p>
-<pre>setup_shAnalysis(Download = "none", Docs = false)   % the fixtures, into &lt;pool&gt;/Fixtures/shAnalysis
-W = shLowLevel.readDDK("DDK3");     % resolves through testDataDir</pre>
-<p>Which files the fixture folder must hold is stated once, in
-<code class="inline">tests/data/SOURCES.json</code> (v6.0.3): a
-<code class="inline">{"schema": 1, "sources": [...]}</code> list with, per download,
-<code class="inline">id</code>, <code class="inline">url</code>, <code class="inline">folder</code>,
-<code class="inline">files</code>, <code class="inline">sha256</code> (one per file, v7.0.0),
-<code class="inline">MB</code>, <code class="inline">licence</code>,
-<code class="inline">licenceText</code> and <code class="inline">description</code>.
-<code class="inline">setup_shAnalysis</code> fetches the fixtures from it. It is tracked, and deliberately not inside
-<code class="inline">tests/test_data</code>, which git ignores. Four
-<code class="inline">testContract</code> tests hold it to the suites: every fixture name a suite
-opens is listed, every listed file is named by a suite or present in the fixture folder, and
-the fixture folder holds every listed file.</p>
+<h1>Data pool, product catalogue, test excerpts</h1>
+<p>One persistent storage location, the list of what goes into it, and the small excerpts the
+tests read. <b>shAnalysis downloads nothing</b> <span class="tag">v8.0.0</span>: you download the
+data and place them in the pool, and <a href="setup.html">setup_shAnalysis</a> prints where.</p>
+
+<h2>shLowLevel.dataCatalogue <span class="tag">v8.0.0</span></h2>
+<pre>[C, lines] = shLowLevel.dataCatalogue();   % one row per product of &lt;pool&gt;/GravityField
+fprintf('%s\n', lines);                     % what setup_shAnalysis prints
+C([C.present]).name                         % what is already there</pre>
+<p>Twelve products, each with the page or server folder to download it from, which files, the
+folder below the pool, how to unpack it and its licence: the TN-13/TN-14 technical notes
+(<code class="inline">TN/</code>), the DDK1&ndash;DDK8 filters (<code class="inline">DDK/</code>),
+the ITSG monthly, daily, SINEX and background products
+(<code class="inline">series/itsg/{monthly,daily,sinex,background}/</code>), ICGEM time series
+(<code class="inline">series/&lt;group_center_series&gt;/</code>), the AOD1B GAX means
+(<code class="inline">series/GAX/&lt;product&gt;/</code>), ICGEM static models
+(<code class="inline">static/</code>), the GROOPS Love numbers
+(<code class="inline">loveNumbers/</code>), the GravIS products (<code class="inline">GravIS/</code>)
+and mascon files (<code class="inline">mascon/</code>). <code class="inline">docs/DATA_POOL.md</code>
+section 6.1 holds the same table. Upstream file names are kept.</p>
 
 <h2>shLowLevel.dataFolder</h2>
 <pre>shLowLevel.dataPool()                      % the pool root, shared by every toolbox
@@ -51,48 +40,55 @@ warning, <code class="inline">READING_DATA_POOL</code>; the data folder is
 <code class="inline">shAnalysis/dataFolder</code> (<code class="inline">shLowLevel.dataFolder(PATH)</code>,
 now deprecated) is read only while no pool is set, with a warning. With none of them a call
 that needs the folder refuses (<code class="inline">shLowLevel:dataFolder:noDataPool</code>);
-there is no <code class="inline">&lt;toolbox&gt;/data</code> default any more, and a folder
+there is no <code class="inline">&lt;toolbox&gt;/data</code> default, and a folder
 inside the toolbox is refused (<code class="inline">shLowLevel:dataFolder:insideToolbox</code>).
 Set the pool once with <code class="inline">setx DATAPOOL E:\DATAPOOL</code> or
 <code class="inline">setup_shAnalysis(DataPool = "E:/DATAPOOL")</code>.
 The committed GravIS tables in <code class="inline">data/gravis</code>
-(<code class="inline">shLowLevel.gravisDataFolder</code>) and the test fixtures
-(<code class="inline">shLowLevel.testDataDir</code>) are found independently of it.</p>
-<p>All fetchers store beneath it, in the layout of v3.16: <code class="inline">series/</code> for time series (<code class="inline">series/itsg/monthly</code>, <code class="inline">daily</code>, <code class="inline">sinex</code> and <code class="inline">background</code>; one folder per ICGEM series; <code class="inline">series/GAX/&lt;product&gt;</code>), <code class="inline">static/</code> for ICGEM static models, <code class="inline">DDK/</code>, <code class="inline">TN/</code> and <code class="inline">loveNumbers/</code>, spelled exactly so (readers use the writers' spelling, which Linux requires). The fetchers warn once when they find data in a pre-v3.16 location. Point it at a shared network folder to reuse downloads across machines.</p>
-<h2>shLowLevel.fetchDDK / shLowLevel.readDDK("DDK&lt;n&gt;")</h2>
-<pre>shLowLevel.fetchDDK(1:8);                  % ~10 MB each, skips existing
-W5 = shLowLevel.readDDK("DDK5");           % name resolution against dataFolder
+(<code class="inline">shLowLevel.gravisDataFolder</code>) and the test excerpts
+(<code class="inline">shLowLevel.testDataDir</code>) are found independently of it. Folder
+names are case-exact, as the catalogue spells them, which Linux requires.</p>
+
+<h2>shLowLevel.readDDK("DDK&lt;n&gt;")</h2>
+<pre>W5 = shLowLevel.readDDK("DDK5");           % &lt;dataFolder&gt;/DDK/Wbd_2-120.a_5d11p_4
 gF = g.applyDDK(W5);</pre>
-<p>All eight released filters (Kusche 2007; Kusche et&nbsp;al. 2009), strong &rarr; weak: DDK1 (a=1e14) &hellip; DDK8 (5e9); regularization a&middot;l&#8308;. DDK3 is also among the test fixtures, where readDDK finds it without a fetch; an unfetched name errors with the fetch hint (<code class="inline">shLowLevel:readDDK:notFetched</code>). Filenames come from one mapping (<code class="inline">shLowLevel.ddkNames</code>), verified against the repository.</p>
-<h2>shLowLevel.listICGEM / shLowLevel.fetchICGEM</h2>
-<pre>T = shLowLevel.listICGEM();                        % 180+ static models: name,
-sortrows(T, 'year', 'descend')              % year, degree, data, url
-f = shLowLevel.fetchICGEM("EGM2008");              % -> dataFolder/static/*.gfc
-g = shCoefficients.read(f);</pre>
-<p>The static catalogue is parsed from icgem.gfz.de/tom_longtime (parser fixture-tested offline against a saved page). Name resolution: exact match, else unique prefix; ambiguity errors with candidates. <code class="inline">Type="temporal"</code> (reworked v2.4.2) returns the <b>full temporal catalogue</b> parsed from the series-page links of /sl/temporal &mdash; every series of every center (~70+ across the groups 01_GRACE, 02_COST-G, 03_other, 04_SLR) with columns group, center, series, path, url (series page) and zip (whole-series ZIP, hundreds of MB). Passing a catalogue <code class="inline">path</code> into <code class="inline">Series=</code> lists the <b>individual files</b> of that series (name, url) &mdash; single monthly .gfc files download directly via websave; the earlier "JavaScript-only" caveat is obsolete. Example:</p>
-<pre>T = shLowLevel.listICGEM(Type="temporal");             % 70+ series, all centers
-F = shLowLevel.listICGEM(Type="temporal", ...
-        Series="03_other/ITSG/ITSG-Grace2018/monthly");
-websave("m1.gfc", F.url(1));                    % one monthly file</pre>
-<p>For ITSG monthly files <a href="fetchITSG.html">shLowLevel.fetchITSG</a> remains the convenient route, whose default target is dataFolder/series/itsg/monthly.</p>
-<h2>Safe swaps: why downloads land atomically <span class="tag">v3.1.4</span></h2>
-<p>Every <code class="inline">shLowLevel.fetch*</code> function downloads to
-<code class="inline">&lt;target&gt;.part</code>, <b>parses the fresh file to verify it</b>, and only
-then swaps it into place. A half-downloaded or corrupt file therefore never replaces a good one, and
-an interrupted fetch is resumable.</p>
-<p>The swap itself goes through <code class="inline">shLowLevel.safeMove</code>, which retries with
-exponential backoff (0.25/0.5/1/2/4 s by default). This is not defensive padding: on Windows an
-antivirus or a cloud-sync client (OneDrive, Dropbox, DLP agents) opens a just-written file to scan
-it and holds it briefly, so a plain <code class="inline">movefile</code> reports a download failure
-for a file that downloaded perfectly. Each attempt verifies that the destination exists and the
-source is gone rather than trusting the status flag, because synced and network volumes have been
-seen reporting success too early.</p>
+<p>All eight released filters (Kusche 2007; Kusche et&nbsp;al. 2009), strong &rarr; weak: DDK1
+(a=1e14) &hellip; DDK8 (5e9); regularization a&middot;l&#8308;. Place the files from
+github.com/strawpants/GRACE-filter (<code class="inline">data/DDK</code>, MIT) in
+<code class="inline">&lt;pool&gt;/GravityField/DDK</code>. A name resolves in the DDK location only
+(<a href="ref/shLowLevel_dataLocation.html">dataLocation</a>, default
+<code class="inline">&lt;dataFolder&gt;/DDK</code>); a filter that is not there is an error that
+says where to get it (<code class="inline">shLowLevel:readDDK:notInPool</code>). The test excerpt of
+DDK3 is cut to degree 30 and is never a fallback. Filenames come from one mapping
+(<code class="inline">shLowLevel.ddkNames</code>).</p>
+
+<h2>shLowLevel.testDataDir: the committed excerpts <span class="tag">v8.0.0</span></h2>
+<p>The tests that run on every change read only the small excerpts committed in
+<code class="inline">tests/data/excerpts</code> (1.0 MB): real files, cut by
+<code class="inline">tests/data/make_excerpts.m</code> from the fixture set the toolbox used until
+v7.0.0 &mdash; fifteen copied whole, the DDK3 filter cut to degree 30 in its own binary format.
+<code class="inline">tests/data/SOURCES.json</code> records each file's source, licence, cut, the
+original's SHA-256 and its own; <code class="inline">tests/data/excerpts/README.md</code> says the
+same for a reader. Four <code class="inline">testContract</code> tests hold the record to the
+folder byte for byte and to the code in both directions, and keep the folder within 5 MB and 1 MB a
+file; <code class="inline">tools/network_call_audit.py</code> checks the same limits without MATLAB.
+The excerpts are <code class="inline">-text</code> in <code class="inline">.gitattributes</code>, so a
+Windows checkout cannot change their bytes.</p>
+
+<h2>Safe swaps <span class="tag">v3.1.4</span></h2>
+<p>A file the toolbox writes (a <code class="inline">.gfc</code>, a netCDF grid) can be swapped into
+place through <code class="inline">shLowLevel.safeMove</code>, which retries with exponential backoff
+(0.25/0.5/1/2/4 s by default). This is not defensive padding: on Windows an antivirus or a
+cloud-sync client (OneDrive, Dropbox, DLP agents) opens a just-written file to scan it and holds it
+briefly, so a plain <code class="inline">movefile</code> reports a failure for a file that was
+written perfectly. Each attempt verifies that the destination exists and the source is gone rather
+than trusting the status flag.</p>
 <pre>n = shLowLevel.safeMove(tmpf, target);            % n = attempts used
 n = shLowLevel.safeMove(tmpf, target, Retries = 8, Pause = 0.5);</pre>
-<div class="note">If a fetch still fails with
+<div class="note">If a move still fails with
 <code class="inline">shLowLevel:safeMove:locked</code>, the file is fine &mdash; the folder is the
-problem. Exclude the data folder from on-access scanning, or point
-<a href="dataManagement.html">shLowLevel.dataFolder</a> at a location outside the synced drive.</div>
+problem. Exclude the data folder from on-access scanning, or point the pool at a location outside
+the synced drive.</div>
 
 <h2>GRAVIS Level-2B: the SHM format <span class="tag">v3.3.0</span></h2>
 <p>GravIS Level-2B products &mdash; monthly solutions, the mean field, the ICE-6G_D (VM5a) GIA rate
@@ -109,7 +105,6 @@ g   = shCoefficients(gia.C, gia.S, GM = gia.GM, R = gia.R);
 <div class="note">A GIA model at degree 256 against a solution at 96 wastes memory and time; pass
 <code class="inline">Nmax=</code> to truncate while reading.</div>
 
-<h2>See Also</h2><p class="seealso"><a href="fetchITSG.html">fetchITSG</a> <a href="ref/shLowLevel_shGaussianFilter.html">DDK filtering</a></p>
-<p style="color:#999;font-size:11px;margin-top:40px;">shAnalysis v2.4.1 &mdash; Claude (Fable 5), 2026-08-07</p>
-</div><p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<h2>See Also</h2><p class="seealso"><a href="setup.html">setup_shAnalysis</a> <a href="ref/shLowLevel_dataCatalogue.html">dataCatalogue</a> <a href="ref/shLowLevel_shGaussianFilter.html">DDK filtering</a></p>
+</div><p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5); rewritten for v8.0.0 by Claude (Opus 5.5), 2026-11-29.</p>
 </body></html>

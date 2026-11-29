@@ -2,14 +2,15 @@
 %
 %   Designed for an unattended run on a machine with disk and time:
 %   the full n96 series means ~460 MB SINEX per month (~120 GB total).
-%   Every stage is RESUMABLE: downloads skip present files, filtering
+%   Every stage is RESUMABLE: filtering
 %   skips months whose output .gfc already exists, and a crash loses at
 %   most the current month. Edit the CONFIG block, then run the script
 %   whole; progress and failures are printed per month, a provenance
 %   log is written next to the output.
 %
 %   Pipeline per month (Horvath et al. 2018):
-%     fetchITSGSINEX -> readSINEX(NEQ, Index = idx) -> N ->
+%     <SinexDir>/*_n<Nmax>_<yyyy-mm>.snx* (downloaded by hand, see
+%     setup_shAnalysis) -> readSINEX(NEQ, Index = idx) -> N ->
 %     vdkApply(x, N, idx.n, ab(calendar month), Alpha) -> writeGFC
 %
 %   The signal model ab (cyclostationary Kaula a*l^b) is estimated ONCE
@@ -72,14 +73,13 @@ for mm = cfg.Months
     end
     try
         t0 = tic;
-        f = shLowLevel.fetchITSGSINEX(mm, Dest = cfg.SinexDir, ...
-            Nmax = cfg.Nmax, Quiet = true);
-        if isempty(f)
-            fprintf(fid, '%s MISSING on server\n', mm);
-            fprintf('%s: missing on server (gap month)\n', mm);
+        L = dir(fullfile(cfg.SinexDir, sprintf('*_n%d_%s.snx*', cfg.Nmax, mm)));
+        if isempty(L)
+            fprintf(fid, '%s MISSING in %s\n', mm, cfg.SinexDir);
+            fprintf('%s: not in %s (download it first)\n', mm, cfg.SinexDir);
             continue
         end
-        snx = shLowLevel.readSINEX(f(1), Index = idx);
+        snx = shLowLevel.readSINEX(fullfile(L(1).folder, L(1).name), Index = idx);
         mo = str2double(extractAfter(mm, "-"));
         xf = shLowLevel.vdkApply(snx.x, snx.M, idx.n, ab(mo, :), ...
             Alpha = cfg.Alpha);

@@ -92,7 +92,7 @@
  {
   "name": "shCoefficients.applyDDK",
   "example": "g = g.applyDDK(\"DDK3\");",
-  "run": true
+  "run": false
  },
  {
   "name": "shCoefficients.applyTN14",
@@ -237,7 +237,7 @@
  {
   "name": "shLowLevel.applyDDK",
   "example": "W = shLowLevel.readDDK(\"DDK3\", Nmax = 60);\n[Cf, Sf] = shLowLevel.applyDDK(g.C, g.S, W);",
-  "run": true
+  "run": false
  },
  {
   "name": "shLowLevel.basinDeconvolve",
@@ -330,31 +330,6 @@
   "run": false
  },
  {
-  "name": "shLowLevel.fetchDDK",
-  "example": "shLowLevel.fetchDDK(1:8);                    % ~80 MB, skips existing",
-  "run": false
- },
- {
-  "name": "shLowLevel.fetchICGEM",
-  "example": "f = shLowLevel.fetchICGEM(\"GOCO06s\");        % static model by name",
-  "run": false
- },
- {
-  "name": "shLowLevel.fetchITSG",
-  "example": "shLowLevel.fetchITSG([\"2008-04\", \"2025-12\"], Nmax = 96);",
-  "run": false
- },
- {
-  "name": "shLowLevel.fetchLoveNumbers",
-  "example": "    [f, inf] = shLowLevel.fetchLoveNumbers();\n    kn = inf.parsed(1).kn(1:61);        % degrees 0..60 for an n60 field",
-  "run": true
- },
- {
-  "name": "shLowLevel.fetchTN",
-  "example": "    shLowLevel.fetchTN(Update = true);            % monthly refresh, safe swap\n    tn13 = shLowLevel.readTN13(fullfile(shLowLevel.dataFolder(), \"TN\", ...\n               \"TN-13_GEOC_CSR_RL06.3.txt\"));\n    g1 = g.applyTN14(tn14).addDegree1(tn13);",
-  "run": false
- },
- {
   "name": "shLowLevel.fitDeterministicModel",
   "example": "[model, Xres, coef, A, sig] = shLowLevel.fitDeterministicModel(X, tYears, ARCorrect = true);",
   "run": true
@@ -407,16 +382,6 @@
  {
   "name": "shLowLevel.legendreCached",
   "example": "shLowLevel.legendreCached(\"clear\")           % drop the synthesis cache",
-  "run": true
- },
- {
-  "name": "shLowLevel.listICGEM",
-  "example": "T = shLowLevel.listICGEM(Type = \"temporal\", Series = \"ITSG-Grace2018\");",
-  "run": false
- },
- {
-  "name": "shLowLevel.listITSG",
-  "example": "    T = shLowLevel.listITSG();\n    disp(T)     % pick rows, then fetch via Catalog= in fetchITSG",
   "run": true
  },
  {
@@ -486,8 +451,8 @@
  },
  {
   "name": "shLowLevel.readDDK",
-  "example": "W = shLowLevel.readDDK(\"DDK3\");   % DDK3 ships with the toolbox; others via shLowLevel.fetchDDK",
-  "run": true
+  "example": "W = shLowLevel.readDDK(\"DDK3\");   % from <pool>/GravityField/DDK (setup_shAnalysis says where to get it)",
+  "run": false
  },
  {
   "name": "shLowLevel.readLoveNumbers",
@@ -697,7 +662,7 @@
  {
   "name": "shSeries.applyDDK",
   "example": "ts = ts.applyDDK(\"DDK3\");",
-  "run": true
+  "run": false
  },
  {
   "name": "shSeries.applyTN14",

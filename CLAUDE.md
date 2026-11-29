@@ -26,13 +26,13 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **7.0.0**, 28-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **8.0.0**, 29-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
-| Public surface | 3 classes / 108 methods, 143 `+shLowLevel` functions (+6 private), 3 root functions. 99 of the 143 are reachable from a class method; each of the other 44 is a named exception with its reason, and the backlog is empty (v5.24.0) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
-| Tests | 5 classes, **507 methods / 521 runs**: Correctness 251, Contract 171, Robustness 63, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). On A8 8 filter out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
+| Public surface | 3 classes / 108 methods, 132 `+shLowLevel` functions (+3 private), 3 root functions. 98 of the 132 are reachable from a class method; each of the other 34 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue` | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
+| Tests | 5 classes, **489 methods / 503 runs**: Correctness 245, Contract 167, Robustness 55, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 464** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
 | Python oracles | 42 `tools/dev/validate_*.py` (+ `regional_oracle_lib.py`, shared by the WP8 oracles) + `tools/audit/*` | listing |
-| Docs | **27** hand-written `html/*.html` (24 per-entity duplicates retired in v5.0.1, WP6 stage 3; `regionalBasis.html` added in v5.14.0) + **255 generated `html/ref/*.html`** (one per entity + index, `make_refpages.py`), one shared `html/shAnalysis.css`, `helptoc.xml`, `info.xml`, guide PDF (built by CI and attached to each GitHub release since v5.24.1, not committed - `doc_sync_audit` refuses a tracked copy), generated `html/apiReference.html`. `docs/` holds `apiExamples.json` and, where it was built, the PDF - no HTML page lives outside `html/` (gated). | listing |
-| CI | `gates` job on ubuntu (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, fixture_tag_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + `runAllTests (self-hosted)` on A8/R2026a; fixtures from tag `fixtures-2026-08` | `.github/workflows/ci.yml` |
+| Docs | **25** hand-written `html/*.html` (24 per-entity duplicates retired in v5.0.1, WP6 stage 3; `regionalBasis.html` added in v5.14.0; `fetchITSG.html` and `icgemSeries.html` retired in v8.0.0) + **247 generated `html/ref/*.html`** (one per entity + index, `make_refpages.py`), one shared `html/shAnalysis.css`, `helptoc.xml`, `info.xml`, guide PDF (built by CI and attached to each GitHub release since v5.24.1, not committed - `doc_sync_audit` refuses a tracked copy), generated `html/apiReference.html`. `docs/` holds `apiExamples.json` and, where it was built, the PDF - no HTML page lives outside `html/` (gated). | listing |
+| CI | `gates` job on ubuntu (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, network_call_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + the fast tier on A8/R2026a (`timeout-minutes` 8); no fixture checkout since v8.0.0 - the excerpts are committed in `tests/data/excerpts`; realdata and speed on `workflow_dispatch` (input `tier`) | `.github/workflows/ci.yml` |
 | Namespace | `+shLowLevel` (renamed from `+shx` in v3.0.0). Any memory saying `shx.*` is stale. | README §History |
 
 ### 1.1 Already implemented — do NOT propose again
@@ -116,7 +116,7 @@ CF-1.8 export, provenance sidecars, geoMap bridge (`toGrid`, `gridHandover`).
 4. Gates before push, in this order, all zero findings:
    `python tools/help_audit.py`, `python tools/doc_sync_audit.py`,
    `python tools/dev/no_map_renderer.py`, `python tools/toolbox_dependency_audit.py`,
-   `python tools/nv_casing_audit.py`, `python tools/fixture_tag_audit.py`,
+   `python tools/nv_casing_audit.py`, `python tools/network_call_audit.py`,
    `python tools/dev/mlint_lite.py <changed files>`, `python tools/dev/check_api.py`,
    `python tools/dev/api_audit.py`, `python tools/dev/attribution_sweep.py`,
    `python tools/dev/refpages_audit.py`, `python tools/dev/name_coverage.py`,
@@ -720,6 +720,37 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-11-29 — **8.0.0: the user provides the data** (Matthias' approved
+  `PLAN_USER_DATA_LEAN_CI.md`, wave 1, and his answers to the inventory:
+  "1 Commit them", "2 Approved", "3 Move it", "4 Approved"). The twelve
+  download functions and the setup's download and fixture options are
+  deleted; setup prints `shLowLevel.dataCatalogue`. The fixtures became
+  committed excerpts (1.02 MB), the ITSG and GROOPS files included by
+  decision 1 although NOTICE calls the ITSG data TU Graz' property.
+  `fixture_tag_audit.py` retired and `network_call_audit.py` added
+  (decision 2), `TestDataFolder` and `SHX_TESTDATA_FOLDER` removed with
+  it. The GROOPS parser moved into `readLoveNumbers` (decision 3).
+  `SOURCES.json` kept as the provenance record, schema 2 (decision 4).
+  MAJOR, because documented functions and options stop working.
+- 2026-11-29 — **The excerpts are cut from the tag's blobs, not from a
+  checkout.** The main clone's `tests/test_data` copies were CRLF-converted:
+  every text file had a different SHA-256 from the one v7.0.0 recorded, and
+  the `.gz` was broken. `make_excerpts` read the blobs with
+  `git cat-file` (local, no network); every original digest then equals
+  the recorded one, checked again in Python. The folder is `-text`.
+- 2026-11-29 — **`readDDK("DDK<n>")` no longer falls back to the test
+  data.** With the DDK3 excerpt cut to degree 30, the old fallback would
+  have handed a user a truncated filter under the released name. A name
+  resolves in the DDK location only, else `notInPool`.
+- 2026-11-29 — **The tiers are names, not TestTags.** The suites are
+  function-based, which carry no tags; `tests/shxTestTier.m` (renamed from
+  `extendedTests.m`, `shx` so `fromFolder` never takes it for a test)
+  lists the realdata and speed prefixes, read by CI and
+  `runAllTests(Tier = ...)`. D5's tag names `realdata` and `speed` are the
+  tier names.
+- 2026-11-29 — **`docs/DATA_POOL.md` section 3 is left as copied**; its
+  "Owner (fetches it)" column is the convention's, which the plan updates
+  in toolboxInstaller afterwards. Sections 4 and 5 are the plan's text.
 - 2026-11-28 — **The data-pool convention, 7.0.0** (Matthias, through
   the coordinating session: toolboxInstaller is deprecated, "another
   layer of a job that a git command is doing"; each toolbox's own setup
@@ -1325,6 +1356,7 @@ The last releases only; the full board, in version order, is
 | v6.4.0 (`standardChain` Reference: the anomaly month - static) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**; predicted 518 runs (Contract 168). ☑ **Tier A on MATTHIASPC** (clone of the branch, the main clone's fixtures): the six `testStandardChain*` tests 6 / 6 at `83d5c64`; the first run at `bc6d61c` failed the path case - a written .gfc keeps the ICGEM writer's digits, so the oracle became the field read back. ☑ **CI self-hosted (A8) at `83d5c64` via PR #173, green - 0 failed, 8 filtered** (the optional real-data fixtures) | ☑ PR #173 | ☑ 2026-11-26 |
 | v6.5.0 (`TideSystem` on `ts.write` and `g.write`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**; predicted 519 runs (Contract 169). ☑ **CI self-hosted (A8) at `9977e84` via PR #174, green - unit suite 490 runs, 482 passed, 0 failed, 8 filtered** (the optional real-data fixtures); `testWriteStatesTheTideSystem` passed. Used since in the Route B guide's step 3 (`ts.write(..., TideSystem = ...)`): on MATTHIASPC its file holds the same coefficients and `zero_tide` as the `writeGFC` file it replaced | ☑ PR #174 | ☑ 2026-11-27 |
 | v6.6.0 (`shLowLevel.dataLocation`: the five data locations default below DataFolder; `summary.locations`) | ☑ 16 gates + mlint (7 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, no DATAPOOL, the owner's preferences): predicted 520 runs (Contract 170), ran 520 - 518 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 1 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.5.0 - the worktree name, as at v6.0.0). All five locations resolved from the stored preferences here, so the defaults ran only in the new test. First CI run at `b8f2608`: `local / MATLAB local` errored `testGravisChainsRealData` - its pool has `series/itsg/monthly` (ITSG files), which the default enabled, while twsChain reads COST-G `GSM-2_*`; a default without that series now filters (reproduced here with no preferences) | ◐ PR #176 | ◐ pending |
+| v8.0.0 (the user provides the data: the 12 download functions deleted, `shLowLevel.dataCatalogue`, committed excerpts 1.02 MB, three test tiers, `network_call_audit`) | ☑ 17 gates + mlint (30 files) + make_demos + 15 self-test suites, 0 findings; the two new MATLAB checks and the new gate fault-injected both ways | ◑ **Tier A on MATTHIASPC** (worktree, the owner's preferences): fast tier predicted 464 runs, ran 464 in 81.5 s wall - 463 passed, 1 failed: `testVersionMetadataIsConsistent`, on the stale CHANGELOG head and API reference of that moment, fixed after; the realdata tests run against `E:\DATAPOOL` passed (the SINEX one 341 s) | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |
 | v5.26.0 (WP9 9b: `shLowLevel.neqClimatology`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally** (no bridge). ☑ **CI self-hosted (A8) at `4aa3aa9` via PR #139, green — 460 runs, 453 passed, 0 failed, 7 filtered** (the optional real-data fixtures); the count prediction matched EXACTLY, and the four 9b tests passed on their first run - no red round | ☑ PR #139 | ☑ 2026-10-24 |
@@ -1471,7 +1503,7 @@ of 3.4; `mlint_lite` takes the changed files as arguments):
 pip install -r tools/dev/guide-requirements.txt && python3 tools/dev/make_guide.py && \
   for g in tools/help_audit.py tools/doc_sync_audit.py \
       tools/dev/no_map_renderer.py tools/toolbox_dependency_audit.py \
-      tools/nv_casing_audit.py tools/fixture_tag_audit.py \
+      tools/nv_casing_audit.py tools/network_call_audit.py \
       tools/dev/check_api.py tools/dev/api_audit.py \
       tools/dev/attribution_sweep.py tools/dev/refpages_audit.py \
       tools/dev/name_coverage.py tools/dev/class_surface_audit.py \

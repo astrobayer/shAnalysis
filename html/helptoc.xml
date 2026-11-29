@@ -19,15 +19,13 @@
     <tocitem target="ref/shLowLevel_shEvalGFCT.html">shEvalGFCT (ICGEM 2.0 gfct evaluation)</tocitem>
     <tocitem target="readSINEX.html">readSINEX (covariances and NEQs)</tocitem>
     <tocitem target="readTN13.html">readTN13 / readTN14 (degree-1, C20/C30)</tocitem>
-    <tocitem target="readLoveNumbers.html">readLoveNumbers / fetchLoveNumbers</tocitem>
+    <tocitem target="readLoveNumbers.html">readLoveNumbers</tocitem>
     <tocitem target="ref/shLowLevel_readMascon.html">readMascon (mascon netCDF)</tocitem>
     <tocitem target="ref/shLowLevel_writeGrid.html">Export: writeGrid / writeGFC</tocitem>
   </tocitem>
 
   <tocitem target="dataManagement.html">Data management and downloads
     <tocitem target="dataManagement.html">Data folder, DDK family, ICGEM catalogue</tocitem>
-    <tocitem target="icgemSeries.html">ICGEM time series (whole-series download)</tocitem>
-    <tocitem target="fetchITSG.html">ITSG download, catalogue and folder loading</tocitem>
   </tocitem>
 
   <tocitem target="standardChain.html">Processing chains

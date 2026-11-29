@@ -241,7 +241,7 @@ story += tbl(["", ""], [
                    "Python (numpy/scipy) before MATLAB implementation; "
                    "runAllTests (five suites) is the acceptance gate on "
                    "every pull request"],
-    ["License", "MIT (see LICENSE; the DDK3 Wbd test fixture MIT from its "
+    ["License", "MIT (see LICENSE; the DDK3 Wbd test excerpt MIT from its "
                 "upstream repository; ITSG/GFZ fixtures remain their "
                 "providers' property)"],
     ["Provenance", "Developed by Matthias Weigelt with the help of "
@@ -272,37 +272,41 @@ story += [Spacer(1, 8),
 
 # ========================================================== Installation
 story += [para("Installation and data", "h1")]
-story += [para("The toolbox itself needs nothing beyond base MATLAB. One "
-               "call does the whole installation: it saves the path, "
-               "builds the help search index, puts the test fixtures into "
-               "the data pool and fetches every data level (about 150 MB "
-               "at most), stating the size first:")]
+story += [para("The toolbox itself needs nothing beyond base MATLAB, and "
+               "it downloads nothing (v8.0.0). One call saves the path, "
+               "builds the help search index and prints the data "
+               "catalogue: for every product it reads, whether it is in "
+               "the data pool, and for each missing one where to "
+               "download it, which files and the folder below the pool "
+               "they go to:")]
 story += code("""
 cd shAnalysis
-setup_shAnalysis(DataPool = "E:/DATAPOOL")   % everything, once
-% levels: "none" | "core" (TN-13/TN-14) | "filters" (+DDK)
-%         | "starter" (+ a few ITSG months) | "all" (+ the complete ITSG
-%         monthly archive, resumable; the default);  DryRun = true shows the plan
+setup_shAnalysis(DataPool = "E:/DATAPOOL")   % path, docs, the data catalogue
+[C, lines] = shLowLevel.dataCatalogue();     % the same table, as data
 shLowLevel.makeTutorials(Cases = "core");   % Live Scripts to open and run
 """)
-story += [para("Downloads land in the data pool, never in the toolbox: "
+story += [para("Data live in the data pool, never in the toolbox: "
                "<font face='Courier'>shLowLevel.dataFolder</font> is "
                "&lt;pool&gt;/GravityField, the pool being the DataPool "
                "argument, the DATAPOOL environment variable or the "
                "preference astrobayer/dataPool, as in every astrobayer "
-               "toolbox (docs/DATA_POOL.md); with none of them a download "
-               "is skipped with a warning. The test fixtures go to "
-               "&lt;pool&gt;/Fixtures/shAnalysis. The "
-               "fetchers throttle themselves and verify every file by "
-               "parsing it before it replaces anything, so an interrupted "
-               "download is resumable and never leaves a corrupt file in "
-               "place.")]
+               "toolbox (docs/DATA_POOL.md, whose section 6 is the "
+               "catalogue). You download each product yourself and place "
+               "it in its folder; missing data never make the setup "
+               "fail. The tests of every change read only the small "
+               "excerpts committed in tests/data/excerpts.")]
 
-story += [para("Opt-in test data", "h2")]
-story += [para("Seven tests need data far too large to ship as fixtures, "
-               "so each reads its location from an environment variable "
-               "or a MATLAB preference and filters itself out when there "
-               "is none. This is not tidiness: the fixture suite cannot "
+story += [para("Test tiers and real data", "h2")]
+story += [para("Every pull request runs the fast tier: only the committed "
+               "excerpts, never the network or the pool, in five minutes "
+               "or less. The realdata tier (the tests below) and the "
+               "speed tier (budgets, benchmarks, studies) run only when "
+               "started by hand - a manual CI run with the input tier, "
+               "or runAllTests(Tier = ...); tests/shxTestTier.m is the "
+               "one list. Each realdata test reads its location from an "
+               "environment variable or a MATLAB preference and filters "
+               "itself out when there is none. This is not tidiness: the "
+               "excerpts cannot "
                "see the class of failure that only appears on real data "
                "of real length &mdash; three such bugs were found the "
                "first time the toolbox was run against a full 24-year "
@@ -335,13 +339,16 @@ story += tbl(["Test", "What it needs", "Where it looks"], [
      "an HLSST series such as HLSST_SLR_COMB2023s, and a monthly series",
      "SHX_BRIDGE_FOLDER or preference BridgeFolder, plus the series"],
     ["testUserSuppliedSINEXFiles (testRobustness)",
-     "SINEX files of your own (*.snx, *.snx.gz, up to ~30 MB)",
-     "the test-data folder: SHX_TESTDATA_FOLDER or preference "
-     "TestDataFolder, else &lt;DataFolder&gt;/test_data, else "
-     "tests/test_data"],
+     "ITSG monthly SINEX files (*.snx, *.snx.gz)",
+     "&lt;DataFolder&gt;/series/itsg/sinex"],
+    ["testUserSuppliedDDKFiles, testRealDDKWbdBinaryFullFile "
+     "(testRobustness)",
+     "the released DDK filters (Lmax 120)",
+     "SHX_DDK_FOLDER or preference DDKFolder, else "
+     "&lt;DataFolder&gt;/DDK"],
 ], [5.8 * cm, 4.9 * cm, TEXT_W - 10.7 * cm])
 story += code("""
-% five locations through setup: setenv for this session AND setpref
+% four locations through setup: setenv for this session AND setpref
 setup_shAnalysis(SeriesFolder = "D:/grace/itsg", ...
                  MasconFile = "D:/grace/GRCTellus_JPL.nc", ...
                  GravisFolder = "D:/grace/gravis", DDKFolder = "D:/grace/DDK");
@@ -349,14 +356,14 @@ setup_shAnalysis(SeriesFolder = "D:/grace/itsg", ...
 setpref("shAnalysis", "EarthRotationFolder", "D:/grace/earthRotation");
 setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
 """)
-story += [para("Since v6.6.0 the five setup locations need not be given: "
+story += [para("Since v6.6.0 the setup locations need not be given: "
                "left unset, each defaults to a place below the data "
                "folder when that place exists, the order being the setup "
                "option, the environment variable, the preference, the "
                "default (<font face='Courier'>shLowLevel.dataLocation</font>"
                " resolves them; <font face='Courier'>summary.locations</font>"
                " reports them). A filled data folder therefore enables the "
-               "tests that need it; no test downloads anything, and a "
+               "realdata tests that need it; no test downloads anything, and a "
                "default that is not there filters as before. "
                "(Setup exports a given location for the session and stores "
                "it as a preference; a setenv line in startup.m also "
@@ -409,7 +416,7 @@ story += [para("0. What GRACE measures, for readers starting from zero", "h2"),
     "GAA/GAB/GAC/GAD &mdash; monthly means of exactly those subtracted "
     "background models (atmosphere / ocean / both / ocean bottom "
     "pressure). To study ocean mass you must ADD the right one back "
-    "(Section 23); shLowLevel.fetchGAX provisions them.",
+    "(Section 23); place them in &lt;DataFolder&gt;/series/GAX.",
     "Monthly SINEX &mdash; the full normal-equation matrix of a solution "
     "(ITSG only), i.e. its complete error description; the key to the "
     "VDK filter (Sections 21&ndash;22). One month is ~460 MB.",
@@ -632,7 +639,7 @@ story += [para("8. DDK anisotropic decorrelation (v2.2)", "h2"),
                "</font>."),
           para("<b>Note.</b> The real DDK3 file (Wbd_2-120.a_1d12p_4, "
                "MIT-licensed, from github.com/strawpants/GRACE-filter) "
-               "is one of the test fixtures (shLowLevel.testDataDir finds it); the unit tests pin the parser "
+               "is cut to degree 30 among the committed test excerpts (shLowLevel.testDataDir); the unit tests pin the parser "
                "to the repository-documented pack values. Degrees below "
                "the filter's Lmin (2) pass through unfiltered, as in the "
                "reference implementation.")]
@@ -970,8 +977,9 @@ story += [para("21. Time-variable decorrelation: the VDK/VADER filter "
                "(b) the resulting gain damps degrees where noise wins. "
                "VDK recomputes the gain every month from the measured N."),
           *code("""idx = shLowLevel.shIndex(96, Nmin= 2);
-f = shLowLevel.fetchITSGSINEX("2018-06", Nmax = 96);   % ~460 MB, deliberate
-snx = shLowLevel.readSINEX(f(1), Index = idx);     % N + x in idx order
+f = fullfile(shLowLevel.dataFolder(), "series", "itsg", "sinex", ...
+    "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB, downloaded by hand
+snx = shLowLevel.readSINEX(f, Index = idx);        % N + x in idx order
 [ab, ~] = shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs);
 xf = shLowLevel.vdkApply(snx.x, snx.M, idx.n, ab(6, :), Alpha = 1);""")]
 
@@ -1089,8 +1097,8 @@ ih.categoryNames(ih.category(iLat, iLon, end) + 6)""")]
 story += [para("26. Daily solutions and near-real-time monitoring "
                "(v3.14 stage 2)", "h2"),
           para("Monthly fields cannot see a two-week flood wave. The ITSG "
-               "daily Kalman solutions (n40, one gfc per day, fetchITSG "
-               "Product = &quot;daily&quot;) can &mdash; Gouweleeuw et al. "
+               "daily Kalman solutions (n40, one gfc per day, in "
+               "&lt;DataFolder&gt;/series/itsg/daily) can &mdash; Gouweleeuw et al. "
                "(2018) tracked major Ganges&ndash;Brahmaputra floods this "
                "way. hydroExtremeIndex switches automatically to a "
                "day-of-year climatology on daily input: means per exact "
@@ -2324,69 +2332,32 @@ story += [para("Degree 1 is excluded by default; include it only when "
                "detrend both series or remove GIA explicitly before "
                "comparing trends.")]
 
-story += [para("G7b. Data management (v2.4.1, temporal catalogue "
-               "v2.4.2)", "h2")]
+story += [para("G7b. Data management (v8.0.0)", "h2")]
 story += code("""
 shLowLevel.dataFolder()                       % <DATAPOOL>/GravityField by default
-shLowLevel.fetchDDK(1:8);                     % all released DDK filters
-W5 = shLowLevel.readDDK("DDK5");              % by name, from the data folder
-T = shLowLevel.listICGEM();                   % 180+ static models as a table
-f = shLowLevel.fetchICGEM("EGM2008");         % -> dataFolder/static/EGM2008.gfc
-g = shCoefficients.read(f);
-shLowLevel.fetchITSG(2010:2016);              % -> dataFolder/series/itsg/monthly
-shLowLevel.fetchITSG("2008-04", Product="daily"); % Kalman daily n40 (v2.4.1)
-
-% FULL temporal catalogue: all ~70+ series, all centers
-Tt = shLowLevel.listICGEM(Type="temporal");
-% fetch a WHOLE monthly series (v3.1.1) - one row of that catalogue
-fs = shLowLevel.fetchICGEM(17, Type="temporal");
-ts = shSeries.fromFolder(fileparts(fs(1)));   % straight into a series
+[C, lines] = shLowLevel.dataCatalogue();      % every product: from, files, folder
+fprintf("%s\\n", lines);                       % [ok] / [missing], as setup prints
+W5 = shLowLevel.readDDK("DDK5");              % by name, from <DataFolder>/DDK
+g = shCoefficients.read(fullfile(shLowLevel.dataFolder(), "static", "EGM2008.gfc"));
+ts = shSeries.fromFolder(fullfile(shLowLevel.dataFolder(), "series", "itsg", "monthly"));
 """)
-story += [para("The ICGEM static catalogue is parsed from icgem.gfz.de "
-               "(fixture-tested offline). The temporal catalogue lists "
-               "every series of every center &mdash; groups 01_GRACE, "
-               "02_COST-G, 03_other, 04_SLR &mdash; with columns group, "
-               "center, series, path, url and zip. Since v3.1.1 a "
-               "temporal row is not just browsable but fetchable: "
-               "<font face='Courier'>fetchICGEM(idx, Type=\"temporal\")</font> "
-               "downloads the whole series into "
-               "<font face='Courier'>&lt;dataFolder&gt;/series/"
-               "&lt;group&gt;_&lt;center&gt;_&lt;series&gt;/</font>, which "
-               "<font face='Courier'>shSeries.fromFolder</font> and "
-               "<font face='Courier'>shLowLevel.standardChain</font> consume "
-               "directly. For ITSG monthlies "
-               "<font face='Courier'>shLowLevel.fetchITSG</font> remains the "
-               "convenient route.")]
-
-story += [para("Mode: one request, not three hundred", "h3")]
-story += [para("The default <font face='Courier'>Mode=\"auto\"</font> takes "
-               "the server's whole-series ZIP in a SINGLE request and "
-               "unpacks it. This is not an optimization but a courtesy "
-               "requirement: icgem.gfz.de rate-limits, and fetching a "
-               "283-file series one file at a time earns HTTP 429 and a "
-               "tarpit (field-observed as &quot;too many connections&quot;). "
-               "If the archive is unavailable the fetcher falls back to "
-               "per-file mode automatically &mdash; resumable, throttled "
-               "with <font face='Courier'>Pause=</font> and "
-               "<font face='Courier'>Retries=</font> exponential backoff, "
-               "each file verified by parse before it replaces anything. "
-               "<font face='Courier'>Mode=\"archive\"|\"files\"</font> force "
-               "either path; <font face='Courier'>info.mode</font> reports "
-               "which one actually ran, so a script can tell a fresh "
-               "download from a no-op. <font face='Courier'>Files=</font> "
-               "filters the series, and "
-               "<font face='Courier'>FileList=</font> injects a catalogue "
-               "table for offline mirrors and subsets.")]
-story += code("""
-% forced per-file, filtered to a window, gentle on the server
-fs = shLowLevel.fetchICGEM(17, Type = "temporal", Mode = "files", ...
-        Files = "*2008*.gfc", Pause = 3, Retries = 3);
-[ts, rep] = shLowLevel.standardChain(fileparts(fs(1)), Filter = "DDK3");
-""")
+story += [para("shAnalysis downloads nothing. The catalogue names, for each "
+               "of the twelve products below &lt;pool&gt;/GravityField, the "
+               "page or server folder to download it from, the files, the "
+               "folder and how to unpack it: ITSG monthly, daily, SINEX "
+               "and background products from ftp.tugraz.at, ICGEM static "
+               "models and time series (one folder per series, "
+               "&lt;dataFolder&gt;/series/&lt;group_center_series&gt;/, "
+               "which <font face='Courier'>shSeries.fromFolder</font> and "
+               "<font face='Courier'>shLowLevel.standardChain</font> "
+               "consume directly) and the AOD1B GAX means from "
+               "icgem.gfz.de, the TN-13/TN-14 notes, the DDK filters, the "
+               "GROOPS Love numbers, GravIS products and mascon files. "
+               "Upstream file names are kept; docs/DATA_POOL.md section "
+               "6.1 is the same table, held to the code by a test.")]
 
 story += [para("G8. Multi-center combination (v2.4)", "h2")]
 story += code("""
-shLowLevel.fetchITSG(2010:2016);              % download once (websave)
 tsI = shSeries.fromFolder("ITSG/");    % GSM level, same nmax
 tsC = shSeries.fromFolder("CSR/");
 tsG = shSeries.fromFolder("GFZ/");
@@ -2936,14 +2907,9 @@ story += [para("The two ice chains share one engine (<font "
                "face='Courier'>gravisRegionChain</font>); every input "
                "above is exchangeable, every deviation from the "
                "defaults is a declared sensitivity study, and REP "
-               "records each step with the toolbox version. Data "
-               "fetches behind these chains and all fetchers retry "
-               "politely on 429/5xx: <font face='Courier'>httpFetch"
-               "</font> honours the server's Retry-After header and "
-               "<font face='Courier'>httpRetryDelay</font> supplies "
-               "the capped, jittered backoff otherwise &mdash; the "
-               "policy the GravIS portal's 503 bursts demanded during "
-               "the V7/V8 data collection. Spelling convention "
+               "records each step with the toolbox version. The "
+               "chains read local folders only; nothing is downloaded. "
+               "Spelling convention "
                "throughout: every option is an arguments-block "
                "Name=value option in the house casing "
                "(<font face='Courier'>OceanMask=</font>, "
@@ -2987,12 +2953,12 @@ story += [para("Slepian analysis gets its application half: project "
                "<font face='Courier'>dot</font> secular lines now read "
                "as <font face='Courier'>trnd</font> synonyms.")]
 story += [para("Full ocean restoration (Chambers &amp; Willis 2010) "
-               "is one fetch away: <font face='Courier'>fetchGAX</font> "
-               "downloads the AOD1B monthly means as ICGEM-converted "
-               ".gfc from the GFZ series pages (163 GRACE-era + 88 "
-               "GRACE-FO files per product, verified live; the AOD1B "
-               "products are centre-independent, so they serve COST-G "
-               "too). <font face='Courier'>GADFolder=</font> adds the "
+               "needs the AOD1B monthly means as ICGEM-converted .gfc "
+               "from the GFZ series pages, placed in "
+               "&lt;DataFolder&gt;/series/GAX (163 GRACE-era + 88 "
+               "GRACE-FO files per product; the AOD1B products are "
+               "centre-independent, so they serve COST-G too). "
+               "<font face='Courier'>GADFolder=</font> adds the "
                "model ocean signal back on the coefficient level, "
                "<font face='Courier'>GAAFolder=</font> subtracts the "
                "per-epoch ocean mean of the atmospheric product - the "
@@ -3041,29 +3007,22 @@ story += [para("<b>Residual circulation, separated instead of ignored.</b> "
 story += code("""[out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
     GADFolder = gadF, GAAFolder = gaaF, SeparateCirculation = true);
 [out.nModes, out.circulationRMS, out.sigMon]   % modes, circ, noise""")
-story += [para("<b>The fetch family, one function per source and "
-               "product.</b> fetchITSG and fetchICGEM download solution "
-               "series; fetchGAX the AOD1B GAA/GAB/GAC/GAD monthly "
-               "means from the ICGEM/GFZ pages; fetchITSGSINEX the ITSG "
-               "monthly normal-equation SINEX from TU Graz - the ONLY "
-               "public per-month SINEX source, and heavy: one n96 "
-               "month is about 460 MB gzipped (verified live), so "
-               "months are a required argument and there is no "
-               "convenience \"all\"; fetchITSGBackground the ITSG "
-               "monthly background models (dealiasing, tides, and in "
-               "the GRACE era also atmosphere/ocean splits, c20, "
-               "degree-1, GIA, hydrology). The ITSG background means "
-               "are NOT the AOD1B GAX split - dealiasing is the "
-               "closest GAC counterpart and no GAD substitute. All "
-               "fetchers share one robust download loop: "
-               "skip-if-present, MaxFiles/BudgetSec/MaxFailures caps, "
-               "polite pauses, a single capped 429 retry, and a "
-               "websave transport fallback.")]
-story += code("""f = shLowLevel.fetchITSGBackground(["2018-06", "2018-07"]);
-s = shLowLevel.fetchITSGSINEX("2018-06", Nmax = 96);   % ~460 MB, deliberate
-snx = shLowLevel.readSINEX(s(1), Only = "estimate");""")
-story += [para("<b>VDK decorrelation - the reason the SINEX fetcher "
-               "exists.</b> With the monthly normal-equation matrices "
+story += [para("<b>The SINEX and background products.</b> The ITSG "
+               "monthly normal-equation SINEX from TU Graz is the ONLY "
+               "public per-month SINEX source, and heavy: one n96 month "
+               "is about 460 MB gzipped. The ITSG monthly background "
+               "models (dealiasing, tides, and in the GRACE era also "
+               "atmosphere/ocean splits, c20, degree-1, GIA, hydrology) "
+               "are NOT the AOD1B GAX split - dealiasing is the closest "
+               "GAC counterpart and no GAD substitute. Both are "
+               "downloaded by hand into &lt;DataFolder&gt;/series/itsg/"
+               "sinex and .../background (the catalogue gives the "
+               "server folders).")]
+story += code("""s = fullfile(shLowLevel.dataFolder(), "series", "itsg", "sinex", ...
+    "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB
+snx = shLowLevel.readSINEX(s, Only = "estimate");""")
+story += [para("<b>VDK decorrelation - the reason the SINEX product "
+               "matters.</b> With the monthly normal-equation matrices "
                "the VDK/VADER filter of Horvath et al. (2018) becomes "
                "buildable: x<sub>f</sub> = (N + &alpha;M)<sup>-1</sup>N x "
                "with the FORMAL monthly N (structure changes with "
@@ -3112,7 +3071,7 @@ story += [para("<b>Flood and drought indices per cell or basin.</b> "
                "sigma option (1.4826 MAD) survives single corrupt "
                "months that inflate the classical sigma sixfold. "
                "STAGE 2 is live too: on the ITSG daily Kalman "
-               "solutions (fetchITSG Product = daily, 365 files/yr, "
+               "solutions (&lt;DataFolder&gt;/series/itsg/daily, 365 files/yr, "
                "n40) the index switches to a day-of-year climatology "
                "- per-DOY means, sigma from the RESIDUALS in a "
                "circular 31-day window that wraps December into "
@@ -3139,11 +3098,8 @@ story += [para("<b>Offline by design.</b> No chain ever fetches: "
                "series folder runs the ice and TWS chains completely "
                "offline; the ocean chains additionally need the "
                "GAD/GAA folders on disk - however they got there "
-               "(fetchGAX, a browser, a copied drive: the chains "
-               "cannot tell and do not care). The fetch* functions "
-               "are one-time provisioners with skip-if-present "
-               "semantics - re-running them against a populated "
-               "folder is a no-op, and the VDK batch runs fully "
+               "(a browser, a copied drive: the chains cannot tell "
+               "and do not care), and the VDK batch runs fully "
                "offline once its SINEX archive exists. Path "
                "resolution is three layers, explicit first: a "
                "passed argument always wins; below it the "
@@ -3198,8 +3154,7 @@ story += [para("<b>Coastal leakage, controlled twice.</b> The crude "
 story += code("""[out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
     GADFolder = gadF, GAAFolder = gaaF, ...
     CoastBufferKm = 300, RemoveLandLeakage = true);""")
-story += code("""gax = fullfile(shLowLevel.dataFolder(), "series", "GAX");  % the default
-f = shLowLevel.fetchGAX(gax);
+story += code("""gax = fullfile(shLowLevel.dataFolder(), "series", "GAX");  % placed by hand
 [out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
     GADFolder = fullfile(gax, "GAD"), GAAFolder = fullfile(gax, "GAA"));
 [rep.nGadRestored, rep.nGaaApplied]        % coverage, reported""")
@@ -3250,12 +3205,12 @@ story += [para("<b>Note.</b> Provenance of the figures below: rendered "
                "with the toolbox's Python validation port &mdash; the "
                "same algorithms that gate every MATLAB implementation, "
                "numerically equivalent by construction. D01/D02 use the "
-               "REAL ITSG files among the test fixtures (and D04 the "
-               "real DDK3 Wbd binary); the remaining figures use "
+               "REAL ITSG files among the committed test excerpts (and D04 "
+               "the real DDK3 Wbd binary from the pool); the remaining figures use "
                "synthetic data with known ground truth, because recovery "
                "demonstrations (VCE factors, EOF modes, F-test "
                "calibration) require a truth to recover. "
-               "<font face='Courier'>shLowLevel.fetchITSG(years)</font> extends "
+               "ITSG monthly files in the pool extend "
                "the real-data demos to full monthly series. The MATLAB "
                "demo cases produce the interactive originals.")]
 
@@ -3445,9 +3400,7 @@ _CATS = [
  ("Readers, writers &amp; data management",
   ["shReadGFC", "shEvalGFCT", "readTN13", "readTN14", "readSINEX",
    "readDDK", "readMascon", "readSHM", "readGrid", "readLoveNumbers",
-   "listICGEM", "listITSG", "fetchITSG", "fetchICGEM", "fetchDDK", "fetchTN",
-   "fetchGAX", "fetchITSGSINEX", "fetchITSGBackground", "fetchLoveNumbers",
-   "dataFolder", "dataLocation", "gravisDataFolder", "testDataDir", "ddkNames",
+   "dataFolder", "dataLocation", "dataCatalogue", "gravisDataFolder", "testDataDir", "ddkNames",
    "parseGraceFilename", "icgemDate2Year", "writeGFC", "writeGrid",
    "writeAnimation", "writeFrames", "gridHandover", "requireGeoMap"]),
  ("Legendre, spectral tools &amp; indexing",
@@ -3534,9 +3487,9 @@ story += bullets([
     "TN-13 verified against the real GFZ, CSR and JPL RL06.3 files "
     "(v2.5; 256 paired months each, cross-provider C10 correlation "
     "0.995); SINEX against ITSG monthly files and synthetic fixtures "
-    "&mdash; COST-G/other SINEX dialects may need parser tweaks (drop "
-    "SINEX files into the test-data folder, shLowLevel.testDataDir; "
-    "the discovery test picks them up).",
+    "&mdash; COST-G/other SINEX dialects may need parser tweaks (put "
+    "SINEX files into &lt;DataFolder&gt;/series/itsg/sinex; the "
+    "realdata discovery test picks them up).",
     "DDK: all eight released Wbd binaries parsed and gain-ordering "
     "validated (v2.5); a discovery test re-checks whatever subset is "
     "present locally. Other BIN dialects untested.",
@@ -3552,9 +3505,6 @@ story += bullets([
     "Basin sigma: deterministic-part errors correlated across epochs "
     "(pointwise 1-sigma reported).",
     "Streaming gz SINEX needs the JVM (fallback: gunzip to temp).",
-    "ICGEM catalogue parsers are fixture-tested against real page "
-    "captures (2026-08-07); a future site redesign would need refreshed "
-    "fixtures (shLowLevel:listICGEM:parseFailed errors loudly).",
     "Earth-rotation excitation: the factors 1.098 and 0.753 are Chen "
     "&amp; Wilson's; ESMGFZ's prefactors give a 12% larger axial term "
     "(AxialFactor= takes that convention).",
@@ -3565,10 +3515,11 @@ story += bullets([
 story += [para("C. License &amp; provenance", "h2"),
           para("The toolbox is released under the MIT license (LICENSE "
                "in the package root; copyright Matthias Weigelt). The "
-               "DDK3 Wbd test fixture carries its own MIT license from "
-               "its upstream repository; the ITSG/GFZ files among the test "
-               "fixtures (the testdata branch) remain the property of their providers "
-               "and are included as test fixtures only."),
+               "DDK3 Wbd test excerpt carries its own MIT license from "
+               "its upstream repository; the ITSG/GFZ files among the "
+               "committed test excerpts (tests/data/excerpts) remain the "
+               "property of their providers and are included as test "
+               "excerpts only."),
           para("All code, tests, documentation and this guide: developed "
                "by Matthias Weigelt with the help of Claude (Fable 5), "
                "2026-08-07 (v1 through v2.4.2 in working sessions the "

@@ -84,7 +84,7 @@ end
 if isempty(opts.kn)
     error('shLowLevel:gravisRegionChain:noKn', ...
         ['Load Love numbers are required (kn=). The chain will not ' ...
-         'assume a reference frame for you - see fetchLoveNumbers.']);
+         'assume a reference frame for you - see readLoveNumbers.']);
 end
 steps = strings(1, 0);
 say = @(s) fprintf('  %s\n', s);

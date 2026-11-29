@@ -73,77 +73,72 @@ Changes this makes to today's folders:
 Each toolbox reads the old folder for one release as a fallback, and a setup offers to
 move the files (`MovePool=true`, never by default).
 
-## 4. One owner per product
+## 4. One documenting toolbox per product
 
-Each product has exactly one owner, the toolbox whose function fetches it. A toolbox
-that needs another toolbox's product calls the owner's fetch function, and only when it
-already depends on the owner. It never has a second download of its own. NonGravForces'
-own finals2000A download (from datacenter.iers.org) goes, for example, and it calls
-`referenceSystem.downloadEop`.
+Each product is documented by exactly one toolbox, its owner: section 6 of that toolbox
+names the source, the files and the folder. A toolbox that reads another's product
+points to the owner's section 6. No toolbox downloads anything.
 
-## 5. What a setup does by default
+## 5. What a setup does
 
 With no arguments, every setup:
 
 1. puts the toolbox on the path and saves it (`Save=true`);
 2. builds everything it compiles (MEX gateways) and registers its documentation;
-3. fetches every model source it compiles;
-4. downloads its **test data** into the product folders, from its
-   `tests/data/SOURCES.json` (URL, files, size, SHA-256, licence), skipping files
-   already there with the recorded digest;
-5. downloads its **bulk data**: every product it owns, at the extent its catalogue
-   declares as its default (for an open-ended series, the reference days or months the
-   catalogue names, not the whole mission);
-6. prints what it did and what it skipped.
+3. checks the pool. For every product the toolbox reads, it prints whether it is there,
+   and for each missing one where to download it, which files, and the folder below the
+   pool where they go (and whether to unpack them). Without a pool it prints how to set
+   `DATAPOOL`. Missing data never make the setup fail.
 
-Every step has an option to turn it off (`Fetch="none"`, `Fixtures=false`,
-`Build="never"`, ...). A step that downloads asks nothing, but it states the size
-before it starts and refuses when the pool is not set.
+The tests that run on every change use only small excerpts committed to the
+repository. The tests that read the full data in the pool (tag `realdata`) and the
+speed tests (tag `speed`) run only when you start them, and a realdata test skips
+when its data are absent.
 
 ## 6. This toolbox's products
 
-shAnalysis owns `GravityField/` and everything below it, and its own
-fixtures in `Fixtures/shAnalysis/`. It resolves the pool with
-`shLowLevel.dataPool` (section 1), its product folder with
-`shLowLevel.dataFolder` (`<pool>/GravityField`) and the folders below it
-with `shLowLevel.dataLocation`. Nothing is ever written into the toolbox
+shAnalysis documents `GravityField/` and everything below it (v8.0.0:
+it downloads nothing). It resolves the pool with `shLowLevel.dataPool`
+(section 1), its product folder with `shLowLevel.dataFolder`
+(`<pool>/GravityField`) and the folders below it with
+`shLowLevel.dataLocation`. Nothing is ever written into the toolbox
 folder; a data folder inside it is refused.
 
-### 6.1 Products it owns
+### 6.1 Products it documents
 
-All ICGEM models, static and time-variable, go to `GravityField/static/`
-and `GravityField/series/<name>/`. Upstream file names are kept.
+`setup_shAnalysis` prints this table, from `shLowLevel.dataCatalogue`,
+with `[ok]` or `[missing]` per product; `testContract/
+testDataCatalogueMatchesDataPoolMd` keeps the two in step (folder and
+source of every row). Upstream file names are kept.
 
-| Folder below the pool | Content | Fetch function | Host | Default extent and size | Licence |
-|---|---|---|---|---|---|
-| `GravityField/TN/` | TN-13 geocenter (GFZ, CSR, JPL) and TN-14 C20/C30 (GSFC) | `shLowLevel.fetchTN` | isdc-data.gfz.de (GRACE-FO technical notes) | all four files, ~0.2 MB (setup level `"core"`) | public technical notes of GFZ, CSR, JPL, NASA GSFC |
-| `GravityField/DDK/` | DDK1-DDK8 decorrelation matrices (`Wbd_2-120.a_*`) | `shLowLevel.fetchDDK` | raw.githubusercontent.com (strawpants/GRACE-filter) | DDK3, 9.8 MB (level `"filters"`; each further filter 9.8 MB, all eight 78 MB) | MIT (R. Rietbroek) |
-| `GravityField/series/itsg/monthly/` | ITSG-Grace2018 and ITSG-Grace_operational monthly GSM solutions | `shLowLevel.fetchITSG` | ftp.tugraz.at (TU Graz) | the complete archive at n96, 2002-04 to the present, ~0.45 MB a month, ~120 MB in 2026 (level `"all"`, the default; `"starter"` is two months, 0.9 MB) | TU Graz; cite ITSG-Grace2018 / ITSG-Grace_operational |
-| `GravityField/series/itsg/daily/` | ITSG daily Kalman solutions | `shLowLevel.fetchITSG(..., Product = "daily")` | ftp.tugraz.at | on request only, not fetched by setup | TU Graz |
-| `GravityField/series/itsg/sinex/` | ITSG monthly normal equations (SINEX) | `shLowLevel.fetchITSGSINEX` | ftp.tugraz.at | on request only; ~0.46 GB a month at n96 (gzip) | TU Graz |
-| `GravityField/series/itsg/background/` | ITSG monthly-mean background models | `shLowLevel.fetchITSGBackground` | ftp.tugraz.at | on request only | TU Graz |
-| `GravityField/series/<group_center_series>/` | any ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...) | `shLowLevel.fetchICGEM` | icgem.gfz.de | on request only | the producing centre's (ICGEM lists it) |
-| `GravityField/series/GAX/<GAA\|GAB\|GAC\|GAD>/` | AOD1B monthly means | `shLowLevel.fetchGAX` | icgem.gfz.de | on request only; ~1.3 GB for the four products | GFZ (AOD1B) |
-| `GravityField/static/` | ICGEM static models (`.gfc`) | `shLowLevel.fetchICGEM` | icgem.gfz.de | on request only | the producing centre's (ICGEM lists it) |
-| `GravityField/loveNumbers/` | load and deformation Love numbers (GROOPS set) | `shLowLevel.fetchLoveNumbers` | ftp.tugraz.at (GROOPS data) | on request only; ~7 MB | GROOPS / TU Graz |
-| `GravityField/GravIS/` | GravIS auxiliary products, basins, TWS grid | by hand (no fetch) | gravis.gfz.de, isdc-data.gfz.de | ~1.1 GB as found on the acceptance machine | CC-BY-4.0 (GFZ) |
-| `GravityField/mascon/` | mascon products (`.nc`); `readMascon` reads the first by name | by hand (no fetch) | CSR, GSFC, JPL PO.DAAC (Earthdata login) | ~0.2 GB per product | the producing centre's |
+| Folder below the pool | Content | Download from | Files | Licence |
+|---|---|---|---|---|
+| `GravityField/TN/` | TN-13 geocenter and TN-14 C20/C30 | https://isdc-data.gfz.de/grace-fo/DOCUMENTS/TECHNICAL_NOTES/ | `TN-13_GEOC_<CSR\|GFZ\|JPL>_RL06.3.txt`, `TN-14_C30_C20_SLR_GSFC.txt` (~0.2 MB) | public technical notes of GFZ, CSR, JPL, NASA GSFC |
+| `GravityField/DDK/` | DDK1-DDK8 decorrelation filters | https://github.com/strawpants/GRACE-filter/tree/master/data/DDK | `Wbd_2-120.a_<1d14\|1d13\|1d12\|5d11\|1d11\|5d10\|1d10\|5d9>p_4` (DDK1..DDK8, 9.8 MB each) | MIT (R. Rietbroek) |
+| `GravityField/series/itsg/monthly/` | ITSG-Grace2018 and ITSG-Grace_operational monthly | https://ftp.tugraz.at/pub/ITSG/GRACE/<ITSG-Grace2018\|ITSG-Grace_operational>/monthly/monthly_n<60\|96\|120>/ | `ITSG-Grace*_n<nmax>_<yyyy-mm>.gfc` (~0.45 MB a month at n96) | TU Graz; cite ITSG-Grace2018 / ITSG-Grace_operational |
+| `GravityField/series/itsg/daily/` | ITSG daily Kalman solutions | https://ftp.tugraz.at/pub/ITSG/GRACE/ITSG-Grace2018/daily_kalman/daily_n40/<yyyy>/ | `ITSG-Grace2018_Kalman_n40_<yyyy-mm-dd>.gfc` | TU Graz |
+| `GravityField/series/itsg/sinex/` | ITSG monthly normal equations (SINEX) | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/normals_SINEX/ | `ITSG-*_n96_<yyyy-mm>.snx.gz` (~0.46 GB a month; keep the .gz) | TU Graz |
+| `GravityField/series/itsg/background/` | ITSG monthly-mean background models | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/monthly_background/ | the per-month background `.gfc` files | TU Graz |
+| `GravityField/series/<group_center_series>/` | ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...) | https://icgem.gfz.de/series | the series' monthly `.gfc` files, one folder per series (unpack a series archive into it) | the producing centre's (ICGEM lists it) |
+| `GravityField/series/GAX/` | AOD1B GAA/GAB/GAC/GAD monthly means | https://icgem.gfz.de/series (GAX products) | one folder per product: `GAX/GAA`, `GAX/GAB`, `GAX/GAC`, `GAX/GAD` | GFZ (AOD1B) |
+| `GravityField/static/` | ICGEM static models | https://icgem.gfz.de/tom_longtime | `<model>.gfc` | the producing centre's (ICGEM lists it) |
+| `GravityField/loveNumbers/` | load and deformation Love numbers (GROOPS set) | https://ftp.tugraz.at/pub/ITSG/groops/data/loading/ | `loadLoveNumbers_*.txt`, `deformationLoveNumbers_*.txt` (readLoveNumbers reads both) | GROOPS / TU Graz |
+| `GravityField/GravIS/` | GravIS auxiliary products, basins, TWS grid | https://gravis.gfz.de (and isdc-data.gfz.de/grace/GravIS/) | the Level-2B aux files, basin GeoJSON, TWS netCDF (~1.1 GB as found on the acceptance machine) | CC BY 4.0 (GFZ) |
+| `GravityField/mascon/` | mascon products | CSR (no login), GSFC, JPL PO.DAAC (Earthdata login) | the product's `.nc`; readMascon reads the first by name (~0.2 GB per product) | the producing centre's |
 
 The data committed to the repository (`data/gravis`, the frozen GravIS
 correction tables) are model code, not pool data, and stay in the
 toolbox.
 
-### 6.2 What setup fetches by default
+### 6.2 What setup does by default
 
-`setup_shAnalysis` with no arguments (v7.0.0) saves the path, builds the
-help-browser search index, puts the test data into `Fixtures/shAnalysis/`
-and runs every download level up to `"all"`: TN (~0.2 MB), DDK3 (9.8 MB),
-the two starter months (0.9 MB) and the ITSG monthly archive at n96
-(~120 MB), with the fixtures (11 MB) about **140 MB**; the plan prints an
-upper bound (~150 MB) before anything is fetched, and files already
-present are skipped. `Download`, `Fixtures`, `Docs` and `Save` turn the
-steps off. With no pool the downloads and the test data are skipped with
-the warning `shAnalysis:setup:noDataPool`; the rest is done.
+`setup_shAnalysis` with no arguments (v8.0.0) saves the path, builds the
+help-browser search index and prints the catalogue of 6.1. It downloads
+nothing and fails on nothing missing; without a pool it says how to set
+`DATAPOOL`. `Save`, `Docs` and `Quiet` turn the steps off. The download
+and fixture options of v7.0.0 (`Download`, `DDK`, `Providers`, `Months`,
+`Nmax`, `Update`, `Proxy`, `Fixtures`, `FixtureFetcher`, `FixtureList`,
+`TestDataFolder`) raise `shAnalysis:setup:optionRemoved`.
 
 ### 6.3 Products it reads from other toolboxes
 
@@ -152,22 +147,14 @@ only); lgdToolbox and orbitintegration read its `GravityField/`.
 
 ### 6.4 Its test data
 
-| Folder below the pool | Files | Source | Size | Licence |
+| Folder | Files | Source | Size | Licence |
 |---|---|---|---|---|
-| `Fixtures/shAnalysis/` | the 19 files of `tests/data/SOURCES.json`, each with its SHA-256 | the commit of the tag `fixtures-2026-08` of this (private) repository, read with git: from the toolbox's own clone when it holds the commit, otherwise a shallow fetch with the user's git credential | 11 MB | CC-BY-4.0 for the set; per-product attribution in `NOTICE` |
+| `tests/data/excerpts/` in the repository | 16 excerpts, each recorded in `tests/data/SOURCES.json` with its source, licence, cut, original SHA-256 and its own | cut by `tests/data/make_excerpts.m` from the fixture set of the tag `fixtures-2026-08`: 15 files whole, the DDK3 filter cut to degree 30 in its own BIN format | 1.02 MB (limits: 5 MB in all, 1 MB a file) | per file in `tests/data/excerpts/README.md`; attribution in `NOTICE` |
 
-`setup_shAnalysis(Fixtures = true)` (the default) fetches them. Without a
-git credential that can read the repository the step is skipped with the
-warning `shAnalysis:setup:testDataSkipped`, which says how to provide
-one (`gh auth login`, or a credential helper with a read token); the
-install does not fail. `shLowLevel.testDataDir` reads, in order,
-`SHX_TESTDATA_FOLDER`, the `TestDataFolder` preference,
-`<pool>/Fixtures/shAnalysis`, and for one release the old folders
-`<pool>/GravityField/test_data` (v6.6.0) and `<toolbox>/tests/test_data`
-(where CI still checks the tag out). `MovePool = true` moves the old
-folders' files into `Fixtures/shAnalysis/`: every file of
-`GravityField/test_data`, the listed files of `tests/test_data`, a listed
-file only with its recorded digest.
+The fast tests read only these. Nothing goes to `<pool>/Fixtures/shAnalysis`
+any more; `setup_shAnalysis(MovePool = true)` moves your own SINEX files
+and released DDK filters out of that folder and `<DataFolder>/test_data`
+into `series/itsg/sinex/` and `DDK/`, where the realdata tests read them.
 
 ### 6.5 Old names, read for one release
 
@@ -176,8 +163,8 @@ file only with its recorded digest.
 | `READING_DATA_POOL` | `DATAPOOL` | after `DATAPOOL` and `astrobayer/dataPool`, warning `shLowLevel:dataPool:legacyVariable` |
 | preference `shAnalysis/dataFolder`, `shLowLevel.dataFolder(PATH)`, `setup_shAnalysis(DataFolder = ...)` | the pool, `setup_shAnalysis(DataPool = ...)` | only while no pool is set, warning `shLowLevel:dataFolder:legacyPreference` |
 | `setup_shAnalysis(Permanent = ...)` | `Save` | as `Save`, warning `shAnalysis:setup:permanentDeprecated` |
-| `<pool>/GravityField/test_data`, `<toolbox>/tests/test_data` | `<pool>/Fixtures/shAnalysis` | after the new folder; `MovePool = true` moves them |
 
 The `SHX_*` environment variables and the location preferences
-(`SeriesFolder`, `MasconFile`, `GravisFolder`, `DDKFolder`,
-`TestDataFolder`) stay: they override the defaults below the pool.
+(`SeriesFolder`, `MasconFile`, `GravisFolder`, `DDKFolder`) stay: they
+override the defaults below the pool. `SHX_TESTDATA_FOLDER` and the
+`TestDataFolder` preference are no longer read (v8.0.0).

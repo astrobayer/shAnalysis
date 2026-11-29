@@ -31,11 +31,13 @@ function reg = demo_shAnalysis(cases, opts)
 %
 %   Data policy: D01-D04 use the REAL ITSG files shipped in
 %   the sample folder shLowLevel.testDataDir() (GRACE 2008-04,
-%   GRACE-FO 2025-12, DDK3 Wbd) - D02/
+%   GRACE-FO 2025-12; D04 adds DDK3 when the pool holds it) - D02/
 %   D04 show the real 17.7-yr mass-change difference with real stripes.
-%   D05/D06 use a real monthly series once shLowLevel.fetchITSG(years) has
-%   populated its folder, <dataFolder>/series/itsg/monthly (>= 24 months;
-%   the pre-v3.16 itsg_series folders are looked in too). D12/D13/D14
+%   D05/D06 use a real monthly series once you have placed one in the
+%   pool, shLowLevel.dataLocation("SeriesFolder") (default
+%   <dataFolder>/series/itsg/monthly, >= 24 months; the pre-v3.16
+%   itsg_series folder is looked in too; setup_shAnalysis says where to
+%   download it). D12/D13/D14
 %   stay synthetic BY DESIGN: they demonstrate recovery of KNOWN truth
 %   (modes, breaks, noise factors), which real data cannot provide.
 %   Every case falls back to synthetic data and stays self-contained.
@@ -210,15 +212,17 @@ end
 end
 
 function ts = tryRealSeries(Lcut)
-% real monthly series if shLowLevel.fetchITSG has populated its folder:
-% the v3.16 layout first, then the two pre-v3.16 locations
-% (the data folder is probed: with no data pool set, the fixtures remain)
+% a real monthly series where the pool holds one: the series location
+% (shLowLevel.dataLocation("SeriesFolder"), default
+% <dataFolder>/series/itsg/monthly), then the pre-v3.16 itsg_series
+% folder; probed, so with no data pool set the demo stays synthetic
 ts = [];
-cands = string(fullfile(shLowLevel.testDataDir(), 'itsg_series'));
+cands = strings(1, 0);
+sf = shLowLevel.dataLocation("SeriesFolder");
+if strlength(sf) > 0, cands(end+1) = sf; end
 df = shLowLevel.dataFolder(Probe = true);
 if strlength(df) > 0
-    cands = [string(fullfile(char(df), 'series', 'itsg', 'monthly')), ...
-        string(fullfile(char(df), 'itsg_series')), cands];
+    cands(end+1) = string(fullfile(char(df), 'itsg_series'));
 end
 for d = cands
     if isfolder(d) && numel(dir(fullfile(d, '*.gfc*'))) >= 24
@@ -354,7 +358,7 @@ ts = tryRealSeries(30);
 synth = isempty(ts);
 if synth
     ts = demoSeries(30, 60, 15);
-    fprintf('  (synthetic series; shLowLevel.fetchITSG(2010:2016) enables real data)\n');
+    fprintf('  (synthetic series; ITSG monthly files in the pool enable real data - see setup_shAnalysis)\n');
 else
     fprintf('  (real ITSG series, %d months)\n', ts.nEpochs);
 end
@@ -393,7 +397,7 @@ function d06(vis, ~)
 ts = tryRealSeries(30);
 if isempty(ts)
     ts = demoSeries(30, 48, 16);
-    fprintf('  (synthetic series; shLowLevel.fetchITSG(2010:2016) enables real data)\n');
+    fprintf('  (synthetic series; ITSG monthly files in the pool enable real data - see setup_shAnalysis)\n');
 else
     ts = ts - ts.mean();
     fprintf('  (real ITSG series, %d months)\n', ts.nEpochs);

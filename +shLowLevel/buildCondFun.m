@@ -32,7 +32,7 @@ function [f, info] = buildCondFun(idx, opts)
 %   potential is global, but the GENERATING MASSES localize, so masking
 %   and tapering are legitimate there (Kvas' argument). The EWH kernel
 %   needs load Love numbers: kn is REQUIRED and user-supplied, never
-%   hardcoded (fetchLoveNumbers / readLoveNumbers provide them).
+%   hardcoded (readLoveNumbers reads a published set).
 %
 %   Inputs
 %     idx  (1 x 1) struct  from shLowLevel.shIndex - fixes Lmax and the

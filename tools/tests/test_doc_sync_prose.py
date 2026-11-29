@@ -82,7 +82,7 @@ class ClassPages(unittest.TestCase):
 
 
 class Identifiers(unittest.TestCase):
-    WHOLE = {"shLowLevel:readDDK:notFetched"}
+    WHOLE = {"shLowLevel:readDDK:notInPool"}
     PREFIX = {"shAnalysis:setup:no"}
 
     def test_a_retired_identifier_is_caught(self):
@@ -93,7 +93,7 @@ class Identifiers(unittest.TestCase):
 
     def test_a_raised_identifier_is_silent(self):
         self.assertEqual(dsa.unraised(
-            "errors with shLowLevel:readDDK:notFetched.",
+            "errors with shLowLevel:readDDK:notInPool.",
             self.WHOLE, self.PREFIX), [])
 
     def test_a_built_identifier_is_silent(self):
@@ -106,7 +106,7 @@ class Identifiers(unittest.TestCase):
 
     def test_the_raise_scan_reads_the_toolbox(self):
         whole, prefix = dsa.raised_identifiers()
-        self.assertIn("shLowLevel:readDDK:notFetched", whole)
+        self.assertIn("shLowLevel:readDDK:notInPool", whole)
         self.assertIn("shAnalysis:setup:no", prefix)
 
 

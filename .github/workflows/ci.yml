@@ -23,10 +23,16 @@
 #                  so a mention up here reads as the MATLAB step and
 #                  fails the ordering check.
 #
-# The suite is CI-safe by design: all fetch* tests are offline
-# (skip/mirror patterns), fixtures come from the dated tag
-# (checkout step below), and no
-# toolboxes beyond base MATLAB are required.
+# The suite is CI-safe by design (v8.0.0): nothing is downloaded - the
+# fast tier reads only the excerpts committed in tests/data/excerpts -
+# and no toolboxes beyond base MATLAB are required.
+#
+# v8.0.0 (2026-11-29, PLAN_USER_DATA_LEAN_CI D5/D6/D8): three tiers.
+# Every pull request runs the FAST tier (timeout-minutes 8, budget 5 min
+# on A8); a manual run picks 'realdata' (the user's pool on the runner,
+# skipping what is absent) or 'speed' (budgets, benchmarks, studies)
+# with the input 'tier'. tests/shxTestTier.m is the one list. The fixture
+# tag is no longer checked out.
 #
 # v2.7.0 (2026-09-05): matrix target switched from ubuntu-latest to
 # self-hosted (repo owner's runner). Set up MATLAB is now conditional
@@ -92,10 +98,11 @@ on:
   # them empty, and the test filters.
   workflow_dispatch:
     inputs:
-      extended:
-        description: "Run the benchmarks and one-time studies (tests/extendedTests.m) instead of the unit tests"
-        type: boolean
-        default: false
+      tier:
+        description: "Test tier (tests/shxTestTier.m): fast = what a pull request runs; realdata = the tests that read the runner's pool; speed = budgets, benchmarks and studies"
+        type: choice
+        options: [fast, realdata, speed]
+        default: fast
       profile:
         description: "WP10: profile the main lanes (tools/dev/profileChains.m) instead of running tests; the CSV is in the artifacts"
         type: boolean
@@ -178,8 +185,10 @@ jobs:
       - name: Name-Value casing
         run: python3 tools/nv_casing_audit.py
 
-      - name: Fixture tag currency
-        run: python3 tools/fixture_tag_audit.py
+      # D1 (v8.0.0): no shipped code, setup, test or workflow downloads.
+      # Also holds the committed excerpts to the plan's limits (D4).
+      - name: No network calls, excerpts within their limits
+        run: python3 tools/network_call_audit.py
 
       # The gates above are instruments; these are the instruments'
       # own tests. They were committed in v3.32/v3.33 and never run by
@@ -259,20 +268,16 @@ jobs:
 
   # THE MATLAB SUITE on the local runner, through the organisation's shared
   # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
-  # checkout, the fixtures (this repository's tag fixtures-2026-08 into
-  # tests/test_data, a sibling of the checkout) and the upload live there.
-  # Check: "local / MATLAB local". The closed-loop degrees and months of a
-  # manual run reach the suite as SHX_CLOSEDLOOP_*, set by the command.
+  # checkout and the upload live there. Check: "local / MATLAB local".
+  # v8.0.0: no fixture checkout (the excerpts are committed) and a hard
+  # stop at 8 minutes for the fast tier (D6); the dispatch tiers may run
+  # longer. The closed-loop degrees and months of a manual run reach the
+  # suite as SHX_CLOSEDLOOP_*, set by the command.
   local:
     needs: gates          # the Python gates first, MATLAB only after them
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
     with:
-      timeout-minutes: 20
-      # The fixture tag stands on a line of its own: tools/fixture_tag_audit.py reads it there.
-      siblings: >-
-        [{"repository": "astrobayer/shAnalysis",
-          "ref": "fixtures-2026-08",
-          "path": "tests/test_data"}]
+      timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast') && 60 || 8 }}
       artifact-name: test-results-self-hosted
       artifacts: |
         tests/perf_log.csv
@@ -295,9 +300,16 @@ jobs:
         else
             suite = matlab.unittest.TestSuite.fromFolder('tests', IncludingSubfolders = false);
             addpath('tests');
-            isExt = startsWith(string({suite.Name}), extendedTests());
-            if "${{ inputs.extended && 'extended' || 'unit' }}" == "extended", suite = suite(isExt); else, suite = suite(~isExt); end
-            fprintf('suite: %d tests (%s)\n', numel(suite), "${{ inputs.extended && 'extended' || 'unit' }}");
+            tier = "${{ inputs.tier || 'fast' }}";
+            names = string({suite.Name});
+            isReal = startsWith(names, shxTestTier("realdata"));
+            isSpeed = startsWith(names, shxTestTier("speed"));
+            switch tier
+                case "realdata", suite = suite(isReal);
+                case "speed",    suite = suite(isSpeed);
+                otherwise,       suite = suite(~isReal & ~isSpeed);
+            end
+            fprintf('suite: %d tests (%s tier)\n', numel(suite), tier);
             results = run(matlab.unittest.TestRunner.withTextOutput, suite);
             disp(table(results));
             assertSuccess(results);

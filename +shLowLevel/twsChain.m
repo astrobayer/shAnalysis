@@ -39,7 +39,7 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %                the "DDKn" shorthand, searched first; the empty
 %                default makes that first candidate the bare file name,
 %                i.e. the current folder. Then GRAVISFOLDER, then
-%                <dataFolder>/DDK, where shLowLevel.fetchDDK stores them
+%                <dataFolder>/DDK, where the data pool keeps them
 %                (when a data folder is set; 'ddk' is no longer tried)
 %     GIAFile    ("GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz")
 %                "" disables the GIA step - and reproduces the 7x
@@ -113,7 +113,7 @@ end
 if isempty(opts.kn)
     error('shLowLevel:twsChain:noKn', ...
         ['Load Love numbers are required (kn=). The chain will not ' ...
-         'assume a reference frame for you - see fetchLoveNumbers.']);
+         'assume a reference frame for you - see readLoveNumbers.']);
 end
 if strlength(gravisFolder) == 0
     gravisFolder = shLowLevel.gravisDataFolder();
@@ -140,7 +140,7 @@ switch fspec.kind
         % the released file names have one home, shLowLevel.ddkNames
         % (this chain carried its own copy of the eight until v5.7.0)
         fn = shLowLevel.ddkNames(); fn = fn(fspec.ddk);
-        % fetchDDK stores the files in <dataFolder>/DDK, and that is the
+        % the data pool keeps the files in <dataFolder>/DDK, and that is the
         % one spelling looked in: the lower-case 'ddk' this chain also
         % tried until v6.0.0 is one folder with DDK on Windows and a
         % different one on Linux and macOS (A26; the data-pool contract:

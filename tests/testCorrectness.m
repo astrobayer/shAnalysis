@@ -2906,35 +2906,6 @@ verifyError(testCase, ...
     'shLowLevel:obpChain:missingGAD');
 end
 
-function testFetchITSGSINEXContract(testCase)
-%TESTFETCHITSGSINEXCONTRACT v3.12.0: loud errors before any network use -
-%   bad Nmax, empty month set, malformed month strings.
-verifyError(testCase, @() shLowLevel.fetchITSGSINEX("2018-06", Nmax = 90), ...
-    'shLowLevel:fetchITSGSINEX:badNmax');
-verifyError(testCase, @() shLowLevel.fetchITSGSINEX(strings(0, 1)), ...
-    'shLowLevel:fetchITSGSINEX:noMonths');
-verifyError(testCase, @() shLowLevel.fetchITSGSINEX("June 2018"), ...
-    'shLowLevel:fetchITSGSINEX:badMonth');
-end
-
-function testFetchITSGBackgroundContract(testCase)
-%TESTFETCHITSGBACKGROUNDCONTRACT v3.12.0: unknown products and bad
-%   months fail loudly before any network use.
-verifyError(testCase, ...
-    @() shLowLevel.fetchITSGBackground("2018-06", Products = "GAD"), ...
-    'shLowLevel:fetchITSGBackground:badProduct');
-verifyError(testCase, ...
-    @() shLowLevel.fetchITSGBackground(1999), ...
-    'shLowLevel:fetchITSGBackground:badMonth');
-end
-
-function testFetchGAXContract(testCase)
-%TESTFETCHGAXCONTRACT bad products fail loudly before any network use.
-verifyError(testCase, ...
-    @() shLowLevel.fetchGAX(tempdir, Products = "GAX"), ...
-    'shLowLevel:fetchGAX:badProduct');
-end
-
 function testOceanChainContract(testCase)
 %TESTOCEANCHAINCONTRACT kn is required (no silent frame assumption),
 %   mirroring the other chains' contract.
@@ -2974,35 +2945,6 @@ verifyEqual(testCase, k, ones(7, 1));
 % and no kn is required (would error for "ewh")
 verifyError(testCase, @() shLowLevel.kernelFactors("ewh", 6, 1, 1), ...
     'shLowLevel:kernelFactors:missingLoveNumbers');
-end
-
-function testHttpRetryDelaySchedule(testCase)
-%TESTHTTPRETRYDELAYSCHEDULE v3.8.9 Retry-After policy (roadmap item 5,
-%   motivated by the GravIS 503 bursts): server hint wins and is capped;
-%   otherwise exponential backoff, capped; jitter bounded.
-d1 = shLowLevel.httpRetryDelay(1, NaN, Jitter = 0);
-d3 = shLowLevel.httpRetryDelay(3, NaN, Jitter = 0);
-verifyEqual(testCase, d1, 2); verifyEqual(testCase, d3, 8);
-verifyEqual(testCase, shLowLevel.httpRetryDelay(1, 30), 30);       % server wins
-verifyEqual(testCase, shLowLevel.httpRetryDelay(1, 999), 60);      % ...capped
-verifyEqual(testCase, shLowLevel.httpRetryDelay(9, NaN, Jitter = 0), 60);  % backoff capped
-dj = shLowLevel.httpRetryDelay(2, NaN);                            % with jitter
-verifyTrue(testCase, dj >= 4 && dj <= 5);
-end
-
-function testHttpFetchRejectsHardClientError(testCase)
-%TESTHTTPFETCHREJECTSHARDCLIENTERROR 404 must fail fast (badStatus), not
-%   spin through the retry budget. Network opt-in: skipped offline.
-try
-    ok = true; %#ok<NASGU>
-    java.net.InetAddress.getByName('icgem.gfz.de');
-catch
-    assumeTrue(testCase, false, 'offline - DNS for icgem failed');
-end
-verifyError(testCase, @() shLowLevel.httpFetch( ...
-    "https://icgem.gfz.de/definitely-not-a-real-path-404", ...
-    fullfile(tempdir, 'x404.bin'), MaxTries = 2), ...
-    'shLowLevel:httpFetch:badStatus');
 end
 
 function testEvalMaskRejectsGeojsonOrderedPolygon(testCase)
@@ -3881,29 +3823,6 @@ verifyTrue(testCase, any(Phi(mask) ~= 0));
 end
 
 % --------------------------------- fetchITSG months array (v3.27.1)
-function testFetchITSGMonthsArrayOffline(testCase)
-%TESTFETCHITSGMONTHSARRAYOFFLINE a 1 x K string Months array must pass
-%   the input gate - the scalar-only strlength check crashed the live
-%   setup(Download="all") starter level with the operator-&& array
-%   error (2026-08-18). Offline: BaseURL points at an empty local
-%   folder, so both months are reported missing, no network involved.
-tmp = tempname;
-mkdir(fullfile(tmp, 'ITSG-Grace2018', 'monthly', 'monthly_n96'));
-mkdir(fullfile(tmp, 'ITSG-Grace_operational', 'monthly', 'monthly_n96'));
-dst = fullfile(tmp, 'out');
-cleanup = onCleanup(@() rmdir(tmp, 's'));
-[files, info] = shLowLevel.fetchITSG(["2008-04", "2025-12"], ...
-    BaseURL = string(tmp), Dest = string(dst), Nmax = 96, Quiet = true);
-verifyEmpty(testCase, files);
-verifyEqual(testCase, sort(info.missing), sort(["2008-04", "2025-12"]));
-% the all-empty selection still errors loudly (scalar and array form)
-verifyError(testCase, @() shLowLevel.fetchITSG("", Quiet = true), ...
-    'shLowLevel:fetchITSG:noSelection');
-verifyError(testCase, @() shLowLevel.fetchITSG(["", ""], Quiet = true), ...
-    'shLowLevel:fetchITSG:noSelection');
-end
-
-% --------------------------------- NEU gradient (v3.30.0)
 function testGradientMatchesSynthesisDerivative(testCase)
 %TESTGRADIENTMATCHESSYNTHESISDERIVATIVE the declared contract of
 %   shSynthesisGradient is "exact derivative of shSynthesis under

@@ -14,7 +14,7 @@ encodes the correct order as one entry point and returns a provenance record of 
 <h2>The five stages</h2>
 <table>
 <tr><th>#</th><th>Stage</th><th>Why here</th></tr>
-<tr><td>1</td><td>read the folder (<a href="fetchITSG.html">shSeries.fromFolder</a>)</td><td>one series, epoch-sorted, gaps kept as gaps</td></tr>
+<tr><td>1</td><td>read the folder (<a href="ref/shSeries_fromFolder.html">shSeries.fromFolder</a>)</td><td>one series, epoch-sorted, gaps kept as gaps</td></tr>
 <tr><td>2</td><td>replace C20/C30 with SLR (<a href="readTN13.html">TN-14</a>)</td><td>must happen on <b>unfiltered</b> coefficients</td></tr>
 <tr><td>3</td><td>restore degree 1 (<a href="readTN13.html">TN-13</a>)</td><td>same reason; the geocenter is a coefficient like any other</td></tr>
 <tr><td>4</td><td>subtract a GIA trend (optional)</td><td>a trend in the corrected coefficients</td></tr>
@@ -44,7 +44,7 @@ disp(rep.steps')</pre>
 <p>Left at their defaults, the correction files come from the persistent data folder that
 <a href="setup.html">setup_shAnalysis</a> populates. <code class="inline">Filter</code> accepts
 <code class="inline">"none"</code>, <code class="inline">"gaussN"</code> (N = radius in km),
-<code class="inline">"DDKn"</code> (read from the data folder &mdash; fetch it once with <code class="inline">shLowLevel.fetchDDK</code>), or a W struct from
+<code class="inline">"DDKn"</code> (read from the data folder &mdash; download it once, <a href="setup.html">setup_shAnalysis</a> says where), or a W struct from
 <a href="ref/shLowLevel_readDDK.html">readDDK</a> / <a href="ref/shLowLevel_designFilter.html">designFilter</a>.</p>
 
 <h2>The provenance report</h2>
@@ -56,11 +56,12 @@ and <code class="inline">created</code>. Skipped stages are reported as skipped 
 omitted &mdash; so a sensitivity study that turns off the GIA correction leaves a trace.</p>
 
 <h2>Feeding it a downloaded series</h2>
-<pre>fs = shLowLevel.fetchICGEM(17, Type = "temporal");
-[ts, rep] = shLowLevel.standardChain(fileparts(fs(1)), Filter = "DDK3");</pre>
+<pre>% an ICGEM series you unpacked into &lt;pool&gt;/GravityField/series/&lt;group_center_series&gt;
+folder = fullfile(shLowLevel.dataFolder(), "series", "COST-G_RL02");
+[ts, rep] = shLowLevel.standardChain(folder, Filter = "DDK3");</pre>
 
 <h2>See Also</h2>
-<p class="seealso"><a href="icgemSeries.html">ICGEM time series</a>
+<p class="seealso"><a href="setup.html">setup_shAnalysis</a>
 <a href="ref/shLowLevel_designFilter.html">designFilter</a> <a href="ref/shLowLevel_readDDK.html">readDDK / applyDDK</a>
 <a href="readTN13.html">readTN13 / readTN14</a> <a href="shSeries.html">shSeries</a>
 <a href="apiReference.html">API reference</a></p>

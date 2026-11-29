@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v7.0.0)</h1>
+<h1>shAnalysis API reference (v8.0.0)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -25,6 +25,7 @@ code itself.</p>
 <a href="#shLowLevel.compareSeries">compareSeries</a>
 <a href="#shLowLevel.compareSolutions">compareSolutions</a>
 <a href="#shLowLevel.csFromVec">csFromVec</a>
+<a href="#shLowLevel.dataCatalogue">dataCatalogue</a>
 <a href="#shLowLevel.dataFolder">dataFolder</a>
 <a href="#shLowLevel.dataLocation">dataLocation</a>
 <a href="#shLowLevel.dataPool">dataPool</a>
@@ -40,14 +41,6 @@ code itself.</p>
 <a href="#shLowLevel.estimateDegree1">estimateDegree1</a>
 <a href="#shLowLevel.estimateVAR">estimateVAR</a>
 <a href="#shLowLevel.evalMask">evalMask</a>
-<a href="#shLowLevel.fetchDDK">fetchDDK</a>
-<a href="#shLowLevel.fetchGAX">fetchGAX</a>
-<a href="#shLowLevel.fetchICGEM">fetchICGEM</a>
-<a href="#shLowLevel.fetchITSG">fetchITSG</a>
-<a href="#shLowLevel.fetchITSGBackground">fetchITSGBackground</a>
-<a href="#shLowLevel.fetchITSGSINEX">fetchITSGSINEX</a>
-<a href="#shLowLevel.fetchLoveNumbers">fetchLoveNumbers</a>
-<a href="#shLowLevel.fetchTN">fetchTN</a>
 <a href="#shLowLevel.filterSpec">filterSpec</a>
 <a href="#shLowLevel.fitDeterministicModel">fitDeterministicModel</a>
 <a href="#shLowLevel.gaussLegendre">gaussLegendre</a>
@@ -59,8 +52,6 @@ code itself.</p>
 <a href="#shLowLevel.greenlandChain">greenlandChain</a>
 <a href="#shLowLevel.gridHandover">gridHandover</a>
 <a href="#shLowLevel.gridScaling">gridScaling</a>
-<a href="#shLowLevel.httpFetch">httpFetch</a>
-<a href="#shLowLevel.httpRetryDelay">httpRetryDelay</a>
 <a href="#shLowLevel.hydroExtremeIndex">hydroExtremeIndex</a>
 <a href="#shLowLevel.icgemDate2Year">icgemDate2Year</a>
 <a href="#shLowLevel.kalmanChain">kalmanChain</a>
@@ -71,8 +62,6 @@ code itself.</p>
 <a href="#shLowLevel.legendreALF">legendreALF</a>
 <a href="#shLowLevel.legendreALFDeriv">legendreALFDeriv</a>
 <a href="#shLowLevel.legendreCached">legendreCached</a>
-<a href="#shLowLevel.listICGEM">listICGEM</a>
-<a href="#shLowLevel.listITSG">listITSG</a>
 <a href="#shLowLevel.makeTutorials">makeTutorials</a>
 <a href="#shLowLevel.maternCovariance">maternCovariance</a>
 <a href="#shLowLevel.mcPropagate">mcPropagate</a>
@@ -361,6 +350,22 @@ code itself.</p>
 <tr><td><code>snm</code></td><td>(nmax+1 x nmax+1) double  sine coefficients, S(:, 1) = 0</td></tr>
 </table>
 </div>
+<div class="entry" id="shLowLevel.dataCatalogue">
+<h3><code>shLowLevel.dataCatalogue(opts)</code></h3>
+<p class="h1line">Every product shAnalysis reads: where to get it and where it goes.</p>
+<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, how to unpack it and its licence, and whether it is already there. shAnalysis downloads nothing (v8.0.0): you download the files and place them; setup_shAnalysis prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
+<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
+<tr><td><code>C</code></td><td>(P,1) struct  one per product, fields id       (1,1) string  short key, e.g. &quot;tn&quot;, &quot;ddk&quot; name     (1,1) string  the product folder   (1,1) string  the folder below the pool, &quot;/&quot;-separated from     (1,1) string  the landing page or server folder files    (1,1) string  which files, as named upstream pattern  (1,1) string  the dir() pattern that marks it present unpack   (1,1) string  what to do after the download, &quot;&quot; if nothing licence  (1,1) string  the producer&#x27;s terms path     (1,1) string  the full folder; &quot;&quot; with no pool present  (1,1) logical true when a matching file is there</td></tr>
+<tr><td><code>lines</code></td><td>(1,:) string  the printed catalogue</td></tr>
+</table>
+<b>Example</b><pre>    [C, lines] = shLowLevel.dataCatalogue();
+    fprintf(&#x27;%s\n&#x27;, lines);
+    C([C.present]).name
+
+  See also setup_shAnalysis, shLowLevel.dataPool, shLowLevel.dataFolder,
+  shLowLevel.dataLocation</pre>
+</div>
 <div class="entry" id="shLowLevel.dataFolder">
 <h3><code>shLowLevel.dataFolder(newFolder, opts)</code></h3>
 <p class="h1line">The toolbox&#x27;s product folder in the data pool, &lt;pool&gt;/GravityField.</p>
@@ -376,7 +381,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.dataLocation">
 <h3><code>shLowLevel.dataLocation(name, opts)</code></h3>
 <p class="h1line">Where an opt-in data location is, with its default below the data folder.</p>
-<p>P = shLowLevel.dataLocation(NAME) returns the folder (or, for &quot;MasconFile&quot;, the file) that the opt-in real-data tests and setup_shAnalysis call NAME, resolved in this order (v6.6.0): 1. the environment variable    getenv(&lt;SHX_ variable below&gt;) 2. the stored preference       getpref(&#x27;shAnalysis&#x27;, NAME) (1 and 2 are what setup_shAnalysis(NAME = PATH) sets) 3. the default below shLowLevel.dataFolder, if it exists: &quot;SeriesFolder&quot;    SHX_SERIES_FOLDER    &lt;dataFolder&gt;/series/itsg/monthly &quot;DDKFolder&quot;       SHX_DDK_FOLDER       &lt;dataFolder&gt;/DDK &quot;GravisFolder&quot;    SHX_GRAVIS_FOLDER    &lt;dataFolder&gt;/GravIS &quot;MasconFile&quot;      SHX_MASCON_FILE      the first *.nc, by name, in &lt;dataFolder&gt;/mascon &quot;TestDataFolder&quot;  SHX_TESTDATA_FOLDER  &lt;pool&gt;/Fixtures/shAnalysis (v7.0.0: the data-pool convention&#x27;s fixture folder, NOT below the data folder; for one release the 6.6.0 default &lt;dataFolder&gt;/ test_data is read when the new one is absent) The names are the ones the fetchers write (fetchITSG: series/ itsg/monthly, fetchDDK: DDK/, setup_shAnalysis(Fixtures = true): Fixtures/shAnalysis) and the data pool&#x27;s own for the rest. The pool and the data folder are looked up with Probe = true, so no folder is created and nothing refuses. 4. otherwise &quot;&quot;: the location is absent, and the tests that need it filter themselves out. Absent is never an error. [P, SOURCE] = shLowLevel.dataLocation(NAME) also says which step answered: &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;. P = shLowLevel.dataLocation(NAME, MustExist = true) skips a step 1 or 2 value that is not an existing folder (file) and goes on to the next step, as shLowLevel.testDataDir does. By default a value set in steps 1 or 2 is returned as given, so a test can say that it does not exist.</p>
+<p>P = shLowLevel.dataLocation(NAME) returns the folder (or, for &quot;MasconFile&quot;, the file) that the opt-in real-data tests and setup_shAnalysis call NAME, resolved in this order (v6.6.0): 1. the environment variable    getenv(&lt;SHX_ variable below&gt;) 2. the stored preference       getpref(&#x27;shAnalysis&#x27;, NAME) (1 and 2 are what setup_shAnalysis(NAME = PATH) sets) 3. the default below shLowLevel.dataFolder, if it exists: &quot;SeriesFolder&quot;    SHX_SERIES_FOLDER    &lt;dataFolder&gt;/series/itsg/monthly &quot;DDKFolder&quot;       SHX_DDK_FOLDER       &lt;dataFolder&gt;/DDK &quot;GravisFolder&quot;    SHX_GRAVIS_FOLDER    &lt;dataFolder&gt;/GravIS &quot;MasconFile&quot;      SHX_MASCON_FILE      the first *.nc, by name, in &lt;dataFolder&gt;/mascon The names are the data pool&#x27;s (docs/DATA_POOL.md section 6.1), which setup_shAnalysis prints with where to download each product. The pool and the data folder are looked up with Probe = true, so no folder is created and nothing refuses. &quot;TestDataFolder&quot; is gone (v8.0.0): the test excerpts are committed, shLowLevel.testDataDir. 4. otherwise &quot;&quot;: the location is absent, and the tests that need it filter themselves out. Absent is never an error. [P, SOURCE] = shLowLevel.dataLocation(NAME) also says which step answered: &quot;environment&quot; | &quot;preference&quot; | &quot;default&quot; | &quot;&quot;. P = shLowLevel.dataLocation(NAME, MustExist = true) skips a step 1 or 2 value that is not an existing folder (file) and goes on to the next step. By default a value set in steps 1 or 2 is returned as given, so a test can say that it does not exist.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>name</code></td><td>1 x 1</td><td>string</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>MustExist</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -385,8 +390,6 @@ code itself.</p>
 </table>
 <b>Example</b><pre>    sf = shLowLevel.dataLocation(&quot;SeriesFolder&quot;)
     % -&gt; &lt;DATAPOOL&gt;/GravityField/series/itsg/monthly, when it exists
-    td = shLowLevel.dataLocation(&quot;TestDataFolder&quot;)
-    % -&gt; &lt;DATAPOOL&gt;/Fixtures/shAnalysis, when it exists
     [f, src] = shLowLevel.dataLocation(&quot;MasconFile&quot;)
 
   See also shLowLevel.dataPool, shLowLevel.dataFolder, shLowLevel.testDataDir, setup_shAnalysis</pre>
@@ -394,7 +397,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.dataPool">
 <h3><code>shLowLevel.dataPool(opts)</code></h3>
 <p class="h1line">The root of the data pool every astrobayer toolbox shares.</p>
-<p>P = shLowLevel.dataPool() returns the pool root, resolved in the order of the data-pool convention (docs/DATA_POOL.md section 1, v7.0.0): 1. the DataPool option of this call, if given 2. the environment variable DATAPOOL 3. the MATLAB preference getpref(&#x27;astrobayer&#x27;, &#x27;dataPool&#x27;), which setup_shAnalysis(DataPool = PATH) writes (as every toolbox&#x27;s setup does) 4. the environment variable READING_DATA_POOL, read for one release only and with a warning naming DATAPOOL 5. otherwise it REFUSES with shLowLevel:dataPool:noDataPool, saying how to set it. shAnalysis owns the product folder &lt;pool&gt;/GravityField (shLowLevel.dataFolder) and its fixtures &lt;pool&gt;/Fixtures/shAnalysis (shLowLevel.testDataDir). Nothing is created here. [P, SOURCE] = shLowLevel.dataPool() also says which step answered: &quot;argument&quot; | &quot;environment&quot; | &quot;preference&quot; | &quot;legacy&quot; | &quot;&quot;. P = shLowLevel.dataPool(Probe = true) returns &quot;&quot; instead of refusing.</p>
+<p>P = shLowLevel.dataPool() returns the pool root, resolved in the order of the data-pool convention (docs/DATA_POOL.md section 1, v7.0.0): 1. the DataPool option of this call, if given 2. the environment variable DATAPOOL 3. the MATLAB preference getpref(&#x27;astrobayer&#x27;, &#x27;dataPool&#x27;), which setup_shAnalysis(DataPool = PATH) writes (as every toolbox&#x27;s setup does) 4. the environment variable READING_DATA_POOL, read for one release only and with a warning naming DATAPOOL 5. otherwise it REFUSES with shLowLevel:dataPool:noDataPool, saying how to set it. shAnalysis owns the product folder &lt;pool&gt;/GravityField (shLowLevel.dataFolder); its test excerpts are committed in the toolbox (v8.0.0, shLowLevel.testDataDir). Nothing is created here. [P, SOURCE] = shLowLevel.dataPool() also says which step answered: &quot;argument&quot; | &quot;environment&quot; | &quot;preference&quot; | &quot;legacy&quot; | &quot;&quot;. P = shLowLevel.dataPool(Probe = true) returns &quot;&quot; instead of refusing.</p>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Probe</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>pool</code></td><td>(1,1) string  the pool root; &quot;&quot; only with Probe</td></tr>
@@ -569,108 +572,6 @@ code itself.</p>
 <tr><td><code>grid</code></td><td>struct from shLowLevel.synthesisMatrix (latDeg, lonDeg per ring)</td></tr>
 </table>
 </div>
-<div class="entry" id="shLowLevel.fetchDDK">
-<h3><code>shLowLevel.fetchDDK(which, opts)</code></h3>
-<p class="h1line">Download DDK filter matrices (Wbd binaries) on demand.</p>
-<p>FILES = shLowLevel.fetchDDK(1:8) fetches the released anisotropic DDK decorrelation filters DDK1..DDK8 (Kusche 2007; Kusche et al. 2009; ~9.8 MB each) from the MIT-licensed strawpants/GRACE-filter repository into &lt;dataFolder&gt;/DDK. Existing files are skipped unless Update=true, which re-downloads them with a safe swap (the fresh file is parse-verified by shLowLevel.readDDK before replacing the old one). No Wbd file is tracked in the repository: CI checks a DDK3 copy out of the fixtures tag into tests/test_data (see shLowLevel.testDataDir); without that checkout DDK3 is fetched like the others.</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>which</code></td><td>1 x :</td><td>double</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>120</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>files</code></td><td>(1,:) string  present file paths (new + existing)</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields fetched  (1,:) string  paths downloaded now updated  (1,:) string  paths replaced by a newer copy skipped  (1,:) string  paths already present (or kept after a failed refresh) names    (K,1) string  the Wbd file names of the requested DDK levels, one per unique entry of which url      (1,1) string  server base URL used dest     (1,1) string  folder the files were resolved against</td></tr>
-</table>
-</div>
-<div class="entry" id="shLowLevel.fetchGAX">
-<h3><code>shLowLevel.fetchGAX(dest, opts)</code></h3>
-<p class="h1line">Download AOD1B GAX monthly means (GAA/GAB/GAC/GAD) from ICGEM.</p>
-<p>FILES = shLowLevel.fetchGAX(DEST) downloads the monthly-mean dealiasing products needed for full ocean-mass restoration (Chambers &amp; Willis 2010) as ICGEM-converted .gfc files into DEST/&lt;PRODUCT&gt;/. The AOD1B products are identical across processing centres, so the GFZ series pages (which carry all four products from 2002 on) serve every GSM series including COST-G. Listing and download go through the toolbox&#x27;s Retry-After-aware fetch layer; files already present are skipped unless Update = true.</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Products</code></td><td>1 x :</td><td>string</td><td>[&quot;GAD&quot;, &quot;GAA&quot;]</td></tr><tr><td><code>Series</code></td><td>1 x :</td><td>string</td><td>[&quot;01_GRACE/GFZ/GFZ Release 06&quot;, &quot;01_GRACE/GFZ/GFZ Release 06.3 (GFO)&quot;]</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>MaxFiles</code></td><td>1 x 1</td><td>double</td><td>Inf</td></tr><tr><td><code>Downloader</code></td><td>1 x 1</td><td>string</td><td>&quot;websave&quot;</td></tr><tr><td><code>BudgetSec</code></td><td>1 x 1</td><td>double</td><td>Inf</td></tr><tr><td><code>MaxFailures</code></td><td>1 x 1</td><td>double</td><td>5</td></tr><tr><td><code>PauseSec</code></td><td>1 x 1</td><td>double</td><td>1.5</td></tr><tr><td><code>RetryAfterCap</code></td><td>1 x 1</td><td>double</td><td>30</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields products  (1 x nProducts) struct array, one per product, with nListed, nDownloaded, nSkipped, nFailed and nRemaining (what the budget cut off) series    (1,:) string  the series actually used</td></tr>
-</table>
-<b>Example</b><pre>    gax = fullfile(shLowLevel.dataFolder(), &quot;series&quot;, &quot;GAX&quot;);  % the default
-    f = shLowLevel.fetchGAX(gax);
-    [out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
-        GADFolder = fullfile(gax, &quot;GAD&quot;), GAAFolder = fullfile(gax, &quot;GAA&quot;));
-
-  See fetchITSGSINEX and fetchITSGBackground for the ITSG-side products;
-  the ITSG background models are per-release means, NOT the AOD1B
-  GAX split.</pre>
-</div>
-<div class="entry" id="shLowLevel.fetchICGEM">
-<h3><code>shLowLevel.fetchICGEM(model, opts)</code></h3>
-<p class="h1line">Download a static gravity field model from ICGEM.</p>
-<p>FILE = shLowLevel.fetchICGEM(&quot;EGM2008&quot;) resolves the model name against shLowLevel.listICGEM (case-insensitive exact match, else unique prefix; a temporal catalogue matches the series name exactly, else by unique substring) and downloads the .gfc into &lt;dataFolder&gt;/static. Existing files are skipped. Load with shCoefficients.read(FILE).</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>model</code></td><td>n x m</td><td>-</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>300</td></tr><tr><td><code>List</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Pause</code></td><td>1 x 1</td><td>double</td><td>3</td></tr><tr><td><code>Retries</code></td><td>1 x 1</td><td>double</td><td>3</td></tr><tr><td><code>Type</code></td><td>1 x 1</td><td>string</td><td>&quot;static&quot;</td></tr><tr><td><code>Files</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>Mode</code></td><td>1 x 1</td><td>string</td><td>&quot;auto&quot;</td></tr><tr><td><code>FileList</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>MaxTries</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>BaseDelay</code></td><td>1 x 1</td><td>double</td><td>-</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>file</code></td><td>string   local path(s): one per model, or every file of the series in temporal mode (bulk selections are concatenated)</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields (a 1 x K struct array, one per selection, in bulk mode) url      (1,:) string   the URL(s) used skipped  (1,1) logical  the file was already present updated  (1,1) logical  an existing file was replaced by a newer copy failed   (1,1) logical  the download did not complete mode     (1,1) string   which path actually ran: &quot;model&quot; (single static model) | &quot;archive&quot; (whole series as one ZIP) | &quot;files&quot; (per-file fallback) | &quot;present&quot; (nothing to do). A script tells a fresh download from a no-op by this field</td></tr>
-</table>
-</div>
-<div class="entry" id="shLowLevel.fetchITSG">
-<h3><code>shLowLevel.fetchITSG(months, opts)</code></h3>
-<p class="h1line">Download ITSG monthly OR daily solutions from TU Graz.</p>
-<p>The fetch family, one function per source and product: fetchITSG and fetchICGEM for solution series, fetchGAX for the AOD1B GAA/GAB/GAC/GAD monthly means (ICGEM/GFZ pages), fetchITSGSINEX for the ITSG monthly normal-equation SINEX, fetchITSGBackground for the ITSG monthly background models, plus fetchTN, fetchDDK, fetchLoveNumbers for auxiliaries.</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>months</code></td><td>n x m</td><td>-</td><td>&quot;&quot;</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Product</code></td><td>1 x 1</td><td>string</td><td>&quot;monthly&quot;</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>60</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Release</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;https://ftp.tugraz.at/pub/ITSG/GRACE&quot;</td></tr><tr><td><code>Catalog</code></td><td>1 x :</td><td>double</td><td>[]</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>files</code></td><td>(1,:) string   paths of all present files (new + existing)</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields fetched  (1,:) string  paths downloaded now updated  (1,:) string  paths replaced by a newer copy skipped  (1,:) string  paths already present missing  (1,:) string  months (daily: days) the server did not offer dest     (1,1) string  target folder base     (1,1) string  server base URL product  (1,1) string  the ITSG product actually requested</td></tr>
-</table>
-</div>
-<div class="entry" id="shLowLevel.fetchITSGBackground">
-<h3><code>shLowLevel.fetchITSGBackground(months, opts)</code></h3>
-<p class="h1line">Download ITSG monthly-mean background models.</p>
-<p>FILES = shLowLevel.fetchITSGBackground(&quot;2018-06&quot;) downloads the monthly means of the background models the ITSG processing reduced from the observations, as .gfc (about 1 MB each): &quot;dealiasing&quot; (atmosphere + ocean - the ITSG counterpart of restoring AOD), &quot;oceanTide&quot;, &quot;earthTide&quot;, &quot;poleTide&quot; and &quot;oceanPoleTide&quot;. Release routing follows fetchITSG: months before 2017-07 from ITSG-Grace2018, from 2018-06 on from ITSG-Grace_operational.</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>months</code></td><td>n x 1</td><td>-</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Products</code></td><td>1 x :</td><td>string</td><td>&quot;dealiasing&quot;</td></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Release</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>MaxFiles</code></td><td>1 x 1</td><td>double</td><td>Inf</td></tr><tr><td><code>BudgetSec</code></td><td>1 x 1</td><td>double</td><td>Inf</td></tr><tr><td><code>MaxFailures</code></td><td>1 x 1</td><td>double</td><td>5</td></tr><tr><td><code>PauseSec</code></td><td>1 x 1</td><td>double</td><td>1.5</td></tr><tr><td><code>RetryAfterCap</code></td><td>1 x 1</td><td>double</td><td>30</td></tr><tr><td><code>Downloader</code></td><td>1 x 1</td><td>string</td><td>&quot;websave&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;https://ftp.tugraz.at/pub/ITSG/GRACE&quot;</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields products  (1 x nProducts) struct array, one per product, with product, nListed, nDownloaded, nSkipped, nFailed, nRemaining, and missing ((k,1) string, the months that product has no file for) missing   (k,1) string  months for which at least one selected product has no file - absent on the server, failed, or cut by MaxFiles/BudgetSec/ MaxFailures; products(i).missing says which (until v5.23.4 a month was listed only when every product lacked it) releases  (r,1) string  releases actually used</td></tr>
-</table>
-<b>Example</b><pre>    f = shLowLevel.fetchITSGBackground([&quot;2018-06&quot;, &quot;2018-07&quot;]);
-    g = shCoefficients.read(f(1));   % plain gfc, C(n+1, m+1)</pre>
-</div>
-<div class="entry" id="shLowLevel.fetchITSGSINEX">
-<h3><code>shLowLevel.fetchITSGSINEX(months, opts)</code></h3>
-<p class="h1line">Download ITSG monthly normal-equation SINEX from TU Graz.</p>
-<p>FILES = shLowLevel.fetchITSGSINEX(&quot;2018-06&quot;) downloads the monthly normal-equation/solution SINEX of the ITSG series - the only public per-month SINEX source (COST-G combines on the normal-equation level internally but does NOT distribute per-month SINEX or covariances). Release routing follows fetchITSG: months before 2017-07 come from ITSG-Grace2018, months from 2018-06 on from ITSG-Grace_operational. Feed the files to shLowLevel.readSINEX (verified against exactly this product).</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>months</code></td><td>n x 1</td><td>-</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>96</td></tr><tr><td><code>Release</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>MaxFiles</code></td><td>1 x 1</td><td>double</td><td>Inf</td></tr><tr><td><code>BudgetSec</code></td><td>1 x 1</td><td>double</td><td>Inf</td></tr><tr><td><code>MaxFailures</code></td><td>1 x 1</td><td>double</td><td>5</td></tr><tr><td><code>PauseSec</code></td><td>1 x 1</td><td>double</td><td>1.5</td></tr><tr><td><code>RetryAfterCap</code></td><td>1 x 1</td><td>double</td><td>30</td></tr><tr><td><code>Downloader</code></td><td>1 x 1</td><td>string</td><td>&quot;websave&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;https://ftp.tugraz.at/pub/ITSG/GRACE&quot;</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields nListed, nDownloaded, nSkipped, nFailed, nRemaining (1,1) double  the download tally; nRemaining is what the MaxFiles/BudgetSec/MaxFailures caps cut off missing   (k,1) string  requested months with no local file after the run: absent on the server, failed, OR cut by MaxFiles/BudgetSec/MaxFailures (so with MaxFiles = 0 every month not already present) releases  (r,1) string  releases actually used</td></tr>
-</table>
-<b>Example</b><pre>    f = shLowLevel.fetchITSGSINEX([&quot;2018-06&quot;, &quot;2018-07&quot;], Nmax = 96);
-    snx = shLowLevel.readSINEX(f(1), Only = &quot;estimate&quot;);</pre>
-</div>
-<div class="entry" id="shLowLevel.fetchLoveNumbers">
-<h3><code>shLowLevel.fetchLoveNumbers(names, opts)</code></h3>
-<p class="h1line">Download load/deformation Love number files (GROOPS set).</p>
-<p>FILES = shLowLevel.fetchLoveNumbers() downloads the standard load Love number file (Gegout97, kn for degrees 0..1024) from the GROOPS data collection hosted by TU Graz into &lt;dataFolder&gt;/loveNumbers, with the usual safe-swap semantics. The toolbox deliberately never hardcodes Love numbers - this fetcher automates obtaining a PUBLISHED set, which you then pass explicitly (kn = ...) where required.</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>names</code></td><td>1 x 1</td><td>string</td><td>&quot;loadLoveNumbers_Gegout97.txt&quot;</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;https://ftp.tugraz.at/pub/ITSG/groops/data/loading&quot;</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>30</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>files</code></td><td>(1,K) string  local paths</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields fetched, updated, skipped  (1,:) string  local PATHS per outcome (skipped includes a present file kept after a failed refresh) failed  (1,:) string  &quot;name: message&quot; per file that did not arrive or did not parse parsed  (1,:) struct  one per loadLoveNumbers_* file, with name, n (N x 1) and kn (N x 1); deformation files are omitted</td></tr>
-</table>
-<b>Example</b><pre>    [f, inf] = shLowLevel.fetchLoveNumbers();
-    kn = inf.parsed(1).kn(1:61);        % degrees 0..60 for an n60 field</pre>
-</div>
-<div class="entry" id="shLowLevel.fetchTN">
-<h3><code>shLowLevel.fetchTN(opts)</code></h3>
-<p class="h1line">Download the TN-13/TN-14 low-degree completion files on demand.</p>
-<p>FILES = shLowLevel.fetchTN() fetches the GRACE/GRACE-FO technical notes that complete the standard processing chain into &lt;dataFolder&gt;/TN: TN-14  GSFC SLR C20/C30 replacement       (shLowLevel.readTN14/applyTN14) TN-13  geocenter (degree 1) per provider  (shLowLevel.readTN13/addDegree1) Source: the GFZ ISDC open document server (URLs verified 2026-08-07). No TN file is tracked in the repository: CI checks the test copies out of the fixtures tag into tests/test_data, so offline use needs this fetch (or BaseURL pointing at a local mirror folder) once.</p>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Providers</code></td><td>1 x :</td><td>string</td><td>[&quot;GFZ&quot;, &quot;CSR&quot;, &quot;JPL&quot;]</td></tr><tr><td><code>TN14</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Release</code></td><td>1 x 1</td><td>string</td><td>&quot;RL06.3&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>60</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>MaxTries</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>BaseDelay</code></td><td>1 x 1</td><td>double</td><td>-</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>files</code></td><td>(1,:) string  verified present file paths (new + updated + kept existing)</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields fetched  (1,:) string  file NAMES (not paths) downloaded now updated  (1,:) string  file names replaced by a newer copy skipped  (1,:) string  file names already present (or kept after a failed refresh) failed   (1,:) string  &quot;name (message)&quot; per file that did not arrive or did not parse urls     (1,:) string  the URLs used, in the same order dest     (1,1) string  target folder</td></tr>
-</table>
-<b>Example</b><pre>    shLowLevel.fetchTN(Update = true);            % monthly refresh, safe swap
-    tn13 = shLowLevel.readTN13(fullfile(shLowLevel.dataFolder(), &quot;TN&quot;, ...
-               &quot;TN-13_GEOC_CSR_RL06.3.txt&quot;));
-    g1 = g.applyTN14(tn14).addDegree1(tn13);</pre>
-</div>
 <div class="entry" id="shLowLevel.filterSpec">
 <h3><code>shLowLevel.filterSpec(F, opts)</code></h3>
 <p class="h1line">Read a filter specification - the one parser of the vocabulary.</p>
@@ -812,30 +713,6 @@ code itself.</p>
     corrected = k .* filteredEWH;      % NaN outside the model&#x27;s reach
 
   See also shLowLevel.leakageCorrect, shLowLevel.basinScaling.</pre>
-</div>
-<div class="entry" id="shLowLevel.httpFetch">
-<h3><code>shLowLevel.httpFetch(url, dest, opts)</code></h3>
-<p class="h1line">Download a URL to a file with Retry-After-aware retries.</p>
-<p>INFO = shLowLevel.httpFetch(URL, DEST) downloads URL to the file DEST. On transient failures (HTTP 429, 500, 502, 503, 504, or a network error) it retries with exponential backoff and jitter; when the server sends a Retry-After header (seconds or an HTTP-date), that value takes precedence over the backoff. Built on matlab.net.http because websave discards the response headers on error - which is exactly why polite retrying was never possible with it. Motivated by the 503 bursts the GravIS portal returns on bulk fetches (guide V7/V8 data); all toolbox fetchers route their downloads through this function.</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>url</code></td><td>1 x 1</td><td>string</td><td>required</td></tr><tr><td><code>dest</code></td><td>1 x 1</td><td>string</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>MaxTries</code></td><td>1 x 1</td><td>double</td><td>4</td></tr><tr><td><code>BaseDelay</code></td><td>1 x 1</td><td>double</td><td>2</td></tr><tr><td><code>MaxDelay</code></td><td>1 x 1</td><td>double</td><td>60</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>60</td></tr><tr><td><code>WebsaveFallback</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>info</code></td><td>(1 x 1) struct with fields status  (1 x 1) double  final HTTP status code tries   (1 x 1) double  attempts used waited  (1 x 1) double  total seconds slept between attempts bytes   (1 x 1) double  bytes written to DEST transport (1 x 1) string  present ONLY when the websave fallback ran (value &quot;websave-fallback&quot;); the normal path leaves the field absent, so test with isfield</td></tr>
-</table>
-<b>Example</b><pre>    info = shLowLevel.httpFetch(&quot;https://isdc-data.gfz.de/...&quot;, ...
-        &quot;C:/data/aux.dat&quot;, MaxTries = 5);</pre>
-</div>
-<div class="entry" id="shLowLevel.httpRetryDelay">
-<h3><code>shLowLevel.httpRetryDelay(attempt, retryAfter, opts)</code></h3>
-<p class="h1line">Wait time for a retry: server hint first, else backoff.</p>
-<p>W = shLowLevel.httpRetryDelay(ATTEMPT, RETRYAFTER) returns the wait [s] before retry number ATTEMPT: when the server sent a finite Retry-After value that value wins (capped at MaxDelay); otherwise exponential backoff BaseDelay * 2^(ATTEMPT-1) with up to 25% uniform jitter, capped at MaxDelay. Pure function - the testable half of shLowLevel.httpFetch.</p>
-<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>attempt</code></td><td>1 x 1</td><td>double</td><td>required</td></tr><tr><td><code>retryAfter</code></td><td>1 x 1</td><td>double</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>BaseDelay</code></td><td>1 x 1</td><td>double</td><td>2</td></tr><tr><td><code>MaxDelay</code></td><td>1 x 1</td><td>double</td><td>60</td></tr><tr><td><code>Jitter</code></td><td>1 x 1</td><td>double</td><td>0.25</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>w</code></td><td>(1 x 1) double  wait before this retry [s]</td></tr>
-</table>
-<b>Example</b><pre>    w = shLowLevel.httpRetryDelay(3, NaN)        % ~8 s (+jitter)
-    w = shLowLevel.httpRetryDelay(1, 30)         % 30 s (server wins)</pre>
 </div>
 <div class="entry" id="shLowLevel.hydroExtremeIndex">
 <h3><code>shLowLevel.hydroExtremeIndex(X, epochs, opts)</code></h3>
@@ -995,28 +872,6 @@ code itself.</p>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>P</code></td><td>(nmax+1)x(nmax+1)xnumel(latRad) double</td></tr>
 </table>
-</div>
-<div class="entry" id="shLowLevel.listICGEM">
-<h3><code>shLowLevel.listICGEM(opts)</code></h3>
-<p class="h1line">List gravity field models available at ICGEM (GFZ).</p>
-<p>T = shLowLevel.listICGEM() returns a table of the STATIC global models from https://icgem.gfz.de/tom_longtime (name, year, max degree, data sources, direct .gfc download URL) - feed a row&#x27;s name into shLowLevel.fetchICGEM to download.</p>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Type</code></td><td>1 x 1</td><td>string</td><td>&quot;static&quot;</td></tr><tr><td><code>Series</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Source</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>60</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>T</code></td><td>table:  static:          idx, name, year, degree, data, url temporal:        idx, group, center, series, path, url, zip temporal+Series: idx, name, url (idx is the row number, 1..height(T))</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields source     (1,1) string  where the catalogue came from retrieved  (1,1) datetime  when it was read note       (1,1) string  what the listing covers</td></tr>
-</table>
-</div>
-<div class="entry" id="shLowLevel.listITSG">
-<h3><code>shLowLevel.listITSG(opts)</code></h3>
-<p class="h1line">Catalogue of ITSG gravity field series on the TU Graz server.</p>
-<p>T = shLowLevel.listITSG() enumerates the available ITSG releases and product folders (releases ITSG-Grace2014/2016/2018 and the continuously extended ITSG-Grace_operational; products monthly at n60/n96/n120 and daily Kalman solutions) by parsing the server directory indices - so mixing files from different releases, the trap of guessing folder names, becomes impossible. The catalogue row number is the selection handle for shLowLevel.fetchITSG(Catalog=...). Behaviour mirrors shLowLevel.listICGEM.</p>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;https://ftp.tugraz.at/pub/ITSG/GRACE&quot;</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>30</td></tr></table>
-<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>T</code></td><td>(K x 5) table  columns: idx     (1,1) double  selection number for fetchITSG release (1,1) string  e.g. &quot;ITSG-Grace2018&quot; product (1,1) string  &quot;monthly&quot; | &quot;daily&quot; | &quot;static&quot; nmax    (1,1) double  60/96/120 (NaN for daily/static) url     (1,1) string  folder URL or mirror path</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields source     (1,1) string  where the catalogue came from nReleases  (1,1) double  releases found</td></tr>
-</table>
-<b>Example</b><pre>    T = shLowLevel.listITSG();
-    disp(T)     % pick rows, then fetch via Catalog= in fetchITSG</pre>
 </div>
 <div class="entry" id="shLowLevel.makeTutorials">
 <h3><code>shLowLevel.makeTutorials(opts)</code></h3>
@@ -1331,7 +1186,7 @@ code itself.</p>
 <p class="h1line">Read load Love numbers from a user-supplied table file.</p>
 <p>LN = shLowLevel.readLoveNumbers(FILE) parses a plain-text load-Love-number table (comment lines starting with %, #, ! or // are skipped; an optional header line naming the columns is recognized). The toolbox never hardcodes Love numbers - this reader turns YOUR loading-model table (PREM, Gutenberg-Bullen, ak135, ...) into the kn/hn/ln vectors the synthesis and deformation routines expect.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>filename</code></td><td>n x m</td><td>-</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Columns</code></td><td>1 x 1</td><td>string</td><td>&quot;auto&quot;</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>[]</td></tr><tr><td><code>Interp</code></td><td>1 x 1</td><td>string</td><td>&quot;none&quot;</td></tr><tr><td><code>InFrame</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>OutFrame</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Format</code></td><td>1 x 1</td><td>string</td><td>&quot;auto&quot;</td></tr><tr><td><code>Columns</code></td><td>1 x 1</td><td>string</td><td>&quot;auto&quot;</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>[]</td></tr><tr><td><code>Interp</code></td><td>1 x 1</td><td>string</td><td>&quot;none&quot;</td></tr><tr><td><code>InFrame</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>OutFrame</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>LN</code></td><td>(1,1) struct  fields n     (D x 1) degrees, ascending kn    (D x 1) potential load Love numbers k&#x27;_n hn    (D x 1) vertical    (NaN if absent from file) ln    (D x 1) horizontal  (NaN if absent from file)</td></tr>
 <tr><td><code>info</code></td><td>(1,1) struct  fields source        (1,1) string   the file it was read from columns       (1,:) char     the columns actually used, space-separated frame         (1,1) string   &quot;as-in-file&quot;, or the conversion applied, e.g. &quot;CE&gt;CF (degree-1 shift ...)&quot; interpolated  (D x 1) logical  which degrees were filled in rather than read</td></tr>
@@ -1550,7 +1405,7 @@ code itself.</p>
     shLowLevel.shReadGFC(tmpf);              % verify BEFORE the swap
     shLowLevel.safeMove(tmpf, &quot;ITSG-Grace2018_n60_2008-04.gfc&quot;);
 
-  See also movefile, shLowLevel.fetchICGEM, shLowLevel.fetchITSG.</pre>
+  See also movefile, shLowLevel.writeGFC.</pre>
 </div>
 <div class="entry" id="shLowLevel.seaLevelBudget">
 <h3><code>shLowLevel.seaLevelBudget(mass, total, steric, opts)</code></h3>
@@ -1882,13 +1737,12 @@ code itself.</p>
 </div>
 <div class="entry" id="shLowLevel.testDataDir">
 <h3><code>shLowLevel.testDataDir()</code></h3>
-<p class="h1line">Resolve the sample/fixture data folder (relocatable).</p>
-<p>D = shLowLevel.testDataDir() returns, in order of precedence: 1. getenv(&#x27;SHX_TESTDATA_FOLDER&#x27;)          if set and a folder 2. getpref(&#x27;shAnalysis&#x27;,&#x27;TestDataFolder&#x27;) if set and a folder 3. &lt;pool&gt;/Fixtures/shAnalysis             if it exists (v7.0.0, the data-pool convention; setup_shAnalysis(Fixtures = true), the default, fills it from the fixture tag) 4. &lt;shLowLevel.dataFolder&gt;/test_data     if it exists - the 6.6.0 default, read for one release (steps 1-4 are shLowLevel.dataLocation(&quot;TestDataFolder&quot;, MustExist = true)) 5. &lt;toolbox&gt;/tests/test_data              the fallback location, read for one release; it is NOT tracked in the repository - CI checks the fixtures out of the fixtures tag into it, and a plain clone has none Same contract as tests/shxTestDataDir (which the test suites use); this packaged twin exists because TOOLBOX code also consults the fixture folder - readDDK&#x27;s &quot;DDK&lt;n&gt;&quot; name form and the demos - and must not depend on the tests folder being on the path. The v3.25 relocation missed exactly that: with the fixtures moved to a data drive, readDDK(&quot;DDK3&quot;) failed on the acceptance machine while all suite-internal paths worked (caught by the 2026-08-18 acceptance run, testDataFolderAndDDKNames).</p>
+<p class="h1line">The folder of the committed test excerpts.</p>
+<p>D = shLowLevel.testDataDir() returns &lt;toolbox&gt;/tests/data/excerpts, the small excerpts of real products committed to the repository (v8.0.0): cut by tests/data/make_excerpts.m, each recorded with its source, licence, cut and SHA-256 in tests/data/SOURCES.json. The tests that run on every change read only these files, and the demos use them as samples. Nothing is downloaded and nothing is looked up elsewhere: until v7.0.0 the fixtures came from a git tag into the data pool, and SHX_TESTDATA_FOLDER, the TestDataFolder preference and &lt;pool&gt;/Fixtures/shAnalysis named them; none of these is read now.</p>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>d</code></td><td>(1 x :) char  folder path (existence NOT enforced for the fallback - callers keep their own diagnostics)</td></tr>
+<tr><td><code>d</code></td><td>(1 x :) char  folder path</td></tr>
 </table>
-<b>Example</b><pre>    W = shLowLevel.readDDK(&quot;DDK3&quot;);   % &lt;dataFolder&gt;/DDK, then here
-    f = fullfile(shLowLevel.testDataDir(), &#x27;test_static.gfc&#x27;);</pre>
+<b>Example</b><pre>    f = fullfile(shLowLevel.testDataDir(), &#x27;test_static.gfc&#x27;);</pre>
 </div>
 <div class="entry" id="shLowLevel.threeCorneredHat">
 <h3><code>shLowLevel.threeCorneredHat(X)</code></h3>
@@ -2031,37 +1885,31 @@ code itself.</p>
 <h3><code>runAllTests(opts)</code></h3>
 <p class="h1line">Run the complete shAnalysis validation suite.</p>
 <p>RESULTS = RUNALLTESTS runs, in order: tests/testCorrectness.m   numerics vs. golden/legacy/analytic values tests/testContract.m      error IDs, immutability, dimensions tests/testRobustness.m    edge cases, degenerate inputs, file I/O tests/testScience.m       regression against PUBLISHED values (defining constants, load Love numbers, the closed-form EWH kernel, geocenter amplitudes) - so a consistently wrong formula has somewhere to show up tests/testPerformance.m   benchmarks incl. Legendre-cache assertion</p>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>SkipPerformance</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>LogFile</code></td><td>n x m</td><td>-</td><td>&quot;&quot;</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>SkipPerformance</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>LogFile</code></td><td>n x m</td><td>-</td><td>&quot;&quot;</td></tr><tr><td><code>Tier</code></td><td>1 x 1</td><td>string</td><td>&quot;all&quot;</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>results</code></td><td>(1,N) matlab.unittest.TestResult  full result array (pass/fail/duration per test; log written to LogFile)</td></tr>
 </table>
 </div>
 <div class="entry" id="setup_shAnalysis">
 <h3><code>setup_shAnalysis(opts)</code></h3>
-<p class="h1line">One-call setup: path, saved path, docs, test data and data downloads.</p>
-<p>setup_shAnalysis                        EVERYTHING, by default (v7.0.0, the data-pool convention, docs/DATA_POOL.md section 5): the path, saved (savepath); the help-browser search index; the test fixtures into &lt;pool&gt;/Fixtures/shAnalysis; and every data level up to &quot;all&quot;. The sizes are printed before anything is fetched. setup_shAnalysis(DataPool = &quot;E:/DATAPOOL&quot;)  the same, and stores the pool root for every toolbox (preference astrobayer/dataPool) setup_shAnalysis(Save = false, Download = &quot;none&quot;, Docs = false, ... Fixtures = false)                   the path for this session only setup_shAnalysis(Download = &quot;core&quot;)     + TN-14 and TN-13 files only setup_shAnalysis(DryRun = true, ...)    print/return the plan, do NOTHING (no path change, no folders, no network)</p>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Save</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Permanent</code></td><td>1 x :</td><td>logical</td><td>logical.empty</td></tr><tr><td><code>Download</code></td><td>1 x 1</td><td>string</td><td>&quot;all&quot;</td></tr><tr><td><code>DDK</code></td><td>1 x :</td><td>double</td><td>3</td></tr><tr><td><code>Providers</code></td><td>1 x :</td><td>string</td><td>[&quot;GFZ&quot;, &quot;CSR&quot;, &quot;JPL&quot;]</td></tr><tr><td><code>Months</code></td><td>1 x :</td><td>string</td><td>[&quot;2008-04&quot;, &quot;2025-12&quot;]</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>96</td></tr><tr><td><code>Docs</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Fixtures</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>FixtureFetcher</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>FixtureList</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MovePool</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DryRun</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>SeriesFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MasconFile</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>GravisFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DDKFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>TestDataFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
+<p class="h1line">One-call setup: path, saved path, docs, and where the data go.</p>
+<p>setup_shAnalysis                        everything, by default (docs/DATA_POOL.md section 5): the path, saved (savepath); the help-browser search index; and the data catalogue - for every product shAnalysis reads, whether it is in the pool, and for each missing one where to download it, which files and the folder it goes to setup_shAnalysis(DataPool = &quot;E:/DATAPOOL&quot;)  the same, and stores the pool root for every toolbox (preference astrobayer/dataPool) setup_shAnalysis(Save = false, Docs = false)  the path for this session only, and the catalogue setup_shAnalysis(DryRun = true, ...)    print/return the plan and the catalogue, do NOTHING (no path change, no folders)</p>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Save</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Permanent</code></td><td>1 x :</td><td>logical</td><td>logical.empty</td></tr><tr><td><code>Docs</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>MovePool</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DryRun</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>DataFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>SeriesFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MasconFile</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>GravisFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DDKFolder</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Download</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>DDK</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Providers</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Months</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Nmax</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Update</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Proxy</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Fixtures</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>FixtureFetcher</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>FixtureList</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>TestDataFolder</code></td><td>n x m</td><td>-</td><td>[]</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>root</code></td><td>(1,1) string   toolbox root folder</td></tr>
 <tr><td><code>pathAction</code></td><td>(1,1) string   &quot;already-on-path&quot; | &quot;added-temporarily&quot; | &quot;added-permanently&quot; | &quot;planned&quot;</td></tr>
 <tr><td><code>dataPool</code></td><td>(1,1) string   the pool root; &quot;&quot; when none is set</td></tr>
-<tr><td><code>dataFolder</code></td><td>(1,1) string   download target root; &quot;&quot; when no data folder is set testDataFolder (1,1) string  where the fixtures went (&lt;pool&gt;/Fixtures/shAnalysis); &quot;&quot; when Fixtures is false or no pool is set</td></tr>
-<tr><td><code>sizeMB</code></td><td>(1,1) double   the planned download, at most, in MB (files already present are skipped)</td></tr>
-<tr><td><code>plan</code></td><td>(1,:) string   human-readable action list, sizes included</td></tr>
-<tr><td><code>fetched</code></td><td>(1,:) string   files newly downloaded (verified)</td></tr>
-<tr><td><code>skipped</code></td><td>(1,:) string   files already present (re-verified)</td></tr>
-<tr><td><code>failed</code></td><td>(1,:) string   files that failed (download, parse or digest)</td></tr>
-<tr><td><code>moved</code></td><td>(1,:) string   files MovePool moved into the fixture folder</td></tr>
-<tr><td><code>notDone</code></td><td>(1,:) string   steps skipped, each with its reason (no pool, no git credential, ...); a fixture fetch that failed names the fetcher&#x27;s error identifier and message</td></tr>
-<tr><td><code>testData</code></td><td>(1,:) string   data locations that were set, if any, one line per option given among SeriesFolder, MasconFile, GravisFolder, DDKFolder and TestDataFolder; each is set with setenv (this session only) AND setpref (kept across restarts). DryRun lists SeriesFolder and MasconFile only</td></tr>
-<tr><td><code>locations</code></td><td>(1,:) string   what each of the five data locations resolves to, one line &quot;&lt;Name&gt; = &lt;path&gt;   (&lt;source&gt;)&quot; each, source environment | preference | default, or &quot;&lt;Name&gt; = (absent)&quot; (shLowLevel.dataLocation; DryRun too)</td></tr>
-<tr><td><code>ok</code></td><td>(1,1) logical  isempty(failed)</td></tr>
+<tr><td><code>dataFolder</code></td><td>(1,1) string   &lt;pool&gt;/GravityField; &quot;&quot; when no data folder is set</td></tr>
+<tr><td><code>plan</code></td><td>(1,:) string   human-readable action list</td></tr>
+<tr><td><code>catalogue</code></td><td>(P,1) struct   shLowLevel.dataCatalogue: one row per product, with present true/false</td></tr>
+<tr><td><code>data</code></td><td>(1,:) string   the printed catalogue, one line each</td></tr>
+<tr><td><code>moved</code></td><td>(1,:) string   files MovePool moved</td></tr>
+<tr><td><code>testData</code></td><td>(1,:) string   data locations that were set, if any, one line per option given among SeriesFolder, MasconFile, GravisFolder and DDKFolder; each is set with setenv (this session only) AND setpref (kept across restarts). DryRun lists SeriesFolder and MasconFile only</td></tr>
+<tr><td><code>locations</code></td><td>(1,:) string   what each of the four data locations resolves to, one line &quot;&lt;Name&gt; = &lt;path&gt;   (&lt;source&gt;)&quot; each, source environment | preference | default, or &quot;&lt;Name&gt; = (absent)&quot; (shLowLevel.dataLocation; DryRun too)</td></tr>
 </table>
 <b>Example</b><pre>    setup_shAnalysis(DataPool = &quot;E:/DATAPOOL&quot;)   % everything, once
-    setup_shAnalysis(Download = &quot;filters&quot;, DDK = [2 3 5])
-    s = setup_shAnalysis(DryRun = true)          % the plan and its size
-    setup_shAnalysis(Save = false, Download = &quot;none&quot;, Docs = false, ...
-        Fixtures = false)                        % path only, this session</pre>
+    s = setup_shAnalysis(DryRun = true)          % the plan and the data
+    setup_shAnalysis(Save = false, Docs = false) % path for this session</pre>
 </div>
 <h2>shCoefficients methods</h2><p class="toc">
 <a href="#shCoefficients.addDegree1">addDegree1</a>
@@ -2867,7 +2715,7 @@ code itself.</p>
 <div class="entry" id="shSeries.fromFolder">
 <h3><code>shSeries.fromFolder(folder, opts)</code></h3>
 <p class="h1line">Read every matching gfc file in a folder as a series.</p>
-<p>TS = shSeries.fromFolder(FOLDER) TS = shSeries.fromFolder(dest, Pattern=&quot;*n96*.gfc*&quot;, Truncate=60) Convenience wrapper around shSeries.read (sorted by epoch); pairs with shLowLevel.fetchITSG, which downloads ITSG monthly solutions into &lt;dataFolder&gt;/series/itsg/monthly on demand.</p>
+<p>TS = shSeries.fromFolder(FOLDER) TS = shSeries.fromFolder(dest, Pattern=&quot;*n96*.gfc*&quot;, Truncate=60) Convenience wrapper around shSeries.read (sorted by epoch); reads, e.g., the ITSG monthly solutions you placed in &lt;dataFolder&gt;/series/itsg/monthly (setup_shAnalysis says where to download them).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>folder</code></td><td>1 x 1</td><td>string</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Pattern</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>Truncate</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -3301,4 +3149,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 28-Nov-2026 (v7.0.0). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 29-Nov-2026 (v8.0.0). Generated by tools - do not edit.</p></div></body></html>

@@ -52,7 +52,7 @@ function n = safeMove(src, dst, opts)
 %     shLowLevel.shReadGFC(tmpf);              % verify BEFORE the swap
 %     shLowLevel.safeMove(tmpf, "ITSG-Grace2018_n60_2008-04.gfc");
 %
-%   See also movefile, shLowLevel.fetchICGEM, shLowLevel.fetchITSG.
+%   See also movefile, shLowLevel.writeGFC.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-08-11 (v3.1.4).

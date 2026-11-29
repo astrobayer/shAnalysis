@@ -4,7 +4,7 @@ function audit_battery
 %   Claude (Fable 5), 2026-08-12.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 root = fileparts(mfilename('fullpath'));
-dd = fullfile(root, 'tests', 'test_data');
+dd = fullfile(root, 'tests', 'data', 'excerpts');
 tmp = tempname; mkdir(tmp); c = onCleanup(@() rmdir(tmp, 's'));
 gfc = fullfile(dd, 'ITSG-Grace2018_n60_2008-04.gfc');
 kn = readmatrix(fullfile(dd,'loadLoveNumbers_Gegout97.txt'), FileType='text', NumHeaderLines=2);

@@ -1,43 +1,31 @@
 function d = testDataDir()
-%TESTDATADIR Resolve the sample/fixture data folder (relocatable).
+%TESTDATADIR The folder of the committed test excerpts.
 %
-%   D = shLowLevel.testDataDir() returns, in order of precedence:
-%     1. getenv('SHX_TESTDATA_FOLDER')          if set and a folder
-%     2. getpref('shAnalysis','TestDataFolder') if set and a folder
-%     3. <pool>/Fixtures/shAnalysis             if it exists (v7.0.0, the
-%        data-pool convention; setup_shAnalysis(Fixtures = true), the
-%        default, fills it from the fixture tag)
-%     4. <shLowLevel.dataFolder>/test_data     if it exists - the 6.6.0
-%        default, read for one release (steps 1-4 are
-%        shLowLevel.dataLocation("TestDataFolder", MustExist = true))
-%     5. <toolbox>/tests/test_data              the fallback location,
-%        read for one release; it is NOT tracked in the repository - CI
-%        checks the fixtures out of the fixtures tag into it, and a plain
-%        clone has none
-%   Same contract as tests/shxTestDataDir (which the test suites use);
-%   this packaged twin exists because TOOLBOX code also consults the
-%   fixture folder - readDDK's "DDK<n>" name form and the demos - and
-%   must not depend on the tests folder being on the path. The v3.25
-%   relocation missed exactly that: with the fixtures moved to a data
-%   drive, readDDK("DDK3") failed on the acceptance machine while all
-%   suite-internal paths worked (caught by the 2026-08-18 acceptance
-%   run, testDataFolderAndDDKNames).
+%   D = shLowLevel.testDataDir() returns <toolbox>/tests/data/excerpts,
+%   the small excerpts of real products committed to the repository
+%   (v8.0.0): cut by tests/data/make_excerpts.m, each recorded with its
+%   source, licence, cut and SHA-256 in tests/data/SOURCES.json. The
+%   tests that run on every change read only these files, and the demos
+%   use them as samples. Nothing is downloaded and nothing is looked up
+%   elsewhere: until v7.0.0 the fixtures came from a git tag into the
+%   data pool, and SHX_TESTDATA_FOLDER, the TestDataFolder preference
+%   and <pool>/Fixtures/shAnalysis named them; none of these is read now.
+%
+%   The excerpts are for tests and demos, not for science: the DDK3
+%   filter among them is cut to degree 30, so readDDK("DDK3") never
+%   resolves here - it reads <dataFolder>/DDK only.
 %
 %   Outputs
-%     d  (1 x :) char  folder path (existence NOT enforced for the
-%        fallback - callers keep their own diagnostics)
+%     d  (1 x :) char  folder path
 %
 %   Example
-%     W = shLowLevel.readDDK("DDK3");   % <dataFolder>/DDK, then here
 %     f = fullfile(shLowLevel.testDataDir(), 'test_static.gfc');
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-18, 13:55 UTC; the data-folder default by Claude (Opus 5.5),
-%   2026-11-28 (v6.6.0), the pool's Fixtures folder 2026-11-28 (v7.0.0).
+%   2026-11-28 (v6.6.0), the pool's Fixtures folder 2026-11-28 (v7.0.0);
+%   the committed excerpts 2026-11-29 (v8.0.0).
 
-d = char(shLowLevel.dataLocation("TestDataFolder", MustExist = true));
-if ~isempty(d)
-    return
-end
-d = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'tests', 'test_data');
+d = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'tests', 'data', ...
+    'excerpts');
 end

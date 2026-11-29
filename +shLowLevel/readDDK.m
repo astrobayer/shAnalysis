@@ -9,9 +9,9 @@ function W = readDDK(source, opts)
 %
 %   Accepted SOURCE forms:
 %     "DDK1".."DDK8"       the filter's name: the file is looked up in
-%                          <dataFolder>/DDK (when a data folder is
-%                          set), then in the shipped test data
-%                          (shLowLevel.fetchDDK downloads it)
+%                          the DDK folder only (v8.0.0; default
+%                          <dataFolder>/DDK, see setup_shAnalysis for
+%                          where to download it)
 %     binary Wbd file      the released filter files (Rietbroek/Kusche
 %                          'BIN' format, type BDFULLV0), e.g.
 %                          Wbd_2-120.a_1d12p_4 from
@@ -85,9 +85,10 @@ function W = readDDK(source, opts)
 %         the file does not exist or cannot be opened
 %     shLowLevel:readDDK:noData
 %         the ASCII file holds no block
-%     shLowLevel:readDDK:notFetched
-%         the named DDK file is in neither the data folder nor the shipped
-%         test data - run shLowLevel.fetchDDK first
+%     shLowLevel:readDDK:notInPool
+%         the named DDK file is not in the DDK folder (<dataFolder>/DDK, or
+%         SHX_DDK_FOLDER / the DDKFolder preference); download it by hand
+%         (v8.0.0, was notFetched)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
@@ -96,25 +97,28 @@ arguments
 end
 if (ischar(source) || isstring(source)) && ...
         ~isempty(regexp(char(source), '^[Dd][Dd][Kk][1-8]$', 'once'))
-    % name form "DDK<n>" (v2.4.1): resolve against <dataFolder>/DDK and
-    % the shipped samples (shLowLevel.testDataDir - relocatable since
-    % v3.26.2), else point at shLowLevel.fetchDDK
+    % name form "DDK<n>" (v2.4.1): resolved in the DDK location only
+    % (v8.0.0; shLowLevel.dataLocation("DDKFolder"), default
+    % <dataFolder>/DDK). The committed test excerpt is cut to degree 30
+    % and is never a fallback: a named filter is the released one or an
+    % error, not a truncated one.
     sc = char(source);
     k = str2double(sc(4));
     fn = shLowLevel.ddkNames(); fn = fn(k);
-    % the data folder is probed, not required (v6.0.0): with no data
-    % pool set the shipped sample still resolves
-    df = shLowLevel.dataFolder(Probe = true);
-    cand = string(fullfile(shLowLevel.testDataDir(), fn));
-    if strlength(df) > 0
-        cand = [string(fullfile(char(df), 'DDK', fn)); cand];
+    dd = shLowLevel.dataLocation("DDKFolder");
+    cand = strings(0, 1);
+    if strlength(dd) > 0
+        cand = string(fullfile(char(dd), fn));
     end
     hit = cand(arrayfun(@isfile, cand));
-    assert(~isempty(hit), 'shLowLevel:readDDK:notFetched', ...
-        ['%s (%s) is not in %s (the data folder, when one is set, ' ...
-         'then the shipped test data).\nDownload it once with ' ...
-         'shLowLevel.fetchDDK(%d).'], ...
-        upper(char(source)), char(fn), char(strjoin(cand, ", ")), k);
+    if isempty(hit)
+        error('shLowLevel:readDDK:notInPool', ...
+            ['%s (%s) is not in the DDK folder (%s).\nDownload it from ' ...
+             'github.com/strawpants/GRACE-filter (data/DDK) into ' ...
+             '<pool>/GravityField/DDK/; setup_shAnalysis lists every ' ...
+             'product and its folder.'], upper(sc), char(fn), ...
+            char(ternary(strlength(dd) > 0, dd, "no data pool set")));
+    end
     W = shLowLevel.readDDK(hit(1), Nmax = opts.Nmax);
     return
 end
@@ -281,4 +285,8 @@ for iblk = 1:nblocks
 end
 assert(idx0 == pval1, 'shLowLevel:readDDK:badBinary', ...
     'Pack vector not fully consumed (%d of %d).', idx0, pval1);
+end
+
+function s = ternary(tf, a, b)
+if tf, s = a; else, s = b; end
 end
