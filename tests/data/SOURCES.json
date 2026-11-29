@@ -1,56 +1,151 @@
 {
-  "schema": 1,
-  "sources": [
+  "schema": 2,
+  "folder": "tests/data/excerpts",
+  "description": "Committed test excerpts (v8.0.0), cut by tests/data/make_excerpts.m from the fixture set of the tag fixtures-2026-08. Nothing is downloaded.",
+  "files": [
     {
-      "id": "fixtures-2026-08",
-      "url": "git+https://github.com/astrobayer/shAnalysis.git#f14d4f24b36ac0ea0b1bff6b0172253440d74e65",
-      "folder": "Fixtures/shAnalysis",
-      "files": [
-        "GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm",
-        "GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm.gz",
-        "GRAVIS-2B_MEAN_n10_trimmed.shm",
-        "ITSG-Grace2018_Kalman_n40_2008-04-15.gfc",
-        "ITSG-Grace2018_n60_2008-04.gfc",
-        "ITSG-Grace2018_n96_2008-04_head12.snx",
-        "ITSG-Grace_operational_n60_2025-12.gfc",
-        "TN-13_GEOC_CSR_RL06.3.txt",
-        "TN-13_GEOC_GFZ_RL06_3.txt",
-        "TN-13_GEOC_JPL_RL06.3.txt",
-        "TN-14_C30_C20_SLR_GSFC.txt",
-        "Wbd_2-120.a_1d12p_4",
-        "gravis_gis_basins.geojson",
-        "icgem_list_fixture.html",
-        "icgem_series_fixture.html",
-        "icgem_temporal_fixture.html",
-        "loadLoveNumbers_Gegout97.txt",
-        "test_static.gfc",
-        "test_variable.gfct"
-      ],
-      "sha256": [
-        "412b193ae29f523d9afd2b5654048fadd1c04b4160fcb4d03a008dc6c975cde7",
-        "e6c10661d229fbd466fa732063c19a32cf0eef861e6206f573fbff64566bd424",
-        "13378cd407c6309cb719fca78ae9c2c184edf309037a149a33d09fbb833f20ba",
-        "cd0d88272c331ee11dd8f3e77a393541345b0eca6453cd3062a4543e4e70b1b7",
-        "c464ac221a9a71e263e682f7c7d56ef41fcae9284ca75d5befaacd316b58ec6c",
-        "8246ecd558869b57199bcb97c91b726adb60ffd7b34633fa43cd9239216a268c",
-        "1e1737640b09fef28ea1ffbd096df5c09cb6f3f9342ab477a0151fe1c3ed94ea",
-        "061b13caae3ea635c80e0c236d75852b24307adeedd2767ed8532ee21e09eabf",
-        "8c11e372da322893f042a6c687b698d28da40c8f2533c6b1e307d7d2ce848621",
-        "81eb5c6f747f391a2d1c4b5ceea0cf3f5379dccef669fe6ad85ae1db28751c6e",
-        "99a0cf2240d1840de388d9f09260dc748abe3e084b4fb8f71e21be36960845ad",
-        "d1c29b08dadd51d2cbd1f6c3b51bfc52dfee98976ceb9aaced6c6910f12c744d",
-        "6de3a2bbe96278d7a0a3680a04e863fa375b72c3e43dcd7c8c79ea99ba6198e3",
-        "2ae7f0c9220ef2fcefa6e5283c78fbca90ec27ad5e81f6c199b90378fe569795",
-        "ca91b4d93d4d0508c46ee8d019994197d43903f0da60523284ecc8962e190877",
-        "c2d0e8eaf5c88d069e7cb7089edeb505f1026d30b77bd88389ffa2492eac1beb",
-        "a358a725ade2e0900f76a9ad39790a488a8d58b063456689bf5a6978c3839735",
-        "e0bf4ebcf93a58c8bd3e9201dce7b168a1942c0f7a831d9acd4a71d2e197c395",
-        "e9e06b399783df544af2a43fc3197a5030d1ad878ce602d5019661c70c73f0ff"
-      ],
-      "MB": 11,
-      "licence": "open",
-      "licenceText": "CC-BY-4.0 (the fixture set's README); attribution of the individual products (ITSG, GRAVIS, CSR/GFZ/JPL technical notes, DDK filter matrices) in shAnalysis' NOTICE.",
-      "description": "shAnalysis' CI fixture set: the commit of the tag fixtures-2026-08 that its ci.yml checks out into tests/test_data, and setup_shAnalysis (Fixtures = true, 7.0.0) into <pool>/Fixtures/shAnalysis, each file checked against its sha256 (same order as files) (20 files, 11.06 MB; the tag's README is not copied). 19 are listed: those the repository's code reads (6.0.4: test_static.gfc.gz, read by nothing, is carried by the tag but not listed). Fetched by a clone of the private repository with the credentials of the package's own clone (D33)."
+      "file": "GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm",
+      "source": "gravis.gfz.de, trimmed to n10",
+      "licence": "GravIS COST-G RL02 Level-2B, GFZ Data Services (CC BY 4.0, doi:10.5880/COST-G.GRAVIS_02_L2B)",
+      "cut": "whole file",
+      "originalSha256": "412b193ae29f523d9afd2b5654048fadd1c04b4160fcb4d03a008dc6c975cde7",
+      "sha256": "412b193ae29f523d9afd2b5654048fadd1c04b4160fcb4d03a008dc6c975cde7",
+      "bytes": 7919
+    },
+    {
+      "file": "GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm.gz",
+      "source": "gravis.gfz.de, trimmed to n10",
+      "licence": "GravIS COST-G RL02 Level-2B, GFZ Data Services (CC BY 4.0, doi:10.5880/COST-G.GRAVIS_02_L2B)",
+      "cut": "whole file",
+      "originalSha256": "e6c10661d229fbd466fa732063c19a32cf0eef861e6206f573fbff64566bd424",
+      "sha256": "e6c10661d229fbd466fa732063c19a32cf0eef861e6206f573fbff64566bd424",
+      "bytes": 2782
+    },
+    {
+      "file": "GRAVIS-2B_MEAN_n10_trimmed.shm",
+      "source": "gravis.gfz.de, trimmed to n10",
+      "licence": "GravIS COST-G RL02 Level-2B, GFZ Data Services (CC BY 4.0, doi:10.5880/COST-G.GRAVIS_02_L2B)",
+      "cut": "whole file",
+      "originalSha256": "13378cd407c6309cb719fca78ae9c2c184edf309037a149a33d09fbb833f20ba",
+      "sha256": "13378cd407c6309cb719fca78ae9c2c184edf309037a149a33d09fbb833f20ba",
+      "bytes": 16467
+    },
+    {
+      "file": "ITSG-Grace2018_Kalman_n40_2008-04-15.gfc",
+      "source": "ftp.tugraz.at, ITSG-Grace2018 daily Kalman",
+      "licence": "TU Graz (data remain the property of TU Graz; committed as test excerpts by the owner''s decision of 2026-11-29)",
+      "cut": "whole file",
+      "originalSha256": "cd0d88272c331ee11dd8f3e77a393541345b0eca6453cd3062a4543e4e70b1b7",
+      "sha256": "cd0d88272c331ee11dd8f3e77a393541345b0eca6453cd3062a4543e4e70b1b7",
+      "bytes": 82775
+    },
+    {
+      "file": "ITSG-Grace2018_n60_2008-04.gfc",
+      "source": "ftp.tugraz.at, ITSG-Grace2018 monthly",
+      "licence": "TU Graz (data remain the property of TU Graz; committed as test excerpts by the owner''s decision of 2026-11-29)",
+      "cut": "whole file",
+      "originalSha256": "c464ac221a9a71e263e682f7c7d56ef41fcae9284ca75d5befaacd316b58ec6c",
+      "sha256": "c464ac221a9a71e263e682f7c7d56ef41fcae9284ca75d5befaacd316b58ec6c",
+      "bytes": 180628
+    },
+    {
+      "file": "ITSG-Grace2018_n96_2008-04_head12.snx",
+      "source": "ftp.tugraz.at, ITSG-Grace2018 SINEX, first 12 estimates",
+      "licence": "TU Graz (data remain the property of TU Graz; committed as test excerpts by the owner''s decision of 2026-11-29)",
+      "cut": "whole file",
+      "originalSha256": "8246ecd558869b57199bcb97c91b726adb60ffd7b34633fa43cd9239216a268c",
+      "sha256": "8246ecd558869b57199bcb97c91b726adb60ffd7b34633fa43cd9239216a268c",
+      "bytes": 3510
+    },
+    {
+      "file": "ITSG-Grace_operational_n60_2025-12.gfc",
+      "source": "ftp.tugraz.at, ITSG-Grace_operational monthly",
+      "licence": "TU Graz (data remain the property of TU Graz; committed as test excerpts by the owner''s decision of 2026-11-29)",
+      "cut": "whole file",
+      "originalSha256": "1e1737640b09fef28ea1ffbd096df5c09cb6f3f9342ab477a0151fe1c3ed94ea",
+      "sha256": "1e1737640b09fef28ea1ffbd096df5c09cb6f3f9342ab477a0151fe1c3ed94ea",
+      "bytes": 181099
+    },
+    {
+      "file": "TN-13_GEOC_CSR_RL06.3.txt",
+      "source": "isdc-data.gfz.de, TN-13 (CSR)",
+      "licence": "GRACE/GRACE-FO Technical Notes, GFZ ISDC (public, cite the providers)",
+      "cut": "whole file",
+      "originalSha256": "061b13caae3ea635c80e0c236d75852b24307adeedd2767ed8532ee21e09eabf",
+      "sha256": "061b13caae3ea635c80e0c236d75852b24307adeedd2767ed8532ee21e09eabf",
+      "bytes": 57675
+    },
+    {
+      "file": "TN-13_GEOC_GFZ_RL06_3.txt",
+      "source": "isdc-data.gfz.de, TN-13 (GFZ)",
+      "licence": "GRACE/GRACE-FO Technical Notes, GFZ ISDC (public, cite the providers)",
+      "cut": "whole file",
+      "originalSha256": "8c11e372da322893f042a6c687b698d28da40c8f2533c6b1e307d7d2ce848621",
+      "sha256": "8c11e372da322893f042a6c687b698d28da40c8f2533c6b1e307d7d2ce848621",
+      "bytes": 57698
+    },
+    {
+      "file": "TN-13_GEOC_JPL_RL06.3.txt",
+      "source": "isdc-data.gfz.de, TN-13 (JPL)",
+      "licence": "GRACE/GRACE-FO Technical Notes, GFZ ISDC (public, cite the providers)",
+      "cut": "whole file",
+      "originalSha256": "81eb5c6f747f391a2d1c4b5ceea0cf3f5379dccef669fe6ad85ae1db28751c6e",
+      "sha256": "81eb5c6f747f391a2d1c4b5ceea0cf3f5379dccef669fe6ad85ae1db28751c6e",
+      "bytes": 57685
+    },
+    {
+      "file": "TN-14_C30_C20_SLR_GSFC.txt",
+      "source": "isdc-data.gfz.de, TN-14 (NASA GSFC)",
+      "licence": "GRACE/GRACE-FO Technical Notes, GFZ ISDC (public, cite the providers)",
+      "cut": "whole file",
+      "originalSha256": "99a0cf2240d1840de388d9f09260dc748abe3e084b4fb8f71e21be36960845ad",
+      "sha256": "99a0cf2240d1840de388d9f09260dc748abe3e084b4fb8f71e21be36960845ad",
+      "bytes": 30653
+    },
+    {
+      "file": "Wbd_2-120.a_1d12p_4",
+      "source": "github.com/strawpants/GRACE-filter, DDK3",
+      "licence": "MIT (R. Rietbroek)",
+      "cut": "degree 2..30 of 2..120: each block's leading submatrix, same BIN format",
+      "originalSha256": "d1c29b08dadd51d2cbd1f6c3b51bfc52dfee98976ceb9aaced6c6910f12c744d",
+      "sha256": "f85a3f45886d3ba67ab1a2f77076fc5b36e097b38e80f41e59c57ef86bd48ace",
+      "bytes": 180632
+    },
+    {
+      "file": "gravis_gis_basins.geojson",
+      "source": "gravis.gfz.de/basins/GIS",
+      "licence": "GravIS COST-G RL02 Level-2B, GFZ Data Services (CC BY 4.0, doi:10.5880/COST-G.GRAVIS_02_L2B)",
+      "cut": "whole file",
+      "originalSha256": "6de3a2bbe96278d7a0a3680a04e863fa375b72c3e43dcd7c8c79ea99ba6198e3",
+      "sha256": "6de3a2bbe96278d7a0a3680a04e863fa375b72c3e43dcd7c8c79ea99ba6198e3",
+      "bytes": 129446
+    },
+    {
+      "file": "loadLoveNumbers_Gegout97.txt",
+      "source": "ftp.tugraz.at/pub/ITSG/groops/data/loading",
+      "licence": "GROOPS data collection, TU Graz (committed as a test excerpt by the owner''s decision of 2026-11-29)",
+      "cut": "whole file",
+      "originalSha256": "a358a725ade2e0900f76a9ad39790a488a8d58b063456689bf5a6978c3839735",
+      "sha256": "a358a725ade2e0900f76a9ad39790a488a8d58b063456689bf5a6978c3839735",
+      "bytes": 27726
+    },
+    {
+      "file": "test_static.gfc",
+      "source": "generated for this toolbox",
+      "licence": "MIT (this toolbox)",
+      "cut": "whole file",
+      "originalSha256": "e0bf4ebcf93a58c8bd3e9201dce7b168a1942c0f7a831d9acd4a71d2e197c395",
+      "sha256": "e0bf4ebcf93a58c8bd3e9201dce7b168a1942c0f7a831d9acd4a71d2e197c395",
+      "bytes": 969
+    },
+    {
+      "file": "test_variable.gfct",
+      "source": "generated for this toolbox",
+      "licence": "MIT (this toolbox)",
+      "cut": "whole file",
+      "originalSha256": "e9e06b399783df544af2a43fc3197a5030d1ad878ce602d5019661c70c73f0ff",
+      "sha256": "e9e06b399783df544af2a43fc3197a5030d1ad878ce602d5019661c70c73f0ff",
+      "bytes": 683
     }
   ]
 }

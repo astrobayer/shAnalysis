@@ -14,3 +14,10 @@
 *.gz  binary
 *.mat binary
 *.nc  binary
+
+# The committed test excerpts (v8.0.0) are kept byte for byte: their
+# SHA-256 is recorded in tests/data/SOURCES.json, and a CRLF conversion on
+# a Windows checkout changed the digest of every text fixture (measured
+# 2026-11-29 on the main clone's old tests/test_data copies) and broke
+# the .gz one.
+tests/data/excerpts/** -text
