@@ -43,23 +43,22 @@ function folder = dataFolder(newFolder, opts)
 %   Layout since v3.16: series/itsg/{monthly,daily,sinex,background},
 %   series/<icgem-name>, series/GAX/<product> for temporal products;
 %   static/ for static models; DDK/, TN/ and loveNumbers/ for
-%   auxiliaries. Folder names are case-exact: readers use the spelling
-%   the fetchers write. The fetchers warn once when they find data in a
-%   pre-v3.16 location. Consumers: shLowLevel.fetchITSG (series/itsg/),
-%   shLowLevel.fetchDDK (DDK/), shLowLevel.fetchTN (TN/),
-%   shLowLevel.fetchICGEM (static/ and series/), shLowLevel.readDDK("DDK<n>")
-%   name resolution, standardChain's TN defaults, and the demo's
-%   real-data discovery.
+%   auxiliaries. Folder names are case-exact, as docs/DATA_POOL.md
+%   section 6.1 and shLowLevel.dataCatalogue (what setup_shAnalysis
+%   prints) spell them; shAnalysis downloads nothing since v8.0.0.
+%   Consumers: shLowLevel.readDDK("DDK<n>") name resolution,
+%   standardChain's TN defaults, shLowLevel.dataLocation,
+%   shLowLevel.dataCatalogue, and the demo's real-data discovery.
 %
 %   The opt-in data locations default below this folder (v6.6.0), when
 %   neither their setup_shAnalysis option, their environment variable
 %   nor their preference is set and the place exists:
-%     SeriesFolder    series/itsg/monthly   (what fetchITSG fills)
-%     DDKFolder       DDK                   (what fetchDDK fills)
+%     SeriesFolder    series/itsg/monthly
+%     DDKFolder       DDK
 %     GravisFolder    GravIS
 %     MasconFile      the first *.nc, by name, in mascon
-%   The test fixtures are not below it: they live in
-%   <pool>/Fixtures/shAnalysis (v7.0.0; shLowLevel.testDataDir). One
+%   The test excerpts are not below it: they are committed in
+%   tests/data/excerpts (v8.0.0; shLowLevel.testDataDir). One
 %   resolver reads the locations: shLowLevel.dataLocation. Files
 %   committed to the repository (data/gravis,
 %   shLowLevel.gravisDataFolder) are not looked up here.

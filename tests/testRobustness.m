@@ -378,136 +378,19 @@ end
 
 function testSetupPathIdempotent(tc)
 % in the test environment the toolbox is already on the path: setup must
-% detect that, change nothing, and report ok.
+% detect that and change nothing. A temporary pool: the catalogue setup
+% prints never reads the user's pool in a test.
 p0 = path;
 restore = onCleanup(@() path(p0)); %#ok<NASGU>
-% everything else off: v7.0.0's defaults would save the path, build
-% the docs and download (a test never does either)
-s = setup_shAnalysis(Save = false, Download = "none", Docs = false, ...
-    Fixtures = false, Quiet = true);
+[df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+s = setup_shAnalysis(Save = false, Docs = false, Quiet = true);
 verifyEqual(tc, s.pathAction, "already-on-path");
 verifyEqual(tc, path, p0);
-verifyTrue(tc, s.ok);
 % the path alone needs no data folder: s.dataFolder is what the one
-% resolver finds, "" where no data pool is set (v6.0.0; until then the
-% toolbox's own data/ folder, created here)
-verifyEqual(tc, s.dataFolder, shLowLevel.dataFolder(Probe = true));
-verifyTrue(tc, isempty(s.fetched) && isempty(s.failed));
-end
-
-function testFetchTNSkipAndVerify(tc)
-% OFFLINE contract of shLowLevel.fetchTN: files already present in Dest are
-% skipped without any network access but still verified by parse; a
-% present-but-corrupt file is reported in info.failed and excluded from
-% files (and NOT deleted, since it was not fetched by this call).
-d = tc.TestData.dataDir;
-tmp = tempname; mkdir(tmp);
-cleanup = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
-copyfile(fullfile(d, 'TN-13_GEOC_GFZ_RL06_3.txt'), ...
-    fullfile(tmp, 'TN-13_GEOC_GFZ_RL06.3.txt'));
-copyfile(fullfile(d, 'TN-13_GEOC_CSR_RL06.3.txt'), tmp);
-copyfile(fullfile(d, 'TN-13_GEOC_JPL_RL06.3.txt'), tmp);
-copyfile(fullfile(d, 'TN-14_C30_C20_SLR_GSFC.txt'), tmp);
-[files, info] = shLowLevel.fetchTN(Dest = tmp, Quiet = true);
-verifyEqual(tc, numel(files), 4);
-verifyEqual(tc, numel(info.skipped), 4);
-verifyTrue(tc, isempty(info.fetched) && isempty(info.failed));
-% corrupt present file -> failed, not deleted
-tmp2 = tempname; mkdir(tmp2);
-cleanup2 = onCleanup(@() rmIfFolder(tmp2)); %#ok<NASGU>
-bad = fullfile(tmp2, 'TN-13_GEOC_CSR_RL06.3.txt');
-writelines("this is not a TN-13 file", bad);
-w0 = warning('off', 'shLowLevel:fetchTN:failed');
-restoreW = onCleanup(@() warning(w0)); %#ok<NASGU>
-[files2, info2] = shLowLevel.fetchTN(Dest = tmp2, Providers = "CSR", ...
-    TN14 = false, Quiet = true);
-verifyTrue(tc, isempty(files2));
-verifyEqual(tc, numel(info2.failed), 1);
-verifyTrue(tc, contains(info2.failed(1), "parse"));
-verifyTrue(tc, isfile(bad));                     % pre-existing: kept
-end
-
-function testFetchTNUpdateFromMirror(tc)
-% Update=true must refresh existing files via a SAFE SWAP: the fresh
-% copy is parse-verified BEFORE it replaces the old one, and a missing
-% or corrupt source keeps the existing file authoritative (reported in
-% info.failed, file listed in files/skipped). Exercised offline through
-% the BaseURL local-mirror folder mode.
-d = tc.TestData.dataDir;
-mir = tempname; mkdir(mir);
-c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
-dst = tempname; mkdir(dst);
-c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
-nmC = 'TN-13_GEOC_CSR_RL06.3.txt';
-% mirror holds the true CSR file; dest is pre-seeded with GFZ content
-% under the CSR name (a VALID TN-13, but different bytes)
-copyfile(fullfile(d, nmC), fullfile(mir, nmC));
-copyfile(fullfile(d, 'TN-13_GEOC_GFZ_RL06_3.txt'), fullfile(dst, nmC));
-dm = dir(fullfile(mir, nmC)); szMir = dm.bytes;
-dp = dir(fullfile(dst, nmC)); szPre = dp.bytes;
-verifyNotEqual(tc, szPre, szMir);        % providers differ in size
-% (1) no Update: existing file skipped and untouched
-[f0, i0] = shLowLevel.fetchTN(Dest = dst, BaseURL = mir, Providers = "CSR", ...
-    TN14 = false, Quiet = true);
-verifyEqual(tc, numel(f0), 1);
-verifyEqual(tc, i0.skipped, string(nmC));
-verifyTrue(tc, isempty(i0.updated) && isempty(i0.fetched));
-d0 = dir(fullfile(dst, nmC));
-verifyEqual(tc, d0.bytes, szPre);
-% (2) Update: replaced by the mirror copy after parse verification
-[f1, i1] = shLowLevel.fetchTN(Dest = dst, BaseURL = mir, Providers = "CSR", ...
-    TN14 = false, Update = true, Quiet = true);
-verifyEqual(tc, numel(f1), 1);
-verifyEqual(tc, i1.updated, string(nmC));
-verifyTrue(tc, isempty(i1.fetched) && isempty(i1.failed));
-d1 = dir(fullfile(dst, nmC));
-verifyEqual(tc, d1.bytes, szMir);
-% (3) failed refresh: TN-14 absent in the mirror -> existing file kept
-nm14 = 'TN-14_C30_C20_SLR_GSFC.txt';
-copyfile(fullfile(d, nm14), fullfile(dst, nm14));
-[f2, i2] = shLowLevel.fetchTN(Dest = dst, BaseURL = mir, Providers = "CSR", ...
-    TN14 = true, Update = true, Quiet = true);
-verifyTrue(tc, any(contains(i2.failed, "TN-14")));
-verifyTrue(tc, any(i2.skipped == string(nm14)));   % kept + re-verified
-verifyTrue(tc, any(f2 == string(fullfile(dst, nm14))));
-verifyTrue(tc, isfile(fullfile(dst, nm14)));
-% (4) fresh dest: mirror serves a NEW file (fetched, not updated)
-dst2 = tempname; mkdir(dst2);
-c3 = onCleanup(@() rmIfFolder(dst2)); %#ok<NASGU>
-[f3, i3] = shLowLevel.fetchTN(Dest = dst2, BaseURL = mir, Providers = "CSR", ...
-    TN14 = false, Quiet = true);
-verifyEqual(tc, numel(f3), 1);
-verifyEqual(tc, i3.fetched, string(nmC));
-verifyTrue(tc, isempty(i3.updated));
-end
-
-function testFetchProxyPlumbing(tc)
-% v2.7.0: Proxy= routes downloads through matlab.net.http with an
-% explicit ProxyURI. Offline-deterministic: 127.0.0.1 refuses instantly
-% on both paths; the mirror mode copies files and ignores Proxy.
-dst = tempname; mkdir(dst);
-c1 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
-% websave path (no proxy): unreachable base -> clean failure report
-% MaxTries = 1: one attempt, so the failure costs no backoff (A36: at
-% httpFetch's defaults each failing URL waited about 15 s)
-[~, i0] = shLowLevel.fetchTN(Dest = dst, BaseURL = "https://127.0.0.1:1", ...
-    Providers = "CSR", TN14 = false, Timeout = 2, Quiet = true, MaxTries = 1);
-verifyEqual(tc, numel(i0.failed), 1);
-% webFetch path (proxy set): unreachable proxy -> clean failure report
-[~, i1] = shLowLevel.fetchTN(Dest = dst, BaseURL = "https://127.0.0.1:1", ...
-    Providers = "CSR", TN14 = false, Timeout = 2, Quiet = true, ...
-    Proxy = "http://127.0.0.1:9", MaxTries = 1);
-verifyEqual(tc, numel(i1.failed), 1);
-% mirror mode: local copy, Proxy irrelevant, succeeds
-d = tc.TestData.dataDir;
-mir = tempname; mkdir(mir);
-c2 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
-nmC = 'TN-13_GEOC_CSR_RL06.3.txt';
-copyfile(fullfile(d, nmC), fullfile(mir, nmC));
-[f2, i2] = shLowLevel.fetchTN(Dest = dst, BaseURL = mir, Providers = "CSR", ...
-    TN14 = false, Quiet = true, Proxy = "http://127.0.0.1:9");
-verifyEqual(tc, numel(f2), 1);
-verifyEqual(tc, i2.fetched, string(nmC));
+% resolver finds, without creating it
+verifyEqual(tc, s.dataFolder, string(df));
+verifyFalse(tc, isfolder(df));
+verifyFalse(tc, any([s.catalogue.present]));
 end
 
 function testRealTN14GSFC(tc)
@@ -578,31 +461,21 @@ end
 end
 
 function testUserSuppliedDDKFiles(tc)
-% Discovery test: validate EVERY Wbd_* binary present in test_data or
-% dataFolder/DDK (fetchDDK target). All eight released files were
+% realdata (v8.0.0): validate EVERY Wbd_* binary in the DDK folder of the
+% pool (shLowLevel.dataLocation("DDKFolder"), default <dataFolder>/DDK);
+% skips without one. The committed excerpt is cut to degree 30 and is
+% not one of them. All eight released files were
 % parsed and validated externally (Python, 2026-08-07): BIN v2.1
 % BDFULLV0, Lmax 120, 241 blocks, pack fully consumed, and the
 % diagonal gains strictly ordered with the regularization strength
 % DDK1 (a_1d14) .. DDK8 (a_5d9). This test re-runs the structural and
 % ordering checks on whatever subset is available locally.
-dirs = {tc.TestData.dataDir};
-df = shLowLevel.dataFolder(Probe = true);   % "" where no data pool is set
-if strlength(df) > 0
-    dd = fullfile(df, 'DDK');                % fetchDDK target
-    if isfolder(dd), dirs{end+1} = dd; end
-end
-files = [];
-for d = dirs
-    files = [files; dir(fullfile(d{1}, 'Wbd_2-120.a_*'))]; %#ok<AGROW>
-end
-% The same released file may sit in BOTH test_data and dataFolder/DDK
-% (fetchDDK target). Duplicates produce tied strengths and break the
-% strict monotonicity check below, so keep one instance per file name.
-if ~isempty(files)
-    [~, iu] = unique({files.name}, 'stable');
-    files = files(iu);
-end
-verifyTrue(tc, ~isempty(files), 'no Wbd files present');
+dd = shLowLevel.dataLocation("DDKFolder", MustExist = true);
+assumeTrue(tc, strlength(dd) > 0, ['no DDK folder in the pool: place ' ...
+    'the released Wbd_2-120.a_* files in <pool>/GravityField/DDK']);
+files = dir(fullfile(dd, 'Wbd_2-120.a_*'));
+assumeNotEmpty(tc, files, "no Wbd_2-120.a_* file in " + dd);
+
 strength = zeros(numel(files), 1); gain60 = zeros(numel(files), 1);
 keep = true(numel(files), 1);
 for k = 1:numel(files)
@@ -690,16 +563,19 @@ verifyEqual(tc, tnZ.S11, tn.S11, 'AbsTol', 0);
 end
 
 function testUserSuppliedSINEXFiles(tc)
-% Auto-discovery: any additional *.snx / *.snx.gz the user drops into
-% tests/test_data is parsed and sanity-checked (the shipped head12
-% fixture has its own dedicated test). No unzipping needed - readSINEX
+% realdata (v8.0.0): every *.snx / *.snx.gz in the pool's SINEX folder
+% (<dataFolder>/series/itsg/sinex, docs/DATA_POOL.md 6.1) is parsed and
+% sanity-checked; skips without one (the committed head12 excerpt has
+% its own dedicated test). Until v8.0.0 the files sat in the fixture
+% folder; setup_shAnalysis(MovePool = true) moves them. No unzipping needed - readSINEX
 % gunzips transparently. Very large archives (full ITSG n96 NEQ SINEX is
 % ~440 MB gz / several GB text) exceed the in-memory reader's documented
 % scope and are skipped with a message rather than ground through.
-dd = tc.TestData.dataDir;
+df = shLowLevel.dataFolder(Probe = true);   % "" where no data pool is set
+assumeTrue(tc, strlength(df) > 0, 'no data pool set');
+dd = fullfile(df, 'series', 'itsg', 'sinex');
 f = [dir(fullfile(dd, '*.snx')); dir(fullfile(dd, '*.snx.gz'))];
-f = f(~strcmp({f.name}, 'ITSG-Grace2018_n96_2008-04_head12.snx'));
-assumeTrue(tc, ~isempty(f), 'no user-supplied SINEX files in test_data');
+assumeTrue(tc, ~isempty(f), "no SINEX files in " + dd);
 maxBytes = 30e6;                                % ~30 MB gz / text cap
 for k = 1:numel(f)
     fk = fullfile(f(k).folder, f(k).name);
@@ -1041,11 +917,54 @@ verifyEqual(tc, estZ.x, full_.x, 'AbsTol', 0);
 end
 
 function testRealDDKWbdBinary(tc)
-% native parse of the released binary DDK3 file (Rietbroek/Kusche BIN
-% format, MIT-licensed, github.com/strawpants/GRACE-filter), pinned to
-% the repository-documented reference values
+% native parse of the binary DDK3 format (Rietbroek/Kusche BIN v2.1,
+% MIT-licensed, github.com/strawpants/GRACE-filter) on the committed
+% excerpt: the released file cut to degree 30 by tests/data/
+% make_excerpts.m, each block its leading submatrix (v8.0.0). The values
+% are the released file's, so the repository-documented pack1(1:5) holds
+% bitwise; the full file's degree-90 checks run in the realdata
+% testRealDDKWbdBinaryFullFile.
 f = fullfile(tc.TestData.dataDir, 'Wbd_2-120.a_1d12p_4');
 verifyTrue(tc, isfile(f));
+W = shLowLevel.readDDK(f);
+verifyEqual(tc, W.nmax, 30);
+verifyEqual(tc, numel(W.blocks), 61);
+% block ordering: C0, C1, S1, ..., C30, S30
+verifyEqual(tc, [W.blocks(1).m, W.blocks(1).cs], [0, 0]);
+verifyEqual(tc, [W.blocks(2).m, W.blocks(2).cs], [1, 0]);
+verifyEqual(tc, [W.blocks(3).m, W.blocks(3).cs], [1, 1]);
+verifyEqual(tc, [W.blocks(61).m, W.blocks(61).cs], [30, 1]);
+verifyEqual(tc, W.blocks(1).n, 2:30);
+verifyEqual(tc, W.blocks(61).n, 30);
+% independently documented pack1(1:5) (strawpants README, format long)
+refHead = [0.999995413476564; 0.000000054102768; 0.000000668145433; ...
+    -0.000000013374350; 0.000000077291901];
+verifyEqual(tc, W.blocks(1).M(1:5, 1), refHead, 'AbsTol', 1e-15);
+% truncation: leading submatrices
+W20 = shLowLevel.readDDK(f, Nmax = 20);
+verifyEqual(tc, W20.nmax, 20);
+verifyEqual(tc, numel(W20.blocks), 41);          % orders 0..20
+verifyEqual(tc, W20.blocks(1).M, W.blocks(1).M(1:19, 1:19), 'AbsTol', 0);
+% the filter acts linearly per block on a field of its degree
+rng(51);
+n1 = 31;
+C = tril(randn(n1)) * 1e-9; S = tril(randn(n1), -1) * 1e-9; S(:, 1) = 0;
+g = shCoefficients(C, S);
+gF = g.applyDDK(W);
+verifyEqual(tc, gF.C(3:31, 1), W.blocks(1).M * g.C(3:31, 1), 'AbsTol', 1e-24);
+end
+
+function testRealDDKWbdBinaryFullFile(tc)
+% realdata (v8.0.0): native parse of the RELEASED binary DDK3 file
+% (Rietbroek/Kusche BIN format, MIT-licensed, github.com/strawpants/
+% GRACE-filter) from the pool's DDK folder, pinned to the repository-
+% documented reference values - the assertions the fast test ran on the
+% fixture until v8.0.0, unchanged. And the committed excerpt is exactly
+% this file's readDDK(..., Nmax = 30), block for block.
+dd = shLowLevel.dataLocation("DDKFolder", MustExist = true);
+f = fullfile(dd, 'Wbd_2-120.a_1d12p_4');
+assumeTrue(tc, strlength(dd) > 0 && isfile(f), ['no released DDK3 file ' ...
+    'in <pool>/GravityField/DDK (Wbd_2-120.a_1d12p_4)']);
 W = shLowLevel.readDDK(f);
 verifyEqual(tc, W.nmax, 120);
 verifyEqual(tc, numel(W.blocks), 241);
@@ -1082,6 +1001,13 @@ r = sF.degRMS ./ max(s0.degRMS, realmin);
 verifyLessThan(tc, r(91), 0.2);                  % degree 90 heavily damped
 verifyGreaterThan(tc, r(6), 0.5);                % degree 5 mostly kept
 verifyLessThan(tc, max(r(3:end)), 1.25);
+% the committed excerpt is this file's readDDK(..., Nmax = 30), bitwise
+X = shLowLevel.readDDK(fullfile(tc.TestData.dataDir, 'Wbd_2-120.a_1d12p_4'));
+W30 = shLowLevel.readDDK(f, Nmax = 30);
+verifyEqual(tc, numel(X.blocks), numel(W30.blocks));
+for k = 1:numel(X.blocks)
+    verifyEqual(tc, X.blocks(k).M, W30.blocks(k).M, 'AbsTol', 0);
+end
 end
 
 % =============================================================== v2.4
@@ -1175,350 +1101,6 @@ verifyEqual(testCase, meta.epoch, 2008 + 105.5/366, 'AbsTol', 1e-9);
 verifyLessThan(testCase, meta.epochStop - meta.epochStart, 1.1/365);
 end
 
-function testFetchICGEMSeriesOffline(tc)
-% v3.1.1: temporal-series fetch, both modes, fully offline via local
-% mirror paths (fetchWithBackoff copies local files) - then the
-% advertised workflow: fromFolder on the result
-d = tc.TestData.dataDir;
-src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
-verifyTrue(tc, isfile(src));
-mir = tempname; mkdir(mir);
-c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
-f1 = fullfile(mir, 'ITSG-Grace2018_n60_2008-04.gfc');
-f2 = fullfile(mir, 'ITSG-Grace2018_n60_2008-05.gfc');
-copyfile(src, f1); copyfile(src, f2);
-zf = fullfile(mir, 'series.zip');
-zip(zf, {f1, f2});
-row = table("01_TEST", "TC", "Series A", "01_TEST/TC/Series A", ...
-    "file://" + string(mir), string(zf), 'VariableNames', ...
-    {'group', 'center', 'series', 'path', 'url', 'zip'});
-% DEFAULT = archive-first: one request (local zip) -> unzip -> files
-dA = tempname; cA = onCleanup(@() rmIfFolder(dA)); %#ok<NASGU>
-[fsA, iA] = shLowLevel.fetchICGEM(row, Dest = dA, Quiet = true);
-verifyEqual(tc, numel(fsA), 2);
-verifyEqual(tc, iA.mode, "archive");           % zip was the path taken
-verifyFalse(tc, iA.failed);
-[fsA2, iA2] = shLowLevel.fetchICGEM(row, Dest = dA, Quiet = true);
-verifyTrue(tc, iA2.skipped);                   % resume semantics
-verifyEqual(tc, numel(fsA2), 2);
-% forced per-file mode via FileList (local urls), Pause = 0 offline
-FL = table((1:2)', ["ITSG-Grace2018_n60_2008-04.gfc"; ...
-    "ITSG-Grace2018_n60_2008-05.gfc"], [string(f1); string(f2)], ...
-    'VariableNames', {'idx', 'name', 'url'});
-dB = tempname; cB = onCleanup(@() rmIfFolder(dB)); %#ok<NASGU>
-[fsB, iB] = shLowLevel.fetchICGEM(row, Mode = "files", FileList = FL, ...
-    Dest = dB, Pause = 0, Quiet = true);
-verifyEqual(tc, numel(fsB), 2);
-verifyEqual(tc, iB.mode, "files");
-verifyFalse(tc, iB.failed);
-% auto-FALLBACK: broken zip -> per-file takes over transparently
-rowBad = row; rowBad.zip = string(fullfile(mir, 'no_such.zip'));
-dC = tempname; cC = onCleanup(@() rmIfFolder(dC)); %#ok<NASGU>
-[fsC, iC] = shLowLevel.fetchICGEM(rowBad, FileList = FL, Dest = dC, ...
-    Pause = 0, Quiet = true, MaxTries = 1);       % A36: no backoff
-verifyEqual(tc, numel(fsC), 2);
-verifyEqual(tc, iC.mode, "files");             % fallback engaged
-% forced archive on the broken zip must error, not fall back
-% (the exact ID is platform/protocol dependent - the contract is THAT
-% it throws instead of silently switching modes)
-threw = false; thrownId = "";
-try
-    shLowLevel.fetchICGEM(rowBad, Mode = "archive", ...
-        Dest = tempname, Quiet = true, MaxTries = 1);
-catch ME
-    threw = true; thrownId = string(ME.identifier);
-end
-verifyTrue(tc, threw);
-% audit F-5: still platform-agnostic, but a throw caused by a broken CALL
-% (renamed option, missing function) must not satisfy the contract
-verifyFalse(tc, startsWith(thrownId, "MATLAB:InputParser") || ...
-    contains(thrownId, "UndefinedFunction") || ...
-    contains(thrownId, "unrecognizedStringChoice"), ...
-    "threw for the wrong reason: " + thrownId);
-% verified-before-swap: files parse
-g = shLowLevel.shReadGFC(char(fsB(1)));
-verifyEqual(tc, g.nmax, 60);
-% the advertised workflow end-to-end
-ts = shSeries.fromFolder(fileparts(char(fsB(1))), Pattern = "*.gfc*");
-verifyEqual(tc, ts.nEpochs, 2);
-% audit F-11: filename-derived names must survive into the series even
-% when the header carries no modelname
-verifyTrue(tc, all(strlength(ts.names) > 0), 'series names must be populated');
-% v3.1.2: NUMERIC selection of a series through the BULK loop - the
-% path that produced 'left and right sides have a different number of
-% elements' in the field (283 files assigned into strings(1,K))
-T2 = [row; row]; T2.idx = (1:2)';
-T2.series(2) = "Series B";
-dD = tempname; cD = onCleanup(@() rmIfFolder(dD)); %#ok<NASGU>
-% distinct Dest per row is not expressible in bulk - use default-dest
-% only for shape checks: route both rows into explicit folders via two
-% single calls is the normal path; here the BULK CONTRACT is under test
-out = evalc(['[fD, iD] = shLowLevel.fetchICGEM([1 2], List = T2, ' ...
-    'Type = "temporal", Dest = dD, Pause = 0);']);
-verifyEqual(tc, numel(fD), 4);                 % 2 series x 2 files
-verifyEqual(tc, numel(iD), 2);
-% shared Dest: row 1 fetches the archive, row 2 finds the files present
-verifyEqual(tc, iD(1).mode, "archive");
-verifyEqual(tc, iD(2).mode, "present");
-verifyTrue(tc, iD(2).skipped);
-verifyTrue(tc, contains(out, '2 of 2 selections ok (4 files)'));
-% Files= filter contract
-verifyError(tc, @() shLowLevel.fetchICGEM(row, Mode = "files", ...
-    FileList = FL, Dest = tempname, Files = "*.nope", Quiet = true), ...
-    'shLowLevel:fetchICGEM:emptySeries');
-end
-
-function testFetchICGEMSeriesResumesAndStopsWhenRateLimited(tc)
-% v5.31.1: an interrupted series download is not "present", and a rate
-% limit stops the download instead of feeding it more requests. Measured
-% in the field on QuantumFrontiers HLSST_SLR_COMB2023s (2026-11-07): the
-% archive was refused, the per-file fallback sent 480 requests into the
-% limit (114 failed), and the next call reported the 168 files it had
-% left "present, skipped" - for good.
-%   Offline seam: fetchICGEM classifies a refusal by the status phrase in
-%   the error message, which carries the URL. A mirror path containing
-%   "HTTP 429" makes the local download fail with exactly that phrase, as
-%   httpFetch ("last status 429") or websave do for a refused request.
-d = tc.TestData.dataDir;
-src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
-mir = tempname; mkdir(mir);
-c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
-names = "ITSG-Grace2018_n60_2008-0" + (4:6)' + ".gfc";
-for k = 1:3, copyfile(src, fullfile(mir, names(k))); end
-refused = fullfile(mir, 'HTTP 429');            % never created: the request fails
-zf = fullfile(mir, 'series.zip');
-zip(zf, cellstr(fullfile(mir, names)));
-row = table("01_TEST", "TC", "Series R", "01_TEST/TC/Series R", ...
-    "file://" + string(mir), string(zf), 'VariableNames', ...
-    {'group', 'center', 'series', 'path', 'url', 'zip'});
-FL = table((1:3)', names, string(fullfile(mir, names)), ...
-    'VariableNames', {'idx', 'name', 'url'});
-quick = {'Pause', 0, 'Quiet', true, 'MaxTries', 1, 'Retries', 0};
-% (1) per-file: file 2 is refused -> the loop STOPS, file 3 is not asked for
-dB = tempname; cB = onCleanup(@() rmIfFolder(dB)); %#ok<NASGU>
-FLr = FL; FLr.url(2) = string(fullfile(refused, names(2)));
-[f1, i1] = verifyWarning(tc, @() shLowLevel.fetchICGEM(row, quick{:}, Mode = "files", ...
-    FileList = FLr, Dest = dB), 'shLowLevel:fetchICGEM:rateLimited');
-verifyTrue(tc, i1.failed);
-verifyEqual(tc, numel(f1), 1, 'only the file before the refusal is on disk');
-verifyFalse(tc, isfile(fullfile(dB, names(3))), ...
-    'no request after the refused one');
-marker = fullfile(dB, '.fetchICGEM-incomplete');
-verifyTrue(tc, isfile(marker), 'an interrupted folder is marked');
-% (2) the default call on that folder resumes - it is not "present";
-% auto mode takes the one archive request again
-[f2, i2] = shLowLevel.fetchICGEM(row, quick{:}, FileList = FL, Dest = dB);
-verifyEqual(tc, i2.mode, "archive", 'a marked folder is not complete');
-verifyFalse(tc, i2.failed);
-verifyEqual(tc, numel(f2), 3);
-verifyFalse(tc, isfile(marker), 'complete: the marker is gone');
-[~, i3] = shLowLevel.fetchICGEM(row, quick{:}, Dest = dB);
-verifyEqual(tc, i3.mode, "present", 'and now it is present');
-% (3) auto mode, archive refused: no fallback to one request per file
-dC = tempname; cC = onCleanup(@() rmIfFolder(dC)); %#ok<NASGU>
-rowR = row; rowR.zip = string(fullfile(refused, 'series.zip'));
-[f4, i4] = verifyWarning(tc, @() shLowLevel.fetchICGEM(rowR, quick{:}, FileList = FL, ...
-    Dest = dC), 'shLowLevel:fetchICGEM:rateLimited');
-verifyTrue(tc, i4.failed);
-verifyEqual(tc, i4.mode, "archive");
-verifyEmpty(tc, f4, 'no per-file fallback after a refused archive');
-verifyTrue(tc, isfile(fullfile(dC, '.fetchICGEM-incomplete')));
-% (4) a folder an earlier version left partial (no marker): the default
-% call still trusts it, Mode = "files" completes it and leaves the file
-% it already has alone (a sentinel byte survives)
-dD = tempname; mkdir(dD); cD = onCleanup(@() rmIfFolder(dD)); %#ok<NASGU>
-copyfile(src, fullfile(dD, names(1)));
-fid = fopen(fullfile(dD, names(1)), 'a'); fwrite(fid, '%'); fclose(fid);
-had = dir(fullfile(dD, names(1)));
-[~, i5] = shLowLevel.fetchICGEM(row, quick{:}, FileList = FL, Dest = dD);
-verifyEqual(tc, i5.mode, "present");
-[f6, i6] = shLowLevel.fetchICGEM(row, quick{:}, Mode = "files", FileList = FL, ...
-    Dest = dD);
-verifyEqual(tc, i6.mode, "files");
-verifyEqual(tc, numel(f6), 3);
-now = dir(fullfile(dD, names(1)));
-verifyEqual(tc, now.bytes, had.bytes, 'a present file is not fetched again');
-verifyFalse(tc, isfile(fullfile(dD, '.fetchICGEM-incomplete')));
-end
-
-function testFetchLoveNumbersMirror(tc)
-% v3.0.0: GROOPS Love-number fetch from a local mirror + parser contract
-d = tc.TestData.dataDir;
-src = fullfile(d, 'loadLoveNumbers_Gegout97.txt');
-verifyTrue(tc, isfile(src));
-mir = tempname; mkdir(mir); copyfile(src, mir);
-dst = tempname; mkdir(dst);
-c1 = onCleanup(@() rmIfFolder(mir)); c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
-[f, inf] = shLowLevel.fetchLoveNumbers("loadLoveNumbers_Gegout97.txt", ...
-    BaseURL = mir, Dest = dst, Quiet = true);
-verifyEqual(tc, numel(f), 1);
-verifyEqual(tc, numel(inf.parsed), 1);
-kn = inf.parsed(1).kn;
-verifyEqual(tc, numel(kn), 1025);
-verifyEqual(tc, kn(1:2), [0; 0], 'AbsTol', 0);
-verifyEqual(tc, kn(3), -0.3054020195, 'AbsTol', 1e-10);   % degree 2
-verifyLessThan(tc, kn(3:end), 0);                          % all negative
-% second call skips (safe-swap idempotence)
-[~, i2] = shLowLevel.fetchLoveNumbers("loadLoveNumbers_Gegout97.txt", ...
-    BaseURL = mir, Dest = dst, Quiet = true);
-verifyEqual(tc, numel(i2.skipped), 1);
-verifyError(tc, @() shLowLevel.fetchLoveNumbers("nonsense.txt", BaseURL = mir), ...
-    'shLowLevel:fetchLoveNumbers:unknownName');
-% v5.23.4: a deformation table holds h' and l' in two columns, in either
-% layout the loading folder uses (matrix header, bare numbers); the
-% one-column check refused both, so every deformation fetch failed
-N = 200; hl = [-(1:N)' * 1e-3, (1:N)' * 1e-4];
-fid = fopen(fullfile(mir, 'deformationLoveNumbers_CE_Gegout97.txt'), 'w');
-fprintf(fid, 'groops matrix version=20200123\nMatrix( %d x 2 )\n', N);
-fprintf(fid, '%.10e %.10e\n', hl.'); fclose(fid);
-fid = fopen(fullfile(mir, 'deformationLoveNumbers_CE_ak135.txt'), 'w');
-fprintf(fid, '%.10e %.10e\n', hl.'); fclose(fid);
-[fd, idf] = shLowLevel.fetchLoveNumbers(["deformationLoveNumbers_CE_Gegout97.txt", ...
-    "deformationLoveNumbers_CE_ak135.txt"], BaseURL = mir, Dest = dst, Quiet = true);
-verifyEqual(tc, numel(fd), 2);
-verifyEmpty(tc, idf.failed);
-% and a load file is still refused with two columns
-fid = fopen(fullfile(mir, 'loadLoveNumbers_ak135.txt'), 'w');
-fprintf(fid, '%.10e %.10e\n', hl.'); fclose(fid);
-[~, ib] = shLowLevel.fetchLoveNumbers("loadLoveNumbers_ak135.txt", ...
-    BaseURL = mir, Dest = dst, Quiet = true);
-verifyNumElements(tc, ib.failed, 1);
-end
-
-function testListITSGAndFetchAllMirror(tc)
-% v3.0.0: listITSG walks a local mirror tree; fetchITSG months="all" +
-% Catalog= selection operate on it offline
-mir = tempname;
-m96 = fullfile(mir, 'ITSG-Grace2018', 'monthly', 'monthly_n96');
-mkdir(m96); mkdir(fullfile(mir, 'ITSG-Grace2018', 'daily_kalman'));
-d = tc.TestData.dataDir;
-src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
-verifyTrue(tc, isfile(src));
-% two months, correct n96 naming for enumeration
-copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-04.gfc'));
-copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-05.gfc'));
-c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
-T = shLowLevel.listITSG(BaseURL = mir);
-verifyEqual(tc, T.idx, (1:height(T))');
-verifyTrue(tc, any(T.release == "ITSG-Grace2018" & T.product == "monthly" ...
-    & T.nmax == 96));
-verifyTrue(tc, any(T.product == "daily"));
-dst = tempname; mkdir(dst);
-c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
-[f, inf] = shLowLevel.fetchITSG("all", Release = "ITSG-Grace2018", Nmax = 96, ...
-    BaseURL = mir, Dest = dst, Quiet = true);
-verifyEqual(tc, numel(f), 2);
-verifyEqual(tc, numel(inf.fetched), 2);
-% Catalog selection: the monthly n96 row fetches the same two files
-ii = find(T.product == "monthly" & T.nmax == 96, 1);
-[f2, i2] = shLowLevel.fetchITSG(Catalog = ii, BaseURL = mir, Dest = dst, ...
-    Quiet = true);
-verifyEqual(tc, numel(f2), 2);
-verifyEqual(tc, numel(i2.skipped), 2);       % already present
-% v5.23.4: a daily row is skipped with a warning (not fetched completely,
-% tens of GB); it used to recurse into months = "all" and stop the call
-% with allDaily
-iD = find(T.product == "daily", 1);
-verifyWarning(tc, @() shLowLevel.fetchITSG(Catalog = iD, BaseURL = mir, ...
-    Dest = dst, Quiet = true), 'shLowLevel:fetchITSG:dailySkipped');
-end
-
-function testICGEMListFixtureAndResolve(testCase)
-d = shxTestDataDir();
-fx = fullfile(d, 'icgem_list_fixture.html');
-verifyTrue(testCase, isfile(fx));
-T = shLowLevel.listICGEM(Source = fx);
-verifyGreaterThan(testCase, height(T), 30);
-% v3.1.0: bulk fetch is fail-and-continue - one broken model must not
-% abort the run; Quiet= silences everything (offline: bogus URLs)
-Tb = T(1:2, :);
-Tb.url = ["https://invalid.invalid/a.gfc"; "https://invalid.invalid/b.gfc"];
-out = evalc(['[fB, iB] = shLowLevel.fetchICGEM([1 2], List = Tb, ' ...
-    'Dest = tempname, Timeout = 3, MaxTries = 1);']);   % A36: no backoff
-verifyEqual(testCase, numel(fB), 0);           % nothing fetched
-verifyEqual(testCase, numel(iB), 2);
-verifyTrue(testCase, all([iB.failed]));        % both captured, no throw
-verifyTrue(testCase, contains(out, 'FAILED') && contains(out, '2 failed'));
-verifyTrue(testCase, contains(out, 'after 1 attempts'), ...
-    'MaxTries did not reach httpFetch through the bulk loop');
-outQ = evalc(['[~, iQ] = shLowLevel.fetchICGEM([1 2], List = Tb, ' ...
-    'Dest = tempname, Timeout = 3, Quiet = true, MaxTries = 1);']);
-verifyEqual(testCase, strtrim(outQ), '');      % Quiet is quiet
-verifyTrue(testCase, all([iQ.failed]));
-% v3.0.0: numbered catalogue + numeric selection contract (offline)
-verifyTrue(testCase, ismember('idx', T.Properties.VariableNames));
-verifyEqual(testCase, T.idx, (1:height(T))');
-verifyError(testCase, @() shLowLevel.fetchICGEM(height(T) + 7, List = T), ...
-    'shLowLevel:fetchICGEM:badIdx');
-verifyTrue(testCase, any(T.name == "Tongji-GMMG2025S"));
-verifyTrue(testCase, all(startsWith(T.url, "https://icgem.gfz.de/getmodel/gfc/")));
-verifyTrue(testCase, all(isfinite(T.year)));
-% name resolution against the fixture list - no network involved
-verifyError(testCase, ...
-    @() shLowLevel.fetchICGEM("definitely_no_such_model", List = T), ...
-    'shLowLevel:fetchICGEM:notFound');
-verifyError(testCase, @() shLowLevel.fetchICGEM("WHU", List = T), ...
-    'shLowLevel:fetchICGEM:ambiguous');
-% v5.23.4: a temporal catalogue names its rows in `series`; an unmatched
-% name (single or in a list) read T.name there and raised a table error
-Tt = table(["01_A"; "01_B"], ["TC"; "TC"], ["Series A"; "Series B"], ...
-    ["01_A/TC/Series A"; "01_B/TC/Series B"], ["u1"; "u2"], ["z1"; "z2"], ...
-    'VariableNames', {'group', 'center', 'series', 'path', 'url', 'zip'});
-verifyError(testCase, @() shLowLevel.fetchICGEM("no_such_series", ...
-    List = Tt), 'shLowLevel:fetchICGEM:notFound');
-verifyError(testCase, @() shLowLevel.fetchICGEM(["no_a", "no_b"], ...
-    List = Tt), 'shLowLevel:fetchICGEM:notFound');
-% temporal branch on a saved live page (the v2.4.1 nested-group regexp
-% crash regression: MATLAB tokens = outermost parentheses only).
-% v2.4.2: the branch now parses the FULL /sp/ series-page catalogue
-% (the old getseries-only match returned 3 release-note rows).
-fx2 = fullfile(d, 'icgem_temporal_fixture.html');
-if isfile(fx2)
-    [Tt, infoT] = shLowLevel.listICGEM(Type = "temporal", Source = fx2);
-    verifyGreaterThan(testCase, height(Tt), 60);   % 74 series on the capture
-    verifyTrue(testCase, all(ismember(["CSR"; "GFZ"; "JPL"; "COST-G"; ...
-        "ITSG"; "Tongji"], Tt.center)));
-    verifyTrue(testCase, all(ismember(["01_GRACE"; "02_COST-G_"; ...
-        "03_other"; "04_SLR_"], Tt.group)));
-    verifyTrue(testCase, any(Tt.path == ...
-        "03_other/ITSG/ITSG-Grace2018/monthly"));
-    verifyTrue(testCase, all(startsWith(Tt.url, ...
-        "https://icgem.gfz.de/sp/")));
-    verifyTrue(testCase, all(startsWith(Tt.zip, ...
-        "https://icgem.gfz.de/getseries/")));
-    verifyFalse(testCase, any(contains(Tt.url, " ")));  % %20-encoded
-    verifyTrue(testCase, strlength(infoT.note) > 0);
-end
-% Series= file listing on a saved series page (individual monthly files
-% ARE statically listed - the old "JS-only" caveat is obsolete)
-fx3 = fullfile(d, 'icgem_series_fixture.html');
-if isfile(fx3)
-    F = shLowLevel.listICGEM(Type = "temporal", Series = "x", Source = fx3);
-    verifyGreaterThan(testCase, height(F), 400);   % 486 files on the capture
-    verifyTrue(testCase, any(F.name == "ITSG-Grace2018_n120_2002-04.gfc"));
-    verifyTrue(testCase, all(startsWith(F.url, ...
-        "https://icgem.gfz.de/getseries/")));
-    verifyTrue(testCase, all(endsWith(F.name, [".gfc", ".gz"])));
-end
-verifyError(testCase, ...
-    @() shLowLevel.listICGEM(Type = "static", Series = "x", Source = fx), ...
-    'shLowLevel:listICGEM:seriesNeedsTemporal');
-verifyError(testCase, ...
-    @() shLowLevel.listICGEM(Type = "temporal", Series = "x", Source = fx2), ...
-    'shLowLevel:listICGEM:noFiles');           % catalogue page has no file links
-% exact-name resolution finds the row (skip download: file marker trick)
-tmp = tempname;
-mkdir(tmp);
-cleanup = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
-row = T(T.name == "Tongji-GMMG2025S", :);
-[~, b, e] = fileparts(char(row.url));
-fid = fopen(fullfile(tmp, [b, e]), 'w'); fclose(fid);   % pretend cached
-[f, info] = shLowLevel.fetchICGEM("Tongji-GMMG2025S", List = T, Dest = tmp);
-verifyTrue(testCase, info.skipped);
-verifyTrue(testCase, isfile(f));
-end
-
-% ---------------------------------------------------- audit regressions
 function testMasconReaderCSRTraits(tc)
 %TESTMASCONREADERCSRTRAITS The two CSR RL0603 traits, synthetically.
 %   Audit F-9: CSR writes the time-units attribute as 'Units' (capital U)
@@ -1570,26 +1152,50 @@ fid = fopen(f2, 'w'); fwrite(fid, bad); fclose(fid);
 verifyWarning(tc, @() shLowLevel.shReadGFC(f2), 'shLowLevel:shReadGFC:badRecord');
 end
 
-function testFetchLoveNumbersHeaderlessColumn(tc)
-%TESTFETCHLOVENUMBERSHEADERLESSCOLUMN Audit F-12: the GROOPS folder's own
-%   ak135 files are bare single-column numeric without the matrix header.
+function testReadLoveNumbersReadsTheGroopsLayouts(tc)
+%TESTREADLOVENUMBERSREADSTHEGROOPSLAYOUTS v8.0.0: the GROOPS layouts,
+%   moved from the retired fetchLoveNumbers (audit F-12, v5.23.4). The
+%   committed Gegout97 file carries the 'groops matrix' header; GROOPS'
+%   ak135 load files are a bare single column, its deformation tables
+%   two columns h' l'. Every layout is one row per degree from 0, so the
+%   CM-frame k1 = -1 must survive and n must start at 0.
+LN = shLowLevel.readLoveNumbers(fullfile(tc.TestData.dataDir, ...
+    'loadLoveNumbers_Gegout97.txt'));
+ref = readmatrix(fullfile(tc.TestData.dataDir, 'loadLoveNumbers_Gegout97.txt'), ...
+    FileType = 'text', NumHeaderLines = 2);
+verifyEqual(tc, LN.n, (0:1024)');
+verifyEqual(tc, LN.kn, ref, 'AbsTol', 0);              % the same parse, bitwise
+verifyTrue(tc, all(isnan(LN.hn)));
 tmp = tempname; mkdir(tmp);
 cleanup = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
-dst = fullfile(tmp, 'dst'); mkdir(dst);
 kn = [0; -1; -0.3052; -0.1958; -0.134 + 0.001*(0:119)'];
-% the REAL upstream constellation: GROOPS' ak135 files carry this exact
-% known name and are bare numeric columns without the matrix header.
-% Written into Dest so the resume path skips the network and verify-by-
-% parse runs on the local file - the parser is what this test pins.
-fid = fopen(fullfile(dst, 'loadLoveNumbers_CM_ak135.txt'), 'w');
-fprintf(fid, ' %.7e\n', kn); fclose(fid);
-[~, inf1] = shLowLevel.fetchLoveNumbers("loadLoveNumbers_CM_ak135.txt", ...
-    Dest = dst);
-verifyEqual(tc, numel(inf1.skipped), 1);
-verifyEqual(tc, numel(inf1.parsed), 1, 'headerless column must parse');
-verifyEqual(tc, inf1.parsed(1).kn(1:4), kn(1:4), 'AbsTol', 1e-12);
-verifyEqual(tc, inf1.parsed(1).kn(2), -1, ...
-    'the CM-frame k1 = -1 must survive the parse');
+f1 = fullfile(tmp, 'loadLoveNumbers_CM_ak135.txt');
+fid = fopen(f1, 'w'); fprintf(fid, ' %.7e\n', kn); fclose(fid);
+L1 = shLowLevel.readLoveNumbers(f1);                   % auto: one column
+verifyEqual(tc, L1.n, (0:numel(kn)-1)');
+verifyEqual(tc, L1.kn, kn, 'AbsTol', 1e-12);           % %.7e round trip
+verifyEqual(tc, L1.kn(2), -1, 'the CM-frame k1 = -1 must survive the parse');
+hl = [0 0; 0.1 0.03; -1.0 + 0.001*(1:30)', 0.02 + 0.001*(1:30)'];
+f2 = fullfile(tmp, 'deformationLoveNumbers_CE_ak135.txt');
+fid = fopen(f2, 'w');
+fprintf(fid, 'groops matrix version=20200123\nMatrix( %d x 2 )\n', size(hl, 1));
+fprintf(fid, ' %.7e %.7e\n', hl.'); fclose(fid);
+L2 = shLowLevel.readLoveNumbers(f2);
+verifyEqual(tc, [L2.hn, L2.ln], hl, 'AbsTol', 1e-12);
+verifyTrue(tc, all(isnan(L2.kn)), 'a deformation table holds no k');
+% the bare two-column variant is an n-k table unless told otherwise
+f3 = fullfile(tmp, 'deformation_bare.txt');
+fid = fopen(f3, 'w'); fprintf(fid, ' %.7e %.7e\n', hl.'); fclose(fid);
+L3 = shLowLevel.readLoveNumbers(f3, Format = "groops");
+verifyEqual(tc, [L3.hn, L3.ln], hl, 'AbsTol', 1e-12);
+% a conversion that needs k refuses a deformation table, rather than NaN
+verifyError(tc, @() shLowLevel.readLoveNumbers(f2, InFrame = "CE", ...
+    OutFrame = "CM"), 'shLowLevel:readLoveNumbers:needsDegree1');
+% a header whose count disagrees with the body is refused
+fid = fopen(f2, 'w');
+fprintf(fid, 'groops matrix version=20200123\nMatrix( 99 x 2 )\n 1 2\n'); fclose(fid);
+verifyError(tc, @() shLowLevel.readLoveNumbers(f2), ...
+    'shLowLevel:readLoveNumbers:badGroops');
 end
 
 function testLeakageDataDrivenAcceptsFractionalAndAlternativeFilters(testCase)
@@ -1877,29 +1483,6 @@ verifyTrue(testCase, isequal(q1.a, q0.a) && isequal(r1.Cs, r0.Cs + lowC));
 verifySize(testCase, q1.a, [K, 20]);
 end
 
-function testFetchITSGBackgroundReportsAMonthOneProductLacks(tc)
-%TESTFETCHITSGBACKGROUNDREPORTSAMONTHONEPRODUCTLACKS v5.23.4: info.missing
-%   lists a month any selected product has no file for, and each product
-%   says which months it lacks. It was formed over all products' files
-%   together, so a month one product lacked went unreported while another
-%   had it. Offline: the files are present, nothing is downloaded.
-dst = tempname;
-c1 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
-mkdir(fullfile(dst, 'dealiasing')); mkdir(fullfile(dst, 'oceanTide'));
-for f = ["dealiasing/model_dealiasing_2010-01.gfc", ...
-         "dealiasing/model_dealiasing_2010-02.gfc", ...
-         "oceanTide/model_oceanTide_2010-01.gfc"]
-    fid = fopen(fullfile(dst, f), 'w'); fprintf(fid, 'x\n'); fclose(fid);
-end
-[~, info] = shLowLevel.fetchITSGBackground(["2010-01", "2010-02"], ...
-    Products = ["dealiasing", "oceanTide"], Dest = dst, MaxFiles = 0, ...
-    BaseURL = "https://invalid.invalid", Quiet = true);
-verifyEqual(tc, info.missing, "2010-02");
-verifyEmpty(tc, info.products(1).missing);
-verifyEqual(tc, info.products(2).missing, "2010-02");
-end
-
-% ------------------------------------------- WP9 9d: the closed loop at full size
 function testRegionalClosedLoopAtFullSize(testCase)
 %TESTREGIONALCLOSEDLOOPATFULLSIZE Does the 8f closed loop fit this machine?
 %   WP9 row 9d, opt-in: a MEASUREMENT, not a check of numbers. WP8 row 8f

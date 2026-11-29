@@ -54,7 +54,7 @@ do("AIS gauss445 fixed300",           S,  AIS, "gauss445", 0,          300);
 do("AIS wrong noise (trend oceanRMS)",S,  AIS, "gauss445", S.trendOceanRMS, 400);
 % GIA sensitivity: add the GIA trend field back (= uncorrected chain)
 kn = readmatrix(fullfile('C:\Users\matth\Documents\MATLAB\shAnalysis', ...
-    'tests','test_data','loadLoveNumbers_Gegout97.txt'), FileType='text', NumHeaderLines=2);
+    'tests','data','excerpts','loadLoveNumbers_Gegout97.txt'), FileType='text', NumHeaderLines=2);
 Gi = shLowLevel.readSHM(fullfile(aux,'GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz'), Nmax=90);
 r445 = 4*111.195; w = shLowLevel.shGaussianWeights(90, r445); w = w(:);
 giaTrend = shLowLevel.shSynthesis(Gi.C(1:91,1:91).*w, Gi.S(1:91,1:91).*w, ...

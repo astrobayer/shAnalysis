@@ -25,7 +25,7 @@ function [ts, rep] = standardChain(folder, opts)
 %     Truncate (NaN)       truncate to this nmax after reading
 %     TN14 (true)          apply SLR C20/C30
 %     TN14File ("")        explicit TN-14 path (default: the copy
-%                          shLowLevel.fetchTN writes, <dataFolder>/TN -
+%                          the data pool names, <dataFolder>/TN -
 %                          'tn' before v6.0.0, which Linux did not find).
 %                          A default path with no data folder set
 %                          refuses: shLowLevel.dataFolder raises its
@@ -52,7 +52,7 @@ function [ts, rep] = standardChain(folder, opts)
 %                          epoch of the series)
 %     Filter ("gauss300")  "none" | "gaussN" (N = radius [km]) | "DDKn"
 %                          (n = 1..8, read from the data folder;
-%                          fetch it once with shLowLevel.fetchDDK) | a W struct
+%                          download it once, see setup_shAnalysis) | a W struct
 %                          from shLowLevel.readDDK / designFilter
 %     Tolerance (0.05)     maximum |epoch difference| [yr] accepted when
 %                          matching a TN-13/TN-14 record to a solution

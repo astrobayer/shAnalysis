@@ -1,0 +1,182 @@
+function [C, lines] = dataCatalogue(opts)
+%DATACATALOGUE Every product shAnalysis reads: where to get it and where it goes.
+%
+%   C = shLowLevel.dataCatalogue() returns one row per product of
+%   <pool>/GravityField (docs/DATA_POOL.md section 6.1, the same table):
+%   what it is, the page or folder to download it from, which files, the
+%   folder below the pool, how to unpack it and its licence, and whether
+%   it is already there. shAnalysis downloads nothing (v8.0.0): you
+%   download the files and place them; setup_shAnalysis prints this
+%   catalogue so you know where.
+%   [C, LINES] = shLowLevel.dataCatalogue() also returns the printed
+%   form, one string per line: a head line naming the pool (or saying how
+%   to set DATAPOOL when none is set), then per product "[ok]" with its
+%   folder, or "[missing]" with "from", "file" and "to" lines.
+%
+%   A product counts as there when its folder holds at least one file
+%   matching the product's pattern (searched below the folder too). An
+%   optional product that is missing is no fault: nothing ever fails
+%   because data are absent.
+%
+%   Options
+%     DataPool ("")  the pool root to check; empty: shLowLevel.dataPool
+%                    (Probe = true), and with no pool every product is
+%                    "[missing]" and its folder is written <pool>/...
+%
+%   Outputs
+%     C    (P,1) struct  one per product, fields
+%            id       (1,1) string  short key, e.g. "tn", "ddk"
+%            name     (1,1) string  the product
+%            folder   (1,1) string  the folder below the pool, "/"-separated
+%            from     (1,1) string  the landing page or server folder
+%            files    (1,1) string  which files, as named upstream
+%            pattern  (1,1) string  the dir() pattern that marks it present
+%            unpack   (1,1) string  what to do after the download, "" if nothing
+%            licence  (1,1) string  the producer's terms
+%            path     (1,1) string  the full folder; "" with no pool
+%            present  (1,1) logical true when a matching file is there
+%     lines  (1,:) string  the printed catalogue
+%
+%   Example
+%     [C, lines] = shLowLevel.dataCatalogue();
+%     fprintf('%s\n', lines);
+%     C([C.present]).name
+%
+%   See also setup_shAnalysis, shLowLevel.dataPool, shLowLevel.dataFolder,
+%   shLowLevel.dataLocation
+%
+%   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
+%   2026-11-29 (v8.0.0).
+arguments
+    opts.DataPool (1,1) string = ""
+end
+pool = opts.DataPool;
+if strlength(pool) == 0
+    pool = shLowLevel.dataPool(Probe = true);
+end
+P = products();
+C = repmat(struct('id', "", 'name', "", 'folder', "", 'from', "", ...
+    'files', "", 'pattern', "", 'unpack', "", 'licence', "", ...
+    'path', "", 'present', false), size(P, 1), 1);
+for k = 1:size(P, 1)
+    r = C(k);
+    v = num2cell(P(k, :));               % string scalars, not char
+    [r.id, r.name, r.folder, r.from, r.files, r.pattern, r.unpack, ...
+        r.licence] = v{:};
+    C(k) = r;
+end
+for k = 1:numel(C)
+    if strlength(pool) == 0, continue; end
+    folder = C(k).folder;
+    others = strings(1, 0);
+    if contains(folder, "<")
+        % one folder per series: any series folder but the ones the
+        % other rows own counts
+        folder = extractBefore(folder, "/<");
+        others = ["itsg", "GAX"];
+    end
+    parts = split(folder, "/");
+    r = C(k);
+    r.path = string(fullfile(char(pool), parts{:}));
+    if isfolder(r.path)
+        d = dir(fullfile(char(r.path), '**', char(r.pattern)));
+        d = d(~[d.isdir]);
+        if ~isempty(others) && ~isempty(d)
+            rel = extractAfter(string({d.folder}), strlength(r.path) + 1);
+            top = extractBefore(rel + filesep, filesep);
+            d = d(~ismember(top, others) & strlength(rel) > 0);
+        end
+        r.present = ~isempty(d);
+    end
+    C(k) = r;
+end
+if nargout > 1
+    lines = render(C, pool);
+end
+end
+
+function c = products()
+% one row per product: id, name, folder, from, files, pattern, unpack,
+% licence
+% the catalogue: docs/DATA_POOL.md section 6.1 says the same, and
+% testContract/testDataCatalogueMatchesDataPoolMd keeps the two in step
+itsg = "https://ftp.tugraz.at/pub/ITSG/GRACE/";
+c = row("tn", "TN-13 geocenter and TN-14 C20/C30", "GravityField/TN", ...
+    "https://isdc-data.gfz.de/grace-fo/DOCUMENTS/TECHNICAL_NOTES/", ...
+    "TN-13_GEOC_<CSR|GFZ|JPL>_RL06.3.txt, TN-14_C30_C20_SLR_GSFC.txt", ...
+    "TN-1*.txt", "", "public technical notes of GFZ, CSR, JPL, NASA GSFC");
+c(end+1, :) = row("ddk", "DDK1-DDK8 decorrelation filters", "GravityField/DDK", ...
+    "https://github.com/strawpants/GRACE-filter/tree/master/data/DDK", ...
+    "Wbd_2-120.a_<1d14|1d13|1d12|5d11|1d11|5d10|1d10|5d9>p_4 (DDK1..DDK8, 9.8 MB each)", ...
+    "Wbd_2-120.a_*", "", "MIT (R. Rietbroek)");
+c(end+1, :) = row("itsgMonthly", "ITSG-Grace2018 and ITSG-Grace_operational monthly", ...
+    "GravityField/series/itsg/monthly", ...
+    itsg + "<ITSG-Grace2018|ITSG-Grace_operational>/monthly/monthly_n<60|96|120>/", ...
+    "ITSG-Grace*_n<nmax>_<yyyy-mm>.gfc (~0.45 MB a month at n96)", ...
+    "*.gfc", "", "TU Graz; cite ITSG-Grace2018 / ITSG-Grace_operational");
+c(end+1, :) = row("itsgDaily", "ITSG daily Kalman solutions", ...
+    "GravityField/series/itsg/daily", ...
+    itsg + "ITSG-Grace2018/daily_kalman/daily_n40/<yyyy>/", ...
+    "ITSG-Grace2018_Kalman_n40_<yyyy-mm-dd>.gfc", "*.gfc", "", "TU Graz");
+c(end+1, :) = row("itsgSinex", "ITSG monthly normal equations (SINEX)", ...
+    "GravityField/series/itsg/sinex", ...
+    itsg + "<release>/monthly/normals_SINEX/", ...
+    "ITSG-*_n96_<yyyy-mm>.snx.gz (~0.46 GB a month)", "*.snx*", ...
+    "keep the .gz: readSINEX reads it", "TU Graz");
+c(end+1, :) = row("itsgBackground", "ITSG monthly-mean background models", ...
+    "GravityField/series/itsg/background", ...
+    itsg + "<release>/monthly/monthly_background/", ...
+    "the per-month background .gfc files", "*.gfc", "", "TU Graz");
+c(end+1, :) = row("icgemSeries", "ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...)", ...
+    "GravityField/series/<group_center_series>", "https://icgem.gfz.de/series", ...
+    "the series' monthly .gfc files, one folder per series", "*.gfc", ...
+    "unpack a series archive into its folder", "the producing centre's (ICGEM lists it)");
+c(end+1, :) = row("gax", "AOD1B GAA/GAB/GAC/GAD monthly means", ...
+    "GravityField/series/GAX", "https://icgem.gfz.de/series (GAX products)", ...
+    "the monthly means, one folder per product: GAX/GAA, GAX/GAB, GAX/GAC, GAX/GAD", ...
+    "*.gfc", "", "GFZ (AOD1B)");
+c(end+1, :) = row("static", "ICGEM static models", "GravityField/static", ...
+    "https://icgem.gfz.de/tom_longtime", "<model>.gfc", "*.gfc", "", ...
+    "the producing centre's (ICGEM lists it)");
+c(end+1, :) = row("loveNumbers", "load and deformation Love numbers (GROOPS set)", ...
+    "GravityField/loveNumbers", "https://ftp.tugraz.at/pub/ITSG/groops/data/loading/", ...
+    "loadLoveNumbers_*.txt, deformationLoveNumbers_*.txt (readLoveNumbers reads both)", ...
+    "*LoveNumbers*.txt", "", "GROOPS / TU Graz");
+c(end+1, :) = row("gravis", "GravIS auxiliary products, basins, TWS grid", ...
+    "GravityField/GravIS", "https://gravis.gfz.de (and isdc-data.gfz.de/grace/GravIS/)", ...
+    "the Level-2B aux files, basin GeoJSON, TWS netCDF", "*", "", ...
+    "CC BY 4.0 (GFZ)");
+c(end+1, :) = row("mascon", "mascon products", "GravityField/mascon", ...
+    "CSR (no login), GSFC, JPL PO.DAAC (Earthdata login)", ...
+    "the product's .nc; readMascon reads the first by name", "*.nc", "", ...
+    "the producing centre's");
+end
+
+function r = row(varargin)
+r = string(varargin);
+end
+
+function L = render(C, pool)
+% the plan's wording (PLAN_USER_DATA_LEAN_CI.md section 4, item 3)
+if strlength(pool) == 0
+    L = "Data (no pool set: setx DATAPOOL <folder>, or setup_shAnalysis(DataPool = <folder>))";
+    root = "<pool>";
+else
+    L = "Data (pool " + pool + ")";
+    root = pool;
+end
+for k = 1:numel(C)
+    parts = split(C(k).folder, "/");
+    to = string(fullfile(char(root), parts{:})) + filesep;
+    if C(k).present
+        L(end+1) = sprintf("  [ok]      %s   %s", C(k).name, C(k).path); %#ok<AGROW>
+        continue
+    end
+    L(end+1) = sprintf("  [missing] %s", C(k).name); %#ok<AGROW>
+    L(end+1) = sprintf("            from  %s", C(k).from); %#ok<AGROW>
+    f = C(k).files;
+    if strlength(C(k).unpack) > 0, f = f + " (" + C(k).unpack + ")"; end
+    L(end+1) = sprintf("            file  %s", f); %#ok<AGROW>
+    L(end+1) = sprintf("            to    %s", to); %#ok<AGROW>
+end
+end

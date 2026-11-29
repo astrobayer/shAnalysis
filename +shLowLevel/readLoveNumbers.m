@@ -15,11 +15,27 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %     3+ columns w/o header: AMBIGUOUS (classic Farrell tables order
 %                           h l k, others k h l) - pass Columns=
 %                           explicitly, e.g. Columns="n h l k".
+%     GROOPS matrix files:  the GROOPS data collection's own layout
+%                           (v8.0.0, moved here from the retired
+%                           fetchLoveNumbers): a 'groops matrix' header
+%                           and 'Matrix( N x C )', then N rows, one per
+%                           degree from 0; C = 1 is k' (the
+%                           loadLoveNumbers_* files), C = 2 is h' l'
+%                           (the deformationLoveNumbers_* files, kn
+%                           NaN). Recognised by the header; the bare
+%                           variants without it (GROOPS' ak135 files) are
+%                           read as GROOPS too when they hold ONE column,
+%                           and with Format="groops" when they hold two.
 %
 %
 %   Inputs
 %     filename  char/string  path of the plain-text table to read
 %   Options
+%     Format ("auto")    "auto" | "table" | "groops": "table" is the
+%                        column table above, "groops" the GROOPS matrix
+%                        layout; "auto" takes GROOPS for a file whose
+%                        first line is a 'groops matrix' header or that
+%                        holds one numeric column, else the table
 %     Columns ("auto")   explicit column meaning, tokens from {n,k,h,l},
 %                        e.g. "n k h l" (overrides header detection)
 %     Nmax ([])     verify coverage of degrees 0..Nmax and
@@ -70,6 +86,10 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %              ln=LN.ln, Mode="points");
 %
 %   Error identifiers
+%     shLowLevel:readLoveNumbers:badGroops
+%         a GROOPS matrix file whose 'Matrix( N x C )' line is missing or
+%         whose body does not hold N rows of C finite values, or C is
+%         neither 1 (k') nor 2 (h' l')
 %     shLowLevel:readLoveNumbers:ambiguousColumns
 %         the file has no recognizable header and no default ordering
 %         applies - pass Columns= explicitly
@@ -88,16 +108,19 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %         CE values cannot be recovered from CF or CM; only the
 %         conversions the load Love numbers determine are offered
 %     shLowLevel:readLoveNumbers:needsDegree1
-%         the frame conversion needs degree 1, or the h and l columns it
-%         uses, and the table has neither
+%         the frame conversion needs degree 1, or the h, l or k columns it
+%         uses, and the table lacks them
 %     shLowLevel:readLoveNumbers:noData
 %         no numeric row was found, or the rows disagree on the column
 %         count
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
-%   2026-08-07 (v2.5).
+%   2026-08-07 (v2.5); the GROOPS layout by Claude (Opus 5.5),
+%   2026-11-29 (v8.0.0).
 arguments
     filename {mustBeTextScalar}
+    opts.Format (1,1) string {mustBeMember(opts.Format, ...
+        ["auto", "table", "groops"])} = "auto"
     opts.Columns (1,1) string = "auto"
     opts.Nmax double {mustBeScalarOrEmpty} = []
     opts.Interp (1,1) string {mustBeMember(opts.Interp, ...
@@ -118,7 +141,21 @@ if xor(strlength(opts.InFrame) > 0, strlength(opts.OutFrame) > 0)
 end
 
 lines = readlines(filename);
+[isGroops, G] = groopsMatrix(lines, opts.Format, filename);
 vals = {}; header = "";
+if isGroops
+    % one row per degree from 0; k' alone, or h' l' (deformation)
+    nG = (0:size(G, 1) - 1)';
+    if size(G, 2) == 1
+        M = [nG, G];
+        map = struct('n', 1, 'k', 2, 'h', 0, 'l', 0, 'names', {{'n', 'k'}});
+    else
+        M = [nG, nan(size(nG)), G];
+        map = struct('n', 1, 'k', 0, 'h', 3, 'l', 4, ...
+            'names', {{'n', 'h', 'l'}});
+    end
+    lines = strings(0, 1);
+end
 for k = 1:numel(lines)
     L = strtrim(lines(k));
     if L == "", continue; end
@@ -140,19 +177,21 @@ for k = 1:numel(lines)
     end
     vals{end+1} = q(:)'; %#ok<AGROW>
 end
-if isempty(vals)
-    error('shLowLevel:readLoveNumbers:noData', ...
-        'No numeric rows found in %s.', filename);
-end
-ncol = numel(vals{1});
-if any(cellfun(@numel, vals) ~= ncol)
-    error('shLowLevel:readLoveNumbers:noData', ...
-        'Inconsistent column count in %s.', filename);
-end
-M = vertcat(vals{:});
+if ~isGroops
+    if isempty(vals)
+        error('shLowLevel:readLoveNumbers:noData', ...
+            'No numeric rows found in %s.', filename);
+    end
+    ncol = numel(vals{1});
+    if any(cellfun(@numel, vals) ~= ncol)
+        error('shLowLevel:readLoveNumbers:noData', ...
+            'Inconsistent column count in %s.', filename);
+    end
+    M = vertcat(vals{:});
 
-% ------------------------------------------------------- column mapping
-map = resolveColumns(opts.Columns, header, ncol, filename);
+    % --------------------------------------------------- column mapping
+    map = resolveColumns(opts.Columns, header, ncol, filename);
+end
 n = M(:, map.n);
 if any(n < 0 | n ~= round(n))
     error('shLowLevel:readLoveNumbers:badColumns', ...
@@ -160,8 +199,8 @@ if any(n < 0 | n ~= round(n))
          'mapping (got "%s").'], strjoin(map.names, ' '));
 end
 [n, iu] = unique(n, 'sorted');
-kn = M(iu, map.k);
-hn = nan(size(n)); ln = nan(size(n));
+kn = nan(size(n)); hn = nan(size(n)); ln = nan(size(n));
+if map.k > 0, kn = M(iu, map.k); end
 if map.h > 0, hn = M(iu, map.h); end
 if map.l > 0, ln = M(iu, map.l); end
 
@@ -211,8 +250,10 @@ if strlength(opts.OutFrame) > 0 && opts.InFrame ~= opts.OutFrame
             needHL(map, pairKey);
             d = (hn(i1) + 2 * ln(i1)) / 3;
         case "CE>CM"
+            needK(map, pairKey);
             d = 1 + kn(i1);
         case "CF>CM"
+            needK(map, pairKey);
             d = 1 + kn(i1);
         case "CM>CF"
             needHL(map, pairKey);
@@ -224,7 +265,7 @@ if strlength(opts.OutFrame) > 0 && opts.InFrame ~= opts.OutFrame
                  'expressed in CE values; Blewitt 2003).'], ...
                 pairKey, opts.InFrame);
     end
-    kn(i1) = kn(i1) - d;
+    if map.k > 0, kn(i1) = kn(i1) - d; end
     if map.h > 0, hn(i1) = hn(i1) - d; end
     if map.l > 0, ln(i1) = ln(i1) - d; end
     frameNote = pairKey + sprintf(" (degree-1 shift %+.6g)", d);
@@ -241,6 +282,58 @@ if map.h <= 0 || map.l <= 0
     error('shLowLevel:readLoveNumbers:needsDegree1', ...
         '%s needs h and l columns in the table.', key);
 end
+end
+
+function needK(map, key)
+if map.k <= 0
+    error('shLowLevel:readLoveNumbers:needsDegree1', ...
+        '%s needs the k column, which a deformation table lacks.', key);
+end
+end
+
+function [tf, G] = groopsMatrix(lines, format, filename)
+% GROOPS matrix layout (moved from fetchLoveNumbers, v8.0.0): a
+% 'groops matrix' header and 'Matrix( N x C )', then N rows; or the bare
+% numeric body of GROOPS' ak135 files. TF false: read as a table.
+G = [];
+L = strtrim(lines);
+L = L(strlength(L) > 0);
+hasHeader = ~isempty(L) && contains(lower(L(1)), "groops matrix");
+if format == "table" || (format == "auto" && ~hasHeader)
+    tf = false;
+    if format == "auto" && ~isempty(L)
+        % a bare single numeric column cannot be an n-k table
+        q = str2double(L);
+        tf = all(isfinite(q)) && numel(L) >= 2;
+        if tf, G = q(:); end
+    end
+    return
+end
+tf = true;
+if hasHeader
+    tok = regexp(char(L(min(2, end))), ...
+        'Matrix\(\s*(\d+)\s*x\s*(\d+)\s*\)', 'tokens', 'once');
+    if numel(L) < 2 || isempty(tok)
+        error('shLowLevel:readLoveNumbers:badGroops', ...
+            'No ''Matrix( N x C )'' line after the GROOPS header in %s.', ...
+            filename);
+    end
+    N = str2double(tok{1}); C = str2double(tok{2});
+    body = L(3:end);
+else
+    body = L;
+    C = numel(strsplit(char(body(1))));
+    N = numel(body);
+end
+v = sscanf(char(strjoin(body, " ")), '%f');
+if ~ismember(C, [1, 2]) || numel(body) ~= N || numel(v) ~= N * C || ...
+        ~all(isfinite(v))
+    error('shLowLevel:readLoveNumbers:badGroops', ...
+        ['%s is not an N x 1 (k'') or N x 2 (h'' l'') GROOPS matrix ' ...
+         '(%d rows, %d values, %d columns declared).'], ...
+        filename, numel(body), numel(v), C);
+end
+G = reshape(v, C, N).';
 end
 
 function map = resolveColumns(colsOpt, header, ncol, filename)

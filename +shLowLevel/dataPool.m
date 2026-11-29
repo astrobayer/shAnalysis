@@ -14,8 +14,8 @@ function [pool, source] = dataPool(opts)
 %     5. otherwise it REFUSES with shLowLevel:dataPool:noDataPool,
 %        saying how to set it.
 %   shAnalysis owns the product folder <pool>/GravityField
-%   (shLowLevel.dataFolder) and its fixtures <pool>/Fixtures/shAnalysis
-%   (shLowLevel.testDataDir). Nothing is created here.
+%   (shLowLevel.dataFolder); its test excerpts are committed in the
+%   toolbox (v8.0.0, shLowLevel.testDataDir). Nothing is created here.
 %   [P, SOURCE] = shLowLevel.dataPool() also says which step answered:
 %   "argument" | "environment" | "preference" | "legacy" | "".
 %   P = shLowLevel.dataPool(Probe = true) returns "" instead of refusing.

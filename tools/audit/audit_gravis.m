@@ -130,7 +130,7 @@ trendGrid = reshape(coef(2,:), numel(lat), numel(lon));
 residRMS  = reshape(sqrt(mean(resid.^2,1)), numel(lat), numel(lon));
 % ---- masks
 gj = jsondecode(fileread(fullfile(fileparts(mfilename('fullpath')), ...
-    'tests','test_data','gravis_gis_basins.geojson')));
+    'tests','data','excerpts','gravis_gis_basins.geojson')));
 [LO, LA] = meshgrid(lon, lat);
 GIS = false(size(LA)); lonW = mod(LO+180,360)-180;
 for f = 1:numel(gj.features)

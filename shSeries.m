@@ -2969,8 +2969,9 @@ methods (Static)
         %   TS = shSeries.fromFolder(FOLDER)
         %   TS = shSeries.fromFolder(dest, Pattern="*n96*.gfc*", Truncate=60)
         %   Convenience wrapper around shSeries.read (sorted by epoch);
-        %   pairs with shLowLevel.fetchITSG, which downloads ITSG monthly
-        %   solutions into <dataFolder>/series/itsg/monthly on demand.
+        %   reads, e.g., the ITSG monthly solutions you placed in
+        %   <dataFolder>/series/itsg/monthly (setup_shAnalysis says where
+        %   to download them).
         %   Outputs
         %     obj        (1 x 1) shSeries   all gfc(.gz) files of a folder, epoch-sorted
         %
