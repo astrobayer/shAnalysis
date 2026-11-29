@@ -1220,6 +1220,31 @@ verifyTrue(testCase, isfile(fullfile(old, 'notes.txt')));
 verifyTrue(testCase, isfile(fullfile(old, 'Wbd_2-120.a_1d12p_4')));
 end
 
+function testDataCatalogueMatchesDataPoolMd(testCase)
+%TESTDATACATALOGUEMATCHESDATAPOOLMD D3: setup prints the catalogue in
+%   code (shLowLevel.dataCatalogue), docs/DATA_POOL.md section 6.1 holds
+%   it as a table; the two must name the same products, in the same
+%   order, with the same folder and the same source. Read from the
+%   document, not restated here.
+txt = string(fileread(fullfile(testCase.TestData.root, 'docs', 'DATA_POOL.md')));
+sec = extractBetween(txt, "### 6.1", "### 6.2");
+assertNotEmpty(testCase, sec, 'DATA_POOL.md has no section 6.1');
+L = splitlines(sec(1));
+L = L(startsWith(L, "| `GravityField/"));
+assertNotEmpty(testCase, L, 'no product row in DATA_POOL.md 6.1');
+folder = strings(numel(L), 1); from = folder;
+for k = 1:numel(L)
+    row = replace(L(k), "\|", char(1));              % escaped bars stay in a cell
+    c = strtrim(split(extractBetween(row, 2, strlength(row) - 1), "|"));
+    c = replace(c, char(1), "|");
+    folder(k) = strip(erase(c(1), "`"), 'right', '/');
+    from(k) = c(3);
+end
+cat = shLowLevel.dataCatalogue(DataPool = "");
+verifyEqual(testCase, folder, [cat.folder]', 'folders: DATA_POOL.md 6.1 vs dataCatalogue');
+verifyEqual(testCase, from, [cat.from]', 'sources: DATA_POOL.md 6.1 vs dataCatalogue');
+end
+
 function tf = cat2present(cat, id)
 tf = cat([cat.id] == id).present;
 end

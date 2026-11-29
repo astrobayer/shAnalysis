@@ -16,23 +16,34 @@ function results = runAllTests(opts)
 %   performance suite. For statistical benchmark timing use
 %   runperf('testPerformance') directly.
 %
+%   RESULTS = RUNALLTESTS(Tier=T) runs one test tier (v8.0.0,
+%   tests/shxTestTier.m): "fast" is what every pull request runs - only
+%   the excerpts committed in tests/data/excerpts, never the network or
+%   the pool; "realdata" the tests that read your pool and skip what is
+%   absent; "speed" the budgets, benchmarks and studies; "all" (the
+%   default) every test, as before.
+%
 %   The full console output AND a machine-independent summary are written
 %   to tests/runAllTests_results.txt (fixed name, overwritten each run) -
 %   upload that file instead of pasting console text, which gets cut off.
 %
 %   Inputs
 %     opts.SkipPerformance (1,1) logical, default false
+%     opts.Tier ("all")    "all" | "fast" | "realdata" | "speed"
 %     opts.LogFile         text, default fullfile(tests,'runAllTests_results.txt')
 %   Outputs
 %     results  (1,N) matlab.unittest.TestResult  full result array
 %              (pass/fail/duration per test; log written to LogFile)
 %
 %   Claude (Fable 5), 2026-08-07.
-%   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+%   Developed by Matthias Weigelt with the help of Claude (Fable 5); the
+%   tiers by Claude (Opus 5.5), 2026-11-29 (v8.0.0).
 
 arguments
     opts.SkipPerformance (1,1) logical = false
     opts.LogFile {mustBeTextScalar} = ""
+    opts.Tier (1,1) string {mustBeMember(opts.Tier, ...
+        ["all", "fast", "realdata", "speed"])} = "all"
 end
 
 root = fileparts(mfilename('fullpath'));
@@ -59,7 +70,19 @@ end
 results = matlab.unittest.TestResult.empty;
 for k = 1:numel(suites)
     fprintf('\n=== %s ===\n', suites{k});
-    results = [results, runtests(suites{k})]; %#ok<AGROW>
+    suite = testsuite(suites{k});
+    if opts.Tier ~= "all"
+        names = string({suite.Name});
+        isReal = startsWith(names, shxTestTier("realdata"));
+        isSpeed = startsWith(names, shxTestTier("speed"));
+        switch opts.Tier
+            case "realdata", suite = suite(isReal);
+            case "speed",    suite = suite(isSpeed);
+            otherwise,       suite = suite(~isReal & ~isSpeed);
+        end
+    end
+    if isempty(suite), continue; end
+    results = [results, run(suite)]; %#ok<AGROW>
 end
 
 fprintf('\n================ summary ================\n');

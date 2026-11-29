@@ -55,11 +55,11 @@ from error_id_audit import parse_class  # noqa: E402
 ROOT = os.environ.get("SHX_ROOT", os.path.dirname(os.path.dirname(_HERE)))
 CLASS_FILES = ("shCoefficients.m", "shSeries.m", "shClimatology.m")
 
-_DOWNLOAD = ("downloads files and returns their paths; there is no field "
-             "for a class to be the subject of")
-_CATALOGUE = "lists what a server offers; no field is involved"
-_PLUMBING = ("the HTTP and file plumbing under the fetchers, which are "
-             "exceptions themselves")
+_PLUMBING = ("file plumbing (a safe move of a written file); no field is "
+             "involved")
+_DATA = ("says where the data are - the pool's product catalogue, the "
+         "committed test excerpts - and reads no field (v8.0.0: the "
+         "toolbox downloads nothing)")
 _PLOT = ("draws or renders; the class surface for pictures is g.map, and "
          "geoMap is the cartographic authority")
 _EXPORT = ("exports a GRID - what toGrid returns - rather than a field of "
@@ -76,21 +76,9 @@ _CHAIN = ("a validated chain: it takes a FOLDER and returns a product (a "
           "(Matthias, 2026-09-10)")
 
 EXCEPTIONS = {
-    "fetchGAX": _DOWNLOAD,
-    "fetchICGEM": _DOWNLOAD,
-    "fetchITSG": _DOWNLOAD,
-    "fetchITSGBackground": _DOWNLOAD,
-    "fetchITSGSINEX": _DOWNLOAD,
-    "fetchLoveNumbers": _DOWNLOAD,
-    "fetchTN": _DOWNLOAD,
-    # readDDK NAMES fetchDDK in an error message; that is a string, not a
-    # call - a reader that does not blank strings counts it (and did)
-    "fetchDDK": _DOWNLOAD,
-    "httpFetch": _PLUMBING,
-    "httpRetryDelay": _PLUMBING,
     "safeMove": _PLUMBING,
-    "listICGEM": _CATALOGUE,
-    "listITSG": _CATALOGUE,
+    "dataCatalogue": _DATA,
+    "testDataDir": _DATA,
     "readLoveNumbers": ("reads the Love numbers that class methods take "
                         "as kn=/hn=, an input rather than a field"),
     "readMascon": ("reads a mascon GRID product, not spherical-harmonic "
