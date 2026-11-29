@@ -104,7 +104,17 @@ setup options are removed, so MAJOR by CLAUDE.md 2.
   `testStandardChainReadsTheTNFolder`, `testDataFolderAndDDKNames`,
   `testDataLocationsDefaultBelowTheDataFolder`, the four excerpt-record
   tests, `testSetupPathIdempotent`; every setup test now runs in a
-  temporary pool.
+  temporary pool, and `testAPIExamplesRun` with the four data locations
+  unset as well. The first A8 run (2 min 45 s) found that its four DDK3
+  examples had passed on MATTHIASPC only through the `DDKFolder`
+  preference: they need the released filter, so they are documentation
+  examples now (`run: false`), and the seven examples of deleted
+  functions left `docs/apiExamples.json`.
+- `testVersionMetadataIsConsistent` names every shAnalysis folder on the
+  path when `ver` finds more than one. It failed on A8 with two: a second
+  installation on the runner's path, outside this repository (on
+  MATTHIASPC a temporary `oiP21\shAnalysis` checkout is on the saved
+  path as well).
 - Count: 503 runs (Contract 167, Correctness 245, Robustness 55,
   Science 9, Performance 27); fast 464, realdata 9, speed 30. Before:
   521, of which 492 ran on a pull request.

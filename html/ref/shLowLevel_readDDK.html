@@ -16,7 +16,7 @@
 <h2>Description</h2>
 <p>W = shLowLevel.readDDK(SOURCE) loads a DDK filter into the toolbox&#x27;s order-block container, ready for <a href="shLowLevel_applyDDK.html"><code>shLowLevel.applyDDK</code></a> / g.applyDDK / ts.applyDDK. The DDK filters (Kusche 2007; Kusche et al. 2009, DDK1..DDK8) are the standard published anisotropic alternative to Gaussian smoothing and the usual benchmark against tvANS.</p>
 <h2>Examples</h2>
-<details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>W = shLowLevel.readDDK(&quot;DDK3&quot;);   % DDK3 ships with the toolbox; others via shLowLevel.fetchDDK</code></pre></div></details>
+<details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>W = shLowLevel.readDDK(&quot;DDK3&quot;);   % from &lt;pool&gt;/GravityField/DDK (setup_shAnalysis says where to get it)</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>source</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">a DDK name (&quot;DDK3&quot;), a filter file (binary, .mat or ASCII) or a W struct; a folder is not accepted</td></tr></table>
 <h2>Name-Value Arguments</h2>

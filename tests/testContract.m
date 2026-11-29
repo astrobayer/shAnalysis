@@ -583,9 +583,19 @@ for f = ["ITSG-Grace2018_n60_2008-04.gfc", ...
          "ITSG-Grace2018_n96_2008-04_head12.snx"]
     copyfile(fullfile(d, f), tmp);
 end
-% a temporary, empty pool: no example may read the user's pool, and an
-% example that writes to the data folder writes nothing into it
+% a temporary, empty pool, and the four data locations unset: no example
+% may read the user's pool (A8 has none, and a DDK3 example passed here
+% only through the DDKFolder preference), and an example that writes to
+% the data folder writes nothing into it
 [~, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+locNames = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder"];
+locVars = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", ...
+    "SHX_DDK_FOLDER"];
+locBack = keepLocations(locNames, locVars); %#ok<NASGU>
+for k = 1:numel(locNames)
+    setenv(locVars(k), '');
+    if ispref('shAnalysis', char(locNames(k))), rmpref('shAnalysis', char(locNames(k))); end
+end
 ws = buildAPIWorkspace(tmp);
 set(groot, 'defaultFigureVisible', 'off');
 cleanup3 = onCleanup(@() set(groot, 'defaultFigureVisible', 'on')); %#ok<NASGU>
@@ -1372,7 +1382,14 @@ verifyTrue(testCase, contains(api, "API reference (v" + v.Version + ")"), ...
 mv = ver('shAnalysis');
 assumeNotEmpty(testCase, mv, ...
     'ver() needs the toolbox folder to be named shAnalysis');
-verifyEqual(testCase, numel(mv), 1);
+% a second shAnalysis on the path makes ver return two; name them, so a
+% red run says which folder the machine's path holds besides this one
+onPath = split(string(path), pathsep);
+here = onPath(isfile(fullfile(onPath, 'Contents.m')) & ...
+    isfile(fullfile(onPath, 'setup_shAnalysis.m')));
+verifyEqual(testCase, numel(mv), 1, "shAnalysis installations on the " + ...
+    "path: " + strjoin(here, "; "));
+assumeEqual(testCase, numel(mv), 1, 'cannot check the version of two installations');
 verifyEqual(testCase, string(mv.Version), v.Version);
 verifyLessThan(testCase, strlength(string(mv.Name)), 60);
 verifyFalse(testCase, contains(string(mv.Name), digitsPattern));
