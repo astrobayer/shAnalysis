@@ -38,9 +38,7 @@ rows, <code class="inline">summary.data</code> the printed lines. The pool is th
 <code class="inline">DataPool</code> option (stored as the preference
 <code class="inline">astrobayer/dataPool</code>, which every astrobayer toolbox reads), then the
 environment variable <code class="inline">DATAPOOL</code>, then that preference
-(<a href="ref/shLowLevel_dataPool.html">shLowLevel.dataPool</a>).
-<code class="inline">DataFolder=</code> and <code class="inline">shLowLevel.dataFolder(PATH)</code>
-are deprecated: they store the old preference, which is read only while no pool is set.</p>
+(<a href="ref/shLowLevel_dataPool.html">shLowLevel.dataPool</a>). Nothing else is read.</p>
 
 <h2>Removed in 8.0.0</h2>
 <p>Until v7.0.0 the setup downloaded the data (<code class="inline">Download</code>,
@@ -53,15 +51,21 @@ into <code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code>
 are gone: passing one raises <code class="inline">shAnalysis:setup:optionRemoved</code>, which says
 why. The tests read the small excerpts committed in
 <code class="inline">tests/data/excerpts</code>
-(<a href="ref/shLowLevel_testDataDir.html">shLowLevel.testDataDir</a>);
-<code class="inline">MovePool = true</code> moves your own SINEX files and released DDK filters
-out of the old fixture folders into their product folders.</p>
+(<a href="ref/shLowLevel_testDataDir.html">shLowLevel.testDataDir</a>).</p>
+
+<h2>Removed in 9.0.0</h2>
+<p>The one-release options of v7.0.0 are gone too: <code class="inline">DataFolder</code> (use
+<code class="inline">DataPool</code>), <code class="inline">MovePool</code> (place your own SINEX
+files and released DDK filters in their product folders yourself) and
+<code class="inline">Permanent</code> (use <code class="inline">Save</code>) raise
+<code class="inline">shAnalysis:setup:optionRemoved</code>. The environment variable
+<code class="inline">READING_DATA_POOL</code> and the preference
+<code class="inline">shAnalysis/dataFolder</code> are no longer read.</p>
 
 <h2>Path handling</h2>
 <p>Already-on-path is detected (no duplicate entries). With
-<code class="inline">Save=true</code> (the default since v7.0.0; until then the option
-<code class="inline">Permanent</code>, default false, which is still read for one release with a
-warning), <code class="inline">savepath</code> persists the path; if that fails (no write permission on
+<code class="inline">Save=true</code> (the default since v7.0.0),
+<code class="inline">savepath</code> persists the path; if that fails (no write permission on
 <code class="inline">pathdef.m</code> &mdash; common on managed machines) the
 session path stays set and a warning explains the
 <code class="inline">startup.m</code> alternative.</p>
@@ -73,11 +77,9 @@ session path stays set and a warning explains the
 <h2>Options</h2>
 <table>
 <tr><th>option</th><th>default</th><th>description</th></tr>
-<tr><td>Save</td><td>true</td><td>persist the path via savepath (Permanent: the deprecated alias)</td></tr>
+<tr><td>Save</td><td>true</td><td>persist the path via savepath</td></tr>
 <tr><td>Docs</td><td>true</td><td>builddocsearchdb(html/) for help-browser search, the reference pages included</td></tr>
 <tr><td>DataPool</td><td>""</td><td>the pool root, used and stored as the preference astrobayer/dataPool; empty: DATAPOOL, then that preference</td></tr>
-<tr><td>MovePool</td><td>false</td><td>move your SINEX files and released DDK filters out of the old fixture folders into series/itsg/sinex and DDK</td></tr>
-<tr><td>DataFolder</td><td>""</td><td>DEPRECATED: stores the old preference shAnalysis/dataFolder, read only while no pool is set</td></tr>
 <tr><td>SeriesFolder, MasconFile, GravisFolder, DDKFolder</td><td>""</td><td>data locations for the realdata tests and the chains: each is exported as its <code class="inline">SHX_*</code> environment variable for the session and stored as a preference; empty, each defaults to a place below the data folder when it exists (see below)</td></tr>
 <tr><td>DryRun</td><td>false</td><td>plan and catalogue only, zero side effects</td></tr>
 <tr><td>Quiet</td><td>false</td><td>suppress progress output and the catalogue</td></tr>

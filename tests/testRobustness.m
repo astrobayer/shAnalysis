@@ -567,7 +567,7 @@ function testUserSuppliedSINEXFiles(tc)
 % (<dataFolder>/series/itsg/sinex, docs/DATA_POOL.md 6.1) is parsed and
 % sanity-checked; skips without one (the committed head12 excerpt has
 % its own dedicated test). Until v8.0.0 the files sat in the fixture
-% folder; setup_shAnalysis(MovePool = true) moves them. No unzipping needed - readSINEX
+% folder; you place them in the pool (v9.0.0). No unzipping needed - readSINEX
 % gunzips transparently. Very large archives (full ITSG n96 NEQ SINEX is
 % ~440 MB gz / several GB text) exceed the in-memory reader's documented
 % scope and are skipped with a message rather than ground through.

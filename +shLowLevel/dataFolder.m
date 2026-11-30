@@ -1,44 +1,33 @@
-function folder = dataFolder(newFolder, opts)
+function folder = dataFolder(removedArg, opts)
 %DATAFOLDER The toolbox's product folder in the data pool, <pool>/GravityField.
 %
 %   F = shLowLevel.dataFolder()          returns the current data folder
 %                                 (created on demand), resolved in this
 %                                 order (the data-pool convention,
-%                                 docs/DATA_POOL.md, v7.0.0):
+%                                 docs/DATA_POOL.md section 1):
 %                                   1. <DataPool option>/GravityField
 %                                   2. <getenv("DATAPOOL")>/GravityField
 %                                   3. <getpref('astrobayer','dataPool')>/GravityField
 %                                      (written by setup_shAnalysis(DataPool = PATH))
-%                                   4. <getenv("READING_DATA_POOL")>/GravityField,
-%                                      for one release, with a warning
-%                                      (steps 1-4 are shLowLevel.dataPool)
-%                                   5. the old preference
-%                                      getpref('shAnalysis','dataFolder'),
-%                                      for one release, with a warning
-%                                   6. otherwise it REFUSES with
+%                                      (steps 1-3 are shLowLevel.dataPool)
+%                                   4. otherwise it REFUSES with
 %                                      shLowLevel:dataFolder:noDataPool.
-%                                 Until v6.6.0 the old preference came
-%                                 FIRST; a pool now wins over it, and a
-%                                 stored one that is not used is named
-%                                 in a warning once per session.
-%                                 There is no <toolbox root>/data default:
-%                                 nothing downloaded lands in the toolbox
-%                                 folder.
-%   F = shLowLevel.dataFolder(PATH)      DEPRECATED (v7.0.0): stores PATH
-%                                 as the old preference, which is read
-%                                 only while no pool is set (step 5),
-%                                 and warns. Set the pool instead:
-%                                 setup_shAnalysis(DataPool = POOL).
-%   F = shLowLevel.dataFolder("reset")   removes the old preference and
-%                                 returns what the pool resolves to now
-%                                 ("" when none is set); it neither
-%                                 refuses nor creates a folder.
+%                                 Nothing else is read: the old
+%                                 preference shAnalysis/dataFolder, a
+%                                 one-release fallback since v7.0.0, was
+%                                 removed in v9.0.0. There is no
+%                                 <toolbox root>/data default.
 %   F = shLowLevel.dataFolder(Probe = true)  the same lookup with no side
 %                                 effect: no folder is created, and ""
 %                                 is returned instead of either refusal.
 %                                 For lookups that have a fallback
 %                                 (readDDK's "DDK<n>", twsChain, the
 %                                 demos, setup_shAnalysis' summary).
+%   shLowLevel.dataFolder(PATH) and shLowLevel.dataFolder("reset"), the
+%                                 setter of the old preference, were
+%                                 removed in v9.0.0 and raise
+%                                 shLowLevel:dataFolder:removed. Set the
+%                                 pool instead: setup_shAnalysis(DataPool = POOL).
 %
 %   Layout since v3.16: series/itsg/{monthly,daily,sinex,background},
 %   series/<icgem-name>, series/GAX/<product> for temporal products;
@@ -65,13 +54,14 @@ function folder = dataFolder(newFolder, opts)
 %
 %   Claude (Fable 5), 2026-08-07 (v2.4.1); the data-pool resolution by
 %   Claude (Opus 5.5), 2026-11-08 (v6.0.0), the shared pool root
-%   (shLowLevel.dataPool) 2026-11-28 (v7.0.0).
+%   (shLowLevel.dataPool) 2026-11-28 (v7.0.0), the old preference
+%   removed 2026-11-30 (v9.0.0).
 %
 %   Inputs
-%     newFolder  char/string  DEPRECATED: a folder stored as the old preference, or "reset" (omit to query)
+%     removedArg  char/string  REMOVED (v9.0.0): any value raises shLowLevel:dataFolder:removed
 %   Options
 %     Probe (false)  true: look up only - create nothing, return "" instead of refusing
-%     DataPool ("")  the pool root for this call (step 1); empty: steps 2-6
+%     DataPool ("")  the pool root for this call (step 1); empty: steps 2-4
 %   Outputs
 %     folder     (1 x 1) string   current data folder (created on demand unless Probe)
 %
@@ -81,72 +71,37 @@ function folder = dataFolder(newFolder, opts)
 %
 %   Error identifiers
 %     shLowLevel:dataFolder:noDataPool
-%         no pool (no DataPool option, neither DATAPOOL nor
-%         READING_DATA_POOL, no astrobayer/dataPool preference) and no
-%         old preference: set DATAPOOL, or run
+%         no pool (no DataPool option, no DATAPOOL, no
+%         astrobayer/dataPool preference): set DATAPOOL, or run
 %         setup_shAnalysis(DataPool = PATH)
 %     shLowLevel:dataFolder:insideToolbox
-%         the folder given or stored lies inside the toolbox folder;
-%         downloads belong to the data pool
-%     shLowLevel:dataFolder:legacyPreference
-%         warning, once per session - the old preference
-%         shAnalysis/dataFolder was used (no pool set), was stored by the
-%         deprecated setter, or is stored but overridden by the pool
+%         the pool's GravityField folder lies inside the toolbox
+%         folder; data belong to the data pool
+%     shLowLevel:dataFolder:removed
+%         a folder or "reset" was given - the setter of the old
+%         preference shAnalysis/dataFolder was removed in v9.0.0
 %
 %   See also shLowLevel.dataPool, shLowLevel.dataLocation,
 %   shLowLevel.testDataDir, setup_shAnalysis
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
-    newFolder (1,1) string = ""
+    removedArg (1,1) string = ""
     opts.Probe (1,1) logical = false
     opts.DataPool (1,1) string = ""
 end
-persistent warned
-group = 'shAnalysis'; prefName = 'dataFolder';
-if newFolder == "reset"
-    if ispref(group, prefName), rmpref(group, prefName); end
-    newFolder = "";
-    opts.Probe = true;      % reset reports the fallback; it requires none
+if strlength(removedArg) > 0
+    error('shLowLevel:dataFolder:removed', ...
+        ['shLowLevel.dataFolder(%s) was removed in shAnalysis 9.0.0: the ' ...
+         'old preference shAnalysis/dataFolder is no longer read or ' ...
+         'written. Set the pool instead: set DATAPOOL, or run ' ...
+         'setup_shAnalysis(DataPool = POOL), which uses POOL/GravityField.'], ...
+        removedArg);
 end
-if strlength(newFolder) > 0
-    refuseInsideToolbox(newFolder);
-    setpref(group, prefName, char(newFolder));
-    warning('shLowLevel:dataFolder:legacyPreference', ...
-        ['shLowLevel.dataFolder(PATH) is deprecated (v7.0.0): %s is ' ...
-         'stored as the old preference shAnalysis/dataFolder, which is ' ...
-         'read only while no data pool is set. Set the pool instead: ' ...
-         'setup_shAnalysis(DataPool = POOL) uses POOL/GravityField.'], ...
-        newFolder);
-    warned = true;
-end
-% steps 1-4: the shared pool root, shAnalysis' product folder below it
 pool = shLowLevel.dataPool(DataPool = opts.DataPool, Probe = true);
-old = "";
-if ispref(group, prefName)
-    old = string(getpref(group, prefName));
-end
 folder = "";
 if strlength(pool) > 0
     folder = string(fullfile(char(pool), 'GravityField'));
-    if strlength(old) > 0 && isempty(warned) && ~sameFolder(old, folder)
-        warned = true;
-        warning('shLowLevel:dataFolder:legacyPreference', ...
-            ['The old preference shAnalysis/dataFolder (%s) is no ' ...
-             'longer read while a data pool is set; %s is used. Remove ' ...
-             'it with shLowLevel.dataFolder("reset").'], old, folder);
-    end
-elseif strlength(old) > 0
-    % step 5: the old preference, for one release
-    folder = old;
-    if isempty(warned)
-        warned = true;
-        warning('shLowLevel:dataFolder:legacyPreference', ...
-            ['The data folder came from the old preference ' ...
-             'shAnalysis/dataFolder (%s), read for one more release ' ...
-             'only. Set the pool instead: set DATAPOOL, or run ' ...
-             'setup_shAnalysis(DataPool = POOL).'], old);
-    end
 end
 if strlength(folder) == 0
     if opts.Probe, return; end
@@ -162,10 +117,6 @@ if opts.Probe
 end
 refuseInsideToolbox(folder);
 if ~isfolder(folder), mkdir(folder); end
-end
-
-function tf = sameFolder(a, b)
-tf = normPath(a) == normPath(b);
 end
 
 function refuseInsideToolbox(f)

@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 8.0.0 (R2026a-compatible) 29-Nov-2026
+% Version 9.0.0 (R2026a-compatible) 30-Nov-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
@@ -40,9 +40,10 @@
 %
 % Setup
 %   setup_shAnalysis  - one call does the whole installation: saved path,
-%                     docs, test data and every download, into the data
-%                     pool (docs/DATA_POOL.md); DryRun= shows the plan
-%                     and its size. shLowLevel.dataPool is the pool root.
+%                     docs, and the data catalogue - for every product,
+%                     whether it is in the data pool and where it goes
+%                     (docs/DATA_POOL.md); it downloads nothing. DryRun=
+%                     shows the plan. shLowLevel.dataPool is the pool root.
 %
 % Internals (package +shLowLevel, stable but not the primary API)
 %   The numerical layer the classes delegate to: Legendre recursions and

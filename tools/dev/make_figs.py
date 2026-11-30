@@ -23,7 +23,7 @@ sys.path.insert(0, _os.environ.get("SHX_PORT", "/home/claude/shx_port"))
 import shx_port as sp  # noqa: E402
 
 DATA = _os.environ.get("SHX_TESTDATA_FOLDER",
-                       _os.path.join(ROOT, "tests", "test_data"))
+                       _os.path.join(ROOT, "tests", "data", "excerpts"))
 OUT = _os.environ.get("SHX_GUIDE_ASSETS",
                       _os.path.join(_HERE, "guide_assets"))
 

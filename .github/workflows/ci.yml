@@ -1,9 +1,6 @@
-# shAnalysis CI - GitHub Actions workflow template (v2.12.0)
-#
-# INSTALL: copy this file to <repo-root>/.github/workflows/shanalysis-ci.yml
-# (workflow files only take effect at the repository root, so from within
-# gravfire the shAnalysis subfolder path below applies; for a standalone
-# shAnalysis repository set WORKDIR to '.').
+# shAnalysis CI - this repository's own workflow (header lineage v2.12.0).
+# It began as an install template for vendoring shAnalysis into another
+# repository; that template (tools/ci) was retired in v9.0.0.
 #
 # Licensing (see README section "Continuous integration"):
 #   public repo  - nothing to do: setup-matlab licenses base MATLAB
@@ -275,7 +272,7 @@ jobs:
   # suite as SHX_CLOSEDLOOP_*, set by the command.
   local:
     needs: gates          # the Python gates first, MATLAB only after them
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast') && 60 || 8 }}
       artifact-name: test-results-self-hosted
@@ -292,6 +289,21 @@ jobs:
         d = dir(fullfile('+shLowLevel', '*.m'));
         fprintf('files in +shLowLevel: %d\n', numel(d));
         assert(numel(d) >= 80, 'repo layout: only %d files in +shLowLevel', numel(d));
+        % v9.0.0: another repository's checkout left on the runner's SAVED
+        % path (A8 held orbitintegration's copy of shAnalysis, saved before
+        % that job stopped saving the path) is a second installation for
+        % this job: ver() returns two and testVersionMetadataIsConsistent
+        % fails. Drop every entry below the runner's work folder that is not
+        % this checkout, for this job only - never savepath.
+        work = fileparts(fileparts(pwd));
+        here = strsplit(path, pathsep);
+        isWork = startsWith(here, [work filesep], 'IgnoreCase', ispc);
+        isMine = strcmpi(here, pwd) | startsWith(here, [pwd filesep], 'IgnoreCase', ispc);
+        foreign = here(isWork & ~isMine);
+        for k = 1:numel(foreign)
+            fprintf('WARNING: foreign checkout on the runner''s saved path (%s): %s - removed for this job only\n', which('pathdef'), foreign{k});
+        end
+        if ~isempty(foreign), rmpath(foreign{:}); end
         addpath(pwd);
         fprintf('shLowLevel.legendreCached resolves to: %s\n', which('shLowLevel.legendreCached'));
         if "${{ inputs.profile && 'profile' || 'tests' }}" == "profile"
