@@ -83,6 +83,9 @@ downloads nothing stands; downloading is back as one function you call.
   `shAnalysis.html` and the guide say that the setup downloads nothing
   and `downloadData` does. `Contents.m` still described the v7.0.0 setup
   ("every download"); corrected.
+- `docs/DATA_POOL.md` sections 3 and 4 follow the convention as amended on
+  2026-12-01 (toolboxInstaller D12): section 4 names `shLowLevel.downloadData`
+  beside `referenceSystem.downloadData`, and the `GravityField/` row names it.
 
 ### Verdict
 - Tier B: no MATLAB here. The gates and their self-tests pass; the seven

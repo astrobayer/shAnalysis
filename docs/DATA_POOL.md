@@ -1,7 +1,7 @@
 # The data pool: how and where every toolbox stores its data
 
 Approved by Matthias Weigelt on 2026-11-28; sections 3 to 5 revised
-2026-11-30. Sections 1-5 are the same in every toolbox repository,
+2026-11-30, sections 3 and 4 amended 2026-12-01 (`shLowLevel.downloadData`). Sections 1-5 are the same in every toolbox repository,
 copied verbatim; section 6 is this toolbox's own.
 
 ## 1. One root
@@ -53,7 +53,7 @@ of their day or product, and the archive is not kept.
 | `AOD1B/<RL06\|RL07>/<yyyy>/` and `AOD1B/RL06/tides/` | 6-hourly AOD1B and its tide set | orbitintegration | |
 | `ITSG/operational/<sat>/<product>/<yyyy>/` | TU Graz kinematic and reduced-dynamic orbits, attitude, non-conservative forces | NonGravForces | timeSeriesPreparation, gracefoReading, orbitintegration |
 | `Swarm/DNSxPOD/<yyyy>/`, `TOLEOS/<dataset>/<yyyy>/` | thermospheric densities | NonGravForces | orbitintegration |
-| `GravityField/` | everything gravity-field: `TN/`, `DDK/`, `static/` (all ICGEM static models), `series/<name>/` (ICGEM and ITSG series), `series/GAX/`, `loveNumbers/`, `mascon/`, `GravIS/` | shAnalysis | lgdToolbox, orbitintegration |
+| `GravityField/` | everything gravity-field: `TN/`, `DDK/`, `static/` (all ICGEM static models), `series/<name>/` (ICGEM and ITSG series), `series/GAX/`, `loveNumbers/`, `mascon/`, `GravIS/` | shAnalysis (`downloadData`: series, TN, DDK, GAX) | lgdToolbox, orbitintegration |
 | `Tides/<model>/` | ocean and atmospheric tide models (`graz/<MODEL>`, `desai/`, FES2014b, EOT11a) | orbitintegration | lgdToolbox |
 | `ESAESM/` | ESA Earth System Model | by hand (no server) | lgdToolbox, orbitintegration |
 | `COSTG/softwareComparison/` | the COST-G benchmark | orbitintegration | |
@@ -78,9 +78,11 @@ move the files (`MovePool=true`, never by default).
 
 Each product is documented by exactly one toolbox, its owner: section 6 of that toolbox
 names the source, the files and the folder. A toolbox that reads another's product
-points to the owner's section 6. No setup downloads anything. The one download function
-is `referenceSystem.downloadData`, which you call yourself: with no arguments it
-downloads all of referenceSystem's products (EOP, SPICE), or only the products you name.
+points to the owner's section 6. No setup downloads anything. Two toolboxes have a
+download function, which you call yourself: `referenceSystem.downloadData` downloads
+referenceSystem's products (EOP, SPICE), all of them with no arguments or only the products
+you name; `shLowLevel.downloadData` (shAnalysis) downloads the ITSG and ICGEM series, TN,
+DDK and GAX into `GravityField/`, one product per call.
 
 ## 5. What a setup does
 
