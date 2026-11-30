@@ -5,9 +5,10 @@ function [C, lines] = dataCatalogue(opts)
 %   <pool>/GravityField (docs/DATA_POOL.md section 6.1, the same table):
 %   what it is, the page or folder to download it from, which files, the
 %   folder below the pool, how to unpack it and its licence, and whether
-%   it is already there. shAnalysis downloads nothing (v8.0.0): you
-%   download the files and place them; setup_shAnalysis prints this
-%   catalogue so you know where.
+%   it is already there. The setup downloads nothing (v8.0.0): you
+%   download the files and place them, by hand or with
+%   shLowLevel.downloadData (v8.1.0, which writes into these folders);
+%   setup_shAnalysis prints this catalogue so you know where.
 %   [C, LINES] = shLowLevel.dataCatalogue() also returns the printed
 %   form, one string per line: a head line naming the pool (or saying how
 %   to set DATAPOOL when none is set), then per product "[ok]" with its

@@ -97,8 +97,10 @@ when its data are absent.
 
 ## 6. This toolbox's products
 
-shAnalysis documents `GravityField/` and everything below it (v8.0.0:
-it downloads nothing). It resolves the pool with `shLowLevel.dataPool`
+shAnalysis documents `GravityField/` and everything below it. Its setup
+downloads nothing (v8.0.0); `shLowLevel.downloadData` (v8.1.0) downloads
+the ITSG and ICGEM series, TN, DDK and GAX into the folders of 6.1, when
+you call it. It resolves the pool with `shLowLevel.dataPool`
 (section 1), its product folder with `shLowLevel.dataFolder`
 (`<pool>/GravityField`) and the folders below it with
 `shLowLevel.dataLocation`. Nothing is ever written into the toolbox

@@ -107,6 +107,44 @@ def _run_on_tree(source, root=False):
             eia.PKG, eia.ROOT, eia.CLASS_FILES, eia.TEST_DIR = keep
 
 
+class TestPrivateReach(unittest.TestCase):
+    """v8.1.0: a public package function owns what its private helpers
+    raise, through any number of hops (downloadData -> fetchICGEM ->
+    webFetch -> httpFetch)."""
+
+    def pkg(self, files):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "private"))
+        for rel, txt in files.items():
+            with open(os.path.join(d, rel), "w", encoding="utf-8") as fh:
+                fh.write(txt)
+        return d
+
+    def test_two_hops_are_reached(self):
+        d = self.pkg({"private/a.m": "function a\nb(1);\nend\n",
+                      "private/b.m": "function b(x)\nerror('shLowLevel:pub:deep', 'x');\nend\n"})
+        g = eia.private_graph(d)
+        ids, _ = eia.private_reach("function pub\na();\nend\n", g)
+        self.assertEqual(ids, {"shLowLevel:pub:deep"})
+
+    def test_an_uncalled_helper_is_not_reached(self):
+        d = self.pkg({"private/b.m": "function b\nerror('shLowLevel:pub:deep', 'x');\nend\n"})
+        ids, _ = eia.private_reach("function pub\nx = 1;\nend\n", eia.private_graph(d))
+        self.assertEqual(ids, set())
+
+    def test_a_package_call_is_not_a_private_call(self):
+        """shLowLevel.b names the PUBLIC b, which owns its own identifiers."""
+        d = self.pkg({"private/b.m": "function b\nerror('shLowLevel:pub:deep', 'x');\nend\n"})
+        ids, _ = eia.private_reach("function pub\nshLowLevel.b();\nend\n", eia.private_graph(d))
+        self.assertEqual(ids, set())
+
+    def test_a_cycle_terminates(self):
+        d = self.pkg({"private/a.m": "function a\nb();\nend\n",
+                      "private/b.m": "function b\na();\nerror('shLowLevel:pub:c', 'x');\nend\n"})
+        ids, _ = eia.private_reach("function pub\na();\nend\n", eia.private_graph(d))
+        self.assertEqual(ids, {"shLowLevel:pub:c"})
+
+
 class TestDocumentation(unittest.TestCase):
 
     def test_no_section_reads_as_None_not_empty(self):

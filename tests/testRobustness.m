@@ -1483,6 +1483,329 @@ verifyTrue(testCase, isequal(q1.a, q0.a) && isequal(r1.Cs, r0.Cs + lowC));
 verifySize(testCase, q1.a, [K, 20]);
 end
 
+function testDownloadTNSkipVerifyAndUpdate(tc)
+%TESTDOWNLOADTNSKIPVERIFYANDUPDATE v8.1.0, the TN lane of downloadData,
+%   offline through a local mirror folder (BaseURL). A present file is
+%   skipped and re-verified by parse; Update = true replaces it only after
+%   the fresh copy parsed; a file missing from the mirror keeps the present
+%   one and is reported with its identifier; a corrupt present file is
+%   reported (tnFailed warns) and left on disk. Ported from the v7.0.0
+%   tests of fetchTN.
+d = tc.TestData.dataDir;
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+dst = tempname; mkdir(dst);
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+nmC = 'TN-13_GEOC_CSR_RL06.3.txt';
+nm14 = 'TN-14_C30_C20_SLR_GSFC.txt';
+% the mirror holds the true CSR file; Dest holds GFZ's under the CSR name
+% (a VALID TN-13 with different bytes), so a replacement is visible
+copyfile(fullfile(d, nmC), fullfile(mir, nmC));
+copyfile(fullfile(d, 'TN-13_GEOC_GFZ_RL06_3.txt'), fullfile(dst, nmC));
+dm = dir(fullfile(mir, nmC)); szMir = dm.bytes;
+dp = dir(fullfile(dst, nmC)); szPre = dp.bytes;
+verifyNotEqual(tc, szPre, szMir);
+% (1) no Update: skipped, untouched
+[f0, i0] = shLowLevel.downloadData("tn", "CSR", Dest = dst, BaseURL = mir, ...
+    TN14 = false, Quiet = true);
+verifyEqual(tc, f0, string(fullfile(dst, nmC)));
+verifyEqual(tc, i0.skipped, string(fullfile(dst, nmC)));
+verifyEmpty(tc, i0.fetched); verifyEmpty(tc, i0.updated);
+verifyEqual(tc, i0.product, "tn");
+verifyEqual(tc, i0.dest, string(dst));
+d0 = dir(fullfile(dst, nmC));
+verifyEqual(tc, d0.bytes, szPre);
+% (2) Update: replaced by the mirror copy after verification
+[~, i1] = shLowLevel.downloadData("tn", "CSR", Dest = dst, BaseURL = mir, ...
+    TN14 = false, Update = true, Quiet = true);
+verifyEqual(tc, i1.updated, string(fullfile(dst, nmC)));
+verifyEmpty(tc, i1.failed);
+d1 = dir(fullfile(dst, nmC));
+verifyEqual(tc, d1.bytes, szMir);
+% (3) TN-14 absent from the mirror: the present copy stays, the failure
+% names the identifier
+copyfile(fullfile(d, nm14), fullfile(dst, nm14));
+[f2, i2] = shLowLevel.downloadData("tn", "CSR", Dest = dst, BaseURL = mir, ...
+    Update = true, Quiet = true);
+verifyNumElements(tc, i2.failed, 1);
+verifyTrue(tc, contains(i2.failed, "shLowLevel:downloadData:mirrorMissing"), i2.failed);
+verifyTrue(tc, any(i2.skipped == string(fullfile(dst, nm14))));
+verifyTrue(tc, any(f2 == string(fullfile(dst, nm14))));
+verifyTrue(tc, isfile(fullfile(dst, nm14)));
+% (4) a fresh Dest: the same file is FETCHED, not updated
+dst2 = tempname;
+c3 = onCleanup(@() rmIfFolder(dst2)); %#ok<NASGU>
+[~, i3] = shLowLevel.downloadData("tn", "CSR", Dest = dst2, BaseURL = mir, ...
+    TN14 = false, Quiet = true);
+verifyEqual(tc, i3.fetched, string(fullfile(dst2, nmC)));
+verifyEmpty(tc, i3.updated);
+% (5) a corrupt present file: reported, warned, kept (this call did not fetch it)
+dst3 = tempname; mkdir(dst3);
+c4 = onCleanup(@() rmIfFolder(dst3)); %#ok<NASGU>
+bad = fullfile(dst3, nmC);
+writelines("this is not a TN-13 file", bad);
+[f4, i4] = verifyWarning(tc, @() shLowLevel.downloadData("tn", "CSR", ...
+    Dest = dst3, BaseURL = mir, TN14 = false), ...
+    'shLowLevel:downloadData:tnFailed');
+verifyEmpty(tc, f4);
+verifyTrue(tc, contains(i4.failed, "parse"));
+verifyTrue(tc, isfile(bad));
+end
+
+function testDownloadITSGFromMirror(tc)
+%TESTDOWNLOADITSGFROMMIRROR v8.1.0, the ITSG lane of downloadData on a local
+%   mirror laid out like ftp.tugraz.at: List = true walks it; "all" takes
+%   every month of the release folder; named months the server lacks are
+%   reported missing, not raised; a second call skips what is present;
+%   Daily = true reads daily_kalman/daily_n40/<year>/.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname;
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+m96 = fullfile(mir, 'ITSG-Grace2018', 'monthly', 'monthly_n96');
+mkdir(m96);
+copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-04.gfc'));
+copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-05.gfc'));
+dk = fullfile(mir, 'ITSG-Grace2018', 'daily_kalman', 'daily_n40', '2008');
+mkdir(dk);
+copyfile(fullfile(d, 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc'), dk);
+T = shLowLevel.downloadData("itsg", List = true, BaseURL = mir);
+verifyEqual(tc, T.idx, (1:height(T))');
+verifyTrue(tc, any(T.release == "ITSG-Grace2018" & T.product == "monthly" ...
+    & T.nmax == 96));
+verifyTrue(tc, any(T.product == "daily"));
+dst = tempname;
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+[f, inf] = shLowLevel.downloadData("itsg", "all", Release = "ITSG-Grace2018", ...
+    BaseURL = mir, Dest = dst, Quiet = true);
+verifyNumElements(tc, f, 2);
+verifyNumElements(tc, inf.fetched, 2);
+verifyEqual(tc, inf.source, string(mir));
+% named months: two present, one the "server" lacks
+[f2, i2] = shLowLevel.downloadData("itsg", ["2008-04", "2008-05", "2008-06"], ...
+    Release = "ITSG-Grace2018", BaseURL = mir, Dest = dst, Quiet = true);
+verifyNumElements(tc, f2, 2);
+verifyNumElements(tc, i2.skipped, 2);
+verifyEqual(tc, i2.missing, "2008-06");
+verifyEmpty(tc, i2.fetched);
+% the epoch rule: 2025-12 routes to ITSG-Grace_operational, absent here
+[f3, i3] = shLowLevel.downloadData("itsg", "2025-12", BaseURL = mir, ...
+    Dest = dst, Quiet = true);
+verifyEmpty(tc, f3);
+verifyEqual(tc, i3.missing, "2025-12");
+% the files parse, and the advertised workflow reads them
+ts = shSeries.fromFolder(dst, Pattern = "*.gfc");
+verifyEqual(tc, ts.nEpochs, 2);
+% daily: one day of April 2008 offered, the other 29 missing
+dstD = tempname;
+c3 = onCleanup(@() rmIfFolder(dstD)); %#ok<NASGU>
+[fD, iD] = shLowLevel.downloadData("itsg", "2008-04", Daily = true, ...
+    Release = "ITSG-Grace2018", BaseURL = mir, Dest = dstD, Quiet = true);
+verifyEqual(tc, fD, string(fullfile(dstD, 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc')));
+verifyNumElements(tc, iD.missing, 29);
+end
+
+function testDownloadICGEMSeriesOffline(tc)
+%TESTDOWNLOADICGEMSERIESOFFLINE v8.1.0, the ICGEM lane of downloadData,
+%   offline: a catalogue row whose zip and file urls are local files (the
+%   lane copies a local path). The archive path, the forced per-file path,
+%   the fallback from a broken archive, a forced archive that must throw,
+%   the Files filter, and the advertised workflow shSeries.fromFolder.
+%   Ported from the v7.0.0 test of fetchICGEM.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+f1 = fullfile(mir, 'ITSG-Grace2018_n60_2008-04.gfc');
+f2 = fullfile(mir, 'ITSG-Grace2018_n60_2008-05.gfc');
+copyfile(src, f1); copyfile(src, f2);
+zf = fullfile(mir, 'series.zip');
+zip(zf, {f1, f2});
+row = table(1, "01_TEST", "TC", "Series A", "01_TEST/TC/Series A", ...
+    "file://" + string(mir), string(zf), 'VariableNames', ...
+    {'idx', 'group', 'center', 'series', 'path', 'url', 'zip'});
+FL = table((1:2)', ["ITSG-Grace2018_n60_2008-04.gfc"; ...
+    "ITSG-Grace2018_n60_2008-05.gfc"], [string(f1); string(f2)], ...
+    'VariableNames', {'idx', 'name', 'url'});
+% archive first: one request, then unzip
+dA = tempname; cA = onCleanup(@() rmIfFolder(dA)); %#ok<NASGU>
+[fsA, iA] = shLowLevel.downloadData("icgem", row, Dest = dA, Quiet = true);
+verifyNumElements(tc, fsA, 2);
+verifyEqual(tc, iA.modes, "archive");
+verifyEqual(tc, sort(iA.fetched), sort(fsA));
+verifyEmpty(tc, iA.failed);
+% again: present, nothing fetched
+[fsA2, iA2] = shLowLevel.downloadData("icgem", row, Dest = dA, Quiet = true);
+verifyEqual(tc, iA2.modes, "present");
+verifyEmpty(tc, iA2.fetched);
+verifyEqual(tc, sort(iA2.skipped), sort(fsA2));
+% forced per-file mode; then the same with Update: refreshed, not fetched
+dB = tempname; cB = onCleanup(@() rmIfFolder(dB)); %#ok<NASGU>
+[fsB, iB] = shLowLevel.downloadData("icgem", row, Mode = "files", ...
+    FileList = FL, Dest = dB, Pause = 0, Quiet = true);
+verifyNumElements(tc, fsB, 2);
+verifyEqual(tc, iB.modes, "files");
+verifyNumElements(tc, iB.fetched, 2);
+[~, iB2] = shLowLevel.downloadData("icgem", row, Mode = "files", ...
+    FileList = FL, Dest = dB, Pause = 0, Update = true, Quiet = true);
+verifyNumElements(tc, iB2.updated, 2);
+verifyEmpty(tc, iB2.fetched);
+% a broken archive falls back to per-file
+rowBad = row; rowBad.zip = string(fullfile(mir, 'no_such.zip'));
+dC = tempname; cC = onCleanup(@() rmIfFolder(dC)); %#ok<NASGU>
+[fsC, iC] = shLowLevel.downloadData("icgem", rowBad, FileList = FL, ...
+    Dest = dC, Pause = 0, Quiet = true, MaxTries = 1);
+verifyNumElements(tc, fsC, 2);
+verifyEqual(tc, iC.modes, "files");
+% a forced archive on the broken zip throws instead of switching modes;
+% a throw caused by a broken CALL must not satisfy that
+thrownId = "";
+try
+    shLowLevel.downloadData("icgem", rowBad, Mode = "archive", ...
+        Dest = tempname, Quiet = true, MaxTries = 1);
+catch ME
+    thrownId = string(ME.identifier);
+end
+verifyNotEqual(tc, thrownId, "", 'a forced archive on a broken zip did not throw');
+verifyFalse(tc, startsWith(thrownId, "MATLAB:InputParser") || ...
+    contains(thrownId, "UndefinedFunction") || ...
+    contains(thrownId, "unrecognizedStringChoice") || ...
+    startsWith(thrownId, "MATLAB:validators"), ...
+    "threw for the wrong reason: " + thrownId);
+% the files parse; the series reads with fromFolder and keeps its names
+g = shLowLevel.shReadGFC(char(fsB(1)));
+verifyEqual(tc, g.nmax, 60);
+ts = shSeries.fromFolder(fileparts(char(fsB(1))), Pattern = "*.gfc*");
+verifyEqual(tc, ts.nEpochs, 2);
+verifyTrue(tc, all(strlength(ts.names) > 0));
+% the Files filter
+verifyError(tc, @() shLowLevel.downloadData("icgem", row, Mode = "files", ...
+    FileList = FL, Dest = tempname, Files = "*.nope", Quiet = true), ...
+    'shLowLevel:downloadData:emptySeries');
+end
+
+function testDownloadICGEMResumesAndStopsWhenRateLimited(tc)
+%TESTDOWNLOADICGEMRESUMESANDSTOPSWHENRATELIMITED v8.1.0, ported from
+%   v5.31.1: an interrupted series download is not "present", and a rate
+%   limit stops the download instead of feeding it more requests (measured
+%   on HLSST_SLR_COMB2023s, 2026-11-07: 480 requests went into the limit).
+%   Offline seam: the lane classifies a refusal by the status phrase in the
+%   error message, which carries the URL; a mirror path containing
+%   "HTTP 429" fails the local copy with exactly that phrase.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+names = "ITSG-Grace2018_n60_2008-0" + (4:6)' + ".gfc";
+for k = 1:3, copyfile(src, fullfile(mir, names(k))); end
+refused = fullfile(mir, 'HTTP 429');            % never created: the copy fails
+zf = fullfile(mir, 'series.zip');
+zip(zf, cellstr(fullfile(mir, names)));
+row = table(1, "01_TEST", "TC", "Series R", "01_TEST/TC/Series R", ...
+    "file://" + string(mir), string(zf), 'VariableNames', ...
+    {'idx', 'group', 'center', 'series', 'path', 'url', 'zip'});
+FL = table((1:3)', names, string(fullfile(mir, names)), ...
+    'VariableNames', {'idx', 'name', 'url'});
+quick = {'Pause', 0, 'Quiet', true, 'MaxTries', 1, 'Retries', 0};
+% (1) per file: file 2 refused -> the loop STOPS before file 3
+dB = tempname; cB = onCleanup(@() rmIfFolder(dB)); %#ok<NASGU>
+FLr = FL; FLr.url(2) = string(fullfile(refused, names(2)));
+[f1, i1] = verifyWarning(tc, @() shLowLevel.downloadData("icgem", row, quick{:}, ...
+    Mode = "files", FileList = FLr, Dest = dB), 'shLowLevel:downloadData:rateLimited');
+verifyNumElements(tc, i1.failed, 1);
+verifyNumElements(tc, f1, 1);
+verifyFalse(tc, isfile(fullfile(dB, names(3))), 'no request after the refused one');
+marker = fullfile(dB, '.fetchICGEM-incomplete');
+verifyTrue(tc, isfile(marker), 'an interrupted folder is marked');
+% (2) the default call resumes: a marked folder is not "present"
+[f2, i2] = shLowLevel.downloadData("icgem", row, quick{:}, FileList = FL, Dest = dB);
+verifyEqual(tc, i2.modes, "archive");
+verifyEmpty(tc, i2.failed);
+verifyNumElements(tc, f2, 3);
+verifyFalse(tc, isfile(marker));
+[~, i3] = shLowLevel.downloadData("icgem", row, quick{:}, Dest = dB);
+verifyEqual(tc, i3.modes, "present");
+% (3) the archive refused: no fallback to one request per file
+dC = tempname; cC = onCleanup(@() rmIfFolder(dC)); %#ok<NASGU>
+rowR = row; rowR.zip = string(fullfile(refused, 'series.zip'));
+[f4, i4] = verifyWarning(tc, @() shLowLevel.downloadData("icgem", rowR, quick{:}, ...
+    FileList = FL, Dest = dC), 'shLowLevel:downloadData:rateLimited');
+verifyEqual(tc, i4.modes, "archive");
+verifyEmpty(tc, f4);
+verifyTrue(tc, isfile(fullfile(dC, '.fetchICGEM-incomplete')));
+end
+
+function testDownloadDDKFromMirror(tc)
+%TESTDOWNLOADDDKFROMMIRROR v8.1.0, the DDK lane of downloadData on a local
+%   mirror (BaseURL, new in v8.1.0): a level the mirror holds is fetched
+%   and read back by readDDK; a level it lacks is reported with its
+%   identifier instead of stopping the call (v7.0.0 raised there); a
+%   present file is skipped, and replaced with Update.
+d = tc.TestData.dataDir;
+nm = shLowLevel.ddkNames();
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+copyfile(fullfile(d, char(nm(3))), fullfile(mir, char(nm(3))));
+dst = tempname;
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+[f, i1] = shLowLevel.downloadData("ddk", [3 4], BaseURL = mir, Dest = dst, ...
+    Quiet = true);
+verifyEqual(tc, f, string(fullfile(dst, nm(3))));
+verifyEqual(tc, i1.fetched, f);
+verifyNumElements(tc, i1.failed, 1);
+verifyTrue(tc, contains(i1.failed, nm(4)) && ...
+    contains(i1.failed, "shLowLevel:downloadData:mirrorMissing"), i1.failed);
+W = shLowLevel.readDDK(char(f));
+verifyTrue(tc, isstruct(W));
+[~, i2] = shLowLevel.downloadData("ddk", 3, BaseURL = mir, Dest = dst, Quiet = true);
+verifyEqual(tc, i2.skipped, f);
+[~, i3] = shLowLevel.downloadData("ddk", 3, BaseURL = mir, Dest = dst, ...
+    Update = true, Quiet = true);
+verifyEqual(tc, i3.updated, f);
+verifyEmpty(tc, i3.fetched);
+end
+
+function testDownloadGAXFromAFileList(tc)
+%TESTDOWNLOADGAXFROMAFILELIST v8.1.0, the GAX lane of downloadData offline:
+%   FileList replaces the ICGEM series pages, and local urls are copied. A
+%   url belongs to the product named in its "GAX_products/<P>/" segment;
+%   each product gets its own folder; a second call skips; a product the
+%   list does not hold is refused; MaxFailures stops a product with a
+%   warning.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname;
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+mkdir(fullfile(mir, 'GAX_products', 'GAD'));
+copyfile(src, fullfile(mir, 'GAX_products', 'GAD', 'GAD-2_2008091-2008121.gfc'));
+copyfile(src, fullfile(mir, 'GAX_products', 'GAD', 'GAD-2_2008122-2008152.gfc'));
+u = string(mir) + "/GAX_products/GAD/" + ["GAD-2_2008091-2008121.gfc"; ...
+    "GAD-2_2008122-2008152.gfc"];
+FL = table((1:2)', ["GAD-2_2008091-2008121.gfc"; "GAD-2_2008122-2008152.gfc"], ...
+    u, 'VariableNames', {'idx', 'name', 'url'});
+dst = tempname;
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+[f, i1] = shLowLevel.downloadData("gax", "GAD", FileList = FL, Dest = dst, ...
+    Pause = 0, Quiet = true);
+verifyNumElements(tc, f, 2);
+verifyNumElements(tc, i1.fetched, 2);
+verifyTrue(tc, all(startsWith(f, string(fullfile(dst, 'GAD')))));
+[~, i2] = shLowLevel.downloadData("gax", "GAD", FileList = FL, Dest = dst, ...
+    Pause = 0, Quiet = true);
+verifyNumElements(tc, i2.skipped, 2);
+verifyEmpty(tc, i2.fetched);
+% GAA is on none of the listed pages
+verifyError(tc, @() shLowLevel.downloadData("gax", "GAA", FileList = FL, ...
+    Dest = dst, Pause = 0, Quiet = true), 'shLowLevel:downloadData:noGAXFiles');
+% two urls that do not resolve: the first failure reaches MaxFailures = 1
+FLx = FL; FLx.url = string(mir) + "/GAX_products/GAD/missing" + (1:2)' + ".gfc";
+FLx.name = "missing" + (1:2)' + ".gfc";
+[~, i3] = verifyWarning(tc, @() shLowLevel.downloadData("gax", "GAD", ...
+    FileList = FLx, Dest = dst, Pause = 0, MaxFailures = 1, Quiet = true), ...
+    'shLowLevel:downloadData:tooManyFailures');
+verifyNumElements(tc, i3.failed, 1);
+end
+
 function testRegionalClosedLoopAtFullSize(testCase)
 %TESTREGIONALCLOSEDLOOPATFULLSIZE Does the 8f closed loop fit this machine?
 %   WP9 row 9d, opt-in: a MEASUREMENT, not a check of numbers. WP8 row 8f

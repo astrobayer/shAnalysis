@@ -58,8 +58,8 @@ CLASS_FILES = ("shCoefficients.m", "shSeries.m", "shClimatology.m")
 _PLUMBING = ("file plumbing (a safe move of a written file); no field is "
              "involved")
 _DATA = ("says where the data are - the pool's product catalogue, the "
-         "committed test excerpts - and reads no field (v8.0.0: the "
-         "toolbox downloads nothing)")
+         "committed test excerpts - or fills the pool (downloadData, "
+         "v8.1.0), and reads no field")
 _PLOT = ("draws or renders; the class surface for pictures is g.map, and "
          "geoMap is the cartographic authority")
 _EXPORT = ("exports a GRID - what toGrid returns - rather than a field of "
@@ -78,6 +78,7 @@ _CHAIN = ("a validated chain: it takes a FOLDER and returns a product (a "
 EXCEPTIONS = {
     "safeMove": _PLUMBING,
     "dataCatalogue": _DATA,
+    "downloadData": _DATA,
     "testDataDir": _DATA,
     "readLoveNumbers": ("reads the Love numbers that class methods take "
                         "as kn=/hn=, an input rather than a field"),

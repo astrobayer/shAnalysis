@@ -5,7 +5,7 @@ defect and stays silent on the legal shape next to it.
 Run: python3 tools/tests/test_network_call_audit.py
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-2026-11-29 (shAnalysis v8.0.0).
+2026-11-29 (shAnalysis v8.0.0); the LANE rule 2026-11-30 (v8.1.0).
 """
 import json
 import os
@@ -63,6 +63,57 @@ class Network(unittest.TestCase):
                   "      - uses: actions/checkout@v6\n"
                   "        run: pip install -r req.txt\n"})
         self.assertEqual(nca.workflow_findings(d), [])
+
+
+LANE_FILES = {os.path.join(nca.PRIV, f + ".m"): "function %s\n%%X\nend\n" % f
+              for f in nca.LANE}
+
+
+class Lane(unittest.TestCase):
+    """v2.0.0: the network sits behind shLowLevel.downloadData."""
+
+    def test_lane_file_may_call_the_network(self):
+        files = dict(LANE_FILES)
+        files[os.path.join(nca.PRIV, "httpFetch.m")] = (
+            "function httpFetch\n%X\nwebsave(f, u);\nend\n")
+        self.assertEqual(nca.matlab_findings(tree(files)), [])
+
+    def test_lane_file_without_network_right_fires(self):
+        files = dict(LANE_FILES)
+        files[os.path.join(nca.PRIV, "fetchTN.m")] = (
+            "function fetchTN\n%X\nwebsave(f, u);\nend\n")
+        self.assertTrue(nca.matlab_findings(tree(files)))
+
+    def test_other_private_file_fires(self):
+        files = dict(LANE_FILES)
+        files[os.path.join(nca.PRIV, "other.m")] = (
+            "function other\n%X\nx = webread(u);\nend\n")
+        self.assertTrue(nca.matlab_findings(tree(files)))
+
+    def test_entry_may_call_the_lane(self):
+        files = dict(LANE_FILES)
+        files[nca.ENTRY] = "function downloadData\n%X\nfetchTN(1);\nend\n"
+        self.assertEqual(nca.lane_findings(tree(files)), [])
+
+    def test_other_caller_fires(self):
+        for rel in [os.path.join("+shLowLevel", "readDDK.m"),
+                    "setup_shAnalysis.m",
+                    os.path.join(nca.PRIV, "sleSolve.m"),
+                    os.path.join("tests", "testContract.m")]:
+            files = dict(LANE_FILES)
+            files[rel] = "function f\n%X\nshLowLevel.fetchDDK(3);\nend\n"
+            self.assertTrue(nca.lane_findings(tree(files)), rel)
+
+    def test_named_in_comment_or_string_is_silent(self):
+        files = dict(LANE_FILES)
+        files["setup_shAnalysis.m"] = ("function f\n% calls fetchTN( never\n"
+                                       "disp('fetchTN(x)');\nend\n")
+        self.assertEqual(nca.lane_findings(tree(files)), [])
+
+    def test_missing_lane_file_fires(self):
+        files = dict(LANE_FILES)
+        del files[os.path.join(nca.PRIV, "webFetch.m")]
+        self.assertTrue(any("missing" in x for x in nca.lane_findings(tree(files))))
 
 
 class Excerpts(unittest.TestCase):

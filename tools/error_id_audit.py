@@ -180,6 +180,53 @@ def documented_in(src):
     return set(DOC_ID.findall(src))
 
 
+# --- PACKAGE-PRIVATE reach (v8.1.0) -----------------------------------------
+# shLowLevel.downloadData raises most of its identifiers inside the private
+# lanes it calls (+shLowLevel/private/fetchITSG.m, ...), which call each
+# other (fetchICGEM -> webFetch -> httpFetch). A public package function
+# therefore owns and documents what it raises itself PLUS what every
+# private helper it reaches raises, transitively - the class rule's
+# reachability, without its one-hop limit, because a package-private call
+# chain is not bounded by a class file. A private helper reached by two
+# public files must have its identifiers owned by both, which the owner
+# rule then refuses: shared helpers raise nothing (insideToolbox, normPath).
+def private_graph(pkg=None):
+    """{private name: (code, {private names it calls})}."""
+    pkg = PKG if pkg is None else pkg
+    priv = os.path.join(pkg, "private")
+    codes = {}
+    if os.path.isdir(priv):
+        for f in sorted(os.listdir(priv)):
+            if f.endswith(".m"):
+                codes[f[:-2]] = code_of(os.path.join(priv, f))[1]
+    return {n: (c, calls_of(c, codes, n)) for n, c in codes.items()}
+
+
+def calls_of(code, names, self_name=None):
+    """The private names CODE calls by bare name (a call or a handle)."""
+    out = set()
+    for n in names:
+        if n != self_name and re.search(r"(?<![\w.])@?%s\b" % re.escape(n), code):
+            out.add(n)
+    return out
+
+
+def private_reach(code, graph):
+    """(ids, prefixes) raised by the private helpers CODE reaches."""
+    todo = list(calls_of(code, graph))
+    seen, ids, prefixes = set(), set(), set()
+    while todo:
+        n = todo.pop()
+        if n in seen:
+            continue
+        seen.add(n)
+        i, p = raised_in(graph[n][0])
+        ids |= i
+        prefixes |= p
+        todo += list(graph[n][1] - seen)
+    return ids, prefixes
+
+
 # --- CLASS pass (A21) -----------------------------------------------------
 # A class file needs a different instrument, not a wider loop: identifiers
 # belong to METHODS, and a user catching one calls a PUBLIC method. Several
@@ -473,9 +520,14 @@ def check_classes():
 def main(argv=None):
     argv = argv if argv is not None else sys.argv[1:]
     probs, backlog, checked = [], [], 0
+    graph = private_graph()
     for path, stem, own in surface():
         src, code = code_of(path)
         ids, prefixes = raised_in(code)
+        if os.path.dirname(path) == PKG:
+            pi, pp = private_reach(code, graph)
+            ids |= pi
+            prefixes |= pp
         if not ids and not prefixes:
             continue
         checked += 1

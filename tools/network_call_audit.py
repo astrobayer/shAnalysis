@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
-"""network_call_audit: nothing downloads, and the excerpts stay small (v1.0.0).
+"""network_call_audit: one function downloads, and the excerpts stay small (v2.0.0).
 
 PLAN_USER_DATA_LEAN_CI (approved 2026-11-29), D1: no toolbox fetches data.
 shAnalysis 8.0.0 deleted its fetch*, httpFetch, webFetch, listICGEM and
 listITSG; this gate keeps them gone. It replaces fixture_tag_audit.py,
 whose subject - the fixture tag CI checked out - is gone with them.
 
-Two rules:
+v2.0.0 (shAnalysis 8.1.0, Matthias 2026-11-30: "Reinstate downloading but
+as a function to download/update data. it is not part of the setup"):
+shLowLevel.downloadData is the one entry point that downloads, through the
+private lane files in LANE. The rules became three:
 
-* NETWORK. No .m file in the repository (shipped code, setup, tests,
+* LANE. The files of LANE exist, and outside them no .m file calls one
+  of them: only shLowLevel.downloadData and the lane itself do. So the
+  network stays behind one public function, and setup, the readers and
+  the tests cannot reach it any other way.
+* NETWORK. No .m file in the repository outside NETWORK_FILES (shipped code, setup, tests,
   tools) calls websave, webread, webwrite, urlread, urlwrite, weboptions,
   ftp( or the matlab.net.http package, and no workflow under
   .github/workflows fetches with curl, wget or Invoke-WebRequest, nor
@@ -38,6 +45,17 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "dev"))
 from mlint_lite import strip_tokens  # noqa: E402
 
 SKIP_DIRS = {".git", "html", "docs", "test_data", "excerpts"}
+PRIV = os.path.join("+shLowLevel", "private")
+# the private lanes of shLowLevel.downloadData (v8.1.0)
+LANE = ["fetchITSG", "fetchICGEM", "fetchTN", "fetchDDK", "fetchGAX",
+        "fetchFileSet", "listICGEM", "listITSG", "webFetch", "httpFetch",
+        "httpRetryDelay"]
+# the lane files that call the network themselves; nothing else may
+NETWORK_FILES = {os.path.join(PRIV, f + ".m") for f in
+                 ["fetchITSG", "fetchFileSet", "listICGEM", "listITSG",
+                  "webFetch", "httpFetch"]}
+ENTRY = os.path.join("+shLowLevel", "downloadData.m")
+LANE_CALL = re.compile(r"\b(%s)\s*\(" % "|".join(LANE))
 MATLAB_CALLS = re.compile(
     r"\b(websave|webread|webwrite|urlread|urlwrite|weboptions)\b"
     r"|\bftp\s*\(|\bmatlab\.net\.http\b")
@@ -56,6 +74,8 @@ def matlab_findings(root):
             if not f.endswith(".m"):
                 continue
             p = os.path.join(dirpath, f)
+            if os.path.relpath(p, root) in NETWORK_FILES:
+                continue
             with open(p, encoding="utf-8", errors="replace") as fh:
                 code = strip_tokens(fh.read())
             for k, line in enumerate(code.split("\n"), 1):
@@ -63,6 +83,32 @@ def matlab_findings(root):
                 if m:
                     out.append("%s:%d: network call '%s'"
                                % (os.path.relpath(p, root), k, m.group(0)))
+    return out
+
+
+def lane_findings(root):
+    """LANE: the lane files exist and only downloadData and the lane call them."""
+    out = []
+    lane_files = {os.path.join(PRIV, f + ".m") for f in LANE}
+    for rel in sorted(lane_files):
+        if not os.path.isfile(os.path.join(root, rel)):
+            out.append("%s: a lane file of downloadData is missing" % rel)
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for f in files:
+            if not f.endswith(".m"):
+                continue
+            p = os.path.join(dirpath, f)
+            rel = os.path.relpath(p, root)
+            if rel == ENTRY or rel in lane_files:
+                continue
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                code = strip_tokens(fh.read())
+            for k, line in enumerate(code.split("\n"), 1):
+                m = LANE_CALL.search(line)
+                if m:
+                    out.append("%s:%d: calls the download lane '%s' - only "
+                               "shLowLevel.downloadData may" % (rel, k, m.group(1)))
     return out
 
 
@@ -112,7 +158,8 @@ def excerpt_findings(root):
 
 
 def main(root=ROOT):
-    findings = matlab_findings(root) + workflow_findings(root)
+    findings = (matlab_findings(root) + lane_findings(root)
+                + workflow_findings(root))
     ex = excerpt_findings(root)
     if isinstance(ex, tuple):
         exf, total = ex
@@ -124,9 +171,10 @@ def main(root=ROOT):
     if findings:
         print("network_call_audit: %d finding(s)" % len(findings))
         return 1
-    print("network_call_audit: 0 findings - no download in the .m files or "
-          "workflows; excerpts %.2f MB, each file <= 1 MB, all recorded"
-          % (total / 1e6))
+    print("network_call_audit: 0 findings - downloads only behind "
+          "shLowLevel.downloadData (%d lane files, %d call the network), none "
+          "in the workflows; excerpts %.2f MB, each file <= 1 MB, all recorded"
+          % (len(LANE), len(NETWORK_FILES), total / 1e6))
     return 0
 
 

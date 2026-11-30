@@ -273,7 +273,7 @@ story += [Spacer(1, 8),
 # ========================================================== Installation
 story += [para("Installation and data", "h1")]
 story += [para("The toolbox itself needs nothing beyond base MATLAB, and "
-               "it downloads nothing (v8.0.0). One call saves the path, "
+               "its setup downloads nothing (v8.0.0). One call saves the path, "
                "builds the help search index and prints the data "
                "catalogue: for every product it reads, whether it is in "
                "the data pool, and for each missing one where to "
@@ -2341,7 +2341,7 @@ W5 = shLowLevel.readDDK("DDK5");              % by name, from <DataFolder>/DDK
 g = shCoefficients.read(fullfile(shLowLevel.dataFolder(), "static", "EGM2008.gfc"));
 ts = shSeries.fromFolder(fullfile(shLowLevel.dataFolder(), "series", "itsg", "monthly"));
 """)
-story += [para("shAnalysis downloads nothing. The catalogue names, for each "
+story += [para("The setup downloads nothing. The catalogue names, for each "
                "of the twelve products below &lt;pool&gt;/GravityField, the "
                "page or server folder to download it from, the files, the "
                "folder and how to unpack it: ITSG monthly, daily, SINEX "
@@ -2355,6 +2355,20 @@ story += [para("shAnalysis downloads nothing. The catalogue names, for each "
                "GROOPS Love numbers, GravIS products and mascon files. "
                "Upstream file names are kept; docs/DATA_POOL.md section "
                "6.1 is the same table, held to the code by a test.")]
+story += [para("One function downloads, when you call it (v8.1.0): "
+               "<font face='Courier'>shLowLevel.downloadData</font> "
+               "fetches the ITSG monthly and daily solutions, ICGEM "
+               "time-variable series, TN-13/TN-14, the DDK filters and "
+               "the AOD1B GAX means into exactly these folders. A file "
+               "already present is skipped, so the same call made later "
+               "is the update; Update = true fetches again and replaces "
+               "a file only after the fresh copy has been read back.")]
+story += code("""
+shLowLevel.downloadData("itsg", "all");             % every month at n96
+shLowLevel.downloadData("tn", Update = true);       % the notes grow monthly
+T = shLowLevel.downloadData("icgem", List = true);  % the ICGEM series
+[f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
+""")
 
 story += [para("G8. Multi-center combination (v2.4)", "h2")]
 story += code("""
@@ -2908,7 +2922,8 @@ story += [para("The two ice chains share one engine (<font "
                "above is exchangeable, every deviation from the "
                "defaults is a declared sensitivity study, and REP "
                "records each step with the toolbox version. The "
-               "chains read local folders only; nothing is downloaded. "
+               "chains read local folders only; nothing is downloaded "
+               "(shLowLevel.downloadData fills them beforehand). "
                "Spelling convention "
                "throughout: every option is an arguments-block "
                "Name=value option in the house casing "

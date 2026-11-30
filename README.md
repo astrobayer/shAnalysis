@@ -31,10 +31,14 @@ points ask for geoMap, and they say so before doing any work.
 
 - **Reading.** GFC, SHM (GravIS Level-2B), SINEX normal equations,
   mascon and CF-netCDF grids, TN-13/TN-14, DDK matrices, Love numbers
-  (the GROOPS layouts too), AOD1B products. **shAnalysis downloads
-  nothing** (v8.0.0): you download the data and place them in the data
-  pool, `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never in the
-  toolbox, and `setup_shAnalysis` prints, for every product, whether it
+  (the GROOPS layouts too), AOD1B products. **The setup downloads
+  nothing** (v8.0.0): the data go into the data pool,
+  `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
+  toolbox - by hand, or with `shLowLevel.downloadData` (v8.1.0), the one
+  function that downloads: ITSG monthly and daily solutions, ICGEM
+  time-variable series, TN-13/TN-14, DDK filters and AOD1B GAX means,
+  each into its folder, skipping what is there, so calling it again is
+  the update. `setup_shAnalysis` prints, for every product, whether it
   is there and, if not, where to download it, which files and the folder
   they go to (`shLowLevel.dataCatalogue`, the table of
   `docs/DATA_POOL.md` section 6). The GravIS correction tables ship
@@ -162,7 +166,7 @@ shAnalysis/
 cd shAnalysis
 % the saved path, the docs, and the data catalogue: for every product,
 % [ok] or [missing] with where to download it and the folder below the
-% pool it goes to (nothing is downloaded); DataPool = stores the pool
+% pool it goes to (setup downloads nothing); DataPool = stores the pool
 setup_shAnalysis(DataPool = "E:/DATAPOOL")
 % or just the path, for this session:
 %   setup_shAnalysis(Save = false, Docs = false)
@@ -385,21 +389,29 @@ documented call is contract-checked, including option value *types*.
 
 ## Data sources
 
-You download every product yourself; `setup_shAnalysis` prints the
-folder below the pool each goes to (`docs/DATA_POOL.md` section 6.1).
+`shLowLevel.downloadData` downloads the products its column names into
+the pool; the others you download yourself. `setup_shAnalysis` prints
+the folder below the pool each goes to (`docs/DATA_POOL.md` section 6.1).
 
-| What | Where | Read by |
-|---|---|---|
-| ITSG monthly / daily solutions | ftp.tugraz.at/pub/ITSG/GRACE | `shSeries.fromFolder`, `shCoefficients.read` |
-| ICGEM static models and time series | icgem.gfz.de | `shCoefficients.read`, `shSeries.fromFolder` |
-| TN-13 (degree 1), TN-14 (C20/C30) | GFZ ISDC technical notes | `shLowLevel.readTN13`, `readTN14` |
-| DDK filter matrices | github.com/strawpants/GRACE-filter | `shLowLevel.readDDK` |
-| Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` |
-| GravIS Level-2B and Level-3 | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid` |
-| AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shSeries.read`, the ocean chains |
-| ITSG monthly SINEX normals and background models | ftp.tugraz.at/pub/ITSG/GRACE | `shLowLevel.readSINEX` |
-| HLSST + SLR series for the mission gap | icgem.gfz.de | `shSeries.fromFolder`, `ts.bridgeGaps` |
-| ESMGFZ angular momentum functions | esmdata.gfz.de | the excitation check |
+```matlab
+shLowLevel.downloadData("itsg", "all");          % every ITSG month at n96; again = update
+shLowLevel.downloadData("tn", Update = true);    % TN-13/TN-14 grow monthly
+shLowLevel.downloadData("ddk", 3);
+T = shLowLevel.downloadData("icgem", List = true);   % the ICGEM series
+```
+
+| What | Where | Read by | `downloadData` |
+|---|---|---|---|
+| ITSG monthly / daily solutions | ftp.tugraz.at/pub/ITSG/GRACE | `shSeries.fromFolder`, `shCoefficients.read` | `"itsg"` |
+| ICGEM static models and time series | icgem.gfz.de | `shCoefficients.read`, `shSeries.fromFolder` | `"icgem"` (series) |
+| TN-13 (degree 1), TN-14 (C20/C30) | GFZ ISDC technical notes | `shLowLevel.readTN13`, `readTN14` | `"tn"` |
+| DDK filter matrices | github.com/strawpants/GRACE-filter | `shLowLevel.readDDK` | `"ddk"` |
+| Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` | |
+| GravIS Level-2B and Level-3 | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid` | |
+| AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shSeries.read`, the ocean chains | `"gax"` |
+| ITSG monthly SINEX normals and background models | ftp.tugraz.at/pub/ITSG/GRACE | `shLowLevel.readSINEX` | |
+| HLSST + SLR series for the mission gap | icgem.gfz.de | `shSeries.fromFolder`, `ts.bridgeGaps` | `"icgem"` |
+| ESMGFZ angular momentum functions | esmdata.gfz.de | the excitation check | |
 
 **On COST-G covariances.** COST-G publishes its combined *solutions*
 through ICGEM, and combines on the normal-equation level internally, but
