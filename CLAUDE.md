@@ -26,7 +26,7 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **9.0.0**, 30-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **9.0.1**, 01-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 132 `+shLowLevel` functions (+3 private), 3 root functions. 98 of the 132 are reachable from a class method; each of the other 34 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue` | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **489 methods / 503 runs**: Correctness 245, Contract 167, Robustness 55, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 464** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
@@ -720,6 +720,10 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-01 — **9.0.1: the CI path cleanup keeps the runner's folders**
+  (Matthias: "Fix both"). 9.0.0's cleanup also removed
+  matlab-actions/run-command's `dist/plugins` from the job's path; every
+  entry below `_work\_*` now stays. PATCH, CI only.
 - 2026-11-30 — **9.0.0: the one-release fallbacks end** (the cleanup
   after the rollout, `toolboxInstaller/docs/rollout/CLEANUP_PROMPTS.md`;
   Matthias approved the change list, "Go ahead"). `READING_DATA_POOL`,

@@ -295,11 +295,16 @@ jobs:
         % this job: ver() returns two and testVersionMetadataIsConsistent
         % fails. Drop every entry below the runner's work folder that is not
         % this checkout, for this job only - never savepath.
+        % v9.0.1: but not the runner's own folders (_actions, _temp, _tool:
+        % every name below _work that starts with "_"). 9.0.0 also dropped
+        % matlab-actions/run-command's dist/plugins, which that action puts
+        % on the job's path itself.
         work = fileparts(fileparts(pwd));
-        here = strsplit(path, pathsep);
+        here = string(strsplit(path, pathsep));
         isWork = startsWith(here, [work filesep], 'IgnoreCase', ispc);
+        isRunner = startsWith(here, [work filesep '_'], 'IgnoreCase', ispc);
         isMine = strcmpi(here, pwd) | startsWith(here, [pwd filesep], 'IgnoreCase', ispc);
-        foreign = here(isWork & ~isMine);
+        foreign = cellstr(here(isWork & ~isRunner & ~isMine));
         for k = 1:numel(foreign)
             fprintf('WARNING: foreign checkout on the runner''s saved path (%s): %s - removed for this job only\n', which('pathdef'), foreign{k});
         end
