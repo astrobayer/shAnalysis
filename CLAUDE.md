@@ -731,6 +731,11 @@ state; nothing is deleted.
   removal by setting both old names and expecting no pool and no
   warning. ci-actions v1.6.0 for both workflows; `tools/ci/` (the
   vendoring template) deleted. MAJOR: documented calls stop working.
+  The first CI run failed only `testVersionMetadataIsConsistent`: A8's
+  saved path held orbitintegration's checkout of shAnalysis. `ci.yml`
+  now drops foreign `_work` entries for the job (warning, no savepath);
+  A8 itself is left as it is (Matthias' instruction, via the
+  coordinating session).
 - 2026-11-29 — **8.0.0: the user provides the data** (Matthias' approved
   `PLAN_USER_DATA_LEAN_CI.md`, wave 1, and his answers to the inventory:
   "1 Commit them", "2 Approved", "3 Move it", "4 Approved"). The twelve

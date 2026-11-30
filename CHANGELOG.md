@@ -29,6 +29,13 @@ working, so MAJOR by CLAUDE.md 2.
 - CI: `astrobayer/ci-actions` `matlab-local.yml` v1.5.0 -> v1.6.0 (it
   exports the organisation variable `DATAPOOL`) and `matlab-release`
   v1.3.1 -> v1.6.0 (the action is unchanged between the two tags).
+- CI: the MATLAB job removes, for itself only and never saved, every
+  path entry below the runner's work folder that is not its own
+  checkout, with a warning line naming `pathdef`. A8's saved path held
+  `_work\orbitintegration\orbitintegration\shAnalysis` (saved before
+  orbitintegration stopped saving the path), so `ver()` saw two
+  installations and `testVersionMetadataIsConsistent` failed on this PR's
+  first run (46519258568). The test is unchanged.
 - `docs/DATA_POOL.md` sections 1-5 copied again from the convention as
   revised on 2026-11-30 (the owner column "documents it",
   `referenceSystem.downloadData` as the one download function); 6.5 lists
