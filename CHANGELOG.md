@@ -1,5 +1,52 @@
 # Changelog
 
+## [9.0.0] - 2026-11-30 - the one-release fallbacks of the data pool are gone
+
+A MAJOR release (the cleanup after the user-provides-data rollout,
+approved by Matthias on 2026-11-30): the fallbacks v7.0.0 read "for one
+release" are removed, as `docs/DATA_POOL.md` section 1 announced. The
+pool is resolved only from the `DataPool` argument, `DATAPOOL` and the
+preference `astrobayer/dataPool`. Documented calls and identifiers stop
+working, so MAJOR by CLAUDE.md 2.
+
+### Removed
+- `shLowLevel.dataPool` no longer reads `READING_DATA_POOL`; the source
+  `"legacy"` and the warning `shLowLevel:dataPool:legacyVariable` are gone.
+- `shLowLevel.dataFolder` no longer reads the preference
+  `shAnalysis/dataFolder`; the warning
+  `shLowLevel:dataFolder:legacyPreference` is gone. The setter
+  `shLowLevel.dataFolder(PATH)` and `shLowLevel.dataFolder("reset")` raise
+  the new `shLowLevel:dataFolder:removed`.
+- `setup_shAnalysis` options `DataFolder`, `MovePool` (it read the old
+  fixture folders `<pool>/Fixtures/shAnalysis` and `<dataFolder>/test_data`)
+  and `Permanent` (the old name of `Save`) raise
+  `shAnalysis:setup:optionRemoved`; the summary field `moved` and the
+  warning `shAnalysis:setup:permanentDeprecated` went with them.
+- `tools/ci/` - the install template for vendoring shAnalysis into
+  another repository, unused and still describing the fixtures of v2.6.0.
+
+### Changed
+- CI: `astrobayer/ci-actions` `matlab-local.yml` v1.5.0 -> v1.6.0 (it
+  exports the organisation variable `DATAPOOL`) and `matlab-release`
+  v1.3.1 -> v1.6.0 (the action is unchanged between the two tags).
+- `docs/DATA_POOL.md` sections 1-5 copied again from the convention as
+  revised on 2026-11-30 (the owner column "documents it",
+  `referenceSystem.downloadData` as the one download function); 6.5 lists
+  what 9.0.0 removed.
+- Help text, `html/setup.html`, `html/dataManagement.html`, the API
+  examples, `safeMove`'s help and the tutorial preamble no longer name a
+  removed download function or option. `tools/dev/validate_readgrid.py`
+  reads only `DATAPOOL`; `tools/dev/make_figs.py` defaults to the
+  committed excerpts.
+
+### Tests
+- `testDataFolderResolvesThePool` sets `READING_DATA_POOL` and the old
+  preference and verifies that neither is read (no pool, no warning), and
+  that the removed setter is refused; `testSetupDryRunPlan` refuses the
+  three removed options by name; `testSetupPrintsTheDataCatalogue` checks
+  that the old fixture folder is left alone. Count unchanged: 489 methods
+  / 503 runs, fast tier 464.
+
 ## [8.0.0] - 2026-11-29 - the user provides the data; the tests read committed excerpts
 
 A MAJOR release (PLAN_USER_DATA_LEAN_CI, approved by Matthias on

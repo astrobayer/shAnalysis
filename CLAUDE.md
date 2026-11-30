@@ -26,7 +26,7 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **8.0.0**, 29-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **9.0.0**, 30-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 132 `+shLowLevel` functions (+3 private), 3 root functions. 98 of the 132 are reachable from a class method; each of the other 34 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue` | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **489 methods / 503 runs**: Correctness 245, Contract 167, Robustness 55, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 464** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
@@ -60,7 +60,7 @@ basis + projection, `basinDeconvolve`.
 
 Low degrees / corrections: TN-13, TN-14 (C20 + C30), `estimateDegree1`
 (Swenson 2008, self-consistent), `poleTideConvert`, `removeGIA`, GAX/AOD
-restore (`fetchGAX`, `restore`), S2/K2/K1 alias removal, `normalFieldCS`,
+restore (`restore`; the GAX files placed by the user), S2/K2/K1 alias removal, `normalFieldCS`,
 GM/R rescaling, geodetic↔geocentric.
 
 Uncertainty: `mcPropagate` (independent or full SINEX covariance),
@@ -89,7 +89,7 @@ CF-1.8 export, provenance sidecars, geoMap bridge (`toGrid`, `gridHandover`).
 - No hardcoded physical constants or version strings. `Contents.m` line 2 is
   the only version; `shLowLevel.version` reads it. Defaults
   `GM=3.986004415e14`, `R=6378136.3`, `f=1/298.257223563`, overridable.
-- Love numbers always user-supplied (`readLoveNumbers`/`fetchLoveNumbers`).
+- Love numbers always user-supplied (`readLoveNumbers`; the files placed in `<dataFolder>/loveNumbers`).
 - **Base MATLAB only** (R2021a+). Enforced by `tools/toolbox_dependency_audit.py`.
   Consequence: shAnalysis may not `import` sibling private toolboxes
   (`lsqvce`, `referenceSystem`, ...). Reuse is by re-implementation or by
@@ -247,7 +247,7 @@ do not see; **L** = polish.
 | C3 | Earth-rotation excitation (χ1, χ2 from C21/S21; ΔLOD from C20) | degree-2 is the best-determined GRACE signal; standard in SHBundle/GRAMAT lanes | `shSeries`, `poleTideConvert` conventions |
 | C4 | Data-driven leakage correction (Vishwakarma et al. 2017) | model-independent alternative to the forward-model lane; "data-driven" appears only for the tvANS covariance | `leakageCorrect`, `basinKernel`, `shGaussianFilter` |
 | C5 | GIA as an ensemble (mean + per-coefficient σ, e.g. Caron 2018) propagated into basin sigmas | `removeGIA` takes one deterministic rate field | `removeGIA`, `mcPropagate` |
-| C6 | Swarm / kinematic-orbit series for the 2017–2018 gap | `listICGEM` already lists Swarm series; reading them is untested, gap-bridging (rescaling to GRACE noise) does not exist | `fetchICGEM`, `combineCenters` |
+| C6 | Swarm / kinematic-orbit series for the 2017–2018 gap | ICGEM lists Swarm series (the user places them in `series/`); reading them is untested, gap-bridging (rescaling to GRACE noise) does not exist | `shSeries.fromFolder`, `combineCenters` |
 | C7 | Hydrological-model comparison (GLDAS/WGHM netCDF → grid → `shCoefficients.analysis` → same filter as GRACE) | needed for scaling factors and for C4; `analysis` exists, the reader/regridder does not | `writeGrid` (netCDF write exists; read does not) |
 | C8 | Clenshaw summation / MEX-OpenMP option / single precision | none present; MEX is optional-only under the base-MATLAB rule (pure fallback mandatory) | B1/B2 |
 
@@ -720,6 +720,17 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-11-30 — **9.0.0: the one-release fallbacks end** (the cleanup
+  after the rollout, `toolboxInstaller/docs/rollout/CLEANUP_PROMPTS.md`;
+  Matthias approved the change list, "Go ahead"). `READING_DATA_POOL`,
+  the preference `shAnalysis/dataFolder` and the old fixture folders are
+  no longer read; `dataFolder(PATH)`/`("reset")` raise
+  `shLowLevel:dataFolder:removed`, `DataFolder`, `MovePool` and
+  `Permanent` raise `optionRemoved`. This supersedes the fallback halves
+  of the 2026-11-28 entries below (7.0.0, MovePool). The test proves the
+  removal by setting both old names and expecting no pool and no
+  warning. ci-actions v1.6.0 for both workflows; `tools/ci/` (the
+  vendoring template) deleted. MAJOR: documented calls stop working.
 - 2026-11-29 — **8.0.0: the user provides the data** (Matthias' approved
   `PLAN_USER_DATA_LEAN_CI.md`, wave 1, and his answers to the inventory:
   "1 Commit them", "2 Approved", "3 Move it", "4 Approved"). The twelve
@@ -1356,6 +1367,7 @@ The last releases only; the full board, in version order, is
 | v6.4.0 (`standardChain` Reference: the anomaly month - static) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**; predicted 518 runs (Contract 168). ☑ **Tier A on MATTHIASPC** (clone of the branch, the main clone's fixtures): the six `testStandardChain*` tests 6 / 6 at `83d5c64`; the first run at `bc6d61c` failed the path case - a written .gfc keeps the ICGEM writer's digits, so the oracle became the field read back. ☑ **CI self-hosted (A8) at `83d5c64` via PR #173, green - 0 failed, 8 filtered** (the optional real-data fixtures) | ☑ PR #173 | ☑ 2026-11-26 |
 | v6.5.0 (`TideSystem` on `ts.write` and `g.write`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites, 0 findings | ◑ **Tier B locally**; predicted 519 runs (Contract 169). ☑ **CI self-hosted (A8) at `9977e84` via PR #174, green - unit suite 490 runs, 482 passed, 0 failed, 8 filtered** (the optional real-data fixtures); `testWriteStatesTheTideSystem` passed. Used since in the Route B guide's step 3 (`ts.write(..., TideSystem = ...)`): on MATTHIASPC its file holds the same coefficients and `zero_tide` as the `writeGFC` file it replaced | ☑ PR #174 | ☑ 2026-11-27 |
 | v6.6.0 (`shLowLevel.dataLocation`: the five data locations default below DataFolder; `summary.locations`) | ☑ 16 gates + mlint (7 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, no DATAPOOL, the owner's preferences): predicted 520 runs (Contract 170), ran 520 - 518 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 1 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.5.0 - the worktree name, as at v6.0.0). All five locations resolved from the stored preferences here, so the defaults ran only in the new test. First CI run at `b8f2608`: `local / MATLAB local` errored `testGravisChainsRealData` - its pool has `series/itsg/monthly` (ITSG files), which the default enabled, while twsChain reads COST-G `GSM-2_*`; a default without that series now filters (reproduced here with no preferences) | ◐ PR #176 | ◐ pending |
+| v9.0.0 (the one-release fallbacks end: `READING_DATA_POOL`, `shAnalysis/dataFolder`, `dataFolder(PATH)`, `DataFolder`/`MovePool`/`Permanent`; ci-actions v1.6.0; `tools/ci` retired) | ☑ 17 gates + mlint (9 files) + make_demos + 15 self-test suites, 0 findings; count 489 / 503 as predicted | ◑ **Tier A on MATTHIASPC** (worktree `shAnalysis-cleanup`): fast tier predicted 464, ran 464 in 183.8 s - 463 passed, 1 failed: `testVersionMetadataIsConsistent`, whose `ver()` read the main checkout `shAnalysis` (8.0.0) on the saved path because the worktree folder has another name; with it off the session path the file checks pass and `ver()` filters - CI, in a folder named shAnalysis, checks it | ◐ pending | ◐ pending |
 | v8.0.0 (the user provides the data: the 12 download functions deleted, `shLowLevel.dataCatalogue`, committed excerpts 1.02 MB, three test tiers, `network_call_audit`) | ☑ 17 gates + mlint (30 files) + make_demos + 15 self-test suites, 0 findings; the two new MATLAB checks and the new gate fault-injected both ways | ◑ **Tier A on MATTHIASPC** (worktree, the owner's preferences): fast tier predicted 464 runs, ran 464 in 81.5 s wall - 463 passed, 1 failed: `testVersionMetadataIsConsistent`, on the stale CHANGELOG head and API reference of that moment, fixed after; the realdata tests run against `E:\DATAPOOL` passed (the SINEX one 341 s) | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |
