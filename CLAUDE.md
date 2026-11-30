@@ -26,7 +26,7 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **9.1.0**, 30-Nov-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **9.1.0**, 01-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 133 `+shLowLevel` functions (+16 private), 3 root functions. 98 of the 133 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **496 methods / 510 runs**: Correctness 245, Contract 168, Robustness 61, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 471** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
@@ -750,6 +750,10 @@ state; nothing is deleted.
   and `fetchLoveNumbers` (outside the request), ITSG `Catalog`
   (`"all"` with `Release` and `Nmax` selects the same folder), ICGEM
   static models as a product, and the pre-v3.16 layout warnings.
+- 2026-12-01 — **9.0.1: the CI path cleanup keeps the runner's folders**
+  (Matthias: "Fix both"). 9.0.0's cleanup also removed
+  matlab-actions/run-command's `dist/plugins` from the job's path; every
+  entry below `_work\_*` now stays. PATCH, CI only.
 - 2026-11-30 — **9.0.0: the one-release fallbacks end** (the cleanup
   after the rollout, `toolboxInstaller/docs/rollout/CLEANUP_PROMPTS.md`;
   Matthias approved the change list, "Go ahead"). `READING_DATA_POOL`,

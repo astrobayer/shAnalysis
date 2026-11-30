@@ -6,7 +6,7 @@ authors:
   - family-names: "Weigelt"
     given-names: "Matthias"
 version: "9.1.0"
-date-released: 2026-11-30
+date-released: 2026-12-01
 doi: "10.5281/zenodo.21871298"
 repository-code: "https://github.com/astrobayer/shAnalysis"
 license: MIT
