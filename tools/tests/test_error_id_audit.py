@@ -108,7 +108,7 @@ def _run_on_tree(source, root=False):
 
 
 class TestPrivateReach(unittest.TestCase):
-    """v8.1.0: a public package function owns what its private helpers
+    """v9.1.0: a public package function owns what its private helpers
     raise, through any number of hops (downloadData -> fetchICGEM ->
     webFetch -> httpFetch)."""
 

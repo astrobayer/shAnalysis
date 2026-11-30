@@ -180,7 +180,7 @@ def documented_in(src):
     return set(DOC_ID.findall(src))
 
 
-# --- PACKAGE-PRIVATE reach (v8.1.0) -----------------------------------------
+# --- PACKAGE-PRIVATE reach (v9.1.0) -----------------------------------------
 # shLowLevel.downloadData raises most of its identifiers inside the private
 # lanes it calls (+shLowLevel/private/fetchITSG.m, ...), which call each
 # other (fetchICGEM -> webFetch -> httpFetch). A public package function

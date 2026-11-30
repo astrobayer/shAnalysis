@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 8.1.0 (R2026a-compatible) 30-Nov-2026
+% Version 9.1.0 (R2026a-compatible) 30-Nov-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
@@ -39,11 +39,11 @@
 %   avg = tsF.basinAverage(B, Deconvolve=true, Op=op);
 %
 % Setup
-%   setup_shAnalysis  - one call does the installation: saved path, docs,
-%                     and the data catalogue - which product is in the
-%                     data pool (docs/DATA_POOL.md) and where the others
-%                     go; it downloads nothing. shLowLevel.dataPool is the
-%                     pool root.
+%   setup_shAnalysis  - one call does the whole installation: saved path,
+%                     docs, and the data catalogue - for every product,
+%                     whether it is in the data pool and where it goes
+%                     (docs/DATA_POOL.md); it downloads nothing. DryRun=
+%                     shows the plan. shLowLevel.dataPool is the pool root.
 %   shLowLevel.downloadData - downloads or updates ITSG, ICGEM series,
 %                     TN-13/14, DDK and GAX into the pool, when called.
 %

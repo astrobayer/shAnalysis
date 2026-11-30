@@ -2,10 +2,11 @@ function n = safeMove(src, dst, opts)
 %SAFEMOVE Move a file into place, retrying while a scanner still holds it.
 %
 %   SAFEMOVE(SRC, DST) renames SRC to DST, overwriting DST, and retries
-%   with exponential backoff while the move fails. Every shLowLevel.fetch*
-%   function downloads to "<target>.part", verifies the fresh file by
-%   parsing it, and only then swaps it into place - this function is that
-%   swap.
+%   with exponential backoff while the move fails. It is the last step
+%   of a download-verify-swap: a caller writes "<target>.part", verifies
+%   the fresh file by parsing it, and only then swaps it into place - this
+%   function is that swap. (The shLowLevel.fetch* functions that used it
+%   until v8.0.0 are gone; shAnalysis downloads nothing.)
 %
 %   The retry exists because the swap can fail for a reason that has
 %   nothing to do with the toolbox: on Windows an antivirus or a cloud
@@ -47,7 +48,7 @@ function n = safeMove(src, dst, opts)
 %                usual cause, so the report is actionable
 %
 %   Example
-%     % download, verify, then swap - the fetcher pattern
+%     % write, verify, then swap
 %     tmpf = "ITSG-Grace2018_n60_2008-04.gfc.part";
 %     shLowLevel.shReadGFC(tmpf);              % verify BEFORE the swap
 %     shLowLevel.safeMove(tmpf, "ITSG-Grace2018_n60_2008-04.gfc");

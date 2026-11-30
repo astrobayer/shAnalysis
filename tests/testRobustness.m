@@ -567,7 +567,7 @@ function testUserSuppliedSINEXFiles(tc)
 % (<dataFolder>/series/itsg/sinex, docs/DATA_POOL.md 6.1) is parsed and
 % sanity-checked; skips without one (the committed head12 excerpt has
 % its own dedicated test). Until v8.0.0 the files sat in the fixture
-% folder; setup_shAnalysis(MovePool = true) moves them. No unzipping needed - readSINEX
+% folder; you place them in the pool (v9.0.0). No unzipping needed - readSINEX
 % gunzips transparently. Very large archives (full ITSG n96 NEQ SINEX is
 % ~440 MB gz / several GB text) exceed the in-memory reader's documented
 % scope and are skipped with a message rather than ground through.
@@ -1484,7 +1484,7 @@ verifySize(testCase, q1.a, [K, 20]);
 end
 
 function testDownloadTNSkipVerifyAndUpdate(tc)
-%TESTDOWNLOADTNSKIPVERIFYANDUPDATE v8.1.0, the TN lane of downloadData,
+%TESTDOWNLOADTNSKIPVERIFYANDUPDATE v9.1.0, the TN lane of downloadData,
 %   offline through a local mirror folder (BaseURL). A present file is
 %   skipped and re-verified by parse; Update = true replaces it only after
 %   the fresh copy parsed; a file missing from the mirror keeps the present
@@ -1553,7 +1553,7 @@ verifyTrue(tc, isfile(bad));
 end
 
 function testDownloadITSGFromMirror(tc)
-%TESTDOWNLOADITSGFROMMIRROR v8.1.0, the ITSG lane of downloadData on a local
+%TESTDOWNLOADITSGFROMMIRROR v9.1.0, the ITSG lane of downloadData on a local
 %   mirror laid out like ftp.tugraz.at: List = true walks it; "all" takes
 %   every month of the release folder; named months the server lacks are
 %   reported missing, not raised; a second call skips what is present;
@@ -1606,7 +1606,7 @@ verifyNumElements(tc, iD.missing, 29);
 end
 
 function testDownloadICGEMSeriesOffline(tc)
-%TESTDOWNLOADICGEMSERIESOFFLINE v8.1.0, the ICGEM lane of downloadData,
+%TESTDOWNLOADICGEMSERIESOFFLINE v9.1.0, the ICGEM lane of downloadData,
 %   offline: a catalogue row whose zip and file urls are local files (the
 %   lane copies a local path). The archive path, the forced per-file path,
 %   the fallback from a broken archive, a forced archive that must throw,
@@ -1685,7 +1685,7 @@ verifyError(tc, @() shLowLevel.downloadData("icgem", row, Mode = "files", ...
 end
 
 function testDownloadICGEMResumesAndStopsWhenRateLimited(tc)
-%TESTDOWNLOADICGEMRESUMESANDSTOPSWHENRATELIMITED v8.1.0, ported from
+%TESTDOWNLOADICGEMRESUMESANDSTOPSWHENRATELIMITED v9.1.0, ported from
 %   v5.31.1: an interrupted series download is not "present", and a rate
 %   limit stops the download instead of feeding it more requests (measured
 %   on HLSST_SLR_COMB2023s, 2026-11-07: 480 requests went into the limit).
@@ -1736,8 +1736,8 @@ verifyTrue(tc, isfile(fullfile(dC, '.fetchICGEM-incomplete')));
 end
 
 function testDownloadDDKFromMirror(tc)
-%TESTDOWNLOADDDKFROMMIRROR v8.1.0, the DDK lane of downloadData on a local
-%   mirror (BaseURL, new in v8.1.0): a level the mirror holds is fetched
+%TESTDOWNLOADDDKFROMMIRROR v9.1.0, the DDK lane of downloadData on a local
+%   mirror (BaseURL, new in v9.1.0): a level the mirror holds is fetched
 %   and read back by readDDK; a level it lacks is reported with its
 %   identifier instead of stopping the call (v7.0.0 raised there); a
 %   present file is skipped, and replaced with Update.
@@ -1766,7 +1766,7 @@ verifyEmpty(tc, i3.fetched);
 end
 
 function testDownloadGAXFromAFileList(tc)
-%TESTDOWNLOADGAXFROMAFILELIST v8.1.0, the GAX lane of downloadData offline:
+%TESTDOWNLOADGAXFROMAFILELIST v9.1.0, the GAX lane of downloadData offline:
 %   FileList replaces the ICGEM series pages, and local urls are copied. A
 %   url belongs to the product named in its "GAX_products/<P>/" segment;
 %   each product gets its own folder; a second call skips; a product the

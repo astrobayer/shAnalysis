@@ -6,7 +6,7 @@ shAnalysis 8.0.0 deleted its fetch*, httpFetch, webFetch, listICGEM and
 listITSG; this gate keeps them gone. It replaces fixture_tag_audit.py,
 whose subject - the fixture tag CI checked out - is gone with them.
 
-v2.0.0 (shAnalysis 8.1.0, Matthias 2026-11-30: "Reinstate downloading but
+v2.0.0 (shAnalysis 9.1.0, Matthias 2026-11-30: "Reinstate downloading but
 as a function to download/update data. it is not part of the setup"):
 shLowLevel.downloadData is the one entry point that downloads, through the
 private lane files in LANE. The rules became three:
@@ -46,7 +46,7 @@ from mlint_lite import strip_tokens  # noqa: E402
 
 SKIP_DIRS = {".git", "html", "docs", "test_data", "excerpts"}
 PRIV = os.path.join("+shLowLevel", "private")
-# the private lanes of shLowLevel.downloadData (v8.1.0)
+# the private lanes of shLowLevel.downloadData (v9.1.0)
 LANE = ["fetchITSG", "fetchICGEM", "fetchTN", "fetchDDK", "fetchGAX",
         "fetchFileSet", "listICGEM", "listITSG", "webFetch", "httpFetch",
         "httpRetryDelay"]

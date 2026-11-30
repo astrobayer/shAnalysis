@@ -13,7 +13,7 @@ function [files, info] = fetchITSG(months, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4); restored as a private lane by Claude (Opus 5.5),
-%   2026-11-30 (v8.1.0).
+%   2026-11-30 (v9.1.0).
 arguments
     months = ""
     opts.Dest (1,1) string = ""

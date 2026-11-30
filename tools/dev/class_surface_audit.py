@@ -59,7 +59,7 @@ _PLUMBING = ("file plumbing (a safe move of a written file); no field is "
              "involved")
 _DATA = ("says where the data are - the pool's product catalogue, the "
          "committed test excerpts - or fills the pool (downloadData, "
-         "v8.1.0), and reads no field")
+         "v9.1.0), and reads no field")
 _PLOT = ("draws or renders; the class surface for pictures is g.map, and "
          "geoMap is the cartographic authority")
 _EXPORT = ("exports a GRID - what toGrid returns - rather than a field of "

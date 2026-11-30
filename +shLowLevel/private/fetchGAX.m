@@ -10,7 +10,7 @@ function [files, info] = fetchGAX(dest, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.10.0).
 %   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
-%   (Opus 5.5), 2026-11-30 (v8.1.0).
+%   (Opus 5.5), 2026-11-30 (v9.1.0).
 arguments
     dest (1,1) string = ""
     opts.Products (1,:) string = ["GAD", "GAA"]

@@ -5,7 +5,7 @@ defect and stays silent on the legal shape next to it.
 Run: python3 tools/tests/test_network_call_audit.py
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-2026-11-29 (shAnalysis v8.0.0); the LANE rule 2026-11-30 (v8.1.0).
+2026-11-29 (shAnalysis v8.0.0); the LANE rule 2026-11-30 (v9.1.0).
 """
 import json
 import os

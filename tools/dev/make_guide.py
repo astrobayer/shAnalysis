@@ -2355,7 +2355,7 @@ story += [para("The setup downloads nothing. The catalogue names, for each "
                "GROOPS Love numbers, GravIS products and mascon files. "
                "Upstream file names are kept; docs/DATA_POOL.md section "
                "6.1 is the same table, held to the code by a test.")]
-story += [para("One function downloads, when you call it (v8.1.0): "
+story += [para("One function downloads, when you call it (v9.1.0): "
                "<font face='Courier'>shLowLevel.downloadData</font> "
                "fetches the ITSG monthly and daily solutions, ICGEM "
                "time-variable series, TN-13/TN-14, the DDK filters and "

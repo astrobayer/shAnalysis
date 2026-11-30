@@ -7,7 +7,7 @@ function [C, lines] = dataCatalogue(opts)
 %   folder below the pool, how to unpack it and its licence, and whether
 %   it is already there. The setup downloads nothing (v8.0.0): you
 %   download the files and place them, by hand or with
-%   shLowLevel.downloadData (v8.1.0, which writes into these folders);
+%   shLowLevel.downloadData (v9.1.0, which writes into these folders);
 %   setup_shAnalysis prints this catalogue so you know where.
 %   [C, LINES] = shLowLevel.dataCatalogue() also returns the printed
 %   form, one string per line: a head line naming the pool (or saying how

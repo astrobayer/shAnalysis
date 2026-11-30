@@ -10,7 +10,7 @@ function [T, info] = listICGEM(opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4.1).
 %   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
-%   (Opus 5.5), 2026-11-30 (v8.1.0).
+%   (Opus 5.5), 2026-11-30 (v9.1.0).
 arguments
     opts.Type (1,1) string {mustBeMember(opts.Type, ["static","temporal"])} = "static"
     opts.Series (1,1) string = ""

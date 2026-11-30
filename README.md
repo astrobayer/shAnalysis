@@ -34,7 +34,7 @@ points ask for geoMap, and they say so before doing any work.
   (the GROOPS layouts too), AOD1B products. **The setup downloads
   nothing** (v8.0.0): the data go into the data pool,
   `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
-  toolbox - by hand, or with `shLowLevel.downloadData` (v8.1.0), the one
+  toolbox - by hand, or with `shLowLevel.downloadData` (v9.1.0), the one
   function that downloads: ITSG monthly and daily solutions, ICGEM
   time-variable series, TN-13/TN-14, DDK filters and AOD1B GAX means,
   each into its folder, skipping what is there, so calling it again is

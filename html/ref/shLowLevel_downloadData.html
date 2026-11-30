@@ -14,7 +14,7 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>[files, info] = shLowLevel.downloadData(product, selection)</code><code>[files, info] = shLowLevel.downloadData(product, selection, List=false, Dest=&quot;&quot;, Update=false, ...)</code></div>
 <h2>Description</h2>
-<p>The one function of shAnalysis that touches the network (v8.1.0). <a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a> never calls it; you call it when you want data, and again when you want the months published since. Every file lands in the folder docs/DATA_POOL.md section 6.1 names for it, below <a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a>() (&lt;pool&gt;/GravityField), so <a href="shLowLevel_dataCatalogue.html"><code>shLowLevel.dataCatalogue</code></a> reports it &quot;[ok]&quot; afterwards and the readers find it by default. Nothing is ever written into the toolbox folder.</p>
+<p>The one function of shAnalysis that touches the network (v9.1.0). <a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a> never calls it; you call it when you want data, and again when you want the months published since. Every file lands in the folder docs/DATA_POOL.md section 6.1 names for it, below <a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a>() (&lt;pool&gt;/GravityField), so <a href="shLowLevel_dataCatalogue.html"><code>shLowLevel.dataCatalogue</code></a> reports it &quot;[ok]&quot; afterwards and the readers find it by default. Nothing is ever written into the toolbox folder.</p>
 <h2>Examples</h2>
 <details class="example"><summary>From the help block</summary><div><pre><code>    shLowLevel.downloadData(&quot;itsg&quot;, &quot;all&quot;);                % all months, n96
     shLowLevel.downloadData(&quot;tn&quot;, Update = true);          % refresh TN-13/14
@@ -39,7 +39,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_dataCatalogue.html"><code>shLowLevel.dataCatalogue</code></a></li><li><a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a></li><li><a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a></li><li><a href="shSeries_fromFolder.html"><code>shSeries.fromFolder</code></a></li><li><a href="shLowLevel_standardChain.html"><code>shLowLevel.standardChain</code></a></li></ul>
-<p class="prov">shAnalysis v8.1.0 (30-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v9.1.0 (30-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

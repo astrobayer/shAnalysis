@@ -721,17 +721,15 @@ s5 = setup_shAnalysis(DryRun = true, Quiet = true, Save = false, ...
 verifyEqual(testCase, numel(s5.plan), 2);
 verifyTrue(testCase, startsWith(s5.plan(1), "path:") && ...
     ~contains(s5.plan(1), "savepath"));
-% Permanent, the pre-7.0.0 name of Save, is still read, with a warning
-s6 = verifyWarning(testCase, @() setup_shAnalysis(DryRun = true, ...
-    Quiet = true, Permanent = false, Docs = false), ...
-    'shAnalysis:setup:permanentDeprecated');
-verifyFalse(testCase, contains(s6.plan(1), "savepath"));
-% the options of the downloads and the fixtures are gone, each refused
-% by name - also in a dry run, also with a value that meant "off"
+% the options of the downloads and the fixtures (v8.0.0) and the
+% one-release options of v7.0.0 (v9.0.0: DataFolder, MovePool and
+% Permanent, the pre-7.0.0 name of Save) are gone, each refused by
+% name - also in a dry run, also with a value that meant "off"
 gone = {'Download', "none"; 'DDK', 3; 'Providers', "GFZ"; ...
     'Months', "2008-04"; 'Nmax', 96; 'Update', false; 'Proxy', "x"; ...
     'Fixtures', false; 'FixtureFetcher', @disp; 'FixtureList', "x.json"; ...
-    'TestDataFolder', tempdir};
+    'TestDataFolder', tempdir; 'DataFolder', tempdir; 'MovePool', false; ...
+    'Permanent', false};
 for k = 1:size(gone, 1)
     verifyError(testCase, @() setup_shAnalysis('DryRun', true, 'Quiet', true, ...
         gone{k, 1}, gone{k, 2}), 'shAnalysis:setup:optionRemoved', gone{k, 1});
@@ -940,46 +938,35 @@ end
 function testDataFolderResolvesThePool(testCase)
 %TESTDATAFOLDERRESOLVESTHEPOOL v7.0.0, the data-pool convention
 %   (docs/DATA_POOL.md section 1): the pool is the DataPool argument,
-%   then DATAPOOL, then the shared preference astrobayer/dataPool, then
-%   READING_DATA_POOL with a warning, else a refusal; the data folder is
-%   <pool>/GravityField, and the old preference shAnalysis/dataFolder is
-%   read only without a pool, with a warning - never <toolbox>/data.
-%   Probe looks up without creating or refusing; a folder inside the
-%   toolbox is refused, given or stored. setup_shAnalysis stores a
-%   DataPool it is given and skips, with a warning, the download it
-%   cannot do without a pool. The variables, the preferences and the
-%   path are restored afterwards.
+%   then DATAPOOL, then the shared preference astrobayer/dataPool, else a
+%   refusal; the data folder is <pool>/GravityField - never
+%   <toolbox>/data. v9.0.0: nothing else is read - READING_DATA_POOL and
+%   the old preference shAnalysis/dataFolder, both set here, change
+%   nothing - and the setter dataFolder(PATH) / dataFolder("reset") is
+%   refused by name. Probe looks up without creating or refusing; a pool
+%   inside the toolbox is refused. setup_shAnalysis stores a DataPool it
+%   is given. The variables, the preferences and the path are restored
+%   afterwards.
 [~, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
+oldBack = keepOldNames(); %#ok<NASGU>
 setenv('DATAPOOL', '');
-rearmPoolWarnings();
-% nothing set: refuse; Probe answers "" instead
-verifyError(testCase, @() shLowLevel.dataFolder(), 'shLowLevel:dataFolder:noDataPool');
-verifyError(testCase, @() shLowLevel.dataPool(), 'shLowLevel:dataPool:noDataPool');
-verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), "");
-verifyEqual(testCase, shLowLevel.dataPool(Probe = true), "");
 p = string({tempname, tempname, tempname, tempname, tempname});
 cl = onCleanup(@() arrayfun(@rmIfFolder, p)); %#ok<NASGU>
 gf = p + filesep + "GravityField";
-% the old preference alone (step 5): read, with a warning
-setpref('shAnalysis', 'dataFolder', char(p(3)));
-f = verifyWarning(testCase, @() shLowLevel.dataFolder(Probe = true), ...
-    'shLowLevel:dataFolder:legacyPreference');
-verifyEqual(testCase, f, p(3));
-% READING_DATA_POOL (step 4) comes before it, with its own warning;
-% Probe creates nothing
+% the old names of v7.0.0 set, nothing else: still no pool, no warning
 setenv('READING_DATA_POOL', p(2));
-[q, src] = verifyWarning(testCase, @() shLowLevel.dataPool(), ...
-    'shLowLevel:dataPool:legacyVariable');
-verifyEqual(testCase, [q, src], [p(2), "legacy"]);
-verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), gf(2));
-verifyFalse(testCase, isfolder(gf(2)));
-% the shared preference (step 3) before READING_DATA_POOL; the unused
-% old preference is named in a warning
+setpref('shAnalysis', 'dataFolder', char(p(3)));
+verifyError(testCase, @() shLowLevel.dataFolder(), 'shLowLevel:dataFolder:noDataPool');
+verifyError(testCase, @() shLowLevel.dataPool(), 'shLowLevel:dataPool:noDataPool');
+f = verifyWarningFree(testCase, @() shLowLevel.dataFolder(Probe = true));
+verifyEqual(testCase, f, "");
+[q, src] = verifyWarningFree(testCase, @() shLowLevel.dataPool(Probe = true));
+verifyEqual(testCase, [q, src], ["", ""]);
+verifyFalse(testCase, isfolder(gf(2)) || isfolder(p(3)));
+% the shared preference (step 3); the old preference is not named
 setpref('astrobayer', 'dataPool', char(p(4)));
-rearmPoolWarnings();
-f = verifyWarning(testCase, @() shLowLevel.dataFolder(Probe = true), ...
-    'shLowLevel:dataFolder:legacyPreference');
+f = verifyWarningFree(testCase, @() shLowLevel.dataFolder(Probe = true));
 verifyEqual(testCase, f, gf(4));
 [q, src] = shLowLevel.dataPool();
 verifyEqual(testCase, [q, src], [p(4), "preference"]);
@@ -994,27 +981,19 @@ verifyEqual(testCase, [q, src], [p(1), "environment"]);
 [q, src] = shLowLevel.dataPool(DataPool = p(5));
 verifyEqual(testCase, [q, src], [p(5), "argument"]);
 verifyEqual(testCase, shLowLevel.dataFolder(DataPool = p(5), Probe = true), gf(5));
-% the deprecated setter stores the old preference, warns, and does not
-% move the folder while a pool is set; "reset" removes it
-f = verifyWarning(testCase, @() shLowLevel.dataFolder(p(3)), ...
-    'shLowLevel:dataFolder:legacyPreference');
-verifyEqual(testCase, f, gf(1));
+% the setter of the old preference is gone: refused, nothing stored or
+% removed
+verifyError(testCase, @() shLowLevel.dataFolder(p(5)), 'shLowLevel:dataFolder:removed');
+verifyError(testCase, @() shLowLevel.dataFolder("reset"), 'shLowLevel:dataFolder:removed');
 verifyEqual(testCase, string(getpref('shAnalysis', 'dataFolder')), p(3));
-verifyEqual(testCase, shLowLevel.dataFolder("reset"), gf(1));
-verifyFalse(testCase, ispref('shAnalysis', 'dataFolder'));
-% inside the toolbox: refused when given (and nothing is stored) ...
+% a pool whose GravityField lies inside the toolbox: refused; Probe
+% does not refuse
 root = fileparts(fileparts(which('shLowLevel.dataFolder')));
-verifyError(testCase, @() shLowLevel.dataFolder(fullfile(root, 'data')), ...
-    'shLowLevel:dataFolder:insideToolbox');
-verifyFalse(testCase, ispref('shAnalysis', 'dataFolder'));
-% ... and when found stored with no pool; Probe does not refuse
-setenv('DATAPOOL', ''); setenv('READING_DATA_POOL', '');
-rmpref('astrobayer', 'dataPool');
-setpref('shAnalysis', 'dataFolder', fullfile(root, 'data'));
+setenv('DATAPOOL', root);
 verifyError(testCase, @() shLowLevel.dataFolder(), ...
     'shLowLevel:dataFolder:insideToolbox');
 verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), "");
-shLowLevel.dataFolder("reset");
+setenv('DATAPOOL', ''); rmpref('astrobayer', 'dataPool');
 % setup without a pool: nothing needs one; the catalogue says how to
 % set it and marks every product missing, and the setup does not fail
 off = {'Save', false, 'Docs', false, 'Quiet', true};
@@ -1037,9 +1016,22 @@ verifyEqual(testCase, string(getpref('astrobayer', 'dataPool')), p(5));
 verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
 end
 
-function rearmPoolWarnings()
-% the once-per-session warnings of the pool resolvers, armed again
-clear('+shLowLevel/dataFolder', '+shLowLevel/dataPool');
+function c = keepOldNames()
+% restores READING_DATA_POOL and the old preference shAnalysis/dataFolder
+% as found: v9.0.0 reads neither, and the test sets both to show it
+e = getenv('READING_DATA_POOL');
+had = ispref('shAnalysis', 'dataFolder'); v = [];
+if had, v = getpref('shAnalysis', 'dataFolder'); end
+c = onCleanup(@() restoreOldNames(e, had, v));
+end
+
+function restoreOldNames(e, had, v)
+setenv('READING_DATA_POOL', e);
+if had
+    setpref('shAnalysis', 'dataFolder', v);
+elseif ispref('shAnalysis', 'dataFolder')
+    rmpref('shAnalysis', 'dataFolder');
+end
 end
 
 function testStandardChainReadsTheTNFolder(testCase)
@@ -1071,30 +1063,6 @@ verifyTrue(testCase, any(rep.steps == "TN-14 C20/C30 (" + ...
     string(fullfile(tnDir, tn14)) + ")"), strjoin(rep.steps, " | "));
 verifyTrue(testCase, any(rep.steps == "degree-1 CSR (" + ...
     string(fullfile(tnDir, tn13)) + ")"), strjoin(rep.steps, " | "));
-end
-
-function c = keepDataFolderPref()
-% restores the data-folder preference as found (the user's own, or none)
-if ispref('shAnalysis', 'dataFolder')
-    old = getpref('shAnalysis', 'dataFolder');
-    c = onCleanup(@() setpref('shAnalysis', 'dataFolder', old));
-else
-    c = onCleanup(@() rmDataFolderPref());
-end
-end
-
-function rmDataFolderPref()
-if ispref('shAnalysis', 'dataFolder'), rmpref('shAnalysis', 'dataFolder'); end
-end
-
-function c = keepPoolEnv()
-% restores DATAPOOL and READING_DATA_POOL as found
-e1 = getenv('DATAPOOL'); e2 = getenv('READING_DATA_POOL');
-c = onCleanup(@() restorePoolEnv(e1, e2));
-end
-
-function restorePoolEnv(e1, e2)
-setenv('DATAPOOL', e1); setenv('READING_DATA_POOL', e2);
 end
 
 function testDataLocationsDefaultBelowTheDataFolder(testCase)
@@ -1180,9 +1148,8 @@ function testSetupPrintsTheDataCatalogue(testCase)
 %   with from/file/to lines; without a pool the head line says how to
 %   set DATAPOOL and the folders are written <pool>/... A product is ok
 %   once a file matching its pattern is in its folder, a series once any
-%   series folder but itsg and GAX holds a .gfc. MovePool moves the
-%   user's SINEX files and released DDK filters out of the old fixture
-%   folders, nothing else and nothing by default. Nothing is downloaded.
+%   series folder but itsg and GAX holds a .gfc. Nothing is downloaded,
+%   and since v9.0.0 nothing is moved out of the old fixture folders.
 [df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 pool = string(fileparts(df));
 p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
@@ -1215,19 +1182,14 @@ verifyTrue(testCase, any(L == "  [ok]      " + cat([cat.id] == "tn").name + ...
 mkdir(fullfile(df, 'series', 'COST-G_RL02'));
 writeText(fullfile(df, 'series', 'COST-G_RL02', 'b.gfc'), "x");
 verifyTrue(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"));
-% MovePool: SINEX and released DDK files only, never by default, never
-% over a file the target holds; a cut DDK excerpt stays where it is
+% the old fixture folder of v6.6.0 is not read: its files stay where
+% they are, and the catalogue does not count them
 old = fullfile(df, 'test_data'); mkdir(old);
 writeText(fullfile(old, 'user.snx'), "user");
-writeText(fullfile(old, 'notes.txt'), "keep");
-copyfile(fullfile(shLowLevel.testDataDir(), 'Wbd_2-120.a_1d12p_4'), old);
 s = setup_shAnalysis(off{:});
-verifyEmpty(testCase, s.moved);
-s = setup_shAnalysis(off{:}, MovePool = true);
-verifyEqual(testCase, s.moved, string(fullfile(df, 'series', 'itsg', ...
-    'sinex', 'user.snx')));
-verifyTrue(testCase, isfile(fullfile(old, 'notes.txt')));
-verifyTrue(testCase, isfile(fullfile(old, 'Wbd_2-120.a_1d12p_4')));
+verifyFalse(testCase, isfield(s, 'moved'));
+verifyTrue(testCase, isfile(fullfile(old, 'user.snx')));
+verifyFalse(testCase, isfolder(fullfile(df, 'series', 'itsg', 'sinex')));
 end
 
 function testDataCatalogueMatchesDataPoolMd(testCase)
@@ -5229,10 +5191,10 @@ verifyWarning(testCase, @() ts.mean(Range = [2004 2010], ...
     Estimator = "model"), 'shSeries:mean:sparseWindow');
 end
 
-% ------------------------------------------- downloadData (v8.1.0)
+% ------------------------------------------- downloadData (v9.1.0)
 
 function testDownloadDataGuards(testCase)
-%TESTDOWNLOADDATAGUARDS v8.1.0: every refusal of shLowLevel.downloadData
+%TESTDOWNLOADDATAGUARDS v9.1.0: every refusal of shLowLevel.downloadData
 %   that an offline input reaches, each before any request leaves the
 %   machine except the last: a TN fetch from 127.0.0.1:1, which refuses at
 %   once (about 3 s per attempt on Windows, A36), so the transport gives

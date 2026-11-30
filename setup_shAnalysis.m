@@ -21,7 +21,7 @@ function summary = setup_shAnalysis(opts)
 %                                           change, no folders)
 %
 %   The setup downloads nothing (v8.0.0). You place the data in the
-%   pool, by hand or with shLowLevel.downloadData (v8.1.0: ITSG, ICGEM
+%   pool, by hand or with shLowLevel.downloadData (v9.1.0: ITSG, ICGEM
 %   series, TN, DDK, GAX), and this setup tells you where, from
 %   shLowLevel.dataCatalogue. Missing data never make it fail: it marks
 %   each product [ok] or [missing], and without a pool it says how to set
@@ -35,16 +35,19 @@ function summary = setup_shAnalysis(opts)
 %   Providers, Months, Nmax, Update, Proxy) and put the test fixtures
 %   into <pool>/Fixtures/shAnalysis (Fixtures, FixtureFetcher,
 %   FixtureList, TestDataFolder). Those options are gone: passing one
-%   raises shAnalysis:setup:optionRemoved, which names the change.
+%   raises shAnalysis:setup:optionRemoved, which names the change. So,
+%   since v9.0.0, do the one-release options of v7.0.0: DataFolder (the
+%   old preference shAnalysis/dataFolder), MovePool (it moved files out
+%   of the old fixture folders) and Permanent (the old name of Save).
 %
 %   The four data locations (SeriesFolder, MasconFile, GravisFolder,
 %   DDKFolder) need not be given: left empty, and with neither their
 %   environment variable nor their preference set, each defaults to a
 %   place in the pool, when that place exists:
-%     SeriesFolder    <DataFolder>/series/itsg/monthly
-%     DDKFolder       <DataFolder>/DDK
-%     GravisFolder    <DataFolder>/GravIS
-%     MasconFile      the first *.nc, by name, in <DataFolder>/mascon
+%     SeriesFolder    <dataFolder>/series/itsg/monthly
+%     DDKFolder       <dataFolder>/DDK
+%     GravisFolder    <dataFolder>/GravIS
+%     MasconFile      the first *.nc, by name, in <dataFolder>/mascon
 %   Order: the option here > the environment variable > the preference >
 %   that default. A default that does not exist is absent - the realdata
 %   tests that need it skip - and never an error. The one resolver is
@@ -55,8 +58,6 @@ function summary = setup_shAnalysis(opts)
 %     Save (true)         addpath + savepath; if savepath fails (no write
 %                         permission on pathdef.m) a warning explains the
 %                         startup.m alternative
-%     Permanent (logical.empty)  DEPRECATED alias of Save, read for one release
-%                         with the warning shAnalysis:setup:permanentDeprecated
 %     Docs (true)         builddocsearchdb on html/ so the toolbox
 %                         pages appear in the MATLAB help-browser search.
 %                         Covers the narrative pages and the generated
@@ -64,23 +65,10 @@ function summary = setup_shAnalysis(opts)
 %                         helpsearch-v* folder and is deliberately NOT
 %                         committed (git ignores it): build it here, on
 %                         the machine that will search it
-%     MovePool (false)    move your own data out of the old fixture
-%                         folders <pool>/Fixtures/shAnalysis and
-%                         <DataFolder>/test_data into the product folders
-%                         the realdata tests read: SINEX files
-%                         (*.snx, *.snx.gz) into
-%                         <DataFolder>/series/itsg/sinex, released DDK
-%                         filters (Wbd_2-120.a_*, Lmax 120) into
-%                         <DataFolder>/DDK. Nothing else moves, nothing
-%                         the target holds is replaced, never by default
 %     DataPool ("")       the pool root; given, it is used for this call
 %                         AND stored as the preference astrobayer/dataPool,
 %                         which every toolbox reads. Empty: DATAPOOL, then
 %                         the stored preference (shLowLevel.dataPool)
-%     DataFolder ("")     DEPRECATED (v7.0.0): stored as the old
-%                         preference shAnalysis/dataFolder, which is read
-%                         only while no pool is set; a warning says so
-%                         (shLowLevel.dataFolder(PATH)). Use DataPool
 %     DryRun (false)      report the plan and the catalogue only - zero
 %                         side effects
 %     SeriesFolder ("")   folder of monthly .gfc files, exported as the
@@ -89,21 +77,21 @@ function summary = setup_shAnalysis(opts)
 %                         'SeriesFolder', ...); the realdata trend,
 %                         chain, excitation and gap-bridging tests read
 %                         it. Empty: the default
-%                         <DataFolder>/series/itsg/monthly, if it exists
+%                         <dataFolder>/series/itsg/monthly, if it exists
 %     MasconFile ("")     a mascon .nc, exported as SHX_MASCON_FILE and
 %                         stored as preference 'MasconFile'. The realdata
 %                         readMascon check reads it: the synthetic fixture
 %                         writes (lon, lat, time) while the JPL file writes
 %                         (time, lat, lon), and a size check passes
 %                         either way. Empty: the first *.nc in
-%                         <DataFolder>/mascon, if any
+%                         <dataFolder>/mascon, if any
 %     GravisFolder ("")   GravIS aux folder for the validated chains,
 %                         exported as SHX_GRAVIS_FOLDER + preference
-%                         'GravisFolder'. Empty: <DataFolder>/GravIS, if
+%                         'GravisFolder'. Empty: <dataFolder>/GravIS, if
 %                         it exists
 %     DDKFolder ("")      DDK filter binaries folder, exported as
 %                         SHX_DDK_FOLDER + preference 'DDKFolder'.
-%                         Empty: <DataFolder>/DDK, if it exists
+%                         Empty: <dataFolder>/DDK, if it exists
 %     Quiet (false)       suppress progress output and the catalogue (the
 %                         warnings stay)
 %     Download ([])  REMOVED (v8.0.0): raises shAnalysis:setup:optionRemoved
@@ -117,6 +105,9 @@ function summary = setup_shAnalysis(opts)
 %     FixtureFetcher ([])  REMOVED (v8.0.0): raises shAnalysis:setup:optionRemoved
 %     FixtureList ([])  REMOVED (v8.0.0): raises shAnalysis:setup:optionRemoved
 %     TestDataFolder ([])  REMOVED (v8.0.0): raises shAnalysis:setup:optionRemoved
+%     DataFolder ([])  REMOVED (v9.0.0): raises shAnalysis:setup:optionRemoved
+%     MovePool ([])  REMOVED (v9.0.0): raises shAnalysis:setup:optionRemoved
+%     Permanent ([])  REMOVED (v9.0.0): raises shAnalysis:setup:optionRemoved
 %
 %   Outputs
 %     summary struct:
@@ -130,7 +121,6 @@ function summary = setup_shAnalysis(opts)
 %       catalogue   (P,1) struct   shLowLevel.dataCatalogue: one row per
 %                                  product, with present true/false
 %       data        (1,:) string   the printed catalogue, one line each
-%       moved       (1,:) string   files MovePool moved
 %       testData    (1,:) string   data locations that were set, if any,
 %                                  one line per option given among
 %                                  SeriesFolder, MasconFile, GravisFolder
@@ -170,25 +160,23 @@ function summary = setup_shAnalysis(opts)
 %         of this file can find them - they are listed here because a
 %         caller cannot otherwise learn what to catch
 %     shAnalysis:setup:optionRemoved
-%         a download or fixture option was given; shAnalysis downloads
-%         nothing since v8.0.0 - the catalogue says where to get the data
-%     shAnalysis:setup:permanentDeprecated
-%         warning - Permanent was given; it is Save since v7.0.0
+%         a removed option was given: a download or fixture option
+%         (the setup downloads nothing since v8.0.0 - the catalogue says
+%         where to get the data), or DataFolder, MovePool or Permanent
+%         (removed in v9.0.0; use DataPool and Save)
 %     shAnalysis:setup:savepathFailed
 %         warning - Save=true could not write pathdef.m (no write
 %         permission on the MATLAB installation is the usual cause)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.5); the pool by Claude (Opus 5.5), 2026-11-28
-%   (v7.0.0); no downloads, the catalogue 2026-11-29 (v8.0.0).
+%   (v7.0.0); no downloads, the catalogue 2026-11-29 (v8.0.0); the
+%   one-release options removed 2026-11-30 (v9.0.0).
 arguments
     opts.Save (1,1) logical = true
-    opts.Permanent (1,:) logical {mustBeScalarOrEmpty} = logical.empty
     opts.Docs (1,1) logical = true
-    opts.MovePool (1,1) logical = false
     opts.DataPool (1,1) string = ""
     opts.DryRun (1,1) logical = false
-    opts.DataFolder (1,1) string = ""
     opts.SeriesFolder (1,1) string = ""
     opts.MasconFile (1,1) string = ""
     opts.GravisFolder (1,1) string = ""
@@ -207,6 +195,10 @@ arguments
     opts.FixtureFetcher = []
     opts.FixtureList = []
     opts.TestDataFolder = []
+    % removed in v9.0.0, the one-release options of v7.0.0
+    opts.DataFolder = []
+    opts.MovePool = []
+    opts.Permanent = []
 end
 removed = ["Download", "DDK", "Providers", "Months", "Nmax", "Update", ...
     "Proxy", "Fixtures", "FixtureFetcher", "FixtureList", "TestDataFolder"];
@@ -220,14 +212,17 @@ if ~isempty(given)
          'committed in tests/data/excerpts.'], ...
         strjoin(given, ", "));
 end
-root = string(fileparts(mfilename('fullpath')));
-if ~isempty(opts.Permanent)
-    warning('shAnalysis:setup:permanentDeprecated', ...
-        ['Permanent is Save since v7.0.0 (default true) and is read for ' ...
-         'one more release only: write Save = %s.'], ...
-        ternary(opts.Permanent, "true", "false"));
-    opts.Save = opts.Permanent;
+removed9 = ["DataFolder", "MovePool", "Permanent"];
+given = removed9(arrayfun(@(r) ~isempty(opts.(r)), removed9));
+if ~isempty(given)
+    error('shAnalysis:setup:optionRemoved', ...
+        ['%s: removed in shAnalysis 9.0.0. Give the pool with DataPool ' ...
+         '(shAnalysis uses <pool>/GravityField) and the saved path with ' ...
+         'Save; files in the old fixture folders are not moved any more ' ...
+         '- place them in the product folders setup_shAnalysis prints.'], ...
+        strjoin(given, ", "));
 end
+root = string(fileparts(mfilename('fullpath')));
 if strlength(opts.DataPool) > 0 && ...
         strlength(shLowLevel.dataFolder(DataPool = opts.DataPool, ...
         Probe = true)) == 0
@@ -253,9 +248,6 @@ elseif opts.Save
 else
     plan(end+1) = "path: addpath (this session only): " + root;
 end
-if opts.MovePool
-    plan(end+1) = "data: move SINEX and DDK files out of the old fixture folders";
-end
 if opts.Docs
     plan(end+1) = "docs: builddocsearchdb(html/) for help-browser search";
 end
@@ -263,7 +255,7 @@ plan(end+1) = "data: check the pool for every product (nothing is downloaded)";
 
 summary = struct('root', root, 'pathAction', "planned", ...
     'dataPool', "", 'dataFolder', "", 'plan', plan, ...
-    'catalogue', [], 'data', strings(1, 0), 'moved', strings(1, 0), ...
+    'catalogue', [], 'data', strings(1, 0), ...
     'testData', strings(1, 0), 'locations', strings(1, 0));
 
 % ---- the pool and the data folder
@@ -271,12 +263,8 @@ if opts.DryRun
     % read-only lookups: no folder created, "" when no pool is set
     summary.dataPool = shLowLevel.dataPool(DataPool = opts.DataPool, ...
         Probe = true);
-    if strlength(opts.DataFolder) > 0 && strlength(summary.dataPool) == 0
-        summary.dataFolder = opts.DataFolder;
-    else
-        summary.dataFolder = shLowLevel.dataFolder( ...
-            DataPool = opts.DataPool, Probe = true);
-    end
+    summary.dataFolder = shLowLevel.dataFolder( ...
+        DataPool = opts.DataPool, Probe = true);
     if strlength(opts.SeriesFolder) > 0
         summary.testData(end+1) = "SHX_SERIES_FOLDER = " + opts.SeriesFolder;
     end
@@ -298,9 +286,6 @@ if opts.DryRun
 end
 if strlength(opts.DataPool) > 0
     setpref('astrobayer', 'dataPool', char(opts.DataPool));
-end
-if strlength(opts.DataFolder) > 0
-    shLowLevel.dataFolder(char(opts.DataFolder));   % deprecated: warns
 end
 summary.dataPool = shLowLevel.dataPool(Probe = true);
 summary.dataFolder = shLowLevel.dataFolder(Probe = true);
@@ -330,16 +315,6 @@ if opts.Save
 end
 if ~opts.Quiet
     fprintf('shAnalysis %s\n', summary.pathAction);
-end
-
-% ------------------------------------------- MovePool: the user's files
-if opts.MovePool && strlength(summary.dataFolder) > 0
-    old = string(fullfile(char(summary.dataFolder), 'test_data'));
-    if strlength(summary.dataPool) > 0
-        old = [string(fullfile(char(summary.dataPool), 'Fixtures', ...
-            'shAnalysis')), old];
-    end
-    summary.moved = movePool(old, summary.dataFolder);
 end
 
 % ----------------------------------------------------- data locations
@@ -388,44 +363,6 @@ if ~opts.Quiet
 end
 end
 
-function moved = movePool(old, dataFolder)
-% MovePool: the user's SINEX and released DDK files out of the old
-% fixture folders into the product folders; nothing the target holds
-moved = strings(1, 0);
-rules = {["*.snx", "*.snx.gz"], ["series", "itsg", "sinex"]
-         "Wbd_2-120.a_*",        "DDK"};
-for o = old
-    if ~isfolder(o), continue; end
-    for r = 1:size(rules, 1)
-        to = string(fullfile(char(dataFolder), rules{r, 2}{:}));
-        for pat = rules{r, 1}
-            L = dir(fullfile(char(o), char(pat)));
-            L = L(~[L.isdir]);
-            for k = 1:numel(L)
-                s = fullfile(L(k).folder, L(k).name);
-                d = fullfile(char(to), L(k).name);
-                if isfile(d) || isfolder(d), continue; end
-                if startsWith(pat, "Wbd") && ~isReleasedDDK(s), continue; end
-                if ~isfolder(to), mkdir(to); end
-                movefile(s, d);
-                moved(end+1) = string(d); %#ok<AGROW>
-            end
-        end
-    end
-end
-end
-
-function tf = isReleasedDDK(f)
-% only a released filter (Lmax 120) belongs in the DDK folder; a cut
-% excerpt does not
-try
-    W = shLowLevel.readDDK(f);
-    tf = W.nmax == 120;
-catch
-    tf = false;
-end
-end
-
 function lines = describeLocations()
 % one line per data location: the path shLowLevel.dataLocation resolves
 % and the step that answered; nothing is created
@@ -439,8 +376,4 @@ for k = 1:numel(names)
         lines(k) = names(k) + " = " + p + "   (" + src + ")";
     end
 end
-end
-
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
 end

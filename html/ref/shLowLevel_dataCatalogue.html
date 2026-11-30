@@ -14,7 +14,7 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>[C, lines] = shLowLevel.dataCatalogue()</code><code>[C, lines] = shLowLevel.dataCatalogue(DataPool=&quot;&quot;)</code></div>
 <h2>Description</h2>
-<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, how to unpack it and its licence, and whether it is already there. The setup downloads nothing (v8.0.0): you download the files and place them, by hand or with <a href="shLowLevel_downloadData.html"><code>shLowLevel.downloadData</code></a> (v8.1.0, which writes into these folders); <a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a> prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
+<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, how to unpack it and its licence, and whether it is already there. The setup downloads nothing (v8.0.0): you download the files and place them, by hand or with <a href="shLowLevel_downloadData.html"><code>shLowLevel.downloadData</code></a> (v9.1.0, which writes into these folders); <a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a> prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
 <h2>Examples</h2>
 <details class="example"><summary>From the help block</summary><div><pre><code>    [C, lines] = shLowLevel.dataCatalogue();
     fprintf(&#x27;%s\n&#x27;, lines);
@@ -34,7 +34,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a></li><li><a href="shLowLevel_dataPool.html"><code>shLowLevel.dataPool</code></a></li><li><a href="shLowLevel_dataFolder.html"><code>shLowLevel.dataFolder</code></a></li><li><a href="shLowLevel_dataLocation.html"><code>shLowLevel.dataLocation</code></a></li><li><a href="shLowLevel_downloadData.html"><code>shLowLevel.downloadData</code></a></li></ul>
-<p class="prov">shAnalysis v8.1.0 (30-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v9.1.0 (30-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

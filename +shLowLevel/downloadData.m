@@ -1,7 +1,7 @@
 function [files, info] = downloadData(product, selection, opts)
 %DOWNLOADDATA Download or update GRACE/GRACE-FO data in the data pool.
 %
-%   The one function of shAnalysis that touches the network (v8.1.0).
+%   The one function of shAnalysis that touches the network (v9.1.0).
 %   setup_shAnalysis never calls it; you call it when you want data, and
 %   again when you want the months published since. Every file lands in
 %   the folder docs/DATA_POOL.md section 6.1 names for it, below
@@ -222,7 +222,7 @@ function [files, info] = downloadData(product, selection, opts)
 %   setup_shAnalysis, shSeries.fromFolder, shLowLevel.standardChain
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-11-30 (v8.1.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   2026-11-30 (v9.1.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments

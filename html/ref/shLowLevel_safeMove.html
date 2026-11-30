@@ -14,9 +14,9 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>n = shLowLevel.safeMove(src, dst)</code><code>n = shLowLevel.safeMove(src, dst, Retries=5, Pause=0.25)</code></div>
 <h2>Description</h2>
-<p>SAFEMOVE(SRC, DST) renames SRC to DST, overwriting DST, and retries with exponential backoff while the move fails. Every shLowLevel.fetch* function downloads to &quot;&lt;target&gt;.part&quot;, verifies the fresh file by parsing it, and only then swaps it into place - this function is that swap.</p>
+<p>SAFEMOVE(SRC, DST) renames SRC to DST, overwriting DST, and retries with exponential backoff while the move fails. It is the last step of a download-verify-swap: a caller writes &quot;&lt;target&gt;.part&quot;, verifies the fresh file by parsing it, and only then swaps it into place - this function is that swap. (The shLowLevel.fetch* functions that used it until v8.0.0 are gone; shAnalysis downloads nothing.)</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    % download, verify, then swap - the fetcher pattern
+<details class="example"><summary>From the help block</summary><div><pre><code>    % write, verify, then swap
     tmpf = &quot;ITSG-Grace2018_n60_2008-04.gfc.part&quot;;
     shLowLevel.shReadGFC(tmpf);              % verify BEFORE the swap
     shLowLevel.safeMove(tmpf, &quot;ITSG-Grace2018_n60_2008-04.gfc&quot;);
@@ -35,7 +35,7 @@ shLowLevel.safeMove(tmpf, &quot;ITSG-Grace2018_n60_2008-04.gfc&quot;);</code></p
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <p class="none">No other entity is named in this help block.</p>
-<p class="prov">shAnalysis v8.1.0 (30-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v9.1.0 (30-Nov-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>
