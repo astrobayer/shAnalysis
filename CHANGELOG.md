@@ -1,5 +1,22 @@
 # Changelog
 
+## [9.0.1] - 2026-12-01 - CI keeps the runner's own folders on the job's path
+
+A PATCH release: CI only, no function changes.
+
+### Fixed
+- CI: 9.0.0's path cleanup in the MATLAB job dropped every entry below
+  the runner's work folder that was not this checkout - including
+  `_work\_actions\matlab-actions\run-command\<sha>\dist\plugins`, which
+  that action puts on the job's path itself (seen on run 46527778731; the
+  run stayed green). Entries below `_work\_*` (`_actions`, `_temp`,
+  `_tool`) are now kept; foreign checkouts are still removed, for the job
+  only and never saved. The test of the first version, `startsWith` on
+  the text after the work folder, failed on path entries shorter than the
+  work folder; the shipped form is a plain prefix test, simulated in a
+  fake runner folder (one foreign entry removed; `_actions`, `_temp`, the
+  own checkout and an entry outside `_work` kept).
+
 ## [9.0.0] - 2026-11-30 - the one-release fallbacks of the data pool are gone
 
 A MAJOR release (the cleanup after the user-provides-data rollout,
