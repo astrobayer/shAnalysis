@@ -34,7 +34,8 @@ function folder = dataFolder(removedArg, opts)
 %   static/ for static models; DDK/, TN/ and loveNumbers/ for
 %   auxiliaries. Folder names are case-exact, as docs/DATA_POOL.md
 %   section 6.1 and shLowLevel.dataCatalogue (what setup_shAnalysis
-%   prints) spell them; shAnalysis downloads nothing since v8.0.0.
+%   prints) spell them; shLowLevel.downloadData (v9.1.0) writes into
+%   them, nothing else downloads.
 %   Consumers: shLowLevel.readDDK("DDK<n>") name resolution,
 %   standardChain's TN defaults, shLowLevel.dataLocation,
 %   shLowLevel.dataCatalogue, and the demo's real-data discovery.
@@ -128,18 +129,4 @@ if insideToolbox(f)
          'Downloads belong to the data pool: set DATAPOOL or give a ' ...
          'folder outside the toolbox.'], char(f), rootDir);
 end
-end
-
-function tf = insideToolbox(f)
-rootDir = fileparts(fileparts(mfilename('fullpath')));   % .../+shLowLevel -> root
-r = normPath(rootDir);
-p = normPath(f);
-tf = p == r || startsWith(p, r + "/");
-end
-
-function p = normPath(f)
-% one spelling for the comparison: forward slashes, no trailing one, and
-% case-folded where the file system ignores case
-p = strip(replace(string(f), "\", "/"), "right", "/");
-if ispc, p = lower(p); end
 end

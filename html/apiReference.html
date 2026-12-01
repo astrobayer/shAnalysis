@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v9.0.1)</h1>
+<h1>shAnalysis API reference (v9.1.0)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -32,6 +32,7 @@ code itself.</p>
 <a href="#shLowLevel.ddkNames">ddkNames</a>
 <a href="#shLowLevel.designFilter">designFilter</a>
 <a href="#shLowLevel.diffSpectrum">diffSpectrum</a>
+<a href="#shLowLevel.downloadData">downloadData</a>
 <a href="#shLowLevel.effectiveCorr">effectiveCorr</a>
 <a href="#shLowLevel.ellipsoidRadius">ellipsoidRadius</a>
 <a href="#shLowLevel.eofAnalysis">eofAnalysis</a>
@@ -353,7 +354,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.dataCatalogue">
 <h3><code>shLowLevel.dataCatalogue(opts)</code></h3>
 <p class="h1line">Every product shAnalysis reads: where to get it and where it goes.</p>
-<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, how to unpack it and its licence, and whether it is already there. shAnalysis downloads nothing (v8.0.0): you download the files and place them; setup_shAnalysis prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
+<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, how to unpack it and its licence, and whether it is already there. The setup downloads nothing (v8.0.0): you download the files and place them, by hand or with shLowLevel.downloadData (v9.1.0, which writes into these folders); setup_shAnalysis prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>C</code></td><td>(P,1) struct  one per product, fields id       (1,1) string  short key, e.g. &quot;tn&quot;, &quot;ddk&quot; name     (1,1) string  the product folder   (1,1) string  the folder below the pool, &quot;/&quot;-separated from     (1,1) string  the landing page or server folder files    (1,1) string  which files, as named upstream pattern  (1,1) string  the dir() pattern that marks it present unpack   (1,1) string  what to do after the download, &quot;&quot; if nothing licence  (1,1) string  the producer&#x27;s terms path     (1,1) string  the full folder; &quot;&quot; with no pool present  (1,1) logical true when a matching file is there</td></tr>
@@ -438,6 +439,28 @@ code itself.</p>
 <b>Example</b><pre>    gF = g.gaussian(350);
     spec = shLowLevel.diffSpectrum(g.C, g.S, gF.C, gF.S);
     semilogy(spec.n, [spec.amp1, spec.diffAmp]); grid on</pre>
+</div>
+<div class="entry" id="shLowLevel.downloadData">
+<h3><code>shLowLevel.downloadData(product, selection, opts)</code></h3>
+<p class="h1line">Download or update GRACE/GRACE-FO data in the data pool.</p>
+<p>The one function of shAnalysis that touches the network (v9.1.0). setup_shAnalysis never calls it; you call it when you want data, and again when you want the months published since. Every file lands in the folder docs/DATA_POOL.md section 6.1 names for it, below shLowLevel.dataFolder() (&lt;pool&gt;/GravityField), so shLowLevel.dataCatalogue reports it &quot;[ok]&quot; afterwards and the readers find it by default. Nothing is ever written into the toolbox folder.</p>
+<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>product</code></td><td>1 x 1</td><td>string</td><td>required</td></tr><tr><td><code>selection</code></td><td>n x m</td><td>-</td><td>[]</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>List</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MaxTries</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>BaseDelay</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Daily</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Release</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>TN14</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Mode</code></td><td>1 x 1</td><td>string</td><td>&quot;auto&quot;</td></tr><tr><td><code>Files</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>Catalogue</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>FileList</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>Pause</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Retries</code></td><td>1 x 1</td><td>double</td><td>3</td></tr><tr><td><code>MaxFailures</code></td><td>1 x 1</td><td>double</td><td>5</td></tr><tr><td><code>GAXSeries</code></td><td>1 x :</td><td>string</td><td>[&quot;01_GRACE/GFZ/GFZ Release 06&quot;, &quot;01_GRACE/GFZ/GFZ Release 06.3 (GFO)&quot;]</td></tr></table>
+<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
+<tr><td><code>files</code></td><td>(1,:) string  every selected file now on disk: downloaded, updated, or present before. With List = true, the catalogue table instead (itsg: idx, release, product, nmax, url; icgem: idx, group, center, series, path, url, zip; a series path: idx, name, url)</td></tr>
+<tr><td><code>info</code></td><td>(1,1) struct  fields product  (1,1) string  the product dest     (1,1) string  the target folder (&quot;icgem&quot; without Dest: the series root, each series in its own folder below it; List = true: &quot;&quot;) fetched  (1,:) string  files downloaded by this call updated  (1,:) string  files replaced by a fresh copy skipped  (1,:) string  files left as they were (present, or kept after a failed refresh) failed   (1,:) string  what did not arrive, with the reason missing  (1,:) string  &quot;itsg&quot;: months (days) the server did not offer modes    (1,:) string  &quot;icgem&quot;: per selected series, the path taken - &quot;archive&quot; | &quot;files&quot; | &quot;present&quot; | &quot;model&quot; source   (1,1) string  the server or mirror read</td></tr>
+</table>
+<b>Example</b><pre>    shLowLevel.downloadData(&quot;itsg&quot;, &quot;all&quot;);                % all months, n96
+    shLowLevel.downloadData(&quot;tn&quot;, Update = true);          % refresh TN-13/14
+    shLowLevel.downloadData(&quot;ddk&quot;, 3);
+    T = shLowLevel.downloadData(&quot;icgem&quot;, List = true);
+    T(T.center == &quot;COST-G&quot;, [&quot;idx&quot;, &quot;series&quot;])
+    [f, info] = shLowLevel.downloadData(&quot;icgem&quot;, &quot;COST-G_RL02&quot;);
+    ts = shSeries.fromFolder(fileparts(f(1)), Pattern = &quot;*.gfc*&quot;);
+
+  Cite the producer (ITSG-Grace2018/ITSG-Grace_operational, the ICGEM
+  series&#x27; centre, Kusche et al. for DDK, the TN authors) when you
+  publish; docs/DATA_POOL.md 6.1 lists each licence.</pre>
 </div>
 <div class="entry" id="shLowLevel.effectiveCorr">
 <h3><code>shLowLevel.effectiveCorr(x, y)</code></h3>
@@ -3148,4 +3171,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 01-Dec-2026 (v9.0.1). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 01-Dec-2026 (v9.1.0). Generated by tools - do not edit.</p></div></body></html>

@@ -20,8 +20,9 @@ function summary = setup_shAnalysis(opts)
 %                                           catalogue, do NOTHING (no path
 %                                           change, no folders)
 %
-%   shAnalysis downloads nothing (v8.0.0). You download the data and
-%   place them in the pool; this setup tells you where, from
+%   The setup downloads nothing (v8.0.0). You place the data in the
+%   pool, by hand or with shLowLevel.downloadData (v9.1.0: ITSG, ICGEM
+%   series, TN, DDK, GAX), and this setup tells you where, from
 %   shLowLevel.dataCatalogue. Missing data never make it fail: it marks
 %   each product [ok] or [missing], and without a pool it says how to set
 %   DATAPOOL. The pool is the DataPool option, then the environment
@@ -160,7 +161,7 @@ function summary = setup_shAnalysis(opts)
 %         caller cannot otherwise learn what to catch
 %     shAnalysis:setup:optionRemoved
 %         a removed option was given: a download or fixture option
-%         (shAnalysis downloads nothing since v8.0.0 - the catalogue says
+%         (the setup downloads nothing since v8.0.0 - the catalogue says
 %         where to get the data), or DataFolder, MovePool or Permanent
 %         (removed in v9.0.0; use DataPool and Save)
 %     shAnalysis:setup:savepathFailed
@@ -204,10 +205,11 @@ removed = ["Download", "DDK", "Providers", "Months", "Nmax", "Update", ...
 given = removed(arrayfun(@(r) ~isempty(opts.(r)), removed));
 if ~isempty(given)
     error('shAnalysis:setup:optionRemoved', ...
-        ['%s: removed in shAnalysis 8.0.0. shAnalysis downloads nothing: ' ...
-         'you download the data and place them in the pool, and ' ...
-         'setup_shAnalysis prints where (shLowLevel.dataCatalogue). The ' ...
-         'tests read the excerpts committed in tests/data/excerpts.'], ...
+        ['%s: removed in shAnalysis 8.0.0. The setup downloads nothing: ' ...
+         'download with shLowLevel.downloadData, or by hand, into the ' ...
+         'pool, and setup_shAnalysis prints where ' ...
+         '(shLowLevel.dataCatalogue). The tests read the excerpts ' ...
+         'committed in tests/data/excerpts.'], ...
         strjoin(given, ", "));
 end
 removed9 = ["DataFolder", "MovePool", "Permanent"];

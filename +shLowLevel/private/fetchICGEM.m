@@ -1,0 +1,428 @@
+function [file, info] = fetchICGEM(model, opts)
+%FETCHICGEM ICGEM time-variable series, whole (downloadData's lane).
+%
+%   Package-private: called only through shLowLevel.downloadData, which
+%   documents the behaviour, the options and the error identifiers.
+%
+%   info  per selection: url, skipped, updated, failed, mode ("archive" |
+%   "files" | "present" | "model"), fetched (paths downloaded now).
+%
+%   Developed by Matthias Weigelt with the help of Claude (Fable 5),
+%   2026-08-07 (v2.4.1); incomplete marker and rate-limit stop
+%   2026-11-07 (v5.31.1).
+%   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
+%   (Opus 5.5), 2026-11-30 (v9.1.0).
+arguments
+    model
+    opts.Dest (1,1) string = ""
+    opts.Timeout (1,1) double = 300
+    opts.List table = table()
+    opts.Proxy (1,1) string = ""
+    opts.Update (1,1) logical = false
+    opts.Quiet (1,1) logical = false
+    opts.Pause (1,1) double {mustBeNonnegative} = 3
+    opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
+    opts.Type (1,1) string {mustBeMember(opts.Type, ...
+        ["static", "temporal"])} = "static"
+    opts.Files (1,1) string = "*.gfc*"
+    opts.Mode (1,1) string {mustBeMember(opts.Mode, ...
+        ["auto", "archive", "files"])} = "auto"
+    opts.FileList table = table()
+    opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
+    opts.BaseDelay (1,1) double {mustBePositive}
+end
+% ---- v3.0.0: numeric idx vector (rows of the ICGEM catalogue), "all", or a
+% list of names fetch multiple models in one call
+if isnumeric(model) || ...
+        (isstring(model) && (numel(model) > 1 || model == "all"))
+    if isempty(opts.List), T = listICGEM(Type = opts.Type); else, T = opts.List; end
+    if isnumeric(model)
+        sel = model(:)';
+        assert(all(sel >= 1 & sel <= height(T) & sel == round(sel)), ...
+            'shLowLevel:downloadData:badIdx', ...
+            'Numeric selection must be catalogue rows 1..%d (see shLowLevel.downloadData("icgem", List = true)).', ...
+            height(T));
+        rows = T(sel, :);
+    elseif isscalar(model) && model == "all"
+        rows = T;
+    else
+        rows = T(1, []); %#ok<NASGU>
+        % a temporal catalogue names its rows in `series`, not `name`
+        % (v5.23.4: T.name raised a table error there)
+        lab = catalogueLabels(T);
+        idxs = zeros(1, numel(model));
+        for k = 1:numel(model)
+            h = find(strcmpi(lab, model(k)), 1);
+            assert(~isempty(h), 'shLowLevel:downloadData:notFound', ...
+                'Model "%s" not found (see shLowLevel.downloadData("icgem", List = true)).', model(k));
+            idxs(k) = h;
+        end
+        rows = T(idxs, :);
+    end
+    K = height(rows);
+    hopt = retryOptions(opts);
+    if ~opts.Quiet
+        fprintf(['fetching %d ICGEM models (large fields exceed 100 MB ' ...
+            'each;\npresent files are skipped, so an interrupted run ' ...
+            'simply resumes)\n'], K);
+    end
+    fileC = repmat({strings(1, 0)}, 1, K);
+    infos = cell(1, K); failed = strings(1, 0);
+    for k = 1:K
+        if ~opts.Quiet, fprintf('[%d/%d] ', k, K); end
+        try
+            [fk, infos{k}] = fetchICGEM(rows(k, :), hopt{:}, ...
+                Dest = opts.Dest, Timeout = opts.Timeout, ...
+                Proxy = opts.Proxy, Update = opts.Update, ...
+                Quiet = opts.Quiet, Retries = opts.Retries, ...
+                Type = opts.Type, Files = opts.Files, ...
+                Mode = opts.Mode, List = T);
+            fileC{k} = reshape(fk, 1, []);      % series return many files
+            if k < K && ~infos{k}.skipped
+                pause(opts.Pause);              % ICGEM rate limit
+            end
+        catch err
+            if ismember('name', rows.Properties.VariableNames)
+                nm = rows.name(k);
+            elseif ismember('series', rows.Properties.VariableNames)
+                nm = rows.series(k);
+            else
+                nm = rows.url(k);
+            end
+            failed(end+1) = nm + ": " + err.message; %#ok<AGROW>
+            infos{k} = struct('url', rows.url(k), 'skipped', false, ...
+                'updated', false, 'failed', true, 'mode', "", ...
+                'fetched', strings(1, 0), 'refreshed', strings(1, 0));
+            if ~opts.Quiet
+                fprintf('  FAILED %s (%s)\n', nm, err.message);
+            end
+        end
+    end
+    info = [infos{:}];
+    file = [fileC{:}];
+    if ~opts.Quiet
+        fprintf('done: %d of %d selections ok (%d files), %d failed.\n', ...
+            K - numel(failed), K, numel(file), numel(failed));
+        if ~isempty(failed), fprintf('  %s\n', failed); end
+    end
+    return
+end
+if istable(model)
+    assert(height(model) == 1 && ismember('url', model.Properties.VariableNames), ...
+        'shLowLevel:downloadData:badRow', 'Table input must be ONE listICGEM row.');
+    row = model;
+    if ismember('zip', row.Properties.VariableNames)
+        [file, info] = fetchSeries(row, opts);  % temporal catalogue row
+        return
+    end
+else
+    name = string(model);
+    if isempty(opts.List)
+        T = listICGEM(Type = opts.Type);
+    else
+        T = opts.List;
+    end
+    if ismember('name', T.Properties.VariableNames)
+        hit = find(strcmpi(T.name, name));
+    else
+        hit = find(strcmpi(T.series, name));
+        if isempty(hit)
+            hit = find(contains(T.series, name, 'IgnoreCase', true));
+            if numel(hit) > 1
+                error('shLowLevel:downloadData:ambiguous', ...
+                    '"%s" matches %d series - be more specific.', ...
+                    name, numel(hit));
+            end
+        end
+    end
+    % the prefix rule is the static catalogue's; a temporal one has no
+    % `name` column, and reading it there raised a table error instead
+    % of notFound (v5.23.4)
+    if isempty(hit) && ismember('name', T.Properties.VariableNames)
+        hit = find(startsWith(lower(T.name), lower(name)));
+    end
+    assert(~isempty(hit), 'shLowLevel:downloadData:notFound', ...
+        'Model "%s" not found at ICGEM (see shLowLevel.downloadData("icgem", List = true)).', name);
+    lab = catalogueLabels(T);
+    assert(isscalar(hit), 'shLowLevel:downloadData:ambiguous', ...
+        '"%s" matches %d models: %s', name, numel(hit), ...
+        strjoin(lab(hit(1:min(5, end))), ', '));
+    row = T(hit, :);
+end
+dest = opts.Dest;
+if strlength(dest) == 0
+    dest = string(fullfile(shLowLevel.dataFolder(), 'static'));
+end
+if ~isfolder(dest), mkdir(dest); end
+[~, base, ext] = fileparts(char(row.url));
+file = string(fullfile(dest, [base, ext]));
+present = isfile(file);
+info = struct('url', row.url, 'skipped', present && ~opts.Update, ...
+    'updated', false, 'failed', false, 'mode', "model", ...
+    'fetched', strings(1, 0), 'refreshed', strings(1, 0));
+if present && ~opts.Update
+    return
+end
+if ~opts.Quiet
+    fprintf('  %s %s from ICGEM (large models can take minutes)...\n', ...
+        ternary(present, 'updating', 'fetching'), string([base, ext]));
+end
+tDl = tic;
+tmpf = file + ".part";
+try
+    fetchWithBackoff(row.url, tmpf, opts);
+    if endsWith(lower(file), [".gfc", ".gfc.gz"])
+        shLowLevel.shReadGFC(tmpf);                    % verify BEFORE swap
+    else
+        d = dir(tmpf);
+        assert(~isempty(d) && d.bytes > 0, 'empty download');
+    end
+catch err
+    if isfile(tmpf), delete(tmpf); end
+    if present
+        % failed refresh: the existing file stays authoritative
+        warning('shLowLevel:downloadData:updateFailed', '%s', err.message);
+        info.skipped = true;
+        return
+    end
+    rethrow(err);
+end
+shLowLevel.safeMove(tmpf, file);
+if present, info.refreshed = file; else, info.fetched = file; end
+info.updated = present;
+info.failed = false;
+if ~opts.Quiet
+    d = dir(char(file));
+    fprintf('  done: %.1f MB in %.0f s\n', d.bytes / 1e6, toc(tDl));
+end
+end
+
+function s = ternary(tf, a, b)
+if tf, s = a; else, s = b; end
+end
+
+function fetchWithBackoff(url, tmpf, opts)
+% download with 429/timeout backoff; local paths copy (mirror/testing)
+if isfile(url)
+    copyfile(char(url), char(tmpf));
+    return
+end
+hopt = retryOptions(opts);
+backoff = [30, 60, 120];
+attempt = 0;
+while true
+    try
+        webFetch(url, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+        break
+    catch errDl
+        attempt = attempt + 1;
+        retryable = isRateLimited(errDl) || ...
+            contains(lower(errDl.message), 'timed out');
+        if ~retryable || attempt > opts.Retries
+            rethrow(errDl);
+        end
+        wsec = backoff(min(attempt, numel(backoff)));
+        if ~opts.Quiet
+            fprintf(['  rate-limited by ICGEM - waiting %d s, ' ...
+                'then retry %d/%d\n'], wsec, attempt, opts.Retries);
+        end
+        pause(wsec);
+    end
+end
+end
+
+function [files, info] = fetchSeries(row, opts)
+% one temporal-catalogue row: fetch a whole monthly series into its own
+% folder. Mode = "auto" (default) downloads the server's whole-series
+% ZIP in ONE request - the ICGEM rate limiter punishes hundreds of
+% sequential per-file requests ("too many connections" stalls observed
+% in the field) - and falls back to file-by-file (resumable, each file
+% verified before swap) when the archive path fails. "archive"/"files"
+% force either.
+dest = opts.Dest;
+if strlength(dest) == 0
+    tag = regexprep(char(row.group + "_" + row.center + "_" + row.series), ...
+        '[^\w\-.]', '_');
+    dest = string(fullfile(shLowLevel.dataFolder(), 'series', tag));
+end
+if ~isfolder(dest), mkdir(dest); end
+info = struct('url', row.url, 'skipped', false, 'updated', false, ...
+    'failed', false, 'mode', "", 'fetched', strings(1, 0), 'refreshed', strings(1, 0));
+listF = @() string(reshape({dir(fullfile(char(dest), '**', ...
+    char(opts.Files))).folder}, [], 1)) + filesep + ...
+    string(reshape({dir(fullfile(char(dest), '**', char(opts.Files))).name}, [], 1));
+have = listF();
+% a folder is complete only once its download finished: the marker is
+% written before the first per-file request and removed after the last
+marker = fullfile(char(dest), '.fetchICGEM-incomplete');
+if ~isempty(have) && ~opts.Update && ~isfile(marker) && opts.Mode ~= "files"
+    files = reshape(have, 1, []); info.skipped = true;
+    info.mode = "present";
+    if ~opts.Quiet
+        fprintf('  %s: %d files present, skipped\n', row.series, numel(have));
+    end
+    return
+end
+% ---- archive first: ONE request per series
+if opts.Mode ~= "files"
+    try
+        if ~opts.Quiet
+            fprintf(['  fetching series archive %s in one request ' ...
+                '(can be hundreds of MB)...\n'], row.series);
+        end
+        tDl = tic;
+        tmpf = fullfile(char(dest), 'series.zip.part');
+        fetchWithBackoff(row.zip, tmpf, opts);
+        unzip(tmpf, char(dest));
+        delete(tmpf);
+        files = reshape(listF(), 1, []);
+        % files is a row, have a column: orient the result explicitly
+        info.fetched = reshape(setdiff(files, have, 'stable'), 1, []);
+        if opts.Update
+            info.refreshed = reshape(intersect(files, have, 'stable'), 1, []);
+        end
+        assert(~isempty(files), 'shLowLevel:downloadData:emptySeries', ...
+            'Archive of "%s" contained no files matching %s.', ...
+            row.series, opts.Files);
+        shLowLevel.shReadGFC(char(files(1)));   % sanity: archive intact
+        if isfile(marker), delete(marker); end
+        info.mode = "archive";
+        if ~opts.Quiet
+            fprintf('  done: %d files in %.0f s\n', numel(files), toc(tDl));
+        end
+        return
+    catch errA
+        if isfile(tmpf), delete(tmpf), end
+        if opts.Mode == "archive"
+            rethrow(errA);
+        end
+        if isRateLimited(errA)
+            % falling back would send one request per file into the
+            % limit that refused the one archive request
+            info.mode = "archive";
+            [files, info] = stopRateLimited(row, listF, marker, info, ...
+                "the series archive was refused, and the call did not fall " + ...
+                "back to one request per file");
+            return
+        end
+        if ~opts.Quiet
+            fprintf(['  archive failed (%s) - falling back to ' ...
+                'file-by-file\n'], errA.message);
+        end
+    end
+end
+% ---- per-file fallback: resumable, each file verified before swap
+info.mode = "files";
+if isempty(opts.FileList)
+    F = listICGEM(Type = "temporal", Series = row.path, ...
+        Timeout = opts.Timeout);
+else
+    F = opts.FileList;
+end
+pat = regexptranslate('wildcard', char(opts.Files));
+keep = ~cellfun('isempty', regexp(cellstr(F.name), ['^' pat '$'], 'once'));
+F = F(keep, :);
+assert(height(F) > 0, 'shLowLevel:downloadData:emptySeries', ...
+    'Series "%s" has no files matching %s.', row.series, opts.Files);
+files = strings(1, 0); nFetched = 0; nSkip = 0;
+wasThere = arrayfun(@(j) isfile(fullfile(char(dest), char(F.name(j)))), ...
+    (1:height(F))');
+todo = opts.Update | ~wasThere;
+if any(todo) && ~isfile(marker)
+    fclose(fopen(marker, 'w'));                 % incomplete until the last file
+end
+requested = false;
+for j = 1:height(F)
+    fp = fullfile(char(dest), char(F.name(j)));
+    if ~todo(j)
+        files(1, end+1) = string(fp); %#ok<AGROW>
+        nSkip = nSkip + 1;
+        continue
+    end
+    if requested
+        pause(opts.Pause);                      % ICGEM rate limit, after a failure too
+    end
+    requested = true;
+    if ~opts.Quiet
+        fprintf('  [%d/%d] %s\n', j, height(F), F.name(j));
+    end
+    tmpf = [fp '.part'];
+    try
+        fetchWithBackoff(F.url(j), tmpf, opts);
+        shLowLevel.shReadGFC(tmpf);             % verify BEFORE swap
+        shLowLevel.safeMove(tmpf, fp);
+        files(1, end+1) = string(fp); %#ok<AGROW>
+        if wasThere(j)
+            info.refreshed(1, end+1) = string(fp);
+        else
+            info.fetched(1, end+1) = string(fp);
+        end
+        nFetched = nFetched + 1;
+    catch err
+        if isfile(tmpf), delete(tmpf), end
+        info.failed = true;
+        if ~opts.Quiet
+            fprintf('  FAILED %s (%s)\n', F.name(j), err.message);
+        end
+        if isRateLimited(err)
+            % still refused after its Retries: every further request
+            % only keeps the limit up
+            [files, info] = stopRateLimited(row, listF, marker, info, ...
+                sprintf("stopped at %s, %d of %d missing files fetched", ...
+                F.name(j), nFetched, nnz(todo)));
+            return
+        end
+    end
+end
+if ~info.failed && isfile(marker), delete(marker); end
+info.skipped = nFetched == 0 && ~info.failed;
+if ~opts.Quiet
+    fprintf('  series %s: %d fetched, %d present, failed: %d\n', ...
+        row.series, nFetched, nSkip, info.failed);
+end
+end
+
+function tf = isRateLimited(err)
+%ISRATELIMITED The download was refused by the server's rate limit
+%   (HTTP 429), as httpFetch ("last status 429") and websave ("status 429
+%   ... Too Many Requests") report it.
+%   Anchored to the status phrase: the message also carries the URL, and
+%   a file name such as GSM-2_2004290-... holds the digits 429.
+tf = ~isempty(regexp(err.message, ...
+    'status 429|HTTP 429|Too ?Many ?Requests', 'once'));
+end
+
+function [files, info] = stopRateLimited(row, listF, marker, info, what)
+%STOPRATELIMITED End a series download that ICGEM rate-limited: keep the
+%   incomplete marker, report what is on disk, warn once. WHAT says
+%   where the call stopped.
+if ~isfile(marker), fclose(fopen(marker, 'w')); end
+files = reshape(listF(), 1, []);
+info.failed = true; info.skipped = false;
+warning('shLowLevel:downloadData:rateLimited', ...
+    ['ICGEM rate-limited series %s (HTTP 429): %s; %d files on disk. ' ...
+    'Call shLowLevel.downloadData again later: it fetches only what is missing.'], ...
+    row.series, what, numel(files));
+end
+
+function c = retryOptions(opts)
+%RETRYOPTIONS The retry options the caller gave, as name-value pairs for
+%   httpFetch; an option not given is not forwarded, so
+%   httpFetch's own default is the only one.
+c = {};
+for nm = ["MaxTries", "BaseDelay"]
+    if isfield(opts, nm)
+        c = [c, {char(nm), opts.(nm)}]; %#ok<AGROW>
+    end
+end
+end
+
+function lab = catalogueLabels(T)
+%CATALOGUELABELS The column a catalogue names its rows by: `name` for the
+%   static list, `series` for the temporal one.
+if ismember('name', T.Properties.VariableNames)
+    lab = string(T.name);
+else
+    lab = string(T.series);
+end
+end

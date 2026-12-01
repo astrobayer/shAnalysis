@@ -9,7 +9,8 @@
 path and saves it, builds the help-browser search index, and prints the <b>data catalogue</b>
 &mdash; for every product shAnalysis reads, whether it is already in the pool, and for each
 missing one where to download it, which files, and the folder below the pool where they go.
-<b>shAnalysis downloads nothing.</b> You download the data and place them in the pool; missing
+<b>The setup downloads nothing.</b> You place the data in the pool, by hand or with
+<a href="ref/shLowLevel_downloadData.html">shLowLevel.downloadData</a> (v9.1.0); missing
 data never make the setup fail. Without a pool it says how to set
 <code class="inline">DATAPOOL</code>. The data pool follows
 <code class="inline">docs/DATA_POOL.md</code>, the convention every astrobayer toolbox shares;

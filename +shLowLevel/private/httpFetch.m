@@ -1,0 +1,110 @@
+function info = httpFetch(url, dest, opts)
+%HTTPFETCH Download a URL to a file with Retry-After-aware retries.
+%
+%   Package-private: called only through shLowLevel.downloadData, which
+%   documents the behaviour, the options and the error identifiers.
+%
+%   Retries 429/500/502/503/504 and network errors with exponential backoff
+%   (httpRetryDelay); a server Retry-After wins. Falls back to websave once
+%   when no HTTP status ever arrived. info: status, tries, waited, bytes.
+%
+%   Developed by Matthias Weigelt with the help of Claude (Fable 5),
+%   2026-08-12 (v3.8.9).
+%   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
+%   (Opus 5.5), 2026-11-30 (v9.1.0).
+arguments
+    url (1,1) string
+    dest (1,1) string
+    opts.MaxTries (1,1) double {mustBeInteger, mustBePositive} = 4
+    opts.BaseDelay (1,1) double {mustBePositive} = 2
+    opts.MaxDelay (1,1) double {mustBePositive} = 60
+    opts.Timeout (1,1) double {mustBePositive} = 60
+    opts.WebsaveFallback (1,1) logical = true
+    opts.Quiet (1,1) logical = true
+end
+import matlab.net.http.RequestMessage
+import matlab.net.http.HTTPOptions
+waited = 0; lastStatus = NaN; lastErr = "";
+for attempt = 1:opts.MaxTries
+    try
+        req = RequestMessage('GET');
+        ho = HTTPOptions(ConnectTimeout = opts.Timeout, ...
+            ResponseTimeout = opts.Timeout);
+        resp = req.send(matlab.net.URI(url), ho);
+        code = double(resp.StatusCode);
+        lastStatus = code;
+        if code == 200
+            body = resp.Body.Data;
+            if ischar(body) || isstring(body)
+                fid = fopen(dest, 'w'); fwrite(fid, char(body)); fclose(fid);
+            else
+                fid = fopen(dest, 'wb'); fwrite(fid, body, 'uint8'); fclose(fid);
+            end
+            d = dir(dest);
+            info = struct('status', code, 'tries', attempt, ...
+                'waited', waited, 'bytes', d.bytes);
+            return
+        elseif any(code == [429 500 502 503 504])
+            ra = getRetryAfter(resp);
+            w = httpRetryDelay(attempt, ra, ...
+                BaseDelay = opts.BaseDelay, MaxDelay = opts.MaxDelay);
+            if attempt < opts.MaxTries
+                if ~opts.Quiet
+                    fprintf('  httpFetch: HTTP %d, retry %d/%d in %.1f s\n', ...
+                        code, attempt, opts.MaxTries, w);
+                end
+                pause(w); waited = waited + w;
+            end
+        else
+            error('shLowLevel:downloadData:httpStatus', ...
+                'HTTP %d for %s (not retryable).', code, url);
+        end
+    catch ME
+        if ME.identifier == "shLowLevel:downloadData:httpStatus", rethrow(ME); end
+        lastErr = string(ME.message);
+        w = httpRetryDelay(attempt, NaN, ...
+            BaseDelay = opts.BaseDelay, MaxDelay = opts.MaxDelay);
+        if attempt < opts.MaxTries, pause(w); waited = waited + w; end
+    end
+end
+if opts.WebsaveFallback && isnan(lastStatus)
+    % transport-level failure only: no HTTP status ever arrived
+    try
+        websave(dest, url, weboptions('Timeout', opts.Timeout));
+        d = dir(dest);
+        info = struct('status', NaN, 'tries', opts.MaxTries + 1, ...
+            'waited', waited, 'bytes', d.bytes, ...
+            'transport', "websave-fallback");
+        return
+    catch
+        % fall through to the original loud error
+    end
+end
+error('shLowLevel:downloadData:httpFailed', ...
+    'giving up on %s after %d attempts (last status %g%s).', ...
+    url, opts.MaxTries, lastStatus, ...
+    ternStr(strlength(lastErr) > 0, "; " + lastErr, ""));
+end
+
+function ra = getRetryAfter(resp)
+ra = NaN;
+h = resp.getFields('Retry-After');
+if ~isempty(h)
+    v = string(h(1).Value);
+    n = str2double(v);
+    if isfinite(n)
+        ra = n;
+    else
+        try
+            ra = max(0, seconds(datetime(v, InputFormat = ...
+                'eee, dd MMM yyyy HH:mm:ss zzz', TimeZone = 'UTC') ...
+                - datetime('now', TimeZone = 'UTC')));
+        catch
+        end
+    end
+end
+end
+
+function s = ternStr(c, a, b)
+if c, s = a; else, s = b; end
+end

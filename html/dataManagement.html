@@ -6,8 +6,24 @@
 <span class="tag">Data management</span>
 <h1>Data pool, product catalogue, test excerpts</h1>
 <p>One persistent storage location, the list of what goes into it, and the small excerpts the
-tests read. <b>shAnalysis downloads nothing</b> <span class="tag">v8.0.0</span>: you download the
-data and place them in the pool, and <a href="setup.html">setup_shAnalysis</a> prints where.</p>
+tests read. <b>The setup downloads nothing</b> <span class="tag">v8.0.0</span>: you place the
+data in the pool, and <a href="setup.html">setup_shAnalysis</a> prints where. One function downloads,
+when you call it: <a href="ref/shLowLevel_downloadData.html">shLowLevel.downloadData</a>
+<span class="tag">v9.1.0</span>.</p>
+
+<h2>shLowLevel.downloadData <span class="tag">v9.1.0</span></h2>
+<pre>shLowLevel.downloadData("itsg", "all");               % every ITSG month at n96
+shLowLevel.downloadData("itsg", 2024:2026);           % or years, or "YYYY-MM"
+T = shLowLevel.downloadData("icgem", List = true);    % the ICGEM time-variable series
+[f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
+shLowLevel.downloadData("tn", Update = true);         % TN-13/TN-14 grow monthly
+shLowLevel.downloadData("ddk", 1:8);
+shLowLevel.downloadData("gax");                       % GAD and GAA monthly means</pre>
+<p>Each product lands in its folder of the catalogue below, so the catalogue reports it
+<code class="inline">[ok]</code> and the readers find it. A file already there is skipped, so the same
+call made later is the update; <code class="inline">Update = true</code> fetches every file again and
+replaces one only after the fresh copy has been read back. <code class="inline">info</code> lists what was
+fetched, updated, skipped, failed and, for ITSG, the months the server does not offer.</p>
 
 <h2>shLowLevel.dataCatalogue <span class="tag">v8.0.0</span></h2>
 <pre>[C, lines] = shLowLevel.dataCatalogue();   % one row per product of &lt;pool&gt;/GravityField

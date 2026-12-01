@@ -1,0 +1,404 @@
+function [files, info] = downloadData(product, selection, opts)
+%DOWNLOADDATA Download or update GRACE/GRACE-FO data in the data pool.
+%
+%   The one function of shAnalysis that touches the network (v9.1.0).
+%   setup_shAnalysis never calls it; you call it when you want data, and
+%   again when you want the months published since. Every file lands in
+%   the folder docs/DATA_POOL.md section 6.1 names for it, below
+%   shLowLevel.dataFolder() (<pool>/GravityField), so
+%   shLowLevel.dataCatalogue reports it "[ok]" afterwards and the readers
+%   find it by default. Nothing is ever written into the toolbox folder.
+%
+%   FILES = shLowLevel.downloadData("itsg", MONTHS) downloads ITSG monthly
+%   solutions from TU Graz into series/itsg/monthly: MONTHS is a vector
+%   of years (each expands to twelve months), a string array "YYYY-MM",
+%   or "all" - every month the release folders list at Nmax. Months
+%   before 2017-07 come from ITSG-Grace2018, later ones from
+%   ITSG-Grace_operational, unless Release names one. Months the server
+%   does not offer (the 2017-07..2018-05 gap, dropouts) are reported in
+%   info.missing, not raised. Daily = true takes the daily Kalman
+%   solutions (n40) into series/itsg/daily instead.
+%   FILES = shLowLevel.downloadData("icgem", SERIES) downloads a whole
+%   ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...)
+%   into series/<group_center_series>: SERIES is a series name (exact,
+%   else a unique substring of the catalogue's series column), row
+%   numbers of the catalogue, one catalogue row (a table), or "all". The
+%   whole-series archive is fetched in one request and, if that fails,
+%   file by file; a rate-limited download stops and leaves the folder
+%   marked incomplete, and the next call fetches only what is missing.
+%   FILES = shLowLevel.downloadData("tn") downloads the TN-13 geocenter
+%   files of GFZ, CSR and JPL and the GSFC TN-14 C20/C30 file into TN;
+%   shLowLevel.downloadData("tn", PROVIDERS) takes a subset of
+%   ["GFZ", "CSR", "JPL"].
+%   FILES = shLowLevel.downloadData("ddk", LEVELS) downloads the DDK
+%   filters DDK<LEVELS> (default 1:8, about 9.8 MB each) from
+%   strawpants/GRACE-filter into DDK.
+%   FILES = shLowLevel.downloadData("gax", PRODUCTS) downloads the AOD1B
+%   monthly means (default ["GAD", "GAA"], any of GAA/GAB/GAC/GAD) from
+%   the GFZ series pages at ICGEM into series/GAX/<product>.
+%   T = shLowLevel.downloadData("itsg", List = true) returns what the
+%   TU Graz server offers: one row per release and product folder.
+%   T = shLowLevel.downloadData("icgem", List = true) returns the ICGEM
+%   temporal catalogue (group, center, series, path, url, zip);
+%   shLowLevel.downloadData("icgem", PATH, List = true) lists the single
+%   files of the series at that catalogue path.
+%   [FILES, INFO] = shLowLevel.downloadData(...) also returns the report.
+%
+%   Updating: a file already on disk is skipped, so calling again with the
+%   same selection ("all" for ITSG, the series for ICGEM) fetches only
+%   what is new upstream. Update = true downloads every selected file
+%   again; a fresh copy replaces the one on disk only after it has been
+%   read back successfully (shReadGFC, readTN13/readTN14, readDDK), so a
+%   failed or corrupt download never destroys a working file. TN-13 and
+%   TN-14 grow every month under the same file name: refresh them with
+%   Update = true.
+%
+%   Inputs
+%     product    (1,1) string  "itsg" | "icgem" | "tn" | "ddk" | "gax"
+%     selection  what to download, per product (see above); optional for
+%                "tn" (all providers), "ddk" (1:8) and "gax" (GAD, GAA),
+%                required for "itsg" and "icgem" unless List = true
+%
+%   Options
+%     List (false)     (1,1) logical  return the catalogue instead of
+%                      downloading ("itsg" and "icgem" only)
+%     Dest ("")        (1,1) string  target folder; "" is the pool folder
+%                      of docs/DATA_POOL.md 6.1 for the product. A folder
+%                      inside the toolbox is refused. For "icgem" a given
+%                      Dest receives the series' files directly, without
+%                      the per-series subfolder
+%     Update (false)   (1,1) logical  download present files again (safe
+%                      swap: verified before it replaces the old file)
+%     Quiet (false)    (1,1) logical  no progress output and no summary
+%     Timeout (NaN)    (1,1) double  [s] per request; NaN is the product's
+%                      own: 60 for "itsg" and "tn", 120 for "ddk", 300
+%                      for "icgem" (the GAX lane uses 60 throughout)
+%     Proxy ("")       (1,1) string  per-call proxy, e.g.
+%                      "http://proxy.uni.de:8080"; "" uses MATLAB's Web
+%                      Preferences. Not used by "gax"
+%     BaseURL ("")     (1,1) string  another source: for "itsg", "tn" and
+%                      "ddk" a server base URL or a LOCAL MIRROR FOLDER
+%                      laid out like the server; for "icgem" with
+%                      List = true a saved catalogue page (local HTML
+%                      file) read instead of the live one. "" is the
+%                      producer's server
+%     MaxTries (4)     (1,1) double  attempts per request on a transient
+%                      failure (HTTP 429, 5xx, a network error), with
+%                      exponential backoff between them; not forwarded
+%                      when omitted, so the transport's default 4 applies.
+%                      Not used by "gax"
+%     BaseDelay (2)    (1,1) double  [s] first backoff wait, doubled after
+%                      every failed attempt; not forwarded when omitted.
+%                      Not used by "gax"
+%     Nmax (NaN)       (1,1) double  "itsg": 60 | 96 | 120 for the monthly
+%                      solutions, NaN = 96; the daily ones are n40 only
+%     Daily (false)    (1,1) logical  "itsg": the daily Kalman solutions;
+%                      MONTHS = "all" is refused for them (tens of GB)
+%     Release ("")     (1,1) string  "itsg": "ITSG-Grace2018" |
+%                      "ITSG-Grace_operational" pins every month to that
+%                      release ("" routes by epoch); "tn": the TN-13
+%                      release tag in the file name ("" = "RL06.3")
+%     TN14 (true)      (1,1) logical  "tn": also the GSFC TN-14 file
+%     Mode ("auto")    (1,1) string  "icgem": "auto" | "archive" | "files"
+%                      - the whole-series archive first, falling back to
+%                      file by file; or one of the two only. "files"
+%                      compares the server listing with the folder and
+%                      fetches what is missing
+%     Files ("*.gfc*") (1,1) string  "icgem": the file names to keep
+%     Catalogue (table())  table  "icgem": a catalogue from
+%                      downloadData("icgem", List = true), to resolve
+%                      SERIES without reading the page again
+%     FileList (table())  table  "icgem": the series' files (name, url),
+%                      from downloadData("icgem", PATH, List = true), used
+%                      instead of the server listing in per-file mode;
+%                      "gax": the files of the GAXSeries pages, used
+%                      instead of reading them (a url holding
+%                      "GAX_products/<product>/" belongs to that product).
+%                      A url that is a local file is copied
+%     Pause (NaN)      (1,1) double  [s] wait between downloads, which the
+%                      ICGEM rate limit needs; NaN = 3 for "icgem", 1.5
+%                      for "gax"
+%     Retries (3)      (1,1) double  "icgem": retries after a rate limit
+%                      or a timeout, waiting 30, 60, 120 s
+%     MaxFailures (5)  (1,1) double  "gax": failures after which a
+%                      product stops, with a warning
+%     GAXSeries (["01_GRACE/GFZ/GFZ Release 06", "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"])
+%                      (1,:) string  "gax": the ICGEM catalogue paths
+%                      whose pages list the GAX products
+%
+%   Outputs
+%     files  (1,:) string  every selected file now on disk: downloaded,
+%            updated, or present before. With List = true, the catalogue
+%            table instead (itsg: idx, release, product, nmax, url;
+%            icgem: idx, group, center, series, path, url, zip; a series
+%            path: idx, name, url)
+%     info   (1,1) struct  fields
+%            product  (1,1) string  the product
+%            dest     (1,1) string  the target folder ("icgem" without
+%                     Dest: the series root, each series in its own
+%                     folder below it; List = true: "")
+%            fetched  (1,:) string  files downloaded by this call
+%            updated  (1,:) string  files replaced by a fresh copy
+%            skipped  (1,:) string  files left as they were (present, or
+%                     kept after a failed refresh)
+%            failed   (1,:) string  what did not arrive, with the reason
+%            missing  (1,:) string  "itsg": months (days) the server did
+%                     not offer
+%            modes    (1,:) string  "icgem": per selected series, the path
+%                     taken - "archive" | "files" | "present" | "model"
+%            source   (1,1) string  the server or mirror read
+%
+%   Example
+%     shLowLevel.downloadData("itsg", "all");                % all months, n96
+%     shLowLevel.downloadData("tn", Update = true);          % refresh TN-13/14
+%     shLowLevel.downloadData("ddk", 3);
+%     T = shLowLevel.downloadData("icgem", List = true);
+%     T(T.center == "COST-G", ["idx", "series"])
+%     [f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
+%     ts = shSeries.fromFolder(fileparts(f(1)), Pattern = "*.gfc*");
+%
+%   Cite the producer (ITSG-Grace2018/ITSG-Grace_operational, the ICGEM
+%   series' centre, Kusche et al. for DDK, the TN authors) when you
+%   publish; docs/DATA_POOL.md 6.1 lists each licence.
+%
+%   Error identifiers
+%     shLowLevel:downloadData:listNotOffered
+%         List = true for "tn", "ddk" or "gax", which have no catalogue
+%     shLowLevel:downloadData:destInToolbox
+%         Dest lies inside the toolbox folder
+%     shLowLevel:downloadData:noSelection
+%         "itsg" or "icgem" without a selection
+%     shLowLevel:downloadData:badMonth
+%         "itsg": a year outside 2002..2100, or a month not "YYYY-MM"
+%     shLowLevel:downloadData:badNmax
+%         "itsg": Nmax not one the product is released at
+%     shLowLevel:downloadData:allDaily
+%         "itsg": MONTHS = "all" with Daily = true
+%     shLowLevel:downloadData:emptyFolder
+%         "itsg": MONTHS = "all" and the release folder lists no .gfc
+%     shLowLevel:downloadData:noITSGRelease
+%         "itsg", List = true: no ITSG release under the base URL
+%     shLowLevel:downloadData:notFound
+%         "icgem": no series of that name
+%     shLowLevel:downloadData:ambiguous
+%         "icgem": the name matches more than one series
+%     shLowLevel:downloadData:badIdx
+%         "icgem": row numbers outside the catalogue
+%     shLowLevel:downloadData:badRow
+%         "icgem": a table that is not one catalogue row with a url
+%     shLowLevel:downloadData:emptySeries
+%         "icgem": the archive or listing holds no file matching Files
+%     shLowLevel:downloadData:parseFailed
+%         "icgem": no series parsed from the catalogue page (its layout
+%         may have changed)
+%     shLowLevel:downloadData:noSeriesFiles
+%         "icgem": no file parsed from a series page
+%     shLowLevel:downloadData:rateLimited
+%         warning - ICGEM refused requests (HTTP 429) and the download
+%         stopped; call again later, it fetches only what is missing
+%     shLowLevel:downloadData:updateFailed
+%         warning - a refresh failed; the file on disk stays
+%     shLowLevel:downloadData:tnFailed
+%         warning - TN files that did not arrive or did not parse; they
+%         are in info.failed too
+%     shLowLevel:downloadData:badProduct
+%         "gax": a product other than GAA/GAB/GAC/GAD
+%     shLowLevel:downloadData:noGAXFiles
+%         "gax": a product listed on none of the GAXSeries pages
+%     shLowLevel:downloadData:tooManyFailures
+%         warning - "gax": MaxFailures reached, the product stopped
+%     shLowLevel:downloadData:mirrorMissing
+%         a local mirror lacks a requested file; caught per file, so it
+%         reaches you in info.failed, not as an error
+%     shLowLevel:downloadData:httpStatus
+%         a request answered with a status that is not retried (404, ...);
+%         caught per file like mirrorMissing
+%     shLowLevel:downloadData:httpFailed
+%         a request still failed after MaxTries; caught per file
+%     shLowLevel:downloadData:proxyHttpError
+%         a request through Proxy answered other than 200; caught per file
+%
+%   See also shLowLevel.dataCatalogue, shLowLevel.dataFolder,
+%   setup_shAnalysis, shSeries.fromFolder, shLowLevel.standardChain
+%
+%   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
+%   2026-11-30 (v9.1.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
+%   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
+arguments
+    product (1,1) string {mustBeMember(product, ...
+        ["itsg", "icgem", "tn", "ddk", "gax"])}
+    selection = []
+    opts.List (1,1) logical = false
+    opts.Dest (1,1) string = ""
+    opts.Update (1,1) logical = false
+    opts.Quiet (1,1) logical = false
+    opts.Timeout (1,1) double = NaN
+    opts.Proxy (1,1) string = ""
+    opts.BaseURL (1,1) string = ""
+    opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
+    opts.BaseDelay (1,1) double {mustBePositive}
+    opts.Nmax (1,1) double = NaN
+    opts.Daily (1,1) logical = false
+    opts.Release (1,1) string = ""
+    opts.TN14 (1,1) logical = true
+    opts.Mode (1,1) string {mustBeMember(opts.Mode, ...
+        ["auto", "archive", "files"])} = "auto"
+    opts.Files (1,1) string = "*.gfc*"
+    opts.Catalogue table = table()
+    opts.FileList table = table()
+    opts.Pause (1,1) double = NaN
+    opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
+    opts.MaxFailures (1,1) double {mustBePositive} = 5
+    opts.GAXSeries (1,:) string = ["01_GRACE/GFZ/GFZ Release 06", ...
+        "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"]
+end
+if strlength(opts.Dest) > 0 && insideToolbox(opts.Dest)
+    error('shLowLevel:downloadData:destInToolbox', ...
+        ['Dest %s lies inside the toolbox folder. Downloads belong to ' ...
+         'the data pool: leave Dest empty or give a folder outside it.'], ...
+        opts.Dest);
+end
+hopt = {};
+for nm = ["MaxTries", "BaseDelay"]
+    if isfield(opts, nm), hopt = [hopt, {char(nm), opts.(nm)}]; end %#ok<AGROW>
+end
+none = strings(1, 0);
+info = struct('product', product, 'dest', "", 'fetched', none, ...
+    'updated', none, 'skipped', none, 'failed', none, 'missing', none, ...
+    'modes', none, 'source', opts.BaseURL);
+
+if opts.List
+    files = listCatalogue(product, selection, opts);
+    return
+end
+
+switch product
+    case "itsg"
+        o = {'Nmax', opts.Nmax, 'Release', opts.Release, ...
+            'Timeout', timeoutOr(opts, 60), 'Proxy', opts.Proxy, ...
+            'Update', opts.Update, 'Quiet', opts.Quiet, 'Dest', opts.Dest};
+        if opts.Daily, o = [o, {'Sampling', "daily"}]; end
+        if strlength(opts.BaseURL) > 0, o = [o, {'BaseURL', opts.BaseURL}]; end
+        if isempty(selection), selection = ""; end
+        [files, r] = fetchITSG(selection, o{:}, hopt{:});
+        info.dest = r.dest; info.source = r.base;
+        info.fetched = r.fetched; info.updated = r.updated;
+        info.skipped = r.skipped; info.missing = r.missing;
+
+    case "icgem"
+        if isempty(selection) || ((isstring(selection) || ischar(selection)) ...
+                && all(strlength(string(selection)) == 0))
+            error('shLowLevel:downloadData:noSelection', ...
+                ['Name the ICGEM series to download (a name, catalogue ' ...
+                 'rows, or one catalogue row); see ' ...
+                 'shLowLevel.downloadData("icgem", List = true).']);
+        end
+        if ischar(selection), selection = string(selection); end
+        pause0 = opts.Pause;
+        if isnan(pause0), pause0 = 3; end
+        o = {'Dest', opts.Dest, 'Timeout', timeoutOr(opts, 300), ...
+            'Proxy', opts.Proxy, 'Update', opts.Update, ...
+            'Quiet', opts.Quiet, 'Pause', pause0, 'Retries', opts.Retries, ...
+            'Type', "temporal", 'Files', opts.Files, 'Mode', opts.Mode, ...
+            'List', opts.Catalogue, 'FileList', opts.FileList};
+        [files, r] = fetchICGEM(selection, o{:}, hopt{:});
+        info.dest = opts.Dest;
+        if strlength(info.dest) == 0
+            info.dest = string(fullfile(shLowLevel.dataFolder(), 'series'));
+        end
+        info.source = "https://icgem.gfz.de";
+        for k = 1:numel(r)
+            info.fetched = [info.fetched, reshape(r(k).fetched, 1, [])];
+            info.updated = [info.updated, reshape(r(k).refreshed, 1, [])];
+            info.modes(end+1) = r(k).mode;
+            if r(k).failed
+                info.failed(end+1) = r(k).url + " (incomplete)";
+            end
+        end
+        info.skipped = setdiff(reshape(string(files), 1, []), ...
+            [info.fetched, info.updated], 'stable');
+
+    case "tn"
+        prov = ["GFZ", "CSR", "JPL"];
+        if ~isempty(selection), prov = string(selection); end
+        rel = opts.Release;
+        if strlength(rel) == 0, rel = "RL06.3"; end
+        o = {'Providers', prov, 'TN14', opts.TN14, 'Release', rel, ...
+            'Update', opts.Update, 'Dest', opts.Dest, ...
+            'BaseURL', opts.BaseURL, 'Proxy', opts.Proxy, ...
+            'Timeout', timeoutOr(opts, 60), 'Quiet', opts.Quiet};
+        [files, r] = fetchTN(o{:}, hopt{:});
+        info.dest = r.dest;
+        info.source = fileparts(r.urls(1));
+        info.fetched = r.dest + filesep + r.fetched;
+        info.updated = r.dest + filesep + r.updated;
+        info.skipped = r.dest + filesep + r.skipped;
+        info.failed = r.failed;
+
+    case "ddk"
+        lev = 1:8;
+        if ~isempty(selection), lev = double(selection); end
+        o = {'Dest', opts.Dest, 'Timeout', timeoutOr(opts, 120), ...
+            'Proxy', opts.Proxy, 'Update', opts.Update, ...
+            'Quiet', opts.Quiet, 'BaseURL', opts.BaseURL};
+        [files, r] = fetchDDK(lev, o{:}, hopt{:});
+        info.dest = r.dest; info.source = r.url;
+        info.fetched = r.fetched; info.updated = r.updated;
+        info.skipped = r.skipped; info.failed = r.failed;
+
+    case "gax"
+        prods = ["GAD", "GAA"];
+        if ~isempty(selection), prods = string(selection); end
+        pause0 = opts.Pause;
+        if isnan(pause0), pause0 = 1.5; end
+        [files, r] = fetchGAX(opts.Dest, Products = prods, ...
+            Series = opts.GAXSeries, Update = opts.Update, ...
+            MaxFailures = opts.MaxFailures, PauseSec = pause0, ...
+            Quiet = opts.Quiet, Listing = opts.FileList);
+        info.dest = opts.Dest;
+        if strlength(info.dest) == 0
+            info.dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'GAX'));
+        end
+        info.source = "https://icgem.gfz.de";
+        for k = 1:numel(r.products)
+            info.fetched = [info.fetched, r.products(k).fetched];
+            info.skipped = [info.skipped, r.products(k).skipped];
+            info.failed = [info.failed, r.products(k).failed];
+        end
+end
+files = reshape(string(files), 1, []);
+if ~opts.Quiet
+    fprintf(['downloadData %s: %d fetched, %d updated, %d present, ' ...
+        '%d failed, %d not offered -> %s\n'], product, ...
+        numel(info.fetched), numel(info.updated), numel(info.skipped), ...
+        numel(info.failed), numel(info.missing), info.dest);
+end
+end
+
+function t = timeoutOr(opts, dflt)
+t = opts.Timeout;
+if isnan(t), t = dflt; end
+end
+
+function T = listCatalogue(product, selection, opts)
+%LISTCATALOGUE The server's catalogue for "itsg" and "icgem".
+switch product
+    case "itsg"
+        o = {'Timeout', timeoutOr(opts, 30)};
+        if strlength(opts.BaseURL) > 0, o = [o, {'BaseURL', opts.BaseURL}]; end
+        T = listITSG(o{:});
+    case "icgem"
+        o = {'Type', "temporal", 'Timeout', timeoutOr(opts, 60)};
+        if strlength(opts.BaseURL) > 0, o = [o, {'Source', opts.BaseURL}]; end
+        if ~isempty(selection) && strlength(string(selection)) > 0
+            o = [o, {'Series', string(selection)}];
+        end
+        T = listICGEM(o{:});
+    otherwise
+        error('shLowLevel:downloadData:listNotOffered', ...
+            ['"%s" has no catalogue: its files are fixed (see ' ...
+             'docs/DATA_POOL.md 6.1). List = true is for "itsg" and ' ...
+             '"icgem".'], product);
+end
+end

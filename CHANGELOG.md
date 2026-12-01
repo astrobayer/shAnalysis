@@ -1,5 +1,95 @@
 # Changelog
 
+## [9.1.0] - 2026-12-01 - downloadData: one function downloads and updates the data
+
+A MINOR release (Matthias, 2026-11-30: "Reinstate downloading but as a
+function to download/update data. it is not part of the setup", then
+"Also include TN, DDK and GAX" and "A, go ahead" - one public entry point,
+the v7.0.0 fetchers as private lanes). 8.0.0's rule that the SETUP
+downloads nothing stands; downloading is back as one function you call.
+
+### Added
+- `shLowLevel.downloadData(product, selection, ...)`, product one of
+  `"itsg"` (monthly at n60/96/120, or `Daily = true`), `"icgem"` (a
+  whole time-variable series by name, catalogue rows or a row), `"tn"`
+  (TN-13 of GFZ/CSR/JPL and TN-14), `"ddk"` (DDK1-8) and `"gax"`
+  (GAA/GAB/GAC/GAD). Every file goes into its folder of
+  `docs/DATA_POOL.md` 6.1 below `shLowLevel.dataFolder()`, so
+  `dataCatalogue` reports it `[ok]`. A present file is skipped, so the
+  same call made later is the update; `Update = true` fetches again and
+  replaces a file only after the fresh copy is read back. `List = true`
+  returns the ITSG server's or ICGEM's catalogue. One report for every
+  product: `info.fetched`, `updated`, `skipped`, `failed` (file,
+  identifier, message), `missing` (ITSG months the server lacks),
+  `modes` (ICGEM), `dest`, `source`. A `Dest` inside the toolbox is
+  refused (`destInToolbox`), as `dataFolder` refuses one.
+- 25 identifiers `shLowLevel:downloadData:*`, each documented in its help
+  block. The v7.0.0 identifiers they replace (`fetchITSG:badMonth`,
+  `fetchICGEM:rateLimited`, `httpFetch:failed`, ...) were renamed per
+  raise site, two that collided split (`noGAXFiles`, `noSeriesFiles`).
+
+### Restored, as private lanes (`+shLowLevel/private`)
+- `fetchITSG`, `fetchICGEM`, `fetchTN`, `fetchDDK`, `fetchGAX`,
+  `listICGEM`, `listITSG`, `httpFetch`, `httpRetryDelay`, `webFetch` and
+  `fetchFileSet`, from `fcaf0be^` (v7.0.0), their logic unchanged except
+  where listed below. They are not public: `shLowLevel.fetchITSG` and
+  the others deleted in 8.0.0 stay deleted.
+- Not restored: `fetchITSGSINEX`, `fetchITSGBackground`,
+  `fetchLoveNumbers` (outside the request), the ITSG `Catalog` selection
+  (`"all"` with `Release` and `Nmax` does the same), ICGEM static models
+  as a product, and the pre-v3.16 layout warnings.
+- Changed on the way, each for a test that runs offline: `fetchDDK`
+  reads a local mirror (`BaseURL`) and reports a file that did not arrive
+  in `info.failed` instead of stopping the call; `fetchGAX` takes a file
+  list instead of reading the ICGEM pages, and `fetchFileSet` copies a
+  url that is a local file; a per-file failure carries its identifier;
+  `fetchICGEM` reports which files it fetched and which it refreshed.
+- `insideToolbox` and `normPath` moved out of `dataFolder` into
+  `+shLowLevel/private`, unchanged, so `downloadData` refuses the same
+  folders by the same test.
+
+### Gates
+- `network_call_audit` v2.0.0: the LANE rule - the eleven lane files
+  exist, and no `.m` file but `downloadData` and the lane calls one of
+  them; network calls are allowed in the six lane files that make them
+  and nowhere else. Seven new self-tests, each rule fault-injected.
+- `error_id_audit`: a public package function documents what the
+  private helpers it reaches raise, transitively (the class rule's
+  reachability without its one-hop limit). Fault-injected both ways
+  (an undocumented raise, a documented identifier nothing raises); four
+  new self-tests.
+- `class_surface_audit`: `downloadData` is an exception with
+  `dataCatalogue`'s reason - it fills the pool and reads no field.
+- DRIVEN: 23 of the 25 identifiers are named by the seven new tests; two
+  went into `tools/undriven_ids.txt` with their reason, against that
+  file's rule that a new raise arrives with its test: `httpStatus` needs
+  a server answering 404, `proxyHttpError` a proxy answering other than
+  200 - no offline input reaches either.
+
+### Tests
+- `testRobustness`: `testDownloadTNSkipVerifyAndUpdate`,
+  `testDownloadITSGFromMirror`, `testDownloadICGEMSeriesOffline`,
+  `testDownloadICGEMResumesAndStopsWhenRateLimited`,
+  `testDownloadDDKFromMirror`, `testDownloadGAXFromAFileList` - all
+  offline on local mirrors built from the committed excerpts, ported from
+  the v7.0.0 tests where one existed.
+- `testContract/testDownloadDataGuards`: every refusal an offline input
+  reaches; the only request leaves for 127.0.0.1:1 (refused at once).
+
+### Documentation
+- `setup_shAnalysis`, `dataCatalogue`, `dataFolder`, `Contents.m`,
+  `README.md` (a `downloadData` column in the data-sources table),
+  `docs/DATA_POOL.md` 6, `html/dataManagement.html`, `setup.html`,
+  `shAnalysis.html` and the guide say that the setup downloads nothing
+  and `downloadData` does. `Contents.m` still described the v7.0.0 setup
+  ("every download"); corrected.
+- `docs/DATA_POOL.md` sections 3 and 4 follow the convention as amended on
+  2026-12-01 (toolboxInstaller D12): section 4 names `shLowLevel.downloadData`
+  beside `referenceSystem.downloadData`, and the `GravityField/` row names it.
+
+### Verdict
+- Tier B: no MATLAB here. The gates and their self-tests pass; the seven
+  MATLAB tests have not run - A8 is the first to run them.
 ## [9.0.1] - 2026-12-01 - CI keeps the runner's own folders on the job's path
 
 A PATCH release: CI only, no function changes.
