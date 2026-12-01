@@ -56,7 +56,7 @@ and <code class="inline">created</code>. Skipped stages are reported as skipped 
 omitted &mdash; so a sensitivity study that turns off the GIA correction leaves a trace.</p>
 
 <h2>Feeding it a downloaded series</h2>
-<pre>% an ICGEM series you unpacked into &lt;pool&gt;/GravityField/series/&lt;group_center_series&gt;
+<pre>% an ICGEM series as downloaded (its .zip, not unpacked) in &lt;pool&gt;/GravityField/series/&lt;group_center_series&gt;
 folder = fullfile(shLowLevel.dataFolder(), "series", "COST-G_RL02");
 [ts, rep] = shLowLevel.standardChain(folder, Filter = "DDK3");</pre>
 

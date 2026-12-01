@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 9.2.0 (R2026a-compatible) 01-Dec-2026
+% Version 9.3.0 (R2026a-compatible) 01-Dec-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
@@ -47,7 +47,11 @@
 %   shLowLevel.downloadData - downloads or updates ITSG, ICGEM series,
 %                     TN-13/14, DDK, GAX, GravIS, Love numbers and CSR
 %                     mascons into the pool, when called; "all" takes
-%                     every one.
+%                     every one. Files stay as downloaded (an ICGEM
+%                     series as its .zip).
+%   shLowLevel.seriesFiles - the files of a series folder, the members of
+%                     its archives included (extracted to the pool's
+%                     cache): what shSeries.read/fromFolder list.
 %
 % Internals (package +shLowLevel, stable but not the primary API)
 %   The numerical layer the classes delegate to: Legendre recursions and

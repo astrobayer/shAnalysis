@@ -12,6 +12,9 @@ function info = httpFetch(url, dest, opts)
 %   conversion, so a JSON body stays the server's bytes (v9.2.0, for the
 %   GravIS lane's grids of up to 0.9 GB). Default false, the path every
 %   other lane has taken since v3.8.9.
+%   info.filename is the name the server gives the file
+%   (Content-Disposition), "" when it gives none - a download keeps the
+%   upstream name (docs/DATA_POOL.md section 2; v9.3.0).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.8.9).
@@ -58,7 +61,8 @@ for attempt = 1:opts.MaxTries
             end
             d = dir(dest);
             info = struct('status', code, 'tries', attempt, ...
-                'waited', waited, 'bytes', d.bytes);
+                'waited', waited, 'bytes', d.bytes, ...
+                'filename', getFilename(resp));
             return
         elseif any(code == [429 500 502 503 504])
             ra = getRetryAfter(resp);
@@ -89,7 +93,7 @@ if opts.WebsaveFallback && isnan(lastStatus)
         websave(dest, url, weboptions('Timeout', opts.Timeout));
         d = dir(dest);
         info = struct('status', NaN, 'tries', opts.MaxTries + 1, ...
-            'waited', waited, 'bytes', d.bytes, ...
+            'waited', waited, 'bytes', d.bytes, 'filename', "", ...
             'transport', "websave-fallback");
         return
     catch
@@ -118,6 +122,20 @@ if ~isempty(h)
         catch
         end
     end
+end
+end
+
+function nm = getFilename(resp)
+% the file name of a Content-Disposition header, "" without one
+nm = "";
+try
+    h = resp.getFields('Content-Disposition');
+    if isempty(h), return; end
+    t = regexp(char(string(h(1).Value)), ...
+        'filename\*?=(?:UTF-8'''')?"?([^";]+)"?', 'tokens', 'once');
+    if ~isempty(t), nm = strip(string(t{1})); end
+catch
+    nm = "";
 end
 end
 

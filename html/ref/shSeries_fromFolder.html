@@ -14,7 +14,7 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>obj = shSeries.fromFolder(folder)</code><code>obj = shSeries.fromFolder(folder, Pattern=&quot;*.gfc*&quot;, Truncate=NaN)</code></div>
 <h2>Description</h2>
-<p>TS = shSeries.fromFolder(FOLDER) TS = shSeries.fromFolder(dest, Pattern=&quot;*n96*.gfc*&quot;, Truncate=60) Convenience wrapper around <a href="shSeries_read.html"><code>shSeries.read</code></a> (sorted by epoch); reads, e.g., the ITSG monthly solutions you placed in &lt;dataFolder&gt;/series/itsg/monthly (<a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a> says where to download them).</p>
+<p>TS = shSeries.fromFolder(FOLDER) TS = shSeries.fromFolder(dest, Pattern=&quot;*n96*.gfc*&quot;, Truncate=60) Convenience wrapper around <a href="shSeries_read.html"><code>shSeries.read</code></a> (sorted by epoch); reads, e.g., the ITSG monthly solutions you placed in &lt;dataFolder&gt;/series/itsg/monthly (<a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a> says where to download them), or an ICGEM series folder that holds the series&#x27; .zip as downloaded: the members of the archives in FOLDER are read too (<a href="shLowLevel_seriesFiles.html"><code>shLowLevel.seriesFiles</code></a>), nothing has to be unpacked.</p>
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>ts = shSeries.fromFolder(shLowLevel.dataFolder() + &quot;/itsg_series&quot;);</code></pre></div></details>
 <h2>Input Arguments</h2>
@@ -28,8 +28,8 @@
 <h2>Version History</h2>
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
-<ul class="seealso"><li><a href="shSeries_read.html"><code>shSeries.read</code></a></li><li><a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a></li></ul>
-<p class="prov">shAnalysis v9.2.0 (01-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<ul class="seealso"><li><a href="shSeries_read.html"><code>shSeries.read</code></a></li><li><a href="setup_shAnalysis.html"><code>setup_shAnalysis</code></a></li><li><a href="shLowLevel_seriesFiles.html"><code>shLowLevel.seriesFiles</code></a></li></ul>
+<p class="prov">shAnalysis v9.3.0 (01-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

@@ -201,10 +201,14 @@ function s = ternary(tf, a, b)
 if tf, s = a; else, s = b; end
 end
 
-function fetchWithBackoff(url, tmpf, opts)
-% download with 429/timeout backoff; local paths copy (mirror/testing)
+function name = fetchWithBackoff(url, tmpf, opts)
+% download with 429/timeout backoff; local paths copy (mirror/testing).
+% NAME: the file's upstream name - the server's (Content-Disposition) or
+% the local file's - "" when the server gives none
 if isfile(url)
     copyfile(char(url), char(tmpf));
+    [~, b, e] = fileparts(char(url));
+    name = string([b, e]);
     return
 end
 hopt = retryOptions(opts);
@@ -212,7 +216,8 @@ backoff = [30, 60, 120];
 attempt = 0;
 while true
     try
-        webFetch(url, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+        r = webFetch(url, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+        name = r.filename;
         break
     catch errDl
         attempt = attempt + 1;
@@ -239,6 +244,11 @@ function [files, info] = fetchSeries(row, opts)
 % in the field) - and falls back to file-by-file (resumable, each file
 % verified before swap) when the archive path fails. "archive"/"files"
 % force either.
+% v9.3.0: the archive is KEPT as downloaded, under its upstream name,
+% and not unpacked (docs/DATA_POOL.md section 2); the readers open it
+% through shLowLevel.seriesFiles, which extracts it to the pool's cache.
+% FILES is what the folder holds as downloaded: the archives and the
+% single .gfc files.
 dest = opts.Dest;
 if strlength(dest) == 0
     tag = regexprep(char(row.group + "_" + row.center + "_" + row.series), ...
@@ -248,9 +258,7 @@ end
 if ~isfolder(dest), mkdir(dest); end
 info = struct('url', row.url, 'skipped', false, 'updated', false, ...
     'failed', false, 'mode', "", 'fetched', strings(1, 0), 'refreshed', strings(1, 0));
-listF = @() string(reshape({dir(fullfile(char(dest), '**', ...
-    char(opts.Files))).folder}, [], 1)) + filesep + ...
-    string(reshape({dir(fullfile(char(dest), '**', char(opts.Files))).name}, [], 1));
+listF = @() onDisk(dest, opts.Files);
 have = listF();
 % a folder is complete only once its download finished: the marker is
 % written before the first per-file request and removed after the last
@@ -272,19 +280,29 @@ if opts.Mode ~= "files"
         end
         tDl = tic;
         tmpf = fullfile(char(dest), 'series.zip.part');
-        fetchWithBackoff(row.zip, tmpf, opts);
-        unzip(tmpf, char(dest));
-        delete(tmpf);
-        files = reshape(listF(), 1, []);
-        % files is a row, have a column: orient the result explicitly
-        info.fetched = reshape(setdiff(files, have, 'stable'), 1, []);
-        if opts.Update
-            info.refreshed = reshape(intersect(files, have, 'stable'), 1, []);
+        zf = ""; old = "";
+        srv = fetchWithBackoff(row.zip, tmpf, opts);
+        zf = string(fullfile(char(dest), char(archiveName(srv, row.zip))));
+        had = isfile(zf);
+        if had
+            old = zf + ".old";                  % kept until the new one reads
+            shLowLevel.safeMove(zf, old);
         end
-        assert(~isempty(files), 'shLowLevel:downloadData:emptySeries', ...
+        shLowLevel.safeMove(tmpf, zf);          % as downloaded, not unpacked
+        [m, from] = shLowLevel.seriesFiles(dest, Pattern = opts.Files);
+        % this archive's members (compared by name: dest may be relative)
+        m = m(regexprep(from, '^.*[\\/]', '') == archiveName(srv, row.zip));
+        assert(~isempty(m), 'shLowLevel:downloadData:emptySeries', ...
             'Archive of "%s" contained no files matching %s.', ...
             row.series, opts.Files);
-        shLowLevel.shReadGFC(char(files(1)));   % sanity: archive intact
+        shLowLevel.shReadGFC(char(m(1)));       % sanity: archive intact
+        if strlength(old) > 0, delete(old); end
+        files = reshape(listF(), 1, []);
+        if had
+            info.refreshed = zf;
+        else
+            info.fetched = zf;
+        end
         if isfile(marker), delete(marker); end
         info.mode = "archive";
         if ~opts.Quiet
@@ -293,6 +311,12 @@ if opts.Mode ~= "files"
         return
     catch errA
         if isfile(tmpf), delete(tmpf), end
+        if strlength(zf) > 0 && strlength(old) > 0 && isfile(old)
+            shLowLevel.safeMove(old, zf);       % the old archive stays
+        elseif strlength(zf) > 0 && strlength(old) == 0 && isfile(zf) ...
+                && ~ismember(zf, have)
+            delete(zf);                         % a new archive that does not read
+        end
         if opts.Mode == "archive"
             rethrow(errA);
         end
@@ -380,6 +404,31 @@ if ~opts.Quiet
     fprintf('  series %s: %d fetched, %d present, failed: %d\n', ...
         row.series, nFetched, nSkip, info.failed);
 end
+end
+
+function f = onDisk(dest, pat)
+%ONDISK What a series folder holds as downloaded: the files matching PAT
+%   and the archives, as a column (not the members, not partial files).
+d = [dir(fullfile(char(dest), char(pat))); dir(fullfile(char(dest), '*.zip'))];
+d = d(~[d.isdir]);
+f = strings(0, 1);
+for k = 1:numel(d)
+    f(end+1, 1) = string(fullfile(d(k).folder, d(k).name)); %#ok<AGROW>
+end
+f = unique(f(~endsWith(f, [".part", ".old"])), 'stable');
+end
+
+function nm = archiveName(srv, url)
+%ARCHIVENAME The name a series archive is kept under: the server's own
+%   (Content-Disposition, or a mirror file's name), else the last segment
+%   of its URL with ".zip"; never a path.
+nm = string(srv);
+if strlength(nm) == 0 || contains(nm, ["/", "\"]) || any(nm == [".", ".."])
+    nm = extractBefore(string(url) + "?", "?");
+    nm = regexprep(nm, '^.*[\\/]', '');
+    if strlength(nm) == 0, nm = "series"; end
+end
+if ~endsWith(lower(nm), ".zip"), nm = nm + ".zip"; end
 end
 
 function tf = isRateLimited(err)

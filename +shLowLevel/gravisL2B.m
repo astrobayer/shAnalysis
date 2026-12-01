@@ -20,7 +20,8 @@ function [ts, rep] = gravisL2B(folder, gravisFolder, opts)
 %   antarcticaChain and twsChain.
 %
 %   Inputs
-%     folder        (1,1) string  folder of monthly GSM-2_*.gfc(.gz)
+%     folder        (1,1) string  folder of monthly GSM-2_*.gfc(.gz),
+%                   or of the series' .zip as downloaded (v9.3.0)
 %     gravisFolder  (1,1) string  folder holding the GravIS aux files.
 %                   "" (default) uses the frozen copies shipped in
 %                   data/gravis (see shLowLevel.gravisDataFolder). The
@@ -107,11 +108,13 @@ end
 T = ts.nEpochs;
 steps(end+1) = sprintf("read %d epochs (nmax %d)", T, ts.nmax);
 % ---- begins from the filenames (fromFolder epochs are mid-months)
-d = dir(fullfile(char(folder), char(opts.Pattern)));
-[~, si] = sort({d.name}); d = d(si);
-tok = regexp({d.name}, 'GSM-2_(\d{4})(\d{3})-(\d{4})(\d{3})', 'tokens', 'once');
+% the folder's files and its archives' members (a series as downloaded)
+dn = cellstr(regexprep(shLowLevel.seriesFiles(folder, Pattern = opts.Pattern), ...
+    '^.*[\\/]', ''))';
+dn = sort(dn);
+tok = regexp(dn, 'GSM-2_(\d{4})(\d{3})-(\d{4})(\d{3})', 'tokens', 'once');
 ok = ~cellfun(@isempty, tok);
-d = d(ok); tok = tok(ok);
+tok = tok(ok);
 yd = @(y) 365 + double(mod(y,4)==0 & (mod(y,100)~=0 | mod(y,400)==0));
 nf = numel(tok); begF = zeros(nf,1); midF = zeros(nf,1);
 for k = 1:nf

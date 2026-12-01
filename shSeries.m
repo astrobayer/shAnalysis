@@ -2915,6 +2915,12 @@ methods (Static)
     function obj = read(files, opts)
         %READ Read a series of gfc files (pattern or list), sorted by epoch.
         %   TS = shSeries.read("GSM-2_*.gfc") or shSeries.read(fileList).
+        %   A pattern whose folder part holds no wildcard also reads the
+        %   matching members of the archives (.zip, .tgz, .tar.gz) in that
+        %   folder - a series kept as downloaded, e.g. the .zip of an
+        %   ICGEM series - through shLowLevel.seriesFiles, which extracts
+        %   them to the pool's cache (and raises its own identifiers for
+        %   an archive that cannot be opened).
         %   Inputs
         %     files  glob pattern (containing * or ?) or string array of
         %            .gfc file paths; for a folder use shSeries.fromFolder
@@ -2935,12 +2941,24 @@ methods (Static)
         end
         if (ischar(files) || (isstring(files) && isscalar(files))) ...
                 && contains(string(files), ["*", "?"])
-            d = dir(char(files));
-            if isempty(d)
+            [fd, nm, ex] = fileparts(string(files));
+            if ~contains(fd, ["*", "?"])
+                % one folder: its files and the members of its archives
+                % (a series kept as downloaded, docs/DATA_POOL.md 2)
+                if strlength(fd) == 0, fd = string(pwd); end
+                list = strings(0, 1);
+                if isfolder(fd)
+                    list = shLowLevel.seriesFiles(fd, Pattern = nm + ex);
+                end
+            else
+                d = dir(char(files));
+                d = d(~[d.isdir]);
+                list = reshape(string(fullfile({d.folder}, {d.name})), [], 1);
+            end
+            if isempty(list)
                 error('shSeries:read:noFiles', 'Pattern matched no files: %s', ...
                     char(files));
             end
-            list = string(fullfile({d.folder}, {d.name}))';
             % writeGFC drops "<file>.gfc.provenance.json" next to each
             % export, and the natural pattern "*.gfc*" (which has to be
             % loose enough for ".gfc.gz") matches those too - so a folder
@@ -2971,7 +2989,10 @@ methods (Static)
         %   Convenience wrapper around shSeries.read (sorted by epoch);
         %   reads, e.g., the ITSG monthly solutions you placed in
         %   <dataFolder>/series/itsg/monthly (setup_shAnalysis says where
-        %   to download them).
+        %   to download them), or an ICGEM series folder that holds the
+        %   series' .zip as downloaded: the members of the archives in
+        %   FOLDER are read too (shLowLevel.seriesFiles), nothing has to
+        %   be unpacked.
         %   Outputs
         %     obj        (1 x 1) shSeries   all gfc(.gz) files of a folder, epoch-sorted
         %

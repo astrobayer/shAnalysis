@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v9.2.0)</h1>
+<h1>shAnalysis API reference (v9.3.0)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -106,6 +106,7 @@ code itself.</p>
 <a href="#shLowLevel.seaLevelBudget">seaLevelBudget</a>
 <a href="#shLowLevel.seaLevelFingerprint">seaLevelFingerprint</a>
 <a href="#shLowLevel.sensitivityKernel">sensitivityKernel</a>
+<a href="#shLowLevel.seriesFiles">seriesFiles</a>
 <a href="#shLowLevel.shAnalysisGrid">shAnalysisGrid</a>
 <a href="#shLowLevel.shDegreeRMS">shDegreeRMS</a>
 <a href="#shLowLevel.shDestripe">shDestripe</a>
@@ -354,10 +355,10 @@ code itself.</p>
 <div class="entry" id="shLowLevel.dataCatalogue">
 <h3><code>shLowLevel.dataCatalogue(opts)</code></h3>
 <p class="h1line">Every product shAnalysis reads: where to get it and where it goes.</p>
-<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, how to unpack it and its licence, and whether it is already there. The setup downloads nothing (v8.0.0): you download the files and place them, by hand or with shLowLevel.downloadData (v9.1.0, which writes into these folders; GravIS, the Love numbers and CSR&#x27;s mascons since v9.2.0); setup_shAnalysis prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
+<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, its licence, and whether it is already there. Every file stays as it was downloaded (docs/DATA_POOL.md section 2, v9.3.0): nothing is unpacked or renamed, an ICGEM series may be its .zip archive, which the readers open themselves. The setup downloads nothing (v8.0.0): you download the files and place them, by hand or with shLowLevel.downloadData (v9.1.0, which writes into these folders; GravIS, the Love numbers and CSR&#x27;s mascons since v9.2.0); setup_shAnalysis prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>C</code></td><td>(P,1) struct  one per product, fields id       (1,1) string  short key, e.g. &quot;tn&quot;, &quot;ddk&quot; name     (1,1) string  the product folder   (1,1) string  the folder below the pool, &quot;/&quot;-separated from     (1,1) string  the landing page or server folder files    (1,1) string  which files, as named upstream pattern  (1,1) string  the dir() pattern that marks it present unpack   (1,1) string  what to do after the download, &quot;&quot; if nothing licence  (1,1) string  the producer&#x27;s terms path     (1,1) string  the full folder; &quot;&quot; with no pool present  (1,1) logical true when a matching file is there</td></tr>
+<tr><td><code>C</code></td><td>(P,1) struct  one per product, fields id       (1,1) string  short key, e.g. &quot;tn&quot;, &quot;ddk&quot; name     (1,1) string  the product folder   (1,1) string  the folder below the pool, &quot;/&quot;-separated from     (1,1) string  the landing page or server folder files    (1,1) string  which files, as named upstream pattern  (1,1) string  the dir() pattern(s) that mark it present, &quot;;&quot;-separated unpack   (1,1) string  what to do after the download; &quot;&quot; for every product since v9.3.0 (kept as downloaded), the field stays licence  (1,1) string  the producer&#x27;s terms path     (1,1) string  the full folder; &quot;&quot; with no pool present  (1,1) logical true when a matching file is there</td></tr>
 <tr><td><code>lines</code></td><td>(1,:) string  the printed catalogue</td></tr>
 </table>
 <b>Example</b><pre>    [C, lines] = shLowLevel.dataCatalogue();
@@ -447,7 +448,7 @@ code itself.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>product</code></td><td>1 x 1</td><td>string</td><td>required</td></tr><tr><td><code>selection</code></td><td>n x m</td><td>-</td><td>[]</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>List</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MaxTries</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>BaseDelay</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Daily</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Release</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>TN14</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Mode</code></td><td>1 x 1</td><td>string</td><td>&quot;auto&quot;</td></tr><tr><td><code>Files</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>Catalogue</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>FileList</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>Pause</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Retries</code></td><td>1 x 1</td><td>double</td><td>3</td></tr><tr><td><code>MaxFailures</code></td><td>1 x 1</td><td>double</td><td>5</td></tr><tr><td><code>GAXSeries</code></td><td>1 x :</td><td>string</td><td>[&quot;01_GRACE/GFZ/GFZ Release 06&quot;, &quot;01_GRACE/GFZ/GFZ Release 06.3 (GFO)&quot;]</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>files</code></td><td>(1,:) string  every selected file now on disk: downloaded, updated, or present before. With List = true, the catalogue table instead (itsg: idx, release, product, nmax, url; icgem: idx, group, center, series, path, url, zip; a series path: idx, name, url)</td></tr>
+<tr><td><code>files</code></td><td>(1,:) string  every selected file now on disk: downloaded, updated, or present before; for an ICGEM series the archive itself where it was taken whole (v9.3.0), its members are read with shLowLevel.seriesFiles. With List = true, the catalogue table instead (itsg: idx, release, product, nmax, url; icgem: idx, group, center, series, path, url, zip; a series path: idx, name, url)</td></tr>
 <tr><td><code>info</code></td><td>(1,1) struct  fields product  (1,1) string  the product dest     (1,1) string  the target folder (&quot;icgem&quot; without Dest: the series root, each series in its own folder below it; List = true: &quot;&quot;) fetched  (1,:) string  files downloaded by this call updated  (1,:) string  files replaced by a fresh copy skipped  (1,:) string  files left as they were (present, or kept after a failed refresh) failed   (1,:) string  what did not arrive, with the reason missing  (1,:) string  &quot;itsg&quot;: months (days) the server did not offer modes    (1,:) string  &quot;icgem&quot;: per selected series, the path taken - &quot;archive&quot; | &quot;files&quot; | &quot;present&quot; | &quot;model&quot; source   (1,1) string  the server or mirror read parts    (1,:) struct  &quot;all&quot;: one report of this layout per product call (GravIS twice: the tables, then the rest); [] for a single product</td></tr>
 </table>
 <b>Example</b><pre>    shLowLevel.downloadData(&quot;itsg&quot;, &quot;all&quot;);                % all months, n96
@@ -1483,6 +1484,20 @@ code itself.</p>
   See also shLowLevel.basinKernel, shLowLevel.basinDeconvolve,
   shLowLevel.leakageCorrect.</pre>
 </div>
+<div class="entry" id="shLowLevel.seriesFiles">
+<h3><code>shLowLevel.seriesFiles(folder, opts)</code></h3>
+<p class="h1line">The files of a series folder, the members of its archives included.</p>
+<p>FILES = shLowLevel.seriesFiles(FOLDER) returns the full paths of the files in FOLDER whose names match &quot;*.gfc*&quot;, and of the files matching it inside every archive in FOLDER (*.zip, *.tgz, *.tar.gz), as one column sorted by file name. A series is kept as it was downloaded (docs/DATA_POOL.md section 2): its single .gfc files, the series&#x27; .zip archive that ICGEM serves, or both. Nothing has to be unpacked, renamed or sorted; shSeries.read, shSeries.fromFolder and the chains that read a series folder list it through this function. [FILES, ARCHIVE] = shLowLevel.seriesFiles(FOLDER) also says where each file came from: the archive&#x27;s path, or &quot;&quot; for a file that lies in FOLDER itself.</p>
+<b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>folder</code></td><td>1 x 1</td><td>string</td><td>required</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Pattern</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
+<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
+<tr><td><code>files</code></td><td>(F,1) string  full paths, sorted by file name; strings(0,1) when nothing matches</td></tr>
+<tr><td><code>archive</code></td><td>(F,1) string  per file the archive it was extracted from, &quot;&quot; for a file in FOLDER itself</td></tr>
+</table>
+<b>Example</b><pre>    f = shLowLevel.seriesFiles(fullfile(shLowLevel.dataFolder(), ...
+        &quot;series&quot;, &quot;COST-G_RL02&quot;));
+    ts = shSeries.read(f);</pre>
+</div>
 <div class="entry" id="shLowLevel.shAnalysisGrid">
 <h3><code>shLowLevel.shAnalysisGrid(grid, latVec, lonVec, nmax, opts)</code></h3>
 <p class="h1line">Spherical harmonic analysis: estimate Stokes coefficients</p>
@@ -1720,7 +1735,7 @@ code itself.</p>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Pattern</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>Truncate</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>TN14</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>TN14File</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Degree1</code></td><td>1 x 1</td><td>string</td><td>&quot;GFZ&quot;</td></tr><tr><td><code>Degree1File</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Reference</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>GIA</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>GIAEpoch</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Filter</code></td><td>n x m</td><td>-</td><td>&quot;gauss300&quot;</td></tr><tr><td><code>Tolerance</code></td><td>1 x 1</td><td>double</td><td>0.05</td></tr><tr><td><code>OnMissing</code></td><td>1 x 1</td><td>string</td><td>&quot;drop&quot;</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>ts</code></td><td>(1,1) shSeries  the processed series (full history)</td></tr>
-<tr><td><code>rep</code></td><td>(1,1) struct  fields files    (1,F) string  the dir() listing of FOLDER for Pattern (dir&#x27;s order, by name), as read - epochs dropped later are NOT removed from it steps    (1,K) string  the stages applied, with parameters nmax     (1,1) double  the degree the chain ran at epochs   (T,1) double  the epoch grid [decimal years] version  (1,1) string  &quot;&lt;Name&gt; &lt;Version&gt;&quot; of shLowLevel.version() at run time created  (1,1) string  when the run happened</td></tr>
+<tr><td><code>rep</code></td><td>(1,1) struct  fields files    (1,F) string  the file names shLowLevel.seriesFiles lists in FOLDER for Pattern (archive members included, sorted by name), as read - epochs dropped later are NOT removed from it steps    (1,K) string  the stages applied, with parameters nmax     (1,1) double  the degree the chain ran at epochs   (T,1) double  the epoch grid [decimal years] version  (1,1) string  &quot;&lt;Name&gt; &lt;Version&gt;&quot; of shLowLevel.version() at run time created  (1,1) string  when the run happened</td></tr>
 </table>
 <b>Example</b><pre>    [ts, rep] = shLowLevel.standardChain(&quot;D:/grace/monthly&quot;, ...
         Filter = &quot;DDK3&quot;, Degree1 = &quot;GFZ&quot;);
@@ -2742,7 +2757,7 @@ code itself.</p>
 <div class="entry" id="shSeries.fromFolder">
 <h3><code>shSeries.fromFolder(folder, opts)</code></h3>
 <p class="h1line">Read every matching gfc file in a folder as a series.</p>
-<p>TS = shSeries.fromFolder(FOLDER) TS = shSeries.fromFolder(dest, Pattern=&quot;*n96*.gfc*&quot;, Truncate=60) Convenience wrapper around shSeries.read (sorted by epoch); reads, e.g., the ITSG monthly solutions you placed in &lt;dataFolder&gt;/series/itsg/monthly (setup_shAnalysis says where to download them).</p>
+<p>TS = shSeries.fromFolder(FOLDER) TS = shSeries.fromFolder(dest, Pattern=&quot;*n96*.gfc*&quot;, Truncate=60) Convenience wrapper around shSeries.read (sorted by epoch); reads, e.g., the ITSG monthly solutions you placed in &lt;dataFolder&gt;/series/itsg/monthly (setup_shAnalysis says where to download them), or an ICGEM series folder that holds the series&#x27; .zip as downloaded: the members of the archives in FOLDER are read too (shLowLevel.seriesFiles), nothing has to be unpacked.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>folder</code></td><td>1 x 1</td><td>string</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Pattern</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>Truncate</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -2858,7 +2873,7 @@ code itself.</p>
 <div class="entry" id="shSeries.read">
 <h3><code>shSeries.read(files, opts)</code></h3>
 <p class="h1line">Read a series of gfc files (pattern or list), sorted by epoch.</p>
-<p>TS = shSeries.read(&quot;GSM-2_*.gfc&quot;) or shSeries.read(fileList).</p>
+<p>TS = shSeries.read(&quot;GSM-2_*.gfc&quot;) or shSeries.read(fileList). A pattern whose folder part holds no wildcard also reads the matching members of the archives (.zip, .tgz, .tar.gz) in that folder - a series kept as downloaded, e.g. the .zip of an ICGEM series - through shLowLevel.seriesFiles, which extracts them to the pool&#x27;s cache (and raises its own identifiers for an archive that cannot be opened).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>files</code></td><td>n x m</td><td>-</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Truncate</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -3176,4 +3191,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 01-Dec-2026 (v9.2.0). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 01-Dec-2026 (v9.3.0). Generated by tools - do not edit.</p></div></body></html>

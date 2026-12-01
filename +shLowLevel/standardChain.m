@@ -18,7 +18,9 @@ function [ts, rep] = standardChain(folder, opts)
 %   overridden with explicit paths for reproducible pipelines.
 %
 %   Inputs
-%     folder  (1,1) string  folder of monthly .gfc(.gz) files
+%     folder  (1,1) string  folder of monthly .gfc(.gz) files, or of
+%             the series' .zip as downloaded (shLowLevel.seriesFiles
+%             reads its members, v9.3.0)
 %
 %   Options
 %     Pattern ("*.gfc*")   file pattern for shSeries.fromFolder
@@ -79,9 +81,10 @@ function [ts, rep] = standardChain(folder, opts)
 %   Outputs
 %     ts         (1,1) shSeries  the processed series (full history)
 %     rep  (1,1) struct  fields
-%          files    (1,F) string  the dir() listing of FOLDER for
-%                   Pattern (dir's order, by name), as read - epochs
-%                   dropped later are NOT removed from it
+%          files    (1,F) string  the file names
+%                   shLowLevel.seriesFiles lists in FOLDER for Pattern
+%                   (archive members included, sorted by name), as read -
+%                   epochs dropped later are NOT removed from it
 %          steps    (1,K) string  the stages applied, with parameters
 %          nmax     (1,1) double  the degree the chain ran at
 %          epochs   (T,1) double  the epoch grid [decimal years]
@@ -156,8 +159,9 @@ if opts.Quiet, say = @(s) []; end %#ok<NASGU>
 ts = shSeries.fromFolder(folder, Pattern = opts.Pattern);
 if isfinite(opts.Truncate), ts = ts.truncate(opts.Truncate); end
 files = strings(1, 0);
-d = dir(fullfile(char(folder), char(opts.Pattern)));
-if ~isempty(d), files = string({d.name}); end
+% the folder's files and its archives' members (a series as downloaded)
+f = shLowLevel.seriesFiles(folder, Pattern = opts.Pattern);
+if ~isempty(f), files = reshape(regexprep(f, '^.*[\\/]', ''), 1, []); end
 steps(end+1) = sprintf("read %d epochs (nmax %d)", ts.nEpochs, ts.nmax);
 if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 % ---- 2. TN-14

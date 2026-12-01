@@ -17,8 +17,12 @@ function [Cs, Ss, nGad] = addGADFolder(Cs, Ss, ep, gadFolder)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.11.0).
 % add back GAD-2 monthly means, matched on the begin date in the name
-df = dir(fullfile(char(gadFolder), 'GAD-2_*.gfc'));
-tok = regexp({df.name}, 'GAD-2_(\d{4})(\d{3})-', 'tokens', 'once');
+% the folder's files and its archives' members (a series as downloaded)
+df = strings(0, 1);
+if isfolder(gadFolder)
+    df = shLowLevel.seriesFiles(gadFolder, Pattern = "GAD-2_*.gfc");
+end
+tok = regexp(cellstr(regexprep(df, '^.*[\\/]', ''))', 'GAD-2_(\d{4})(\d{3})-', 'tokens', 'once');
 yd = @(y) 365 + double(mod(y,4)==0 & (mod(y,100)~=0 | mod(y,400)==0));
 begG = nan(numel(tok), 1);
 for k = 1:numel(tok)
@@ -29,7 +33,7 @@ nGad = 0; nmax = size(Cs, 1) - 1;
 for k = 1:numel(ep)
     [dmin, j] = min(abs(begG - (ep(k) - 15/365)));  % ~mid - half month
     if isempty(dmin) || dmin > 0.05, continue; end
-    g = shCoefficients.read(fullfile(df(j).folder, df(j).name));
+    g = shCoefficients.read(df(j));
     nm = min(nmax, size(g.C, 1) - 1);
     Cs(1:nm+1, 1:nm+1, k) = Cs(1:nm+1, 1:nm+1, k) + g.C(1:nm+1, 1:nm+1);
     Ss(1:nm+1, 1:nm+1, k) = Ss(1:nm+1, 1:nm+1, k) + g.S(1:nm+1, 1:nm+1);
