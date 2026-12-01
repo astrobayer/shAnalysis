@@ -1,5 +1,61 @@
 # Changelog
 
+## [9.3.0] - 2026-12-01 - the data pool as downloaded: series archives read in place
+
+A MINOR release (the data-pool convention revised 2026-12-01, Matthias:
+"The code shall be able to deal with the data download as is. No
+unzipping or sorting shall be required."). `docs/DATA_POOL.md` sections
+1-5 are the revised convention, copied verbatim; section 6 follows it.
+New layout only: no reader looks for an unpacked copy elsewhere.
+
+### Added
+- `shLowLevel.seriesFiles(FOLDER, Pattern = ..., DataPool = ...)`: the
+  files of a series folder, the members of its archives (`.zip`, `.tgz`,
+  `.tar.gz`, nested ones too) included, sorted by name; a second output
+  names the archive each came from. An archive is extracted on first use
+  to `<pool>/cache/shAnalysis/<path of the archive below the pool>/`
+  (below `tempdir` where the archive is outside the pool or the pool is
+  not writable), reused while its size and date are unchanged (the
+  marker `.archive-stamp`), and extracted again when they change.
+  Members are found by name anywhere in the extracted tree, so the
+  archive's own layout does not matter. Nothing is written into the
+  series folder. Identifiers `noFolder` and `badArchive` (an archive that
+  cannot be extracted, named in the message), both named by
+  `testSeriesFilesReadsArchivesAsDownloaded`.
+
+### Changed
+- `downloadData("icgem", ...)` keeps the whole-series archive as
+  downloaded: under the name the server gives it (Content-Disposition;
+  else the last URL segment with `.zip`), not unpacked. It is kept only
+  once one of its members matching `Files` reads with `shReadGFC`; a
+  refresh that does not read restores the old archive. For a series
+  taken whole, `files` and `info.fetched` name the archive, not the
+  members (the members are `shLowLevel.seriesFiles` of the folder); the
+  "present" test counts an archive in the folder. The file-by-file path
+  is unchanged. `httpFetch`/`webFetch` report the server's file name.
+- `shSeries.read(PATTERN)` (and so `shSeries.fromFolder`),
+  `standardChain`, `gravisL2B` and the GAD/GAA readers of `oceanChain` and
+  `obpChain` list a folder through `seriesFiles`, so a series kept as its
+  `.zip` is read in place. A pattern whose folder part holds a wildcard
+  is read with `dir` as before. Only the folder itself is listed, not its
+  sub-folders: a series unpacked into a sub-folder is not read (no
+  fallback to the old layout).
+- `dataCatalogue`: the ICGEM series row is present with a `.zip` or a
+  `.gfc` (`pattern` may hold several, `;`-separated); every `unpack` is
+  `""` (the field stays); the files texts say "as downloaded".
+- `docs/DATA_POOL.md` sections 1-5: the revised convention; 6.1 the
+  series row, the SINEX row and the cache rule. The GravIS basin replies
+  keep their `basins_<name>.json` names: the endpoints serve no file
+  name, the convention's exception for products without one.
+
+### Not verified
+- The name ICGEM gives a series archive was not observed (no server is
+  reachable from the session that made this release); without a
+  Content-Disposition header the archive is named after the last segment
+  of its URL, e.g. `COST-G_RL02.zip`.
+- MATLAB was not run on this release in the session that made it; the
+  self-hosted CI runs the suites.
+
 ## [9.2.0] - 2026-12-01 - downloadData: GravIS, Love numbers, CSR mascons, and "all"
 
 A MINOR release (Matthias, 2026-12-01: "Why is there no option for GravIS

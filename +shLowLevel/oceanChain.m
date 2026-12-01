@@ -337,8 +337,12 @@ function [gaaM, nGaa] = local_gaaOceanMean(gaaFolder, ep, GM, R, lat, lon, ...
     kn, mk, wA, oceanArea)
 % per-epoch ocean mean of GAA [cm], begin-matched like GAD; epochs
 % without a file keep 0 (recorded by the caller)
-df = dir(fullfile(char(gaaFolder), 'GAA-2_*.gfc'));
-tok = regexp({df.name}, 'GAA-2_(\d{4})(\d{3})-', 'tokens', 'once');
+% the folder's files and its archives' members (a series as downloaded)
+df = strings(0, 1);
+if isfolder(gaaFolder)
+    df = shLowLevel.seriesFiles(gaaFolder, Pattern = "GAA-2_*.gfc");
+end
+tok = regexp(cellstr(regexprep(df, '^.*[\\/]', ''))', 'GAA-2_(\d{4})(\d{3})-', 'tokens', 'once');
 yd = @(y) 365 + double(mod(y,4)==0 & (mod(y,100)~=0 | mod(y,400)==0));
 begG = nan(numel(tok), 1);
 for k = 1:numel(tok)
@@ -349,7 +353,7 @@ T = numel(ep); gaaM = zeros(T, 1); nGaa = 0; Pl = [];
 for k = 1:T
     [dmin, j] = min(abs(begG - (ep(k) - 15/365)));
     if isempty(dmin) || dmin > 0.05, continue; end
-    g = shCoefficients.read(fullfile(df(j).folder, df(j).name));
+    g = shCoefficients.read(df(j));
     if isempty(Pl)
         [E, ~, ~, Pl] = shLowLevel.shSynthesis(g.C, g.S, GM, R, lat, lon, ...
             'Quantity', 'ewh', 'kn', kn(1:size(g.C,1)), 'Nmin', 0);

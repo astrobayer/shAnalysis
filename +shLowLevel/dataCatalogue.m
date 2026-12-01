@@ -4,8 +4,10 @@ function [C, lines] = dataCatalogue(opts)
 %   C = shLowLevel.dataCatalogue() returns one row per product of
 %   <pool>/GravityField (docs/DATA_POOL.md section 6.1, the same table):
 %   what it is, the page or folder to download it from, which files, the
-%   folder below the pool, how to unpack it and its licence, and whether
-%   it is already there. The setup downloads nothing (v8.0.0): you
+%   folder below the pool, its licence, and whether it is already there.
+%   Every file stays as it was downloaded (docs/DATA_POOL.md section 2,
+%   v9.3.0): nothing is unpacked or renamed, an ICGEM series may be its
+%   .zip archive, which the readers open themselves. The setup downloads nothing (v8.0.0): you
 %   download the files and place them, by hand or with
 %   shLowLevel.downloadData (v9.1.0, which writes into these folders;
 %   GravIS, the Love numbers and CSR's mascons since v9.2.0);
@@ -16,7 +18,8 @@ function [C, lines] = dataCatalogue(opts)
 %   folder, or "[missing]" with "from", "file" and "to" lines.
 %
 %   A product counts as there when its folder holds at least one file
-%   matching the product's pattern (searched below the folder too). An
+%   matching one of the product's patterns (searched below the folder
+%   too). An
 %   optional product that is missing is no fault: nothing ever fails
 %   because data are absent.
 %
@@ -32,8 +35,11 @@ function [C, lines] = dataCatalogue(opts)
 %            folder   (1,1) string  the folder below the pool, "/"-separated
 %            from     (1,1) string  the landing page or server folder
 %            files    (1,1) string  which files, as named upstream
-%            pattern  (1,1) string  the dir() pattern that marks it present
-%            unpack   (1,1) string  what to do after the download, "" if nothing
+%            pattern  (1,1) string  the dir() pattern(s) that mark it
+%                                   present, ";"-separated
+%            unpack   (1,1) string  what to do after the download; ""
+%                                   for every product since v9.3.0 (kept
+%                                   as downloaded), the field stays
 %            licence  (1,1) string  the producer's terms
 %            path     (1,1) string  the full folder; "" with no pool
 %            present  (1,1) logical true when a matching file is there
@@ -48,7 +54,7 @@ function [C, lines] = dataCatalogue(opts)
 %   shLowLevel.dataLocation
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-11-29 (v8.0.0).
+%   2026-11-29 (v8.0.0); files as downloaded 2026-12-01 (v9.3.0).
 arguments
     opts.DataPool (1,1) string = ""
 end
@@ -81,7 +87,10 @@ for k = 1:numel(C)
     r = C(k);
     r.path = string(fullfile(char(pool), parts{:}));
     if isfolder(r.path)
-        d = dir(fullfile(char(r.path), '**', char(r.pattern)));
+        d = [];
+        for pat = split(r.pattern, ";")'
+            d = [d; dir(fullfile(char(r.path), '**', char(strip(pat))))]; %#ok<AGROW>
+        end
         d = d(~[d.isdir]);
         if ~isempty(others) && ~isempty(d)
             rel = extractAfter(string({d.folder}), strlength(r.path) + 1);
@@ -123,16 +132,16 @@ c(end+1, :) = row("itsgDaily", "ITSG daily Kalman solutions", ...
 c(end+1, :) = row("itsgSinex", "ITSG monthly normal equations (SINEX)", ...
     "GravityField/series/itsg/sinex", ...
     itsg + "<release>/monthly/normals_SINEX/", ...
-    "ITSG-*_n96_<yyyy-mm>.snx.gz (~0.46 GB a month)", "*.snx*", ...
-    "keep the .gz: readSINEX reads it", "TU Graz");
+    "ITSG-*_n96_<yyyy-mm>.snx.gz (~0.46 GB a month, as downloaded: readSINEX reads the .gz)", ...
+    "*.snx*", "", "TU Graz");
 c(end+1, :) = row("itsgBackground", "ITSG monthly-mean background models", ...
     "GravityField/series/itsg/background", ...
     itsg + "<release>/monthly/monthly_background/", ...
     "the per-month background .gfc files", "*.gfc", "", "TU Graz");
 c(end+1, :) = row("icgemSeries", "ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...)", ...
     "GravityField/series/<group_center_series>", "https://icgem.gfz.de/series", ...
-    "the series' monthly .gfc files, one folder per series", "*.gfc", ...
-    "unpack a series archive into its folder", "the producing centre's (ICGEM lists it)");
+    "the series' .zip archive as downloaded, or its monthly .gfc files; one folder per series", ...
+    "*.gfc;*.zip", "", "the producing centre's (ICGEM lists it)");
 c(end+1, :) = row("gax", "AOD1B GAA/GAB/GAC/GAD monthly means", ...
     "GravityField/series/GAX", "https://icgem.gfz.de/series (GAX products)", ...
     "the monthly means, one folder per product: GAX/GAA, GAX/GAB, GAX/GAC, GAX/GAD", ...

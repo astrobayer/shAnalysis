@@ -23,9 +23,13 @@ function [files, info] = downloadData(product, selection, opts)
 %   into series/<group_center_series>: SERIES is a series name (exact,
 %   else a unique substring of the catalogue's series column), row
 %   numbers of the catalogue, one catalogue row (a table), or "all". The
-%   whole-series archive is fetched in one request and, if that fails,
-%   file by file; a rate-limited download stops and leaves the folder
-%   marked incomplete, and the next call fetches only what is missing.
+%   whole-series archive is fetched in one request and kept as
+%   downloaded, under the name the server gives it (else the last
+%   segment of its URL with ".zip"), NOT unpacked (v9.3.0): the readers
+%   open it through shLowLevel.seriesFiles. If that request fails, the
+%   series is fetched file by file; a rate-limited download stops and
+%   leaves the folder marked incomplete, and the next call fetches only
+%   what is missing.
 %   FILES = shLowLevel.downloadData("tn") downloads the TN-13 geocenter
 %   files of GFZ, CSR and JPL and the GSFC TN-14 C20/C30 file into TN;
 %   shLowLevel.downloadData("tn", PROVIDERS) takes a subset of
@@ -148,7 +152,9 @@ function [files, info] = downloadData(product, selection, opts)
 %                      file by file; or one of the two only. "files"
 %                      compares the server listing with the folder and
 %                      fetches what is missing
-%     Files ("*.gfc*") (1,1) string  "icgem": the file names to keep
+%     Files ("*.gfc*") (1,1) string  "icgem": the file names to keep;
+%                      the series archive is kept whole and must hold at
+%                      least one member matching it
 %     Catalogue (table())  table  "icgem": a catalogue from
 %                      downloadData("icgem", List = true), to resolve
 %                      SERIES without reading the page again
@@ -172,7 +178,10 @@ function [files, info] = downloadData(product, selection, opts)
 %
 %   Outputs
 %     files  (1,:) string  every selected file now on disk: downloaded,
-%            updated, or present before. With List = true, the catalogue
+%            updated, or present before; for an ICGEM series the
+%            archive itself where it was taken whole (v9.3.0), its
+%            members are read with shLowLevel.seriesFiles. With
+%            List = true, the catalogue
 %            table instead (itsg: idx, release, product, nmax, url;
 %            icgem: idx, group, center, series, path, url, zip; a series
 %            path: idx, name, url)
@@ -288,11 +297,13 @@ function [files, info] = downloadData(product, selection, opts)
 %         a request through Proxy answered other than 200; caught per file
 %
 %   See also shLowLevel.dataCatalogue, shLowLevel.dataFolder,
-%   setup_shAnalysis, shSeries.fromFolder, shLowLevel.standardChain
+%   setup_shAnalysis, shSeries.fromFolder, shLowLevel.seriesFiles,
+%   shLowLevel.standardChain
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-30 (v9.1.0); "gravis", "loveNumbers", "mascon" and "all" 2026-12-01
-%   (v9.2.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   (v9.2.0); the ICGEM series archive kept as downloaded 2026-12-01
+%   (v9.3.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments

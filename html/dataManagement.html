@@ -23,18 +23,33 @@ shLowLevel.downloadData("gax");                       % GAD and GAA monthly mean
 <code class="inline">[ok]</code> and the readers find it. A file already there is skipped, so the same
 call made later is the update; <code class="inline">Update = true</code> fetches every file again and
 replaces one only after the fresh copy has been read back. <code class="inline">info</code> lists what was
-fetched, updated, skipped, failed and, for ITSG, the months the server does not offer.</p>
+fetched, updated, skipped, failed and, for ITSG, the months the server does not offer.
+Every file is written as a download by hand would leave it (<span class="tag">v9.3.0</span>): an ICGEM
+series arrives as its <code class="inline">.zip</code>, under the server's name, and is not unpacked.</p>
+
+<h2>shLowLevel.seriesFiles <span class="tag">v9.3.0</span></h2>
+<pre>f = shLowLevel.seriesFiles(fullfile(shLowLevel.dataFolder(), "series", "COST-G_RL02"));
+ts = shSeries.read(f);                      % or shSeries.fromFolder on the same folder</pre>
+<p>The files of a series folder, the members of its archives (<code class="inline">.zip</code>,
+<code class="inline">.tgz</code>, <code class="inline">.tar.gz</code>) included. An archive is
+extracted on first use to <code class="inline">&lt;pool&gt;/cache/shAnalysis/&lt;its path below the pool&gt;/</code>
+(below <code class="inline">tempdir</code> where the pool is not writable) and reused while it is
+unchanged; nothing is written into the series folder. <code class="inline">shSeries.read</code>,
+<code class="inline">shSeries.fromFolder</code>, <code class="inline">standardChain</code>,
+<code class="inline">gravisL2B</code> and the GAD/GAA readers of the ocean chains list a folder through it.</p>
 
 <h2>shLowLevel.dataCatalogue <span class="tag">v8.0.0</span></h2>
 <pre>[C, lines] = shLowLevel.dataCatalogue();   % one row per product of &lt;pool&gt;/GravityField
 fprintf('%s\n', lines);                     % what setup_shAnalysis prints
 C([C.present]).name                         % what is already there</pre>
 <p>Twelve products, each with the page or server folder to download it from, which files, the
-folder below the pool, how to unpack it and its licence: the TN-13/TN-14 technical notes
+folder below the pool and its licence; every file stays as downloaded (v9.3.0), nothing is
+unpacked or renamed: the TN-13/TN-14 technical notes
 (<code class="inline">TN/</code>), the DDK1&ndash;DDK8 filters (<code class="inline">DDK/</code>),
 the ITSG monthly, daily, SINEX and background products
 (<code class="inline">series/itsg/{monthly,daily,sinex,background}/</code>), ICGEM time series
-(<code class="inline">series/&lt;group_center_series&gt;/</code>), the AOD1B GAX means
+(<code class="inline">series/&lt;group_center_series&gt;/</code>, the series&rsquo; <code class="inline">.zip</code>
+as downloaded or its <code class="inline">.gfc</code> files), the AOD1B GAX means
 (<code class="inline">series/GAX/&lt;product&gt;/</code>), ICGEM static models
 (<code class="inline">static/</code>), the GROOPS Love numbers
 (<code class="inline">loveNumbers/</code>), the GravIS products (<code class="inline">GravIS/</code>)

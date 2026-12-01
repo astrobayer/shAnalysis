@@ -1148,7 +1148,8 @@ function testSetupPrintsTheDataCatalogue(testCase)
 %   with from/file/to lines; without a pool the head line says how to
 %   set DATAPOOL and the folders are written <pool>/... A product is ok
 %   once a file matching its pattern is in its folder, a series once any
-%   series folder but itsg and GAX holds a .gfc. Nothing is downloaded,
+%   series folder but itsg and GAX holds a .gfc or, as downloaded, the
+%   series' .zip (v9.3.0). Nothing is downloaded,
 %   and since v9.0.0 nothing is moved out of the old fixture folders.
 [df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 pool = string(fileparts(df));
@@ -1180,8 +1181,15 @@ verifyFalse(testCase, cat2present(cat, "icgemSeries"));   % itsg is not a series
 verifyTrue(testCase, any(L == "  [ok]      " + cat([cat.id] == "tn").name + ...
     "   " + string(tn)));
 mkdir(fullfile(df, 'series', 'COST-G_RL02'));
+writeText(fullfile(df, 'series', 'COST-G_RL02', 'COST-G_RL02.zip'), "x");
+verifyTrue(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"), ...
+    'a series kept as its downloaded .zip is not present (v9.3.0)');
+delete(fullfile(df, 'series', 'COST-G_RL02', 'COST-G_RL02.zip'));
+verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"));
 writeText(fullfile(df, 'series', 'COST-G_RL02', 'b.gfc'), "x");
 verifyTrue(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"));
+% no product row asks to unpack or rename anything (v9.3.0)
+verifyEqual(testCase, unique([cat.unpack]), "");
 % the old fixture folder of v6.6.0 is not read: its files stay where
 % they are, and the catalogue does not count them
 old = fullfile(df, 'test_data'); mkdir(old);
@@ -1717,7 +1725,7 @@ assumeTrue(testCase, strlength(gf) > 0 && strlength(sf) > 0 && strlength(df) > 0
 % default without that series filters - a folder set by hand that lacks it
 % still errors, as before (v6.6.0, found on the local runner)
 if sfSource == "default"
-    assumeNotEmpty(testCase, dir(fullfile(sf, 'GSM-2_*.gfc*')), ...
+    assumeNotEmpty(testCase, shLowLevel.seriesFiles(sf, Pattern = "GSM-2_*.gfc*"), ...
         ['the default series folder ' + sf + ' holds no GSM-2_*.gfc* ' ...
          'files (the COST-G series the anchor was measured on); set ' ...
          'SeriesFolder to that series to enable']);

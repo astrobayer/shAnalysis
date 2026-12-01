@@ -1833,7 +1833,9 @@ function testDownloadICGEMSeriesOffline(tc)
 %   lane copies a local path). The archive path, the forced per-file path,
 %   the fallback from a broken archive, a forced archive that must throw,
 %   the Files filter, and the advertised workflow shSeries.fromFolder.
-%   Ported from the v7.0.0 test of fetchICGEM.
+%   Ported from the v7.0.0 test of fetchICGEM. v9.3.0: the archive is kept
+%   as downloaded, under its upstream name, and not unpacked; the series
+%   reads from it (shLowLevel.seriesFiles).
 d = tc.TestData.dataDir;
 src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
 mir = tempname; mkdir(mir);
@@ -1849,13 +1851,23 @@ row = table(1, "01_TEST", "TC", "Series A", "01_TEST/TC/Series A", ...
 FL = table((1:2)', ["ITSG-Grace2018_n60_2008-04.gfc"; ...
     "ITSG-Grace2018_n60_2008-05.gfc"], [string(f1); string(f2)], ...
     'VariableNames', {'idx', 'name', 'url'});
-% archive first: one request, then unzip
+% archive first: one request, kept as downloaded - not unpacked
 dA = tempname; cA = onCleanup(@() rmIfFolder(dA)); %#ok<NASGU>
 [fsA, iA] = shLowLevel.downloadData("icgem", row, Dest = dA, Quiet = true);
-verifyNumElements(tc, fsA, 2);
+verifyEqual(tc, fsA, string(fullfile(dA, 'series.zip')));
 verifyEqual(tc, iA.modes, "archive");
-verifyEqual(tc, sort(iA.fetched), sort(fsA));
+verifyEqual(tc, iA.fetched, fsA);
 verifyEmpty(tc, iA.failed);
+dd = dir(dA);
+verifyEqual(tc, string({dd(~[dd.isdir]).name}), "series.zip", ...
+    'the series archive was unpacked or renamed in its folder');
+[mA, fromA] = shLowLevel.seriesFiles(dA);
+verifyNumElements(tc, mA, 2);
+verifyEqual(tc, fromA, repmat(fsA, 2, 1));
+cM = onCleanup(@() rmIfFolder(char(extractBefore(mA(1), "series.zip") + ...
+    "series.zip"))); %#ok<NASGU>                        % its cache below tempdir
+tsA = shSeries.fromFolder(dA, Pattern = "*.gfc*");
+verifyEqual(tc, tsA.nEpochs, 2);
 % again: present, nothing fetched
 [fsA2, iA2] = shLowLevel.downloadData("icgem", row, Dest = dA, Quiet = true);
 verifyEqual(tc, iA2.modes, "present");
@@ -1939,11 +1951,13 @@ verifyNumElements(tc, f1, 1);
 verifyFalse(tc, isfile(fullfile(dB, names(3))), 'no request after the refused one');
 marker = fullfile(dB, '.fetchICGEM-incomplete');
 verifyTrue(tc, isfile(marker), 'an interrupted folder is marked');
-% (2) the default call resumes: a marked folder is not "present"
+% (2) the default call resumes: a marked folder is not "present"; the
+% archive is kept beside the file fetched before (v9.3.0)
 [f2, i2] = shLowLevel.downloadData("icgem", row, quick{:}, FileList = FL, Dest = dB);
 verifyEqual(tc, i2.modes, "archive");
 verifyEmpty(tc, i2.failed);
-verifyNumElements(tc, f2, 3);
+verifyEqual(tc, sort(f2), sort([string(fullfile(dB, names(1))), ...
+    string(fullfile(dB, 'series.zip'))]));
 verifyFalse(tc, isfile(marker));
 [~, i3] = shLowLevel.downloadData("icgem", row, quick{:}, Dest = dB);
 verifyEqual(tc, i3.modes, "present");
@@ -1955,6 +1969,91 @@ rowR = row; rowR.zip = string(fullfile(refused, 'series.zip'));
 verifyEqual(tc, i4.modes, "archive");
 verifyEmpty(tc, f4);
 verifyTrue(tc, isfile(fullfile(dC, '.fetchICGEM-incomplete')));
+end
+
+function testSeriesFilesReadsArchivesAsDownloaded(tc)
+%TESTSERIESFILESREADSARCHIVESASDOWNLOADED v9.3.0: a series folder kept as
+%   downloaded (docs/DATA_POOL.md section 2) - the series' .zip beside a
+%   single .gfc - is read without unpacking. The members are extracted to
+%   <pool>/cache/shAnalysis/<path of the archive below the pool>/, never
+%   into the folder; the cache is reused while the archive is unchanged
+%   and rebuilt when it changes; a .zip holding a .tgz is opened
+%   recursively; an archive outside the pool is cached below tempdir; a
+%   corrupt archive raises badArchive naming it. shSeries.read and
+%   shSeries.fromFolder read the members.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+pool = tempname; mkdir(pool);
+c0 = onCleanup(@() rmIfFolder(pool)); %#ok<NASGU>
+stage = tempname; mkdir(stage);
+c1 = onCleanup(@() rmIfFolder(stage)); %#ok<NASGU>
+nm = "ITSG-Grace2018_n60_2008-0" + (4:6)' + ".gfc";
+for k = 1:3, copyfile(src, fullfile(stage, nm(k))); end
+sf = fullfile(pool, 'GravityField', 'series', 'TEST_TC_Series');
+mkdir(sf);
+zf = fullfile(sf, 'TEST_Series.zip');
+zip(zf, cellstr(nm(1:2)), stage);
+copyfile(src, fullfile(sf, nm(3)));                 % a single file beside it
+[f, a] = shLowLevel.seriesFiles(sf, DataPool = pool);
+verifyEqual(tc, regexprep(f, '^.*[\\/]', ''), nm);
+verifyEqual(tc, a, [string(zf); string(zf); ""]);
+cache = fullfile(pool, 'cache', 'shAnalysis', 'GravityField', 'series', ...
+    'TEST_TC_Series', 'TEST_Series.zip');
+verifyTrue(tc, isfile(fullfile(cache, '.archive-stamp')), 'no cache below the pool');
+verifyTrue(tc, all(contains(f(1:2), "TEST_Series.zip")) && ...
+    all(contains(f(1:2), "cache")), f(1));
+dd = dir(sf);                                       % the product folder is untouched
+verifyEqual(tc, sort(string({dd(~[dd.isdir]).name}))', ...
+    sort(["TEST_Series.zip"; nm(3)]));
+ts = shSeries.fromFolder(sf, Pattern = "*.gfc");
+verifyEqual(tc, ts.nEpochs, 3);
+ts = shSeries.read(string(fullfile(sf, 'ITSG-*.gfc')));
+verifyEqual(tc, ts.nEpochs, 3);
+% reuse while unchanged: a file put into the cache survives the next call
+probe = fullfile(cache, 'kept.txt');
+fclose(fopen(probe, 'w'));
+shLowLevel.seriesFiles(sf, DataPool = pool);
+verifyTrue(tc, isfile(probe), 'an unchanged archive was extracted again');
+% a changed archive (another size) is extracted again
+delete(zf);
+zip(zf, cellstr(nm(1)), stage);
+f2 = shLowLevel.seriesFiles(sf, DataPool = pool);
+verifyFalse(tc, isfile(probe), 'a changed archive was not extracted again');
+verifyEqual(tc, regexprep(f2, '^.*[\\/]', ''), nm([1 3]));
+% an archive inside the archive is opened too
+sn = fullfile(pool, 'GravityField', 'series', 'TEST_Nested');
+mkdir(sn);
+tar(fullfile(stage, 'inner.tgz'), cellstr(nm(2)), stage);
+zip(fullfile(sn, 'outer.zip'), {'inner.tgz'}, stage);
+fn = shLowLevel.seriesFiles(sn, DataPool = pool);
+verifyEqual(tc, regexprep(fn, '^.*[\\/]', ''), nm(2));
+g = shLowLevel.shReadGFC(char(fn(1)));
+verifyEqual(tc, g.nmax, 60);
+% outside the pool: the cache is below tempdir
+so = tempname; mkdir(so);
+c2 = onCleanup(@() rmIfFolder(so)); %#ok<NASGU>
+copyfile(zf, fullfile(so, 'TEST_Series.zip'));
+fo = shLowLevel.seriesFiles(so, DataPool = pool);
+verifyNumElements(tc, fo, 1);
+verifyTrue(tc, contains(fo(1), "astrobayer-cache"), fo(1));
+c3 = onCleanup(@() rmIfFolder(fileparts(char(fo(1))))); %#ok<NASGU>
+% a corrupt archive is refused, by name
+sb = fullfile(pool, 'GravityField', 'series', 'TEST_Bad');
+mkdir(sb);
+fid = fopen(fullfile(sb, 'broken.zip'), 'w');
+fwrite(fid, 'not a zip archive');
+fclose(fid);
+verifyError(tc, @() shLowLevel.seriesFiles(sb, DataPool = pool), ...
+    'shLowLevel:seriesFiles:badArchive');
+msg = "";
+try
+    shLowLevel.seriesFiles(sb, DataPool = pool);
+catch ME
+    msg = string(ME.message);
+end
+verifyTrue(tc, contains(msg, "broken.zip"), msg);
+verifyError(tc, @() shLowLevel.seriesFiles(fullfile(pool, 'no_such')), ...
+    'shLowLevel:seriesFiles:noFolder');
 end
 
 function testDownloadDDKFromMirror(tc)

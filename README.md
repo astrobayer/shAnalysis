@@ -39,7 +39,10 @@ points ask for geoMap, and they say so before doing any work.
   time-variable series, TN-13/TN-14, DDK filters, AOD1B GAX means,
   GravIS products (the correction tables with the GIA rate, basins,
   grids), the GROOPS Love numbers and CSR's RL06.3 mascon grid, each
-  into its folder, skipping
+  into its folder as a download by hand would leave it (v9.3.0: an
+  ICGEM series stays its `.zip`; `shSeries.fromFolder` and the chains
+  read the members through `shLowLevel.seriesFiles`, which extracts them
+  to `<pool>/cache/shAnalysis/`), skipping
   what is there, so calling it again is the update -
   `downloadData("all")` does all of them. `setup_shAnalysis` prints, for every product, whether it
   is there and, if not, where to download it, which files and the folder
