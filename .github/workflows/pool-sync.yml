@@ -1,0 +1,76 @@
+# POOL SYNC - tidies shAnalysis' products in the runner's data pool after the data pool as
+# downloaded (docs/DATA_POOL.md, 2026-12-01; 9.3.0). It downloads nothing (downloads stay
+# behind shLowLevel.downloadData, network_call_audit); it removes what no version reads:
+#   GravityStatic/icgem/*   the static-model folder before 2026-11-30: each model is MOVED
+#                           into GravityField/static/ when absent there, deleted when the same
+#                           file (same size) is there already, left and listed when it differs
+#   GravityField/test_data  the old fixture folder, no longer read since 9.0.0
+# The owner, 2026-12-01: "You can delete old files". Without the label "prune-pool" (or the
+# dispatch input prune) it only lists what it would do.
+#
+# On A8, the one machine that writes the pool (ci-admin CI_GUIDE D-05), through the
+# organisation's shared workflow. A dispatch needs this file on main; on a pull request the
+# labels "sync-pool" (list only) or "prune-pool" (act) run it from the head branch.
+#
+# Developed by Matthias Weigelt with the help of Claude, 2026-12-01.
+name: pool-sync
+on:
+  workflow_dispatch:
+    inputs:
+      prune:
+        description: "Delete and move (otherwise only list)"
+        type: boolean
+        default: false
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  sync:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool' ||
+      github.event.label.name == 'prune-pool'
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    with:
+      timeout-minutes: 30
+      command: |
+        pool = string(getenv('DATAPOOL'));
+        fprintf('DATAPOOL = %s\n', pool);
+        assert(strlength(pool) > 0 && isfolder(pool), 'shAnalysis:poolSync:noPool', ...
+            'DATAPOOL is not set to a folder on this runner.');
+        prune = "${{ (inputs.prune || github.event.label.name == 'prune-pool') && 'true' || 'false' }}" == "true";
+        if prune, verb = "deleted"; mv = "moved"; else, verb = "WOULD DELETE"; mv = "WOULD MOVE"; end
+        fprintf('\n=== PRUNE (%s) ===\n', verb);
+        static = fullfile(pool, "GravityField", "static");
+        old = fullfile(pool, "GravityStatic", "icgem");
+        f = dir(fullfile(old, '*')); f = f(~[f.isdir]);
+        for k = 1:numel(f)
+            q = fullfile(f(k).folder, f(k).name); dst = fullfile(static, f(k).name);
+            if ~isfile(dst)
+                fprintf('%s %s -> %s\n', mv, q, dst);
+                if prune
+                    if ~isfolder(static), mkdir(static); end
+                    movefile(q, dst);
+                end
+            elseif dir(dst).bytes == f(k).bytes
+                fprintf('%s %s (same size in GravityField/static)\n', verb, q);
+                if prune, delete(q); end
+            else
+                fprintf('left     %s (differs from %s)\n', q, dst);
+            end
+        end
+        for q = [old, fullfile(pool, "GravityStatic")]
+            if prune && isfolder(q) && numel(dir(q)) == 2, rmdir(q); end
+        end
+        td = fullfile(pool, "GravityField", "test_data");
+        if isfolder(td)
+            t = dir(fullfile(td, '**', '*')); t = t(~[t.isdir]);
+            fprintf('%s %s (%d files, %.1f MB; not read since 9.0.0)\n', verb, td, numel(t), ...
+                sum([t.bytes]) / 1e6);
+            if prune, rmdir(td, 's'); end
+        end
+    secrets:
+      READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}
