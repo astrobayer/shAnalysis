@@ -1,7 +1,7 @@
 # The data pool: how and where every toolbox stores its data
 
 Approved by Matthias Weigelt on 2026-11-28; sections 3 to 5 revised
-2026-11-30, sections 3 and 4 amended 2026-12-01 (`shLowLevel.downloadData`). Sections 1-5 are the same in every toolbox repository,
+2026-11-30, sections 3 and 4 amended 2026-12-01 (`shLowLevel.downloadData`, v9.1.0 and v9.2.0). Sections 1-5 are the same in every toolbox repository,
 copied verbatim; section 6 is this toolbox's own.
 
 ## 1. One root
@@ -53,7 +53,7 @@ of their day or product, and the archive is not kept.
 | `AOD1B/<RL06\|RL07>/<yyyy>/` and `AOD1B/RL06/tides/` | 6-hourly AOD1B and its tide set | orbitintegration | |
 | `ITSG/operational/<sat>/<product>/<yyyy>/` | TU Graz kinematic and reduced-dynamic orbits, attitude, non-conservative forces | NonGravForces | timeSeriesPreparation, gracefoReading, orbitintegration |
 | `Swarm/DNSxPOD/<yyyy>/`, `TOLEOS/<dataset>/<yyyy>/` | thermospheric densities | NonGravForces | orbitintegration |
-| `GravityField/` | everything gravity-field: `TN/`, `DDK/`, `static/` (all ICGEM static models), `series/<name>/` (ICGEM and ITSG series), `series/GAX/`, `loveNumbers/`, `mascon/`, `GravIS/` | shAnalysis (`downloadData`: series, TN, DDK, GAX) | lgdToolbox, orbitintegration |
+| `GravityField/` | everything gravity-field: `TN/`, `DDK/`, `static/` (all ICGEM static models), `series/<name>/` (ICGEM and ITSG series), `series/GAX/`, `loveNumbers/`, `mascon/`, `GravIS/` | shAnalysis (`downloadData`: series, TN, DDK, GAX, GravIS, Love numbers) | lgdToolbox, orbitintegration |
 | `Tides/<model>/` | ocean and atmospheric tide models (`graz/<MODEL>`, `desai/`, FES2014b, EOT11a) | orbitintegration | lgdToolbox |
 | `ESAESM/` | ESA Earth System Model | by hand (no server) | lgdToolbox, orbitintegration |
 | `COSTG/softwareComparison/` | the COST-G benchmark | orbitintegration | |
@@ -82,7 +82,8 @@ points to the owner's section 6. No setup downloads anything. Two toolboxes have
 download function, which you call yourself: `referenceSystem.downloadData` downloads
 referenceSystem's products (EOP, SPICE), all of them with no arguments or only the products
 you name; `shLowLevel.downloadData` (shAnalysis) downloads the ITSG and ICGEM series, TN,
-DDK and GAX into `GravityField/`, one product per call.
+DDK, GAX, GravIS and the Love numbers into `GravityField/`, one product per call or all
+of them with `downloadData("all")`.
 
 ## 5. What a setup does
 
@@ -104,8 +105,11 @@ when its data are absent.
 
 shAnalysis documents `GravityField/` and everything below it. Its setup
 downloads nothing (v8.0.0); `shLowLevel.downloadData` (v9.1.0) downloads
-the ITSG and ICGEM series, TN, DDK and GAX into the folders of 6.1, when
-you call it. It resolves the pool with `shLowLevel.dataPool`
+the ITSG and ICGEM series, TN, DDK and GAX, and since v9.2.0 GravIS and
+the Love numbers, into the folders of 6.1, when you call it;
+`downloadData("all")` takes every one of them, and calling it again is
+the update. The mascons are not downloaded (CSR's server could not be
+read when the lanes were written). It resolves the pool with `shLowLevel.dataPool`
 (section 1), its product folder with `shLowLevel.dataFolder`
 (`<pool>/GravityField`) and the folders below it with
 `shLowLevel.dataLocation`. Nothing is ever written into the toolbox

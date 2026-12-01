@@ -1605,6 +1605,186 @@ verifyEqual(tc, fD, string(fullfile(dstD, 'ITSG-Grace2018_Kalman_n40_2008-04-15.
 verifyNumElements(tc, iD.missing, 29);
 end
 
+function testDownloadGravISFromMirror(tc)
+%TESTDOWNLOADGRAVISFROMMIRROR v9.2.0, the GravIS lane of downloadData on a
+%   local mirror laid out like isdc-data.gfz.de/grace/GravIS/COST-G (and
+%   gravis.gfz.de/basins): the files are found by pattern in each item's
+%   folder, land flat in Dest, and are verified before they are kept; a
+%   second call skips; an item whose folder holds no file of its pattern
+%   is reported (noGravISFiles); a data name holding an error page is
+%   refused (badGravISFile), and on Update the file on disk stays.
+root = fileparts(which('setup_shAnalysis'));
+gv = fullfile(root, 'data', 'gravis');
+mir = tempname;
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+aux = fullfile(mir, 'Level-2B', 'aux_data'); mkdir(aux);
+tabs = ["GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat", ...
+    "GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz", ...
+    "GRAVIS-2B_COSTG_0200_GRACE+SLR_LOW_DEGREES_0001.dat", ...
+    "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"];
+for t = tabs
+    copyfile(fullfile(gv, t), fullfile(aux, t));
+end
+writelines("readme", fullfile(aux, "COST-G_GRAVIS_02_L2B_readme_v0001.txt"));
+bs = fullfile(mir, 'basins'); mkdir(bs);
+for b = ["GIS", "AIS", "rivbas"]
+    copyfile(fullfile(gv, "basins_" + b + ".json"), fullfile(bs, b));
+end
+tw = fullfile(mir, 'Level-3', 'TWS'); mkdir(tw);
+nc = fullfile(tw, 'GRAVIS-3_COSTG_0200_TWS_GRID_GFZ_0001.nc');
+nccreate(nc, 'tws', 'Dimensions', {'n', 3});
+ncwrite(nc, 'tws', [1 2 3]);
+mkdir(fullfile(mir, 'Level-3', 'OBP'));            % a folder without its grid
+dst = tempname;
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+% (1) the default items: four tables, three basins, the TWS grid
+[f, i1] = shLowLevel.downloadData("gravis", BaseURL = mir, Dest = dst, Quiet = true);
+want = [tabs, "basins_GIS.json", "basins_AIS.json", "basins_rivbas.json", ...
+    "GRAVIS-3_COSTG_0200_TWS_GRID_GFZ_0001.nc"];
+verifyEqual(tc, sort(f), sort(string(fullfile(dst, want))));
+verifyEqual(tc, sort(i1.fetched), sort(f));
+verifyEmpty(tc, i1.failed);
+verifyEqual(tc, i1.product, "gravis");
+verifyEqual(tc, i1.dest, string(dst));
+verifyFalse(tc, isfile(fullfile(dst, "COST-G_GRAVIS_02_L2B_readme_v0001.txt")));
+% the copies are the files the chains read: bitwise, and readBasin takes them
+for t = tabs
+    verifyEqual(tc, fileread(fullfile(dst, t)), fileread(fullfile(gv, t)));
+end
+[~, bi] = shLowLevel.readBasin(string.empty, File = fullfile(dst, "basins_GIS.json"));
+[~, bs0] = shLowLevel.readBasin(string.empty, File = fullfile(gv, "basins_GIS.json"));
+verifyEqual(tc, [bi.name], [bs0.name]);
+verifyEqual(tc, ncread(fullfile(dst, want(end)), 'tws'), [1; 2; 3]);
+% (2) again: everything present, nothing fetched
+[~, i2] = shLowLevel.downloadData("gravis", BaseURL = mir, Dest = dst, Quiet = true);
+verifyEmpty(tc, i2.fetched);
+verifyNumElements(tc, i2.skipped, numel(want));
+% (3) OBP's folder lists no grid: reported, not raised
+[f3, i3] = shLowLevel.downloadData("gravis", "obp", BaseURL = mir, Dest = dst, ...
+    Quiet = true);
+verifyEmpty(tc, f3);
+verifyNumElements(tc, i3.failed, 1);
+verifyTrue(tc, contains(i3.failed, "shLowLevel:downloadData:noGravISFiles"), i3.failed);
+% (4) an error page under the grid's name: refused on a fresh Dest ...
+writelines("<html><body>404 Not Found</body></html>", nc);
+dst2 = tempname;
+c3 = onCleanup(@() rmIfFolder(dst2)); %#ok<NASGU>
+[f4, i4] = shLowLevel.downloadData("gravis", "tws", BaseURL = mir, Dest = dst2, ...
+    Quiet = true);
+verifyEmpty(tc, f4);
+verifyTrue(tc, contains(i4.failed, "shLowLevel:downloadData:badGravISFile"), i4.failed);
+verifyEqual(tc, numel(dir(fullfile(dst2, '*.part'))), 0);
+% ... and on Update the grid on disk stays as it was
+[~, i5] = verifyWarning(tc, @() shLowLevel.downloadData("gravis", "tws", ...
+    BaseURL = mir, Dest = dst, Update = true, Quiet = true), ...
+    'shLowLevel:downloadData:updateFailed');
+verifyEmpty(tc, i5.updated);
+verifyEqual(tc, ncread(fullfile(dst, want(end)), 'tws'), [1; 2; 3]);
+end
+
+function testDownloadLoveNumbersFromMirror(tc)
+%TESTDOWNLOADLOVENUMBERSFROMMIRROR v9.2.0, the Love-number lane of
+%   downloadData on a local mirror of the GROOPS loading folder: a file is
+%   fetched only after readLoveNumbers read it; one the mirror lacks is
+%   reported (mirrorMissing); a file that is no GROOPS matrix is refused
+%   with readLoveNumbers' own identifier and never reaches Dest.
+d = tc.TestData.dataDir;
+nm = "loadLoveNumbers_Gegout97.txt";
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+copyfile(fullfile(d, nm), fullfile(mir, nm));
+writelines("this is not a Love number table", ...
+    fullfile(mir, "loadLoveNumbers_ak135.txt"));
+dst = tempname;
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+[f, i1] = shLowLevel.downloadData("loveNumbers", nm, BaseURL = mir, ...
+    Dest = dst, Quiet = true);
+verifyEqual(tc, f, string(fullfile(dst, nm)));
+verifyEqual(tc, i1.fetched, f);
+verifyEqual(tc, shLowLevel.readLoveNumbers(f), shLowLevel.readLoveNumbers(fullfile(d, nm)));
+% "all": eight of the nine are not in the mirror; one is not a table
+[f2, i2] = shLowLevel.downloadData("loveNumbers", BaseURL = mir, Dest = dst, ...
+    Quiet = true);
+verifyEqual(tc, f2, string(fullfile(dst, nm)));
+verifyEqual(tc, i2.skipped, f2);
+verifyNumElements(tc, i2.failed, 8);
+verifyEqual(tc, nnz(contains(i2.failed, "shLowLevel:downloadData:mirrorMissing")), 7);
+verifyTrue(tc, any(contains(i2.failed, "loadLoveNumbers_ak135.txt (shLowLevel:readLoveNumbers:")), ...
+    i2.failed);
+verifyFalse(tc, isfile(fullfile(dst, "loadLoveNumbers_ak135.txt")));
+end
+
+function testDownloadAllFromMirror(tc)
+%TESTDOWNLOADALLFROMMIRROR v9.2.0, downloadData("all") against a mirror
+%   ROOT (one folder per product) and a temporary pool: every product goes
+%   to its pool folder; a product that fails (an empty ITSG mirror) is
+%   reported and does not stop the others; a file the DDK mirror lacks is
+%   reported per file; the second call fetches nothing new but refreshes
+%   the TN files and the GravIS correction tables, which change under the
+%   same name, and skips the rest.
+d = tc.TestData.dataDir;
+[df, cp] = shxTempDataPool(); %#ok<ASGLU>
+root = fileparts(which('setup_shAnalysis'));
+gv = fullfile(root, 'data', 'gravis');
+mir = tempname;
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+mkdir(fullfile(mir, 'itsg'));                        % no release: itsg fails
+tn = fullfile(mir, 'tn'); mkdir(tn);
+for t = ["TN-13_GEOC_CSR_RL06.3.txt", "TN-13_GEOC_JPL_RL06.3.txt", ...
+        "TN-14_C30_C20_SLR_GSFC.txt"]
+    copyfile(fullfile(d, t), fullfile(tn, t));
+end
+copyfile(fullfile(d, 'TN-13_GEOC_GFZ_RL06_3.txt'), ...
+    fullfile(tn, 'TN-13_GEOC_GFZ_RL06.3.txt'));
+dk = fullfile(mir, 'ddk'); mkdir(dk);
+nmD = shLowLevel.ddkNames();
+copyfile(fullfile(d, char(nmD(3))), fullfile(dk, char(nmD(3))));
+aux = fullfile(mir, 'gravis', 'Level-2B', 'aux_data'); mkdir(aux);
+copyfile(fullfile(gv, 'GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat'), aux);
+bs = fullfile(mir, 'gravis', 'basins'); mkdir(bs);
+for b = ["GIS", "AIS", "rivbas"]
+    copyfile(fullfile(gv, "basins_" + b + ".json"), fullfile(bs, b));
+end
+tw = fullfile(mir, 'gravis', 'Level-3', 'TWS'); mkdir(tw);
+nc = fullfile(tw, 'GRAVIS-3_COSTG_0200_TWS_GRID_GFZ_0001.nc');
+nccreate(nc, 'tws', 'Dimensions', {'n', 2});
+ncwrite(nc, 'tws', [5 6]);
+lv = fullfile(mir, 'loveNumbers'); mkdir(lv);
+copyfile(fullfile(d, 'loadLoveNumbers_Gegout97.txt'), lv);
+prods = ["itsg", "tn", "ddk", "gravis", "loveNumbers"];
+[f, i1] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true);
+verifyEqual(tc, i1.product, "all");
+verifyEqual(tc, i1.dest, string(shLowLevel.dataFolder()));
+% itsg failed as a whole; tn, ddk, gravis (twice) and loveNumbers ran
+verifyEqual(tc, [i1.parts.product], ["tn", "ddk", "gravis", "gravis", "loveNumbers"]);
+verifyTrue(tc, any(startsWith(i1.failed, "itsg (shLowLevel:downloadData:")), i1.failed);
+% every file in its pool folder
+verifyTrue(tc, isfile(fullfile(i1.dest, 'TN', 'TN-14_C30_C20_SLR_GSFC.txt')));
+verifyTrue(tc, isfile(fullfile(df, 'DDK', char(nmD(3)))));
+verifyTrue(tc, isfile(fullfile(df, 'GravIS', 'GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat')));
+verifyTrue(tc, isfile(fullfile(df, 'GravIS', 'basins_rivbas.json')));
+verifyTrue(tc, isfile(fullfile(df, 'GravIS', 'GRAVIS-3_COSTG_0200_TWS_GRID_GFZ_0001.nc')));
+verifyTrue(tc, isfile(fullfile(df, 'loveNumbers', 'loadLoveNumbers_Gegout97.txt')));
+verifyEqual(tc, sort(f), sort([i1.fetched, i1.updated, i1.skipped]));
+% DDK: seven of the eight not in the mirror, each reported
+verifyEqual(tc, nnz(startsWith(i1.failed, "Wbd_2-120")), 7);
+nT = 4; nG = 1 + 3 + 1;                       % TN files; GravIS: table, basins, grid
+verifyNumElements(tc, i1.fetched, nT + 1 + nG + 1);
+% again: nothing new; TN and the GravIS table refreshed, the rest skipped
+[~, i2] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true);
+verifyEmpty(tc, i2.fetched);
+verifyEqual(tc, sort(i2.updated), sort([string(fullfile(df, 'TN', ...
+    cellstr(ls2(tn)))), string(fullfile(df, 'GravIS', ...
+    'GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat'))]));
+verifyNumElements(tc, i2.skipped, 1 + 4 + 1);   % DDK3, basins + grid, Love
+end
+
+function n = ls2(folder)
+%LS2 The file names in FOLDER, as a cell row.
+dd = dir(folder);
+n = {dd(~[dd.isdir]).name};
+end
+
 function testDownloadICGEMSeriesOffline(tc)
 %TESTDOWNLOADICGEMSERIESOFFLINE v9.1.0, the ICGEM lane of downloadData,
 %   offline: a catalogue row whose zip and file urls are local files (the

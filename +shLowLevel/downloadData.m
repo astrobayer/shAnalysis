@@ -36,6 +36,28 @@ function [files, info] = downloadData(product, selection, opts)
 %   FILES = shLowLevel.downloadData("gax", PRODUCTS) downloads the AOD1B
 %   monthly means (default ["GAD", "GAA"], any of GAA/GAB/GAC/GAD) from
 %   the GFZ series pages at ICGEM into series/GAX/<product>.
+%   FILES = shLowLevel.downloadData("gravis", ITEMS) downloads GravIS
+%   products of COST-G from GFZ into GravIS (where twsChain, gravisL2B,
+%   greenlandChain and antarcticaChain look): ITEMS any of "aux" (the four
+%   Level-2B correction tables, the ICE-6G_D GIA rate among them),
+%   "basins" (the GIS, AIS and rivbas GeoJSON, as basins_<name>.json),
+%   "tws" (the Level-3 TWS grid, ~0.5 GB), "obp" (the OBP grid, ~0.9 GB),
+%   "ais", "gis" (the Level-3 ice products); default ["aux", "basins",
+%   "tws"]. The files are found by name pattern in the server's folder,
+%   so a new product version is taken as it appears.
+%   FILES = shLowLevel.downloadData("loveNumbers", NAMES) downloads load
+%   and deformation Love numbers of the GROOPS set (TU Graz) into
+%   loveNumbers: NAMES file names such as "loadLoveNumbers_Gegout97.txt",
+%   default "all" (nine files, a few kB each).
+%   FILES = shLowLevel.downloadData("all") downloads or updates every
+%   product above into the pool with its default selection: ITSG monthly
+%   "all" at Nmax, every ICGEM series, TN-13/14, DDK1-8, GAD and GAA, the
+%   GravIS default items, every Love number file. TN-13/14 and the GravIS
+%   correction tables, which change under the same file name, are always
+%   refreshed; everything else present is skipped, so calling it again
+%   fetches only what is new. shLowLevel.downloadData("all", PRODUCTS)
+%   takes a subset, e.g. ["itsg", "tn", "gravis"]. A product that fails
+%   does not stop the others; it is reported in info.failed.
 %   T = shLowLevel.downloadData("itsg", List = true) returns what the
 %   TU Graz server offers: one row per release and product folder.
 %   T = shLowLevel.downloadData("icgem", List = true) returns the ICGEM
@@ -54,10 +76,13 @@ function [files, info] = downloadData(product, selection, opts)
 %   Update = true.
 %
 %   Inputs
-%     product    (1,1) string  "itsg" | "icgem" | "tn" | "ddk" | "gax"
+%     product    (1,1) string  "itsg" | "icgem" | "tn" | "ddk" | "gax" |
+%                "gravis" | "loveNumbers" | "all"
 %     selection  what to download, per product (see above); optional for
-%                "tn" (all providers), "ddk" (1:8) and "gax" (GAD, GAA),
-%                required for "itsg" and "icgem" unless List = true
+%                "tn" (all providers), "ddk" (1:8), "gax" (GAD, GAA),
+%                "gravis" (aux, basins, tws), "loveNumbers" ("all") and
+%                "all" (every product), required for "itsg" and "icgem"
+%                unless List = true
 %
 %   Options
 %     List (false)     (1,1) logical  return the catalogue instead of
@@ -66,22 +91,28 @@ function [files, info] = downloadData(product, selection, opts)
 %                      of docs/DATA_POOL.md 6.1 for the product. A folder
 %                      inside the toolbox is refused. For "icgem" a given
 %                      Dest receives the series' files directly, without
-%                      the per-series subfolder
+%                      the per-series subfolder. Not taken by "all", which
+%                      writes every product to its pool folder
 %     Update (false)   (1,1) logical  download present files again (safe
 %                      swap: verified before it replaces the old file)
 %     Quiet (false)    (1,1) logical  no progress output and no summary
 %     Timeout (NaN)    (1,1) double  [s] per request; NaN is the product's
-%                      own: 60 for "itsg" and "tn", 120 for "ddk", 300
-%                      for "icgem" (the GAX lane uses 60 throughout)
+%                      own: 60 for "itsg", "tn" and "loveNumbers", 120 for
+%                      "ddk", 300 for "icgem" and "gravis" (the GAX lane
+%                      uses 60 throughout)
 %     Proxy ("")       (1,1) string  per-call proxy, e.g.
 %                      "http://proxy.uni.de:8080"; "" uses MATLAB's Web
 %                      Preferences. Not used by "gax"
-%     BaseURL ("")     (1,1) string  another source: for "itsg", "tn" and
-%                      "ddk" a server base URL or a LOCAL MIRROR FOLDER
-%                      laid out like the server; for "icgem" with
-%                      List = true a saved catalogue page (local HTML
-%                      file) read instead of the live one. "" is the
-%                      producer's server
+%     BaseURL ("")     (1,1) string  another source: for "itsg", "tn",
+%                      "ddk", "gravis" and "loveNumbers" a server base URL
+%                      or a LOCAL MIRROR FOLDER laid out like the server
+%                      ("gravis": the COST-G folder, with the basins in
+%                      <mirror>/basins); for "icgem" with List = true a
+%                      saved catalogue page (local HTML file) read instead
+%                      of the live one; for "all" a mirror ROOT holding
+%                      one such folder per product, named after it
+%                      (<root>/itsg, <root>/tn, ...; "icgem" and "gax"
+%                      read their servers). "" is the producer's server
 %     MaxTries (4)     (1,1) double  attempts per request on a transient
 %                      failure (HTTP 429, 5xx, a network error), with
 %                      exponential backoff between them; not forwarded
@@ -94,7 +125,7 @@ function [files, info] = downloadData(product, selection, opts)
 %                      solutions, NaN = 96; the daily ones are n40 only
 %     Daily (false)    (1,1) logical  "itsg": the daily Kalman solutions;
 %                      MONTHS = "all" is refused for them (tens of GB)
-%     Release ("")     (1,1) string  "itsg": "ITSG-Grace2018" |
+%     Release ("")     (1,1) string  not taken by "all"; "itsg": "ITSG-Grace2018" |
 %                      "ITSG-Grace_operational" pins every month to that
 %                      release ("" routes by epoch); "tn": the TN-13
 %                      release tag in the file name ("" = "RL06.3")
@@ -147,18 +178,25 @@ function [files, info] = downloadData(product, selection, opts)
 %            modes    (1,:) string  "icgem": per selected series, the path
 %                     taken - "archive" | "files" | "present" | "model"
 %            source   (1,1) string  the server or mirror read
+%            parts    (1,:) struct  "all": one report of this layout per
+%                     product call (GravIS twice: the tables, then the
+%                     rest); [] for a single product
 %
 %   Example
 %     shLowLevel.downloadData("itsg", "all");                % all months, n96
 %     shLowLevel.downloadData("tn", Update = true);          % refresh TN-13/14
 %     shLowLevel.downloadData("ddk", 3);
+%     shLowLevel.downloadData("gravis");                     % aux, basins, TWS grid
+%     [f, info] = shLowLevel.downloadData("all");            % everything, or update it
+%     shLowLevel.downloadData("all", ["itsg", "tn", "gravis"]);
 %     T = shLowLevel.downloadData("icgem", List = true);
 %     T(T.center == "COST-G", ["idx", "series"])
 %     [f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
 %     ts = shSeries.fromFolder(fileparts(f(1)), Pattern = "*.gfc*");
 %
 %   Cite the producer (ITSG-Grace2018/ITSG-Grace_operational, the ICGEM
-%   series' centre, Kusche et al. for DDK, the TN authors) when you
+%   series' centre, Kusche et al. for DDK, the TN authors, GravIS:
+%   Dahle et al. 2025, the GROOPS Love numbers' authors) when you
 %   publish; docs/DATA_POOL.md 6.1 lists each licence.
 %
 %   Error identifiers
@@ -207,6 +245,21 @@ function [files, info] = downloadData(product, selection, opts)
 %         "gax": a product listed on none of the GAXSeries pages
 %     shLowLevel:downloadData:tooManyFailures
 %         warning - "gax": MaxFailures reached, the product stopped
+%     shLowLevel:downloadData:badGravISItem
+%         "gravis": an item other than aux, basins, tws, obp, ais, gis
+%     shLowLevel:downloadData:noGravISFiles
+%         "gravis": the item's folder lists no file of its pattern;
+%         caught per item, so it reaches you in info.failed
+%     shLowLevel:downloadData:badGravISFile
+%         "gravis": a file arrived empty, as an error page, or does not
+%         read as netCDF, gzip or GeoJSON; caught per file
+%     shLowLevel:downloadData:unknownLoveFile
+%         "loveNumbers": a name that is not a file of the GROOPS set
+%     shLowLevel:downloadData:badAllProduct
+%         "all": a product that is not one of the seven
+%     shLowLevel:downloadData:allOption
+%         "all" with Dest, List, Release, Daily, Catalogue or FileList,
+%         or with a BaseURL that is not a local folder
 %     shLowLevel:downloadData:mirrorMissing
 %         a local mirror lacks a requested file; caught per file, so it
 %         reaches you in info.failed, not as an error
@@ -222,12 +275,13 @@ function [files, info] = downloadData(product, selection, opts)
 %   setup_shAnalysis, shSeries.fromFolder, shLowLevel.standardChain
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-11-30 (v9.1.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   2026-11-30 (v9.1.0); "gravis", "loveNumbers" and "all" 2026-12-01
+%   (v9.2.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
     product (1,1) string {mustBeMember(product, ...
-        ["itsg", "icgem", "tn", "ddk", "gax"])}
+        ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers", "all"])}
     selection = []
     opts.List (1,1) logical = false
     opts.Dest (1,1) string = ""
@@ -266,7 +320,12 @@ end
 none = strings(1, 0);
 info = struct('product', product, 'dest', "", 'fetched', none, ...
     'updated', none, 'skipped', none, 'failed', none, 'missing', none, ...
-    'modes', none, 'source', opts.BaseURL);
+    'modes', none, 'source', opts.BaseURL, 'parts', []);
+
+if product == "all"
+    [files, info] = downloadAll(selection, opts, info);
+    return
+end
 
 if opts.List
     files = listCatalogue(product, selection, opts);
@@ -366,6 +425,35 @@ switch product
             info.skipped = [info.skipped, r.products(k).skipped];
             info.failed = [info.failed, r.products(k).failed];
         end
+
+    case "gravis"
+        items = ["aux", "basins", "tws"];
+        if ~isempty(selection), items = reshape(string(selection), 1, []); end
+        known = ["aux", "basins", "tws", "obp", "ais", "gis"];
+        bad = setdiff(items, known);
+        if ~isempty(bad)
+            error('shLowLevel:downloadData:badGravISItem', ...
+                'Unknown GravIS item "%s"; the items are %s.', bad(1), ...
+                strjoin(known, ', '));
+        end
+        o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
+            'Timeout', timeoutOr(opts, 300), 'Proxy', opts.Proxy, ...
+            'Update', opts.Update, 'Quiet', opts.Quiet};
+        [files, r] = fetchGravIS(items, o{:}, hopt{:});
+        info.dest = r.dest; info.source = r.source;
+        info.fetched = r.fetched; info.updated = r.updated;
+        info.skipped = r.skipped; info.failed = r.failed;
+
+    case "loveNumbers"
+        names = "all";
+        if ~isempty(selection), names = reshape(string(selection), 1, []); end
+        o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
+            'Timeout', timeoutOr(opts, 60), 'Proxy', opts.Proxy, ...
+            'Update', opts.Update, 'Quiet', opts.Quiet};
+        [files, r] = fetchLoveNumbers(names, o{:}, hopt{:});
+        info.dest = r.dest; info.source = r.source;
+        info.fetched = r.fetched; info.updated = r.updated;
+        info.skipped = r.skipped; info.failed = r.failed;
 end
 files = reshape(string(files), 1, []);
 if ~opts.Quiet
@@ -401,4 +489,115 @@ switch product
              'docs/DATA_POOL.md 6.1). List = true is for "itsg" and ' ...
              '"icgem".'], product);
 end
+end
+
+function [files, info] = downloadAll(selection, opts, info)
+%DOWNLOADALL Every product with its default selection, into the pool.
+%   One product failing does not stop the others: its error is caught and
+%   reported in info.failed as "<product> (<identifier>): <message>".
+allP = ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers"];
+prods = allP;
+if ~isempty(selection), prods = reshape(string(selection), 1, []); end
+bad = setdiff(prods, allP);
+if ~isempty(bad)
+    error('shLowLevel:downloadData:badAllProduct', ...
+        'Unknown product "%s" for "all"; the products are %s.', bad(1), ...
+        strjoin(allP, ', '));
+end
+prods = allP(ismember(allP, prods));            % the fixed order
+taken = ["Dest", "List", "Release", "Daily", "Catalogue", "FileList"];
+given = taken(arrayfun(@(n) isfield(opts, n) && ~isDefault(opts.(n)), taken));
+if ~isempty(given)
+    error('shLowLevel:downloadData:allOption', ...
+        ['%s is not taken by "all": every product goes to its pool ' ...
+         'folder with its default selection. Call the product itself ' ...
+         'for that.'], given(1));
+end
+if strlength(opts.BaseURL) > 0 && ~isfolder(opts.BaseURL)
+    error('shLowLevel:downloadData:allOption', ...
+        ['BaseURL for "all" is a local mirror root holding one folder per ' ...
+         'product (itsg, tn, ddk, gravis, loveNumbers); %s is not a folder.'], ...
+        opts.BaseURL);
+end
+info.dest = string(shLowLevel.dataFolder());
+if ~opts.Quiet
+    fprintf(['downloadData all -> %s\n  %s\n  Files already present are ' ...
+        'skipped; TN-13/14 and the GravIS correction tables are refreshed.\n'], ...
+        info.dest, strjoin(prods, ", "));
+    if any(prods == "icgem")
+        fprintf(['  "icgem" takes every series of the ICGEM catalogue, by ' ...
+            'far the largest part; see downloadData("icgem", List = true).\n']);
+    end
+end
+% the options every lane takes, and those of a lane, as the user gave them
+common = {'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy};
+for nm = ["MaxTries", "BaseDelay"]
+    if isfield(opts, nm), common = [common, {char(nm), opts.(nm)}]; end %#ok<AGROW>
+end
+calls = struct('product', {}, 'selection', {}, 'extra', {});
+for p = prods
+    mir = {};
+    if strlength(opts.BaseURL) > 0
+        mir = {'BaseURL', string(fullfile(opts.BaseURL, p))};
+    end
+    switch p
+        case "itsg"
+            calls(end+1) = struct('product', p, 'selection', "all", ...
+                'extra', {[{'Nmax', opts.Nmax, 'Update', opts.Update}, mir]}); %#ok<AGROW>
+        case "icgem"
+            calls(end+1) = struct('product', p, 'selection', "all", ...
+                'extra', {{'Mode', opts.Mode, 'Files', opts.Files, ...
+                'Pause', opts.Pause, 'Retries', opts.Retries, ...
+                'Update', opts.Update}}); %#ok<AGROW>
+        case "tn"       % grows every month under the same file name
+            calls(end+1) = struct('product', p, 'selection', [], ...
+                'extra', {[{'TN14', opts.TN14, 'Update', true}, mir]}); %#ok<AGROW>
+        case "gax"
+            calls(end+1) = struct('product', p, 'selection', [], ...
+                'extra', {{'Pause', opts.Pause, 'Update', opts.Update, ...
+                'MaxFailures', opts.MaxFailures, 'GAXSeries', opts.GAXSeries}}); %#ok<AGROW>
+        case "gravis"   % the correction tables trail the solutions
+            calls(end+1) = struct('product', p, 'selection', "aux", ...
+                'extra', {[{'Update', true}, mir]}); %#ok<AGROW>
+            calls(end+1) = struct('product', p, 'selection', ["basins", "tws"], ...
+                'extra', {[{'Update', opts.Update}, mir]}); %#ok<AGROW>
+        otherwise       % ddk, loveNumbers
+            calls(end+1) = struct('product', p, 'selection', [], ...
+                'extra', {[{'Update', opts.Update}, mir]}); %#ok<AGROW>
+    end
+end
+files = strings(1, 0);
+parts = info([]);
+for c = calls
+    try
+        [f, r] = shLowLevel.downloadData(c.product, c.selection, common{:}, ...
+            c.extra{:});
+    catch err
+        info.failed(end+1) = c.product + " (" + string(err.identifier) + "): " ...
+            + err.message;
+        if ~opts.Quiet
+            fprintf('  [fail] %s: %s\n', c.product, err.identifier);
+        end
+        continue
+    end
+    files = [files, f]; %#ok<AGROW>
+    parts(end+1) = r; %#ok<AGROW>
+    for fn = ["fetched", "updated", "skipped", "failed", "missing", "modes"]
+        info.(fn) = [info.(fn), r.(fn)];
+    end
+end
+info.parts = parts;
+info.source = opts.BaseURL;
+if ~opts.Quiet
+    fprintf(['downloadData all: %d fetched, %d updated, %d present, ' ...
+        '%d failed, %d not offered -> %s\n'], numel(info.fetched), ...
+        numel(info.updated), numel(info.skipped), numel(info.failed), ...
+        numel(info.missing), info.dest);
+end
+end
+
+function tf = isDefault(v)
+%ISDEFAULT True for the default of the options "all" refuses.
+tf = (isstring(v) && all(strlength(v) == 0)) || (islogical(v) && ~any(v)) ...
+    || (istable(v) && isempty(v));
 end
