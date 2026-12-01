@@ -1612,7 +1612,7 @@ function testDownloadGravISFromMirror(tc)
 %   folder, land flat in Dest, and are verified before they are kept; a
 %   second call skips; an item whose folder holds no file of its pattern
 %   is reported (noGravISFiles); a data name holding an error page is
-%   refused (badGravISFile), and on Update the file on disk stays.
+%   refused (badFile), and on Update the file on disk stays.
 root = fileparts(which('setup_shAnalysis'));
 gv = fullfile(root, 'data', 'gravis');
 mir = tempname;
@@ -1672,7 +1672,7 @@ c3 = onCleanup(@() rmIfFolder(dst2)); %#ok<NASGU>
 [f4, i4] = shLowLevel.downloadData("gravis", "tws", BaseURL = mir, Dest = dst2, ...
     Quiet = true);
 verifyEmpty(tc, f4);
-verifyTrue(tc, contains(i4.failed, "shLowLevel:downloadData:badGravISFile"), i4.failed);
+verifyTrue(tc, contains(i4.failed, "shLowLevel:downloadData:badFile"), i4.failed);
 verifyEqual(tc, numel(dir(fullfile(dst2, '*.part'))), 0);
 % ... and on Update the grid on disk stays as it was
 [~, i5] = verifyWarning(tc, @() shLowLevel.downloadData("gravis", "tws", ...
@@ -1714,6 +1714,42 @@ verifyTrue(tc, any(contains(i2.failed, "loadLoveNumbers_ak135.txt (shLowLevel:re
 verifyFalse(tc, isfile(fullfile(dst, "loadLoveNumbers_ak135.txt")));
 end
 
+function testDownloadMasconFromMirror(tc)
+%TESTDOWNLOADMASCONFROMMIRROR v9.2.0, the CSR mascon lane of downloadData
+%   on a local mirror of RL0603_mascons: the default file is the
+%   all-corrections grid and is kept only as netCDF; a second call skips
+%   it; an error page under its name is refused (badFile) on a fresh Dest
+%   and, on Update, leaves the grid on disk as it was (updateFailed).
+nmM = "CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc";
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+src = fullfile(mir, nmM);
+nccreate(src, 'lwe_thickness', 'Dimensions', {'n', 3});
+ncwrite(src, 'lwe_thickness', [1 2 3]);
+dst = tempname;
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+[f, i1] = shLowLevel.downloadData("mascon", BaseURL = mir, Dest = dst, Quiet = true);
+verifyEqual(tc, f, string(fullfile(dst, nmM)));
+verifyEqual(tc, i1.fetched, f);
+verifyEqual(tc, i1.product, "mascon");
+verifyEqual(tc, ncread(f, 'lwe_thickness'), [1; 2; 3]);
+[~, i2] = shLowLevel.downloadData("mascon", BaseURL = mir, Dest = dst, Quiet = true);
+verifyEmpty(tc, i2.fetched);
+verifyEqual(tc, i2.skipped, f);
+% an error page under the grid's name
+writelines("<!DOCTYPE html><html><body>Not Found</body></html>", src);
+dst2 = tempname;
+c3 = onCleanup(@() rmIfFolder(dst2)); %#ok<NASGU>
+[f3, i3] = shLowLevel.downloadData("mascon", BaseURL = mir, Dest = dst2, Quiet = true);
+verifyEmpty(tc, f3);
+verifyTrue(tc, contains(i3.failed, "shLowLevel:downloadData:badFile"), i3.failed);
+[~, i4] = verifyWarning(tc, @() shLowLevel.downloadData("mascon", ...
+    BaseURL = mir, Dest = dst, Update = true, Quiet = true), ...
+    'shLowLevel:downloadData:updateFailed');
+verifyEmpty(tc, i4.updated);
+verifyEqual(tc, ncread(f, 'lwe_thickness'), [1; 2; 3]);
+end
+
 function testDownloadAllFromMirror(tc)
 %TESTDOWNLOADALLFROMMIRROR v9.2.0, downloadData("all") against a mirror
 %   ROOT (one folder per product) and a temporary pool: every product goes
@@ -1751,12 +1787,17 @@ nccreate(nc, 'tws', 'Dimensions', {'n', 2});
 ncwrite(nc, 'tws', [5 6]);
 lv = fullfile(mir, 'loveNumbers'); mkdir(lv);
 copyfile(fullfile(d, 'loadLoveNumbers_Gegout97.txt'), lv);
-prods = ["itsg", "tn", "ddk", "gravis", "loveNumbers"];
+nmM = 'CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc';
+ms = fullfile(mir, 'mascon'); mkdir(ms);
+nccreate(fullfile(ms, nmM), 'lwe_thickness', 'Dimensions', {'n', 2});
+ncwrite(fullfile(ms, nmM), 'lwe_thickness', [7 8]);
+prods = ["itsg", "tn", "ddk", "gravis", "loveNumbers", "mascon"];
 [f, i1] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true);
 verifyEqual(tc, i1.product, "all");
 verifyEqual(tc, i1.dest, string(shLowLevel.dataFolder()));
 % itsg failed as a whole; tn, ddk, gravis (twice) and loveNumbers ran
-verifyEqual(tc, [i1.parts.product], ["tn", "ddk", "gravis", "gravis", "loveNumbers"]);
+verifyEqual(tc, [i1.parts.product], ["tn", "ddk", "gravis", "gravis", ...
+    "loveNumbers", "mascon"]);
 verifyTrue(tc, any(startsWith(i1.failed, "itsg (shLowLevel:downloadData:")), i1.failed);
 % every file in its pool folder
 verifyTrue(tc, isfile(fullfile(i1.dest, 'TN', 'TN-14_C30_C20_SLR_GSFC.txt')));
@@ -1765,18 +1806,19 @@ verifyTrue(tc, isfile(fullfile(df, 'GravIS', 'GRAVIS-2B_COSTG_0200_GEOCENTER_000
 verifyTrue(tc, isfile(fullfile(df, 'GravIS', 'basins_rivbas.json')));
 verifyTrue(tc, isfile(fullfile(df, 'GravIS', 'GRAVIS-3_COSTG_0200_TWS_GRID_GFZ_0001.nc')));
 verifyTrue(tc, isfile(fullfile(df, 'loveNumbers', 'loadLoveNumbers_Gegout97.txt')));
+verifyTrue(tc, isfile(fullfile(df, 'mascon', nmM)));
 verifyEqual(tc, sort(f), sort([i1.fetched, i1.updated, i1.skipped]));
 % DDK: seven of the eight not in the mirror, each reported
 verifyEqual(tc, nnz(startsWith(i1.failed, "Wbd_2-120")), 7);
 nT = 4; nG = 1 + 3 + 1;                       % TN files; GravIS: table, basins, grid
-verifyNumElements(tc, i1.fetched, nT + 1 + nG + 1);
+verifyNumElements(tc, i1.fetched, nT + 1 + nG + 1 + 1);   % + DDK3, Love, mascon
 % again: nothing new; TN and the GravIS table refreshed, the rest skipped
 [~, i2] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true);
 verifyEmpty(tc, i2.fetched);
 verifyEqual(tc, sort(i2.updated), sort([string(fullfile(df, 'TN', ...
     cellstr(ls2(tn)))), string(fullfile(df, 'GravIS', ...
     'GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat'))]));
-verifyNumElements(tc, i2.skipped, 1 + 4 + 1);   % DDK3, basins + grid, Love
+verifyNumElements(tc, i2.skipped, 1 + 4 + 1 + 1);   % DDK3, basins + grid, Love, mascon
 end
 
 function n = ls2(folder)

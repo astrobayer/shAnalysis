@@ -38,7 +38,8 @@ points ask for geoMap, and they say so before doing any work.
   function that downloads: ITSG monthly and daily solutions, ICGEM
   time-variable series, TN-13/TN-14, DDK filters, AOD1B GAX means,
   GravIS products (the correction tables with the GIA rate, basins,
-  grids) and the GROOPS Love numbers, each into its folder, skipping
+  grids), the GROOPS Love numbers and CSR's RL06.3 mascon grid, each
+  into its folder, skipping
   what is there, so calling it again is the update -
   `downloadData("all")` does all of them. `setup_shAnalysis` prints, for every product, whether it
   is there and, if not, where to download it, which files and the folder
@@ -411,6 +412,7 @@ T = shLowLevel.downloadData("icgem", List = true);   % the ICGEM series
 | DDK filter matrices | github.com/strawpants/GRACE-filter | `shLowLevel.readDDK` | `"ddk"` |
 | Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` | `"loveNumbers"` |
 | GravIS Level-2B tables (GIA included), basins, Level-3 grids | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid`, the GravIS chains | `"gravis"` |
+| CSR RL06.3 mascon grid (JPL, GSFC: Earthdata login, by hand) | download.csr.utexas.edu | `shLowLevel.readMascon` | `"mascon"` |
 | AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shSeries.read`, the ocean chains | `"gax"` |
 | ITSG monthly SINEX normals and background models | ftp.tugraz.at/pub/ITSG/GRACE | `shLowLevel.readSINEX` | |
 | HLSST + SLR series for the mission gap | icgem.gfz.de | `shSeries.fromFolder`, `ts.bridgeGaps` | `"icgem"` |

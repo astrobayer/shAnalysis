@@ -49,13 +49,24 @@ function [files, info] = downloadData(product, selection, opts)
 %   and deformation Love numbers of the GROOPS set (TU Graz) into
 %   loveNumbers: NAMES file names such as "loadLoveNumbers_Gegout97.txt",
 %   default "all" (nine files, a few kB each).
+%   FILES = shLowLevel.downloadData("mascon", NAMES) downloads CSR's
+%   GRACE/GRACE-FO RL06.3 mascon grid from download.csr.utexas.edu into
+%   mascon, where shLowLevel.readMascon is pointed by default: NAMES file
+%   names of CSR's RL0603_mascons folder, default
+%   "CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc" (every
+%   correction applied). No login. CSR's certificate chain ends in
+%   "emSign Root CA - G1"; where MATLAB's certificate store lacks it, the
+%   transfer fails and info.failed says so. JPL and GSFC mascons need an
+%   Earthdata login and are not downloaded.
 %   FILES = shLowLevel.downloadData("all") downloads or updates every
 %   product above into the pool with its default selection: ITSG monthly
 %   "all" at Nmax, every ICGEM series, TN-13/14, DDK1-8, GAD and GAA, the
-%   GravIS default items, every Love number file. TN-13/14 and the GravIS
-%   correction tables, which change under the same file name, are always
-%   refreshed; everything else present is skipped, so calling it again
-%   fetches only what is new. shLowLevel.downloadData("all", PRODUCTS)
+%   GravIS default items, every Love number file, the CSR mascon grid.
+%   TN-13/14 and the GravIS correction tables, which change under the
+%   same file name, are always refreshed; everything else present is
+%   skipped, so calling it again fetches only what is new. The grids
+%   (GravIS TWS, the mascons) are also rewritten monthly under one name,
+%   but at 0.2-0.9 GB each they are refreshed only with Update = true. shLowLevel.downloadData("all", PRODUCTS)
 %   takes a subset, e.g. ["itsg", "tn", "gravis"]. A product that fails
 %   does not stop the others; it is reported in info.failed.
 %   T = shLowLevel.downloadData("itsg", List = true) returns what the
@@ -77,11 +88,12 @@ function [files, info] = downloadData(product, selection, opts)
 %
 %   Inputs
 %     product    (1,1) string  "itsg" | "icgem" | "tn" | "ddk" | "gax" |
-%                "gravis" | "loveNumbers" | "all"
+%                "gravis" | "loveNumbers" | "mascon" | "all"
 %     selection  what to download, per product (see above); optional for
 %                "tn" (all providers), "ddk" (1:8), "gax" (GAD, GAA),
-%                "gravis" (aux, basins, tws), "loveNumbers" ("all") and
-%                "all" (every product), required for "itsg" and "icgem"
+%                "gravis" (aux, basins, tws), "loveNumbers" ("all"),
+%                "mascon" (the all-corrections grid) and "all" (every
+%                product), required for "itsg" and "icgem"
 %                unless List = true
 %
 %   Options
@@ -98,13 +110,14 @@ function [files, info] = downloadData(product, selection, opts)
 %     Quiet (false)    (1,1) logical  no progress output and no summary
 %     Timeout (NaN)    (1,1) double  [s] per request; NaN is the product's
 %                      own: 60 for "itsg", "tn" and "loveNumbers", 120 for
-%                      "ddk", 300 for "icgem" and "gravis" (the GAX lane
-%                      uses 60 throughout)
+%                      "ddk", 300 for "icgem" and "gravis", 600 for
+%                      "mascon" (the GAX lane uses 60 throughout)
 %     Proxy ("")       (1,1) string  per-call proxy, e.g.
 %                      "http://proxy.uni.de:8080"; "" uses MATLAB's Web
 %                      Preferences. Not used by "gax"
 %     BaseURL ("")     (1,1) string  another source: for "itsg", "tn",
-%                      "ddk", "gravis" and "loveNumbers" a server base URL
+%                      "ddk", "gravis", "loveNumbers" and "mascon" a
+%                      server base URL
 %                      or a LOCAL MIRROR FOLDER laid out like the server
 %                      ("gravis": the COST-G folder, with the basins in
 %                      <mirror>/basins); for "icgem" with List = true a
@@ -196,7 +209,8 @@ function [files, info] = downloadData(product, selection, opts)
 %
 %   Cite the producer (ITSG-Grace2018/ITSG-Grace_operational, the ICGEM
 %   series' centre, Kusche et al. for DDK, the TN authors, GravIS:
-%   Dahle et al. 2025, the GROOPS Love numbers' authors) when you
+%   Dahle et al. 2025, the GROOPS Love numbers' authors, CSR mascons:
+%   Save 2020, doi:10.15781/cgq9-nh24) when you
 %   publish; docs/DATA_POOL.md 6.1 lists each licence.
 %
 %   Error identifiers
@@ -250,13 +264,15 @@ function [files, info] = downloadData(product, selection, opts)
 %     shLowLevel:downloadData:noGravISFiles
 %         "gravis": the item's folder lists no file of its pattern;
 %         caught per item, so it reaches you in info.failed
-%     shLowLevel:downloadData:badGravISFile
-%         "gravis": a file arrived empty, as an error page, or does not
-%         read as netCDF, gzip or GeoJSON; caught per file
+%     shLowLevel:downloadData:badFile
+%         "gravis", "mascon": a file arrived empty, as an error page, or
+%         does not read as netCDF, gzip or GeoJSON; caught per file
+%     shLowLevel:downloadData:badMasconName
+%         "mascon": a name that is not a .nc file name without a path
 %     shLowLevel:downloadData:unknownLoveFile
 %         "loveNumbers": a name that is not a file of the GROOPS set
 %     shLowLevel:downloadData:badAllProduct
-%         "all": a product that is not one of the seven
+%         "all": a product that is not one of the eight
 %     shLowLevel:downloadData:allOption
 %         "all" with Dest, List, Release, Daily, Catalogue or FileList,
 %         or with a BaseURL that is not a local folder
@@ -275,13 +291,14 @@ function [files, info] = downloadData(product, selection, opts)
 %   setup_shAnalysis, shSeries.fromFolder, shLowLevel.standardChain
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-11-30 (v9.1.0); "gravis", "loveNumbers" and "all" 2026-12-01
+%   2026-11-30 (v9.1.0); "gravis", "loveNumbers", "mascon" and "all" 2026-12-01
 %   (v9.2.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
     product (1,1) string {mustBeMember(product, ...
-        ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers", "all"])}
+        ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers", ...
+        "mascon", "all"])}
     selection = []
     opts.List (1,1) logical = false
     opts.Dest (1,1) string = ""
@@ -454,6 +471,17 @@ switch product
         info.dest = r.dest; info.source = r.source;
         info.fetched = r.fetched; info.updated = r.updated;
         info.skipped = r.skipped; info.failed = r.failed;
+
+    case "mascon"
+        names = "CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc";
+        if ~isempty(selection), names = reshape(string(selection), 1, []); end
+        o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
+            'Timeout', timeoutOr(opts, 600), 'Proxy', opts.Proxy, ...
+            'Update', opts.Update, 'Quiet', opts.Quiet};
+        [files, r] = fetchMascon(names, o{:}, hopt{:});
+        info.dest = r.dest; info.source = r.source;
+        info.fetched = r.fetched; info.updated = r.updated;
+        info.skipped = r.skipped; info.failed = r.failed;
 end
 files = reshape(string(files), 1, []);
 if ~opts.Quiet
@@ -495,7 +523,7 @@ function [files, info] = downloadAll(selection, opts, info)
 %DOWNLOADALL Every product with its default selection, into the pool.
 %   One product failing does not stop the others: its error is caught and
 %   reported in info.failed as "<product> (<identifier>): <message>".
-allP = ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers"];
+allP = ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers", "mascon"];
 prods = allP;
 if ~isempty(selection), prods = reshape(string(selection), 1, []); end
 bad = setdiff(prods, allP);
@@ -516,7 +544,8 @@ end
 if strlength(opts.BaseURL) > 0 && ~isfolder(opts.BaseURL)
     error('shLowLevel:downloadData:allOption', ...
         ['BaseURL for "all" is a local mirror root holding one folder per ' ...
-         'product (itsg, tn, ddk, gravis, loveNumbers); %s is not a folder.'], ...
+         'product (itsg, tn, ddk, gravis, loveNumbers, mascon); %s is ' ...
+         'not a folder.'], ...
         opts.BaseURL);
 end
 info.dest = string(shLowLevel.dataFolder());
@@ -561,7 +590,7 @@ for p = prods
                 'extra', {[{'Update', true}, mir]}); %#ok<AGROW>
             calls(end+1) = struct('product', p, 'selection', ["basins", "tws"], ...
                 'extra', {[{'Update', opts.Update}, mir]}); %#ok<AGROW>
-        otherwise       % ddk, loveNumbers
+        otherwise       % ddk, loveNumbers, mascon
             calls(end+1) = struct('product', p, 'selection', [], ...
                 'extra', {[{'Update', opts.Update}, mir]}); %#ok<AGROW>
     end

@@ -45,8 +45,9 @@
 %                     (docs/DATA_POOL.md); it downloads nothing. DryRun=
 %                     shows the plan. shLowLevel.dataPool is the pool root.
 %   shLowLevel.downloadData - downloads or updates ITSG, ICGEM series,
-%                     TN-13/14, DDK, GAX, GravIS and Love numbers into the
-%                     pool, when called; "all" takes every one.
+%                     TN-13/14, DDK, GAX, GravIS, Love numbers and CSR
+%                     mascons into the pool, when called; "all" takes
+%                     every one.
 %
 % Internals (package +shLowLevel, stable but not the primary API)
 %   The numerical layer the classes delegate to: Legendre recursions and

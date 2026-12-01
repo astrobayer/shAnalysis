@@ -109,7 +109,7 @@ for it = unique(items, 'stable')
             else
                 webFetch(urls(k), tmpf, opts.Timeout, opts.Proxy, hopt{:});
             end
-            verifyProduct(tmpf, names(k));          % verify BEFORE swap
+            checkProductFile(tmpf, names(k));       % verify BEFORE swap
         catch err
             if isfile(tmpf), delete(tmpf); end
             if present
@@ -160,46 +160,6 @@ else
 end
 cand = cand(~cellfun(@isempty, regexp(cellstr(cand), pattern, 'once')));
 names = reshape(sort(unique(cand)), 1, []);
-end
-
-function verifyProduct(f, name)
-%VERIFYPRODUCT Refuse what is not the product: an empty file, an HTML error
-%   page under a data name, an unreadable netCDF, GeoJSON or gzip.
-d = dir(f);
-if isempty(d) || d.bytes == 0
-    error('shLowLevel:downloadData:badGravISFile', '%s arrived empty.', name);
-end
-% raw bytes: a char read would pass them through the file encoding
-fid = fopen(f, 'r'); head = double(fread(fid, 512, '*uint8')'); fclose(fid);
-starts = @(m) numel(head) >= numel(m) && isequal(head(1:numel(m)), m);
-if endsWith(name, [".nc", ".gz"])
-    % binary products: netCDF magic ("CDF" classic, 0x89 "HDF" netCDF-4),
-    % gzip 1f 8b - all three read from the GravIS files on 2026-12-01
-    ok = (endsWith(name, ".nc") && (starts(double('CDF')) || ...
-        starts([137 72 68 70]))) || (endsWith(name, ".gz") && starts([31 139]));
-    if endsWith(name, ".nc") && ok
-        ncinfo(char(f));                      % the header must parse
-    end
-else
-    ok = ~startsWith(strtrim(char(head)), '<');   % not an HTML page
-    if ok && endsWith(name, ".json")
-        try
-            g = jsondecode(fileread(f));
-            ok = isstruct(g) && isfield(g, 'features');
-        catch
-            ok = false;
-        end
-    end
-end
-if ~ok
-    error('shLowLevel:downloadData:badGravISFile', ...
-        '%s is not a valid %s file (an error page or a truncated transfer).', ...
-        name, extOf(name));
-end
-end
-
-function e = extOf(name)
-[~, ~, e] = fileparts(char(name));
 end
 
 function deleteIf(f)

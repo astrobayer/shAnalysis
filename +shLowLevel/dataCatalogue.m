@@ -8,7 +8,7 @@ function [C, lines] = dataCatalogue(opts)
 %   it is already there. The setup downloads nothing (v8.0.0): you
 %   download the files and place them, by hand or with
 %   shLowLevel.downloadData (v9.1.0, which writes into these folders;
-%   GravIS and the Love numbers since v9.2.0);
+%   GravIS, the Love numbers and CSR's mascons since v9.2.0);
 %   setup_shAnalysis prints this catalogue so you know where.
 %   [C, LINES] = shLowLevel.dataCatalogue() also returns the printed
 %   form, one string per line: a head line naming the pool (or saying how
