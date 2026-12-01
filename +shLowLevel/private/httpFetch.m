@@ -7,6 +7,11 @@ function info = httpFetch(url, dest, opts)
 %   Retries 429/500/502/503/504 and network errors with exponential backoff
 %   (httpRetryDelay); a server Retry-After wins. Falls back to websave once
 %   when no HTTP status ever arrived. info: status, tries, waited, bytes.
+%   Stream = true writes the body to DEST as it arrives
+%   (matlab.net.http.io.FileConsumer): no copy in memory, and no content
+%   conversion, so a JSON body stays the server's bytes (v9.2.0, for the
+%   GravIS lane's grids of up to 0.9 GB). Default false, the path every
+%   other lane has taken since v3.8.9.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.8.9).
@@ -21,6 +26,7 @@ arguments
     opts.Timeout (1,1) double {mustBePositive} = 60
     opts.WebsaveFallback (1,1) logical = true
     opts.Quiet (1,1) logical = true
+    opts.Stream (1,1) logical = false
 end
 import matlab.net.http.RequestMessage
 import matlab.net.http.HTTPOptions
@@ -30,15 +36,25 @@ for attempt = 1:opts.MaxTries
         req = RequestMessage('GET');
         ho = HTTPOptions(ConnectTimeout = opts.Timeout, ...
             ResponseTimeout = opts.Timeout);
-        resp = req.send(matlab.net.URI(url), ho);
+        if opts.Stream
+            resp = req.send(matlab.net.URI(url), ho, ...
+                matlab.net.http.io.FileConsumer(char(dest)));
+        else
+            resp = req.send(matlab.net.URI(url), ho);
+        end
         code = double(resp.StatusCode);
         lastStatus = code;
+        if code ~= 200 && opts.Stream && isfile(dest)
+            delete(dest);                 % an error page is not the file
+        end
         if code == 200
-            body = resp.Body.Data;
-            if ischar(body) || isstring(body)
-                fid = fopen(dest, 'w'); fwrite(fid, char(body)); fclose(fid);
-            else
-                fid = fopen(dest, 'wb'); fwrite(fid, body, 'uint8'); fclose(fid);
+            if ~opts.Stream
+                body = resp.Body.Data;
+                if ischar(body) || isstring(body)
+                    fid = fopen(dest, 'w'); fwrite(fid, char(body)); fclose(fid);
+                else
+                    fid = fopen(dest, 'wb'); fwrite(fid, body, 'uint8'); fclose(fid);
+                end
             end
             d = dir(dest);
             info = struct('status', code, 'tries', attempt, ...

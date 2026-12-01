@@ -36,9 +36,12 @@ points ask for geoMap, and they say so before doing any work.
   `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
   toolbox - by hand, or with `shLowLevel.downloadData` (v9.1.0), the one
   function that downloads: ITSG monthly and daily solutions, ICGEM
-  time-variable series, TN-13/TN-14, DDK filters and AOD1B GAX means,
-  each into its folder, skipping what is there, so calling it again is
-  the update. `setup_shAnalysis` prints, for every product, whether it
+  time-variable series, TN-13/TN-14, DDK filters, AOD1B GAX means,
+  GravIS products (the correction tables with the GIA rate, basins,
+  grids), the GROOPS Love numbers and CSR's RL06.3 mascon grid, each
+  into its folder, skipping
+  what is there, so calling it again is the update -
+  `downloadData("all")` does all of them. `setup_shAnalysis` prints, for every product, whether it
   is there and, if not, where to download it, which files and the folder
   they go to (`shLowLevel.dataCatalogue`, the table of
   `docs/DATA_POOL.md` section 6). The GravIS correction tables ship
@@ -394,6 +397,7 @@ the pool; the others you download yourself. `setup_shAnalysis` prints
 the folder below the pool each goes to (`docs/DATA_POOL.md` section 6.1).
 
 ```matlab
+shLowLevel.downloadData("all");                  % every product below; again = update
 shLowLevel.downloadData("itsg", "all");          % every ITSG month at n96; again = update
 shLowLevel.downloadData("tn", Update = true);    % TN-13/TN-14 grow monthly
 shLowLevel.downloadData("ddk", 3);
@@ -406,8 +410,9 @@ T = shLowLevel.downloadData("icgem", List = true);   % the ICGEM series
 | ICGEM static models and time series | icgem.gfz.de | `shCoefficients.read`, `shSeries.fromFolder` | `"icgem"` (series) |
 | TN-13 (degree 1), TN-14 (C20/C30) | GFZ ISDC technical notes | `shLowLevel.readTN13`, `readTN14` | `"tn"` |
 | DDK filter matrices | github.com/strawpants/GRACE-filter | `shLowLevel.readDDK` | `"ddk"` |
-| Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` | |
-| GravIS Level-2B and Level-3 | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid` | |
+| Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` | `"loveNumbers"` |
+| GravIS Level-2B tables (GIA included), basins, Level-3 grids | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid`, the GravIS chains | `"gravis"` |
+| CSR RL06.3 mascon grid (JPL, GSFC: Earthdata login, by hand) | download.csr.utexas.edu | `shLowLevel.readMascon` | `"mascon"` |
 | AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shSeries.read`, the ocean chains | `"gax"` |
 | ITSG monthly SINEX normals and background models | ftp.tugraz.at/pub/ITSG/GRACE | `shLowLevel.readSINEX` | |
 | HLSST + SLR series for the mission gap | icgem.gfz.de | `shSeries.fromFolder`, `ts.bridgeGaps` | `"icgem"` |

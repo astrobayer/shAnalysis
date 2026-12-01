@@ -22,7 +22,8 @@ function summary = setup_shAnalysis(opts)
 %
 %   The setup downloads nothing (v8.0.0). You place the data in the
 %   pool, by hand or with shLowLevel.downloadData (v9.1.0: ITSG, ICGEM
-%   series, TN, DDK, GAX), and this setup tells you where, from
+%   series, TN, DDK, GAX; v9.2.0: GravIS, Love numbers, CSR mascons,
+%   and "all" for every one), and this setup tells you where, from
 %   shLowLevel.dataCatalogue. Missing data never make it fail: it marks
 %   each product [ok] or [missing], and without a pool it says how to set
 %   DATAPOOL. The pool is the DataPool option, then the environment

@@ -1,5 +1,81 @@
 # Changelog
 
+## [9.2.0] - 2026-12-01 - downloadData: GravIS, Love numbers, CSR mascons, and "all"
+
+A MINOR release (Matthias, 2026-12-01: "Why is there no option for GravIS
+and mascon or GIA? ... I also need an option to download/update all", and
+on the proposal: ICGEM "all" in it, no SINEX, mascons from CSR only).
+GravIS, mascons and GIA never had a fetcher - not in v7.0.0 nor before
+(the tag's tree and this changelog read for it); the GIA rate the chains
+use is a GravIS Level-2B table, so the GravIS lane brings it.
+
+### Added
+- `shLowLevel.downloadData("gravis", ITEMS)`: COST-G's GravIS products
+  from GFZ's ISDC into `GravIS/`, where `twsChain`, `gravisL2B` and the
+  ice chains look. ITEMS any of `"aux"` (low degrees, geocenter, mean
+  field, the ICE-6G_D GIA rate), `"basins"` (GIS, AIS, rivbas GeoJSON
+  from gravis.gfz.de/basins, saved as `basins_<name>.json`), `"tws"`
+  (~0.5 GB), `"obp"` (~0.9 GB), `"ais"`, `"gis"`; default aux, basins,
+  tws. Every file but the basins is found by NAME PATTERN in its
+  folder's listing, so a new product version is taken as it appears.
+  A fresh copy is kept only if it reads: netCDF magic and `ncinfo`,
+  gzip magic, GeoJSON with `features`, and no HTML page under a data
+  name.
+- `shLowLevel.downloadData("loveNumbers", NAMES)`: the nine files of
+  the GROOPS loading set (TU Graz), default all, each read by
+  `readLoveNumbers(Format = "groops")` before it is kept - the v7.0.0
+  `fetchLoveNumbers` as a private lane, its parser the one v8.0.0 moved
+  into `readLoveNumbers`.
+- `shLowLevel.downloadData("mascon", NAMES)`: CSR's RL06.3 mascon grid,
+  default `CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc`, from
+  `download.csr.utexas.edu/outgoing/grace/RL0603_mascons` into
+  `mascon/`, where `readMascon` is pointed by default; kept only as
+  netCDF. JPL and GSFC need an Earthdata login and stay manual. The
+  page Matthias named (www2.csr.utexas.edu/grace/RL0603_mascons.html)
+  could not be read from the session - CSR's chain ends in "emSign Root
+  CA - G1", which its trust store lacks - so the folder and file name
+  come from that page and the server index as a web search returned
+  them, not from a transfer. Where MATLAB's certificate store lacks the
+  same root, the download fails and `info.failed` names MATLAB's error.
+- `shLowLevel.downloadData("all", PRODUCTS)`: every product with its
+  default selection - ITSG monthly `"all"` at `Nmax`, every ICGEM
+  series, TN-13/14, DDK1-8, GAD and GAA, the GravIS defaults, every Love
+  number file, the CSR mascon grid - or the subset named. TN-13/14 and the GravIS correction
+  tables, which change under the same file name, are always refreshed;
+  the rest present is skipped, so the same call later is the update
+  (the grids, rewritten monthly too, only with `Update = true`). A
+  product that fails is reported in `info.failed` and the others go on;
+  `info.parts` holds each call's report. `BaseURL` is a mirror ROOT with
+  one folder per product; `Dest`, `List`, `Release`, `Daily`,
+  `Catalogue` and `FileList` are refused (`allOption`): every product
+  goes to its pool folder.
+- Seven identifiers: `badGravISItem`, `noGravISFiles`, `badFile`,
+  `badMasconName`, `unknownLoveFile`, `badAllProduct`, `allOption`, each
+  named by a test. `badFile` comes from one private check,
+  `checkProductFile`, shared by the GravIS and mascon lanes.
+- `httpFetch(..., Stream = true)` writes the body to the file as it
+  arrives (`FileConsumer`): a 0.9 GB grid is not held in memory, and a
+  GeoJSON body is not decoded. Only the GravIS lane passes it; every
+  other lane takes the unchanged path.
+
+### Gates
+- `network_call_audit`: `fetchGravIS`, `fetchLoveNumbers` and
+  `fetchMascon` join LANE; none calls the network itself (all go
+  through `webFetch`).
+
+### Tests
+- `testRobustness`: `testDownloadGravISFromMirror`,
+  `testDownloadLoveNumbersFromMirror`, `testDownloadMasconFromMirror`,
+  `testDownloadAllFromMirror`
+  (against a temporary pool), offline on mirrors built from `data/gravis`
+  and the committed excerpts.
+- `testContract/testDownloadDataGuards`: the new refusals, each before
+  any request.
+
+### Documentation
+- `downloadData`'s help; `docs/DATA_POOL.md` sections 3, 4 and 6;
+  README, `Contents.m`, `setup_shAnalysis`, `dataCatalogue`.
+
 ## [9.1.0] - 2026-12-01 - downloadData: one function downloads and updates the data
 
 A MINOR release (Matthias, 2026-11-30: "Reinstate downloading but as a

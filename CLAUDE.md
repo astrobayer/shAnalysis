@@ -26,10 +26,10 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **9.1.0**, 01-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **9.2.0**, 01-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
-| Public surface | 3 classes / 108 methods, 133 `+shLowLevel` functions (+16 private), 3 root functions. 98 of the 133 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
-| Tests | 5 classes, **496 methods / 510 runs**: Correctness 245, Contract 168, Robustness 61, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 471** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
+| Public surface | 3 classes / 108 methods, 133 `+shLowLevel` functions (+20 private), 3 root functions. 98 of the 133 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule); v9.2.0 added the GravIS, Love-number and CSR mascon lanes and `"all"` | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
+| Tests | 5 classes, **500 methods / 514 runs**: Correctness 245, Contract 168, Robustness 65, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 475** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
 | Python oracles | 42 `tools/dev/validate_*.py` (+ `regional_oracle_lib.py`, shared by the WP8 oracles) + `tools/audit/*` | listing |
 | Docs | **25** hand-written `html/*.html` (24 per-entity duplicates retired in v5.0.1, WP6 stage 3; `regionalBasis.html` added in v5.14.0; `fetchITSG.html` and `icgemSeries.html` retired in v8.0.0) + **247 generated `html/ref/*.html`** (one per entity + index, `make_refpages.py`), one shared `html/shAnalysis.css`, `helptoc.xml`, `info.xml`, guide PDF (built by CI and attached to each GitHub release since v5.24.1, not committed - `doc_sync_audit` refuses a tracked copy), generated `html/apiReference.html`. `docs/` holds `apiExamples.json` and, where it was built, the PDF - no HTML page lives outside `html/` (gated). | listing |
 | CI | `gates` job on ubuntu (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, network_call_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + the fast tier on A8/R2026a (`timeout-minutes` 8); no fixture checkout since v8.0.0 - the excerpts are committed in `tests/data/excerpts`; realdata and speed on `workflow_dispatch` (input `tier`) | `.github/workflows/ci.yml` |
@@ -720,6 +720,46 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-01 — **9.2.0: GravIS, Love numbers and "all" in
+  `downloadData`** (Matthias: "Why is there no option for GravIS and
+  mascon or GIA? ... I also need an option to download/update all", then
+  "a) all b) no c) yes" on the proposal: ICGEM "all" inside "all", no
+  ITSG SINEX, mascons from CSR only). GravIS, mascons and GIA never had a
+  fetcher (the v7.0.0 tree and the CHANGELOG read for it); GIA comes
+  with GravIS, as the Level-2B table the chains read. The session's
+  environment "shAnalysis" got gravis.gfz.de, isdc-data.gfz.de,
+  download.csr.utexas.edu and www2.csr.utexas.edu to read the layouts.
+- 2026-12-01 — **The GravIS lane finds files by pattern in the server's
+  listing**, not by a fixed name: the products carry a version (`_0001`)
+  that GFZ bumps, and a fixed name would turn a new version into a
+  silent miss. The layout and the five patterns were checked against the
+  live listings (COST-G, 2026-12-01) by a Python mirror of the regex.
+- 2026-12-01 — **"all" refreshes TN-13/14 and the GravIS tables,
+  skips the rest.** Those files grow monthly under one name, so a skip
+  would never update them; the grids (0.5-0.9 GB) are refreshed only
+  with `Update = true`. `Dest` and the per-product options are refused
+  under "all"; `BaseURL` is a mirror root, one folder per product, which
+  is what makes "all" testable offline against a temporary pool.
+- 2026-12-01 — **The CSR mascon lane is built on a URL read from
+  search results, not from a transfer** (Matthias: "CSR data can be
+  downloaded as netCDF from https://www2.csr.utexas.edu/grace/RL0603_mascons.html").
+  Both CSR hosts present a chain ending in "emSign Root CA - G1", absent
+  from the session's (Mozilla) trust store, and TLS verification is not
+  disabled to read them. The URL joins two independent facts the search
+  returned - the file name on CSR's RL06.3 page and the RL0603_mascons/
+  folder in the server's index - so it is assembled, not guessed; but no
+  byte was transferred. The first real download, and whether MATLAB's
+  certificate store accepts the chain, are acceptance-machine debt.
+- 2026-12-01 — **The grids are refreshed only with `Update = true`, in
+  "all" too.** GravIS TWS and the CSR mascons are rewritten monthly under
+  one name, like TN, but at 0.2-0.9 GB a refresh on every call is a
+  cost the caller chooses; the small tables (TN, GravIS aux) are always
+  refreshed.
+- 2026-12-01 — **`httpFetch(Stream = true)`, used by the GravIS lane
+  only.** The 0.9 GB OBP grid held in memory, and a GeoJSON body decoded
+  by matlab.net.http into a struct, are both avoided by a FileConsumer;
+  the other lanes keep their path unchanged, so no captured behaviour
+  moves.
 - 2026-11-30 — **9.1.0: downloading is back, as one function** (Matthias:
   "I need a function that is fetching available L2 data", then
   "Reinstate downloading but as a function to download/update data. it
@@ -1409,6 +1449,7 @@ The last releases only; the full board, in version order, is
 | v9.0.0 (the one-release fallbacks end: `READING_DATA_POOL`, `shAnalysis/dataFolder`, `dataFolder(PATH)`, `DataFolder`/`MovePool`/`Permanent`; ci-actions v1.6.0; `tools/ci` retired) | ☑ 17 gates + mlint (9 files) + make_demos + 15 self-test suites, 0 findings; count 489 / 503 as predicted | ◑ **Tier A on MATTHIASPC** (worktree `shAnalysis-cleanup`): fast tier predicted 464, ran 464 in 183.8 s - 463 passed, 1 failed: `testVersionMetadataIsConsistent`, whose `ver()` read the main checkout `shAnalysis` (8.0.0) on the saved path because the worktree folder has another name; with it off the session path the file checks pass and `ver()` filters - CI, in a folder named shAnalysis, checks it | ◐ pending | ◐ pending |
 | v8.0.0 (the user provides the data: the 12 download functions deleted, `shLowLevel.dataCatalogue`, committed excerpts 1.02 MB, three test tiers, `network_call_audit`) | ☑ 17 gates + mlint (30 files) + make_demos + 15 self-test suites, 0 findings; the two new MATLAB checks and the new gate fault-injected both ways | ◑ **Tier A on MATTHIASPC** (worktree, the owner's preferences): fast tier predicted 464 runs, ran 464 in 81.5 s wall - 463 passed, 1 failed: `testVersionMetadataIsConsistent`, on the stale CHANGELOG head and API reference of that moment, fixed after; the realdata tests run against `E:\DATAPOOL` passed (the SINEX one 341 s) | ◐ pending | ◐ pending |
 | v9.1.0 (`shLowLevel.downloadData`: ITSG, ICGEM series, TN, DDK, GAX into the pool; the v7.0.0 fetchers as private lanes; LANE rule, private-reach rule) | ☑ 16 gates + mlint (23 files) + make_demos + 15 self-test suites, 0 findings; both new gate rules fault-injected both ways | ◑ **Tier B** (no MATLAB here); predicted 510 runs (Contract 168, Robustness 61), fast tier 471. The seven new tests have not run | ◐ pending | ◐ pending |
+| v9.2.0 (`downloadData`: "gravis", "loveNumbers", "mascon" (CSR), "all"; `httpFetch` Stream) | ☑ 18 gates + mlint (11 files) + make_demos + 15 self-test suites, 0 findings; guide built, stamp checked; the GravIS patterns checked against the live ISDC listings | ◑ **Tier B locally** (no MATLAB here); predicted **514 runs** (Robustness 65), fast tier 475. CI pending | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |
 | v5.26.0 (WP9 9b: `shLowLevel.neqClimatology`) | ☑ 17 gates + mlint + make_demos + 15 self-test suites + the new oracle, 0 findings | ◑ **Tier B locally** (no bridge). ☑ **CI self-hosted (A8) at `4aa3aa9` via PR #139, green — 460 runs, 453 passed, 0 failed, 7 filtered** (the optional real-data fixtures); the count prediction matched EXACTLY, and the four 9b tests passed on their first run - no red round | ☑ PR #139 | ☑ 2026-10-24 |
