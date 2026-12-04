@@ -15,16 +15,20 @@ function filt = kalmanFilter(model, obs, opts)
 %   toward the process prior (zero mean, covariance -> Sigma0).
 %
 %   Initialization follows Kvas (2019), eqs. (2.90)-(2.92): x0- = 0,
-%   P0- = Sigma0 (the stationary process covariance). With this choice
-%   the filter followed by shLowLevel.rtsSmoother is IDENTICAL to the
-%   joint least-squares adjustment over all epochs (his Sec. 2.3) -
-%   unit-tested to machine precision. A single update with Phi = 0 is
+%   P0- = Sigma0 (the stationary process covariance). For Order p > 1
+%   the start is the stationary covariance of the companion state,
+%   MODEL.SigmaCompanion from estimateVAR; a model without that field
+%   starts from kron(I_p, Sigma0), which ignores the lag covariances and
+%   is not the stationary prior. With the stationary start the filter
+%   followed by shLowLevel.rtsSmoother is IDENTICAL to the joint
+%   least-squares adjustment over all epochs (his Sec. 2.3) - unit-tested
+%   to machine precision for p = 1 and p = 2. A single update with Phi = 0 is
 %   the per-epoch Wiener filter, i.e. the temporal generalization of
 %   tvANSFilter (also unit-tested).
 %
 %   Inputs
 %     model  (1 x 1) struct  from shLowLevel.estimateVAR: Phi, Q,
-%            Sigma0, order, P
+%            Sigma0, order, P, and SigmaCompanion (used for order > 1)
 %     obs    (1 x T) struct  per-epoch records with fields
 %            l (P x 1 double) and R (P x P double, or P x 1 diagonal)
 %            for solution mode, or N (P x P double) and b (P x 1
@@ -60,8 +64,8 @@ function filt = kalmanFilter(model, obs, opts)
 %            through all later epochs. Off by default: rank(N) costs
 %            an SVD per neq epoch
 %     QCAlpha (1e-3)  false-alarm level; threshold from
-%            shLowLevel.chi2Quantile(1-QCAlpha, dof) (Wilson-Hilferty,
-%            essentially exact at dof = P; see its accuracy note)
+%            shLowLevel.chi2Quantile(1-QCAlpha, dof), the exact
+%            quantile 2*gammaincinv(1-QCAlpha, dof/2)
 %     Likelihood (false)  record the -2 log likelihood of every epoch's
 %            observation given the past (the innovation likelihood), the
 %            quantity whose sum is maximised to estimate process-noise
@@ -153,9 +157,11 @@ if p > 1
 end
 Q = zeros(Pc);
 Q(1:P, 1:P) = model.Q;
-S0 = kron(eye(p), model.Sigma0);        % block-diagonal stationary init
-% (exact for p = 1; for p > 1 the block-diagonal Sigma0 approximates the
-% companion stationary covariance - conservative, converges in few steps)
+if p > 1 && isfield(model, 'SigmaCompanion') && ~isempty(model.SigmaCompanion)
+    S0 = model.SigmaCompanion;          % stationary companion covariance
+else
+    S0 = kron(eye(p), model.Sigma0);    % exact stationary init for p = 1
+end
 
 full = opts.StoreCov == "full";
 useFile = opts.StoreCov == "matfile";

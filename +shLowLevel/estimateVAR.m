@@ -77,7 +77,15 @@ function model = estimateVAR(X, opts)
 %                    covariance
 %            Sigma0  (P x P) double  empirical auto-covariance Sigma(0):
 %                    the stationary state covariance, and the filter's
-%                    initial covariance
+%                    initial covariance for Order 1
+%            SigmaCompanion  (pP x pP) double  stationary covariance of
+%                    the companion state [x_t; ...; x_(t-p+1)]: the
+%                    block-Toeplitz matrix with block (i, j) = Sigma(j-i)
+%                    (masked to the Structure's blocks), which a
+%                    Yule-Walker fit reproduces, so S = Bc S Bc' + Qc
+%                    holds (measured residual 1e-16 relative, VAR(2)).
+%                    The filter's initial covariance for Order > 1;
+%                    equal to Sigma0 for Order 1
 %            order   (1,1) double   the VAR order p
 %            P       (1,1) double   state dimension
 %            specRadius (1,1) double  spectral radius of the companion
@@ -244,11 +252,32 @@ if specRadius >= 1
 end
 
 Sig0 = (Sig{1} + Sig{1}.') / 2;
+M = [];
 if opts.Structure ~= "full"
     M = zeros(P);
     for b = 1:numel(blocks), M(blocks{b}, blocks{b}) = 1; end
     Sig0 = Sig0 .* M;    % structure-consistent: B Sig0 B' + Q ~ Sig0
 end
+
+% ---- stationary covariance of the companion state [x_t; ...; x_(t-p+1)]:
+%      the block-Toeplitz matrix of the Sigma(h) the solve used, block
+%      (i, j) = Sigma(j - i). A Yule-Walker fit reproduces Sigma(0..p)
+%      as its own autocovariances, so this solves S = Bc S Bc' + Qc
+%      (with the structure's mask on every lag).
+Sc = zeros(p * P);
+for i = 1:p
+    for j = 1:p
+        h = j - i;
+        if h == 0
+            blk = Sig0;
+        else
+            if h > 0, blk = Sig{h+1}; else, blk = Sig{-h+1}.'; end
+            if ~isempty(M), blk = blk .* M; end
+        end
+        Sc((i-1)*P+1:i*P, (j-1)*P+1:j*P) = blk;
+    end
+end
+Sc = (Sc + Sc.') / 2;
 model = struct('Phi', {Phi}, 'Q', Q, 'Sigma0', Sig0, ...
-    'order', p, 'P', P, 'specRadius', specRadius);
+    'SigmaCompanion', Sc, 'order', p, 'P', P, 'specRadius', specRadius);
 end

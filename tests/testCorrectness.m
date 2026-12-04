@@ -3427,15 +3427,15 @@ end
 
 % -------------------------------------------------- kalman QC (v3.21)
 function testChi2QuantilePinnedValues(testCase)
-%TESTCHI2QUANTILEPINNEDVALUES Wilson-Hilferty against scipy chi2.ppf
-%   reference values (computed once, tools/dev/validate_kalman_qc.py):
-%   the tolerances ARE the measured accuracy map, not hopes.
+%TESTCHI2QUANTILEPINNEDVALUES chi2Quantile against scipy chi2.ppf
+%   reference values (computed once, tools/dev/validate_kalman_qc.py),
+%   to half their last printed decimal: the quantile is exact.
 verifyEqual(testCase, shLowLevel.chi2Quantile(0.999, 1677), ...
-    1861.68, RelTol = 1e-4);          % scipy: 1861.6807
+    1861.6807, AbsTol = 5e-5);        % scipy: 1861.6807
 verifyEqual(testCase, shLowLevel.chi2Quantile(0.999, 50), ...
-    86.661, RelTol = 2e-3);           % scipy: 86.6608
+    86.6608, AbsTol = 5e-5);          % scipy: 86.6608
 verifyEqual(testCase, shLowLevel.chi2Quantile(0.99, 10), ...
-    23.209, RelTol = 5e-2);           % scipy: 23.2093
+    23.2093, AbsTol = 5e-5);          % scipy: 23.2093
 end
 
 function testKalmanQCStatisticNeqEqualsSolution(testCase)
@@ -8232,15 +8232,16 @@ function testFitDeterministicModelARCorrectTrendMonteCarlo(testCase)
 %TESTFITDETERMINISTICMODELARCORRECTTRENDMONTECARLO L-004, numerics
 %   review 9.3.1. 4000 AR(1) series (phi 0.6, T 120) in ONE call with
 %   ARCorrect. Oracles:
-%   - the trend: scatter / rms(claimed sigma) against the 1.028 the code
-%     documents for this case (Kendall corrected; 1.065 without), at
-%     +-3 sampling sd of a standard deviation, 3/sqrt(2N) = 0.034
-%     (measured 1.006 with this seed);
+%   - the trend: scatter / rms(claimed sigma) against the 1.01 the code
+%     documents for this case (AR(1) sandwich with the Kendall corrected
+%     r, measured over 40000 series; it was 1.028 with the zero-frequency
+%     factor before N-005, WP18), at +-3 sampling sd of a standard
+%     deviation, 3/sqrt(2N) = 0.034 (measured 0.996 with this seed);
 %   - ar1: the Kendall/Marriott-Pope corrected lag-1 autocorrelation of
 %     each residual series, r + (1 + 3r)/T clamped to [0, 0.99], to
 %     1e-12 (a few flops on the same residuals; measured 1.0e-15). This
 %     check, not the Monte Carlo one, is what sees a dropped correction.
-%   The seasonal sigmas are not tested here: N-005 (WP18) refutes them.
+%   The seasonal sigmas: testFitDeterministicModelARCorrectSeasonalMonteCarlo.
 rng(1602, 'twister');
 phi = 0.6; T = 120; N = 4000;
 t = 2002 + (0:T-1)' / 12;
@@ -8253,7 +8254,7 @@ end
 [~, Xres, coef, ~, cs, ~, ar1] = shLowLevel.fitDeterministicModel(X, t, ...
     ARCorrect = true);
 ratio = std(coef(2, :)) / sqrt(mean(cs(2, :).^2));
-verifyEqual(testCase, ratio, 1.028, 'AbsTol', 3 / sqrt(2 * N));
+verifyEqual(testCase, ratio, 1.01, 'AbsTol', 3 / sqrt(2 * N));
 r1 = sum(Xres(:, 1:end-1) .* Xres(:, 2:end), 2) ./ sum(Xres.^2, 2);
 r1 = min(max(r1, 0), 0.99);
 rK = min(max(r1 + (1 + 3 * r1) / T, 0), 0.99);
@@ -8552,6 +8553,360 @@ N = 2000;
 out = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = N, Seed = 3);
 verifyEqual(testCase, out.sigma / 1e-11, 1, 'AbsTol', 0.05);
 verifyEqual(testCase, out.mean, C(3, 1), 'AbsTol', 5 * 1e-11 / sqrt(N));
+end
+
+% ---- WP18 (numerics review 9.3.1) ----
+function testFitDeterministicModelARCorrectSeasonalMonteCarlo(testCase)
+%TESTFITDETERMINISTICMODELARCORRECTSEASONALMONTECARLO N-005 (and L-004),
+%   numerics review 9.3.1. 4000 AR(1) series (phi 0.6, unit innovations,
+%   monthly, T 120) in ONE call with ARCorrect, all six coefficients.
+%   Oracle: the sample scatter of each estimated coefficient over the
+%   4000 series; the claimed sigma (rms over the series) must match it,
+%   ratio 1 +- 3 sampling sd of a standard deviation, 3/sqrt(2N) = 0.034.
+%   The zero-frequency factor sqrt((1+r)/(1-r)) applied to every column
+%   gave 1.01 1.02 0.73 0.74 0.48 0.49 with this seed; the AR(1)
+%   sandwich gives 0.987 1.01 1.01 1.01 0.996 1.000 (40000 series:
+%   1.01 1.01 1.02 1.02 0.985 0.984, the help's table).
+%   (Replaces probes_g4/fitDetARCorrectionOverinflatesSeasonalSigmas.)
+rng(1801, 'twister');
+phi = 0.6; T = 120; N = 4000;
+t = 2005 + ((1:T)' - 0.5) / 12;
+E = randn(N, T);
+X = zeros(N, T);
+X(:, 1) = E(:, 1) / sqrt(1 - phi^2);
+for k = 2:T
+    X(:, k) = phi * X(:, k-1) + E(:, k);
+end
+[~, ~, coef, ~, cs] = shLowLevel.fitDeterministicModel(X, t, ARCorrect = true);
+ratio = std(coef, 0, 2) ./ sqrt(mean(cs.^2, 2));
+verifyEqual(testCase, ratio, ones(6, 1), 'AbsTol', 3 / sqrt(2 * N));
+end
+
+function testFitDeterministicModelZeroWeightsAreTheSubsetFit(testCase)
+%TESTFITDETERMINISTICMODELZEROWEIGHTSARETHESUBSETFIT N-006, numerics
+%   review 9.3.1. A zero-weight epoch carries no information, so a fit
+%   with w = 0 on 20 of 40 epochs must equal the plain fit to the other
+%   20 (same T0): coefficients, resVar and coefSigma. Oracle: the subset
+%   fit. Tolerance 1e-12 relative (the same normal equations reached by
+%   two row sets; measured 2.5e-16). dof = T - ncol counted the
+%   zero-weight epochs and gave resVar 14/34 of the subset's, sigmas
+%   0.64x.
+%   (Replaces probes_g4/fitDetZeroWeightsCountInDof.)
+rng(1802, 'twister');
+t = 2005 + (1:40)' / 12;
+Y = randn(3, 40);
+w = ones(40, 1); w(1:2:end) = 0;
+[~, ~, c1, ~, s1, v1] = shLowLevel.fitDeterministicModel(Y, t, ...
+    Weights = w, T0 = 2007);
+[~, ~, c2, ~, s2, v2] = shLowLevel.fitDeterministicModel(Y(:, w > 0), ...
+    t(w > 0), T0 = 2007);
+verifyEqual(testCase, c1, c2, 'AbsTol', 1e-12 * max(abs(c2(:))));
+verifyEqual(testCase, v1, v2, 'RelTol', 1e-12);
+verifyEqual(testCase, s1, s2, 'RelTol', 1e-12);
+end
+
+function testCombineCentersSingleCentreMonthSigma(testCase)
+%TESTCOMBINECENTERSSINGLECENTREMONTHSIGMA N-008, numerics review 9.3.1.
+%   Three centres of 14 months with the same noise model in every month;
+%   month 7 is seen by centre 1 alone. There its redundancy is 0, and
+%   q/max(r,1) = 0 set s2 to 1e-300: the month's RSS sigma was 1.4e-23
+%   against about 1e-9 in its neighbours. Oracles:
+%   - s2 of centre 1 in month 7 is its median over its other months
+%     (the neighbouring months' scale), exactly;
+%   - the month's posterior variance is s2 times the trace-normalised
+%     shape, whose trace is P, so its RSS sigma^2 = P*s2, to the VCE
+%     convergence (Tol 1e-3: the sigma uses the previous iteration's s2);
+%   - info.noRedundancy flags (centre 1, month 7) and nothing else;
+%   - the month's RSS sigma is not below the covered months' median (a
+%     single centre cannot beat a combination of three).
+%   Measured: month 7 RSS sigma 1.80e-9 against the covered months'
+%   median 1.17e-9; before the fix 2.4e-23.
+%   (Replaces probes_g3/L_combineCentersSingleCentreMonthSigma.)
+rng(1803, 'twister');
+L = 8; n1 = L + 1; T = 14;
+base = tril(randn(n1)) * 1e-9;
+ep = 2010 + ((0:T-1) + 0.5) / 12;
+tsC = cell(1, 3); s2true = [1; 4; 2.25];
+for c = 1:3
+    Cs = zeros(n1, n1, T); Ss = Cs;
+    for t = 1:T
+        Cs(:, :, t) = base * (1 + 0.1 * sin(t / 2)) + ...
+            tril(randn(n1)) * 2e-10 * sqrt(s2true(c));
+        Ns = tril(randn(n1), -1) * 2e-10 * sqrt(s2true(c));
+        Ss(:, :, t) = Ns;
+    end
+    keep = true(1, T);
+    if c > 1, keep(7) = false; end
+    tsC{c} = shSeries(Cs(:, :, keep), Ss = Ss(:, :, keep), ...
+        Epochs = ep(keep), ProductType = "GSM");
+end
+[tsComb, info] = shLowLevel.combineCenters(tsC, MaxIter = 20);
+other = [1:6, 8:T];
+verifyEqual(testCase, info.s2(1, 7), median(info.s2(1, other)));
+flag = false(3, T); flag(1, 7) = true;
+verifyEqual(testCase, info.noRedundancy, flag);
+v = squeeze(sum(sum(tsComb.sigmaCs.^2 + tsComb.sigmaSs.^2, 1), 2));
+P = n1^2;
+verifyEqual(testCase, v(7) / (P * info.s2(1, 7)), 1, 'RelTol', 1e-3);
+verifyGreaterThan(testCase, sqrt(v(7)), median(sqrt(v(other))));
+end
+
+function testChi2QuantileExact(testCase)
+%TESTCHI2QUANTILEEXACT N-011, numerics review 9.3.1. Oracles:
+%   - published table values (Abramowitz & Stegun Table 26.8 / NIST): the
+%     0.95 quantiles 3.841, 5.991, 18.307 for k = 1, 2, 10, and 10.828
+%     (0.999, 1), 76.154 (0.99, 50), to half their last decimal, 5e-4;
+%   - the closed forms 2*erfinv(p)^2 (k = 1) and -2*log1p(-p) (k = 2)
+%     at the probes' extremes, alpha 1e-4 and 1e-6 in the upper tail and
+%     p = 0.01 in the lower one, to 1e-13 relative (measured 8.9e-15).
+%   The Wilson-Hilferty approximation was off by 7.1 % (k 1, alpha
+%   1e-4), 14.9 % (alpha 1e-6) and -85 % (p 0.01, k 2).
+%   (Replaces probes_g4/chi2QuantileAccuracyClaims, chi2QuantileLowerTail.)
+q = @(p, k) shLowLevel.chi2Quantile(p, k);
+verifyEqual(testCase, [q(0.95, 1), q(0.95, 2), q(0.95, 10)], ...
+    [3.841, 5.991, 18.307], 'AbsTol', 5e-4);
+verifyEqual(testCase, [q(0.999, 1), q(0.99, 50)], [10.828, 76.154], ...
+    'AbsTol', 5e-4);
+p = [0.01, 0.05, 0.5, 0.95, 0.99, 1 - 1e-4, 1 - 1e-6];
+verifyEqual(testCase, q(p, 1), 2 * erfinv(p).^2, 'RelTol', 1e-13);
+verifyEqual(testCase, q(p, 2), -2 * log1p(-p), 'RelTol', 1e-13);
+end
+
+function testSeriesMinusSeriesCombinesSigmas(testCase)
+%TESTSERIESMINUSSERIESCOMBINESSIGMAS N-014, numerics review 9.3.1
+%   (rule approved 2026-12-04: a side without sigmas is exact). Series
+%   minus series kept the left operand's sigmas (3 where the difference
+%   of independent errors 3 and 4 has 5). Oracles, all exact:
+%   - both sides carry sigmas: shCoefficients.minus epoch by epoch, which
+%     takes the RSS with the same formula;
+%   - one side only: that side's sigmas unchanged, whichever side it is;
+%   - neither: no sigmas.
+%   (Replaces probes_g6/seriesMinusSeriesCombinesSigmas.)
+rng(1804, 'twister');
+n1 = 4; T = 3; t = 2010 + ((0:T-1)' + 0.5) / 12;
+mk = @(s) shSeries(randn(n1, n1, T), Ss = randn(n1, n1, T), Epochs = t, ...
+    SigmaCs = s * (1 + rand(n1, n1, T)), SigmaSs = s * (1 + rand(n1, n1, T)));
+a = mk(3); b = mk(4);
+d = a - b;
+for k = 1:T
+    g = a.at(k) - b.at(k);
+    verifyEqual(testCase, d.sigmaCs(:, :, k), g.sigmaC);
+    verifyEqual(testCase, d.sigmaSs(:, :, k), g.sigmaS);
+end
+bare = shSeries(b.Cs, Ss = b.Ss, Epochs = t);
+d1 = a - bare; d2 = bare - a;
+verifyEqual(testCase, {d1.sigmaCs, d1.sigmaSs}, {a.sigmaCs, a.sigmaSs});
+verifyEqual(testCase, {d2.sigmaCs, d2.sigmaSs}, {a.sigmaCs, a.sigmaSs});
+d3 = bare - shSeries(a.Cs, Ss = a.Ss, Epochs = t);
+verifyEmpty(testCase, d3.sigmaCs);
+verifyEmpty(testCase, d3.sigmaSs);
+end
+
+function testCoefficientFanScalesSigmasLikeSeriesFan(testCase)
+%TESTCOEFFICIENTFANSCALESSIGMASLIKESERIESFAN N-016, numerics review
+%   9.3.1. g.fan left the sigmas unscaled while ts.fan and g.gaussian
+%   scale them (440 of 441 sigmas differed, by 0.4-100 %). Oracle: the
+%   fan filter is linear and diagonal, so a sigma scales by the same
+%   weight Wn(n)*Wm(m) as its coefficient: ts.fan on a series of g,
+%   exactly, and the coefficient ratio C_filtered / C.
+%   (Replaces probes_g6/coefficientFanScalesSigmasLikeSeriesFan.)
+rng(1805, 'twister');
+n1 = 21;
+C = tril(randn(n1)) * 1e-10; S = tril(randn(n1)) * 1e-10; S(:, 1) = 0;
+g = shCoefficients(C, S, SigmaC = abs(C) + 1e-12, SigmaS = abs(S) + 1e-12);
+gs = shSeries([g g]).fan(500, 700).at(1);
+gc = g.fan(500, 700);
+verifyEqual(testCase, gc.C, gs.C);
+verifyEqual(testCase, gc.sigmaC, gs.sigmaC);
+verifyEqual(testCase, gc.sigmaS, gs.sigmaS);
+on = C ~= 0;
+verifyEqual(testCase, gc.sigmaC(on) ./ g.sigmaC(on), gc.C(on) ./ C(on), ...
+    'RelTol', 1e-13);
+end
+
+function testRawStackConstructorSortsEpochs(testCase)
+%TESTRAWSTACKCONSTRUCTORSORTSEPOCHS N-015, numerics review 9.3.1. The
+%   constructor's help promises an "epoch-sorted" stack; the raw-stack
+%   form kept the given order. Oracles: the same stacks given in time
+%   order (every stack, the sigma stacks and the names permuted alike),
+%   exactly; and an already sorted input comes back bit-identical.
+%   (Replaces probes_g6/rawStackConstructorSortsEpochs.)
+rng(1806, 'twister');
+n1 = 4; T = 5;
+t = 2010 + ((0:T-1)' + 0.5) / 12;
+Cs = randn(n1, n1, T); Ss = randn(n1, n1, T);
+sC = rand(n1, n1, T); sS = rand(n1, n1, T);
+nm = "m" + (1:T)';
+s1 = shSeries(Cs, Ss = Ss, Epochs = t, SigmaCs = sC, SigmaSs = sS, Names = nm);
+verifyEqual(testCase, {s1.Cs, s1.Ss, s1.sigmaCs, s1.sigmaSs, s1.names, s1.epochs}, ...
+    {Cs, Ss, sC, sS, nm, t});
+p = [3 5 1 4 2];
+s2 = shSeries(Cs(:, :, p), Ss = Ss(:, :, p), Epochs = t(p), ...
+    SigmaCs = sC(:, :, p), SigmaSs = sS(:, :, p), Names = nm(p));
+verifyEqual(testCase, {s2.Cs, s2.Ss, s2.sigmaCs, s2.sigmaSs, s2.names, s2.epochs}, ...
+    {Cs, Ss, sC, sS, nm, t});
+end
+
+function testClimatologyARSigmaIndependentOfStorageOrder(testCase)
+%TESTCLIMATOLOGYARSIGMAINDEPENDENTOFSTORAGEORDER N-015, numerics review
+%   9.3.1. ARCorrect's lag-1 product ran in storage order, and select
+%   keeps the order it is given, so the same (t, x) set gave AR sigmas
+%   22 % apart. Oracle: the fit of the time-ordered series, exactly (the
+%   fit sees the same columns in the same order); the residual series
+%   stays in the caller's storage order. trendBreaks alike.
+%   (Replaces probes_g6/climatologyARSigmaIndependentOfStorageOrder.)
+rng(1807, 'twister');
+n1 = 4; T = 60;
+t = 2004 + (0:T-1)' / 12 + 0.04;
+ts = shSeries(randn(n1, n1, T) * 1e-11, Ss = randn(n1, n1, T) * 1e-11, Epochs = t);
+p = [1:2:T, 2:2:T];
+[c1, r1] = ts.climatology(ARCorrect = true);
+[c2, r2] = ts.select(p).climatology(ARCorrect = true);
+verifyEqual(testCase, c2.coefSigma, c1.coefSigma);
+verifyEqual(testCase, {c2.biasC, c2.trendC, c2.cosAnnS, c2.sinSemiC}, ...
+    {c1.biasC, c1.trendC, c1.cosAnnS, c1.sinSemiC});
+verifyEqual(testCase, r2.Cs, r1.Cs(:, :, p));
+verifyEqual(testCase, r2.epochs, t(p));
+b1 = ts.trendBreaks(Breaks = 2007, ARCorrect = true);
+b2 = ts.select(p).trendBreaks(Breaks = 2007, ARCorrect = true);
+verifyEqual(testCase, b2, b1);
+end
+
+function testEstimateVARCompanionIsStationary(testCase)
+%TESTESTIMATEVARCOMPANIONISSTATIONARY N-019, numerics review 9.3.1.
+%   SigmaCompanion is the block-Toeplitz [Sigma(j-i)] of the Yule-Walker
+%   solve. Oracle: the discrete Lyapunov equation of the fitted
+%   companion model, S = Bc S Bc' + Qc, which a Yule-Walker fit
+%   satisfies exactly; residual to 1e-12 of |S| (measured 1.0e-16 full,
+%   1.1e-16 diagonal), for Structure "full" and "diagonal", on a VAR(2)
+%   realisation. At Order 1 the field is Sigma0, bitwise.
+rng(1808, 'twister');
+[A1, A2, Q] = wp18Var2Truth();
+P = 3; T = 3000;
+L = chol(Q, 'lower');
+X = zeros(P, T + 100);
+for t = 3:T + 100
+    X(:, t) = A1 * X(:, t-1) + A2 * X(:, t-2) + L * randn(P, 1);
+end
+X = X(:, 101:end);
+for st = ["full", "diagonal"]
+    m = shLowLevel.estimateVAR(X, Order = 2, Structure = st);
+    [Bc, Qc] = wp18Companion(m);
+    S = m.SigmaCompanion;
+    verifyEqual(testCase, Bc * S * Bc.' + Qc, S, 'AbsTol', 1e-12 * norm(S), ...
+        sprintf('Lyapunov residual, Structure %s', st));
+end
+m1 = shLowLevel.estimateVAR(X, Order = 1);
+verifyEqual(testCase, m1.SigmaCompanion, m1.Sigma0);
+end
+
+function testKalmanVAR2EqualsJointAdjustment(testCase)
+%TESTKALMANVAR2EQUALSJOINTADJUSTMENT N-019, numerics review 9.3.1. For
+%   VAR order 2 the filter started from kron(I, Sigma0), which is not
+%   the stationary prior (kron(I, Sigma0) - Gamma has eigenvalue -2.0
+%   here), and filter + RTS missed the joint adjustment by 0.011 sigma
+%   in this case (0.041 in the review's probe).
+%   Oracle: the dense joint posterior of x_1..x_T under the true prior,
+%   z_0 ~ N(0, Gamma) with Gamma from the Lyapunov equation iterated
+%   here (independent of estimateVAR), conditioned on all data. The
+%   model is the probe's VAR(2) truth with SigmaCompanion = Gamma, as
+%   estimateVAR supplies it. Tolerance 1e-10 of the posterior sigma
+%   (measured 7.2e-15 states, 1.9e-14 sigmas); a gap at epoch 4.
+%   (Replaces probes_g4/kalmanVAR2StartIsNotTheStationaryPrior.)
+rng(1809, 'twister');
+[A1, A2, Q] = wp18Var2Truth();
+P = 3; T = 8;
+model = struct('Phi', {{A1, A2}}, 'Q', Q, 'Sigma0', [], ...
+    'SigmaCompanion', [], 'order', 2, 'P', P, 'specRadius', NaN);
+[Bc, Qc] = wp18Companion(model);
+G = Qc;
+for k = 1:5000
+    G = Bc * G * Bc.' + Qc;
+end
+G = (G + G.') / 2;
+model.Sigma0 = G(1:P, 1:P);
+model.SigmaCompanion = G;
+obs = repmat(struct('l', [], 'R', [], 'N', [], 'b', []), 1, T);
+for t = [1:3, 5:T]
+    obs(t).l = randn(P, 1); obs(t).R = 0.05 * eye(P);
+end
+smo = shLowLevel.rtsSmoother(shLowLevel.kalmanFilter(model, obs));
+% dense joint posterior; z_t = Bc z_(t-1) + w_t, x_t = z_t(1:P)
+Pc = 2 * P;
+V = cell(1, T); Vp = G;
+for t = 1:T
+    V{t} = Bc * Vp * Bc.' + Qc; Vp = V{t};
+end
+Cz = zeros(Pc * T);
+for s = 1:T
+    M = V{s};
+    for t = s:T
+        Cz((t-1)*Pc + (1:Pc), (s-1)*Pc + (1:Pc)) = M;
+        Cz((s-1)*Pc + (1:Pc), (t-1)*Pc + (1:Pc)) = M.';
+        M = Bc * M;
+    end
+end
+sel = reshape((0:T-1) * Pc + (1:P)', 1, []);
+Cx = Cz(sel, sel);
+on = ~cellfun(@isempty, {obs.l});
+H = kron(eye(T), eye(P));
+H = H(reshape((find(on) - 1) * P + (1:P)', 1, []), :);
+l = vertcat(obs(on).l);
+K = Cx * H.' / (H * Cx * H.' + 0.05 * eye(numel(l)));
+xb = reshape(K * l, P, T);
+sb = reshape(sqrt(diag(Cx - K * H * Cx)), P, T);
+verifyEqual(testCase, smo.xs, xb, 'AbsTol', 1e-10 * min(sb(:)));
+verifyEqual(testCase, smo.sig, sb, 'AbsTol', 1e-10 * min(sb(:)));
+end
+
+function [A1, A2, Q] = wp18Var2Truth()
+%WP18VAR2TRUTH the VAR(2) of probes_g4/kalmanVAR2StartIsNotTheStationaryPrior.
+A1 = [0.5 0.2 0; -0.1 0.4 0.1; 0 0.2 0.3];
+A2 = [0.3 0 -0.2; 0.1 -0.2 0; 0.1 0 0.25];
+Q = [1 0.3 0; 0.3 1 0.2; 0 0.2 1];
+end
+
+function [Bc, Qc] = wp18Companion(model)
+%WP18COMPANION companion matrix and process noise of a VAR(2) model.
+P = model.P;
+Bc = [model.Phi{1}, model.Phi{2}; eye(P), zeros(P)];
+Qc = blkdiag(model.Q, zeros(P));
+end
+
+function testEstimateDegree1SigmaGridInvariant(testCase)
+%TESTESTIMATEDEGREE1SIGMAGRIDINVARIANT N-022, numerics review 9.3.1
+%   (decided 2026-12-04: "area-normalized"). The same field on the same
+%   ocean domain must give the same uncertainty whatever the evaluation
+%   grid density. The per-pixel sigmas scaled as 1/sqrt(nPix): 1.48e-12,
+%   7.67e-13 and 3.73e-13 at 4, 2 and 1 deg. Oracle: the 1-deg value; the
+%   4- and 2-deg sigmas within 5 % of it (measured 3.8 %; the 4-deg grid
+%   resolves the domain boundary and the residual less well - its C10
+%   itself is 12 % off, which the test bounds as a precondition).
+%   info.nEff is oceanFraction * (Nmax+1)^2 exactly.
+%   (Replaces probes_g3/L_estimateDegree1SigmaGridInvariant.)
+kn = [0; 0.021; -0.3054; -0.1960; zeros(17, 1)];
+nmax = 12; latT = -89:1:89; lonT = 0:1:359;
+[LO, LA] = meshgrid(lonT, latT);
+oc = @(la, lo) ~(((la > 10) & (la < 70) & (lo > 250) & (lo < 350)) | ...
+    ((la > -40) & (la < 30) & (lo > 10) & (lo < 60)));
+truth = zeros(size(LA)); land = ~oc(LA, LO);
+truth(land) = 0.05 * sind(3 * LO(land));
+gT = shCoefficients.analysis(truth, latT, lonT, nmax, Quantity = "ewh", kn = kn);
+Cs = gT.C; Ss = gT.S; Cs(2, :) = 0; Ss(2, :) = 0;
+ts = shSeries(cat(3, Cs, Cs), Ss = cat(3, Ss, Ss), Epochs = [2008.0; 2008.1]);
+st = [4 2 1];
+sg = zeros(3, 3); c10 = zeros(1, 3);
+for k = 1:3
+    la = -90 + st(k)/2:st(k):90 - st(k)/2; lo = 0:st(k):360 - st(k);
+    [d1, info] = verifyWarning(testCase, @() shLowLevel.estimateDegree1(ts, oc, ...
+        kn = kn, LatDeg = la, LonDeg = lo, Nmax = nmax), ...
+        'shLowLevel:estimateDegree1:noOceanModel');
+    sg(:, k) = [d1.sigC10(1); d1.sigC11(1); d1.sigS11(1)];
+    c10(k) = d1.C10(1);
+    verifyEqual(testCase, info.nEff, info.oceanFraction * (nmax + 1)^2);
+end
+assertLessThan(testCase, abs(c10 / c10(3) - 1), 0.15);
+verifyEqual(testCase, sg(:, 1:2), repmat(sg(:, 3), 1, 2), 'RelTol', 0.05);
 end
 
 function [th, sg] = climVectors(clim, idx)

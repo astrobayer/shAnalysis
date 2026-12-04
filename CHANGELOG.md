@@ -1,5 +1,78 @@
 # Changelog
 
+## [10.1.0] - 2026-12-04 - WP18: uncertainty outputs (numerics review of 9.3.1)
+
+A MINOR release (WP18, approved 2026-12-04): three output fields are new -
+`info.noRedundancy` (combineCenters), `model.SigmaCompanion`
+(estimateVAR), `info.nEff` (estimateDegree1). No documented call stops
+working; the series-minus rule for a sigma-free side was ruled by
+Matthias ("All approved"). Findings N-005, N-006, N-008, N-011, N-014,
+N-015, N-016, N-019, N-022 (CLAUDE.md 4.5).
+
+### Changed
+- **`fitDeterministicModel` ARCorrect is the AR(1) sandwich covariance** (N-005).
+  - The covariance is s²·Ni·A'RA·Ni with R(i,j) = r^|i−j| for every column: bias, trend, the seasonal terms, Periods and Breaks.
+  - s² = rss / tr(M·R) is unbiased under that noise. r is the Kendall-corrected lag-1 autocorrelation as before, so the `ar1` output is unchanged.
+  - The single factor sqrt((1+r)/(1−r)) was right only at zero frequency. Monte Carlo, 40000 series, φ 0.6, T 120, scatter / claimed sigma for [bias trend cosA sinA cosSA sinSA]:
+    - before: 1.03, 1.01, 0.73, 0.74, 0.48, 0.49;
+    - after: 1.01, 1.01, 1.02, 1.02, 0.985, 0.984.
+  - On a typical input the annual sigmas fall to about 0.72× and the semi-annual ones to about 0.49× of the old values. Bias and trend move by about 2 % or less. The documented trend ratio is now 1.01; it was 1.028.
+  - The lag runs in sample order: a gap in the epochs is treated as adjacent samples. The help says so.
+  - Every caller with ARCorrect moves the same way: `shSeries.climatology`, `trendBreaks`, compareSeries, plotBasinSeries and seaLevelBudget. seaLevelBudget's CLAIM 2 (validate_ocean_validation.py, whose `fit` now mirrors the sandwich) reads 93.0 %; it was 92.8 %.
+  - Without ARCorrect the results are bitwise the old ones (`isequal`, 4 option sets).
+- **`chi2Quantile` is exact: 2·gammaincinv(p, k/2)** (N-011).
+  - Wilson-Hilferty was off by 7.1 % (k 1, α 1e-4), 14.9 % (α 1e-6) and −85 % (p 0.01, k 2).
+  - kalmanFilter's QC threshold at QCAlpha 1e-3 is lower by 3.7e-4 relative at dof 100, by 4.0e-5 at 500 and by 7.1e-6 at 1677.
+- **`estimateDegree1` sigmas are area-normalised** (N-022; decided "area-normalized").
+  - nEff = oceanFraction·(Nmax+1)² independent values is the Shannon number (Simons, Dahlen & Wieczorek 2006). sigma² = rms²·diag(inv(A'A))·nPix/(nEff − 4).
+  - The 1°, 2° and 4° sigmas agree to 3.8 %. Before, they scaled as 1/sqrt(nPix): 3.73e-13, 7.67e-13 and 1.48e-12.
+  - On the reference problem (nmax 12, 2° grid) sigC10 is 7.8e-12, not 7.7e-13. The values are bitwise unchanged. `info.nEff` is new.
+- **Series minus series combines the sigmas** (N-014; rule approved 2026-12-04): an operand without sigmas is exact.
+  - Both carry sigmas: their RSS, as shCoefficients.minus. Before, the left operand's sigmas were kept (3 where 5 is right).
+  - One side only: that side's sigmas, unchanged. Before, a sigma-free left operand gave none.
+  - Neither: none.
+  - Subtracting a sigma-free model series (kalmanChain, regionalKalman, standardChain, `ts - model` by hand) keeps the observation sigmas bitwise; kalmanChain and regionalKalman are `isequal` to 10.0.0.
+  - Series minus a field is unchanged: it keeps the series' sigmas and does not combine the field's.
+- **`kalmanFilter` starts a VAR order p > 1 from the stationary companion covariance** (N-019).
+  - estimateVAR returns it as the new field `SigmaCompanion`, the block-Toeplitz [Σ(j−i)] its Yule-Walker solve used. It satisfies S = Bc S Bc' + Qc to 1e-16.
+  - kron(I, Sigma0) was not the stationary prior (min eig −2.0). With it, filter + RTS missed the joint adjustment by 0.011–0.041 σ; it now matches to 7e-15.
+  - Order 1 is bitwise unchanged (`isequal` on model and filter output).
+  - A model without the field (user-built, or regionalKalman's StartCov) still starts from kron(I_p, Sigma0); the help says so.
+
+### Fixed
+- `fitDeterministicModel`: dof = nnz(w > 0) − ncol (N-006).
+  - With zero weights on half the epochs, the sigmas equal those of the subset fit to 2e-16. Before, they were 0.64× too small.
+  - The `fewEpochs` warning counts the weighted epochs.
+- `combineCenters`: a centre alone in its month has no redundancy. Its s2 there is now that centre's median s2 over its months with redundancy, or its own climatology-residual variance if it has none. These months are flagged in the new `info.noRedundancy` (C x T) (N-008).
+  - Before, s2 collapsed to 1e-300 and the month's RSS sigma was 2.4e-23; it is now 1.8e-9 against 1.17e-9 for the covered neighbours.
+  - Fully covered series are bitwise unchanged.
+- `shCoefficients.fan` scales its sigmas by Wn(n)·Wm(m), as `shSeries.fan` does (N-016). Before, 440 of 441 sigmas differed, by 0.4–100 %.
+- The raw-stack `shSeries` constructor sorts its epochs and permutes Cs, Ss, the sigma stacks and Names alike, as its help promised (N-015). Already sorted input is bitwise unchanged.
+- `shSeries.climatology` and `trendBreaks` fit in time order, so a `select` in another order gives the same fit (N-015). The AR sigmas differed by 22 % before. The residual series stays in storage order. Sorted input is bitwise unchanged (`isequal` against the old class).
+
+### Documentation
+- The guide text (make_guide.py) follows the sandwich and the exact quantile.
+
+### Tests
+- testCorrectness +11, each failing on 10.0.0:
+  - `testFitDeterministicModelARCorrectSeasonalMonteCarlo`;
+  - `testFitDeterministicModelZeroWeightsAreTheSubsetFit`;
+  - `testCombineCentersSingleCentreMonthSigma`;
+  - `testChi2QuantileExact`;
+  - `testSeriesMinusSeriesCombinesSigmas`;
+  - `testCoefficientFanScalesSigmasLikeSeriesFan`;
+  - `testRawStackConstructorSortsEpochs`;
+  - `testClimatologyARSigmaIndependentOfStorageOrder`;
+  - `testEstimateVARCompanionIsStationary`;
+  - `testKalmanVAR2EqualsJointAdjustment`;
+  - `testEstimateDegree1SigmaGridInvariant`.
+- Re-pinned: `testFitDeterministicModelARCorrectTrendMonteCarlo`
+  1.028 -> 1.01; `testChi2QuantilePinnedValues` tightened.
+- 530 -> 541 runs.
+
+### Verdict
+- Tier A on MATTHIASPC (R2026a); the board row is in CLAUDE.md 6.2.
+
 ## [10.0.0] - 2026-12-04 - WP17: the four silent wrong results of the numerics review
 
 A MAJOR release (WP17, approved 2026-12-04; 17c "D17c approved"):

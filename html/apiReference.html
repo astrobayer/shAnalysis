@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v10.0.0)</h1>
+<h1>shAnalysis API reference (v10.1.0)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -293,15 +293,16 @@ code itself.</p>
 </div>
 <div class="entry" id="shLowLevel.chi2Quantile">
 <h3><code>shLowLevel.chi2Quantile(p, k)</code></h3>
-<p class="h1line">Chi-square quantile without toolboxes (Wilson-Hilferty).</p>
-<p>X = shLowLevel.chi2Quantile(P, K) approximates the chi-square quantile chi2inv(P, K) using the Wilson-Hilferty cube transform x = k * (1 - 2/(9k) + z * sqrt(2/(9k)))^3, z = sqrt(2) * erfinv(2p - 1) in base MATLAB (erfinv is core; chi2inv is Statistics Toolbox - same reason shLowLevel.pctile exists instead of prctile).</p>
+<p class="h1line">Chi-square quantile without toolboxes (exact).</p>
+<p>X = shLowLevel.chi2Quantile(P, K) is the chi-square quantile chi2inv(P, K), computed as x = 2 * gammaincinv(p, k/2) since the chi-square CDF with k degrees of freedom is the regularised lower incomplete gamma function P(k/2, x/2). gammaincinv is base MATLAB; chi2inv is Statistics Toolbox (the same reason shLowLevel.pctile exists instead of prctile).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>p</code></td><td>any size</td><td>double</td><td>required</td></tr><tr><td><code>k</code></td><td>1 x 1</td><td>double</td><td>required</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>x</code></td><td>(size of p) double  approximate chi-square quantile(s)</td></tr>
+<tr><td><code>x</code></td><td>(size of p) double  chi-square quantile(s)</td></tr>
 </table>
 <b>Example</b><pre>    thr = shLowLevel.chi2Quantile(1 - 1e-3, 1677);   % QC threshold
 
-  Reference: Wilson &amp; Hilferty (1931), PNAS 17.</pre>
+  Reference: Abramowitz &amp; Stegun (1964), section 26.4 (the chi-square
+  CDF as an incomplete gamma function).</pre>
 </div>
 <div class="entry" id="shLowLevel.combineCenters">
 <h3><code>shLowLevel.combineCenters(tsCell, opts)</code></h3>
@@ -311,7 +312,7 @@ code itself.</p>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Tolerance</code></td><td>1 x 1</td><td>double</td><td>0.05</td></tr><tr><td><code>AllowMissing</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Robust</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>MaxIter</code></td><td>1 x 1</td><td>double</td><td>6</td></tr><tr><td><code>Tol</code></td><td>1 x 1</td><td>double</td><td>1e-3</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>tsComb</code></td><td>shSeries  combined stacks on the reference epochs (first center), sigmaCs/Ss = posterior sqrt(diag(H)) per month, provenance in history; GM and R of the inputs (which must agree), and their common ProductType (&quot;unknown&quot; when they differ). Before v5.23.4 GM/R were shSeries&#x27; defaults and ProductType was always &quot;GSM&quot;</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields s2         (C x T) double   variance factors per centre and month, NaN where that centre has no solution weights    (C x T) double   normalized 1/s2 redundancy (C x T) double   partial redundancy per centre interCenterCorr  (C x C) double  empirical residual correlation - the honesty diagnostic: VCE assumes independence, and GRACE centres share data and background models nIter      (1,1) double   VCE iterations used epochs     (T x 1) double   the combined epoch grid centers    (1 x C) string   each input series&#x27; productType, in the row order of s2/weights/redundancy note       (1,:) char     what the combination actually did</td></tr>
+<tr><td><code>info</code></td><td>(1,1) struct  fields s2         (C x T) double   variance factors per centre and month, NaN where that centre has no solution weights    (C x T) double   normalized 1/s2 redundancy (C x T) double   partial redundancy per centre noRedundancy (C x T) logical  true where that centre had no redundancy in that month (it was the only centre, redundancy &lt;= sqrt(eps)*P): its s2 there is not estimated but taken as its median s2 over the months with redundancy, so the month&#x27;s sigma is at the neighbouring months&#x27; scale, not 0 interCenterCorr  (C x C) double  empirical residual correlation - the honesty diagnostic: VCE assumes independence, and GRACE centres share data and background models nIter      (1,1) double   VCE iterations used epochs     (T x 1) double   the combined epoch grid centers    (1 x C) string   each input series&#x27; productType, in the row order of s2/weights/redundancy note       (1,:) char     what the combination actually did</td></tr>
 </table>
 </div>
 <div class="entry" id="shLowLevel.compareSeries">
@@ -556,8 +557,8 @@ code itself.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>ts</code></td><td>1 x 1</td><td>shSeries</td><td>required</td></tr><tr><td><code>ocean</code></td><td>nLat x nLon</td><td>-</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>kn</code></td><td>n x m</td><td>double</td><td>[]</td></tr><tr><td><code>OceanModel</code></td><td>n x m</td><td>double</td><td>[]</td></tr><tr><td><code>LatDeg</code></td><td>1 x :</td><td>double</td><td>-89:2:89</td></tr><tr><td><code>LonDeg</code></td><td>1 x :</td><td>double</td><td>0:2:358</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>d1</code></td><td>(1,1) struct  exactly the layout shLowLevel.readTN13 returns - sigmas included, which shCoefficients.addDegree1 requires - so it drops straight into shSeries.addDegree1. Fields epoch, t0, t1  (T,1) double  epoch and span bounds [decimal years] C10, C11, S11  (T,1) double  the geocentre coefficients sigC10, sigC11, sigS11  (T,1) double  their 1-sigma, from the ocean-fit residual propagated through the least-squares solution</td></tr>
-<tr><td><code>info</code></td><td>(1,1) struct  fields cond      (T,1) double  condition number of the column-equilibrated design matrix per epoch - equilibrated so the number reflects the GEOMETRY of the ocean domain, not the units of the columns. A rising value warns that the domain is too small or too lopsided BEFORE the noise shows it oceanFraction  (1,1) double  area fraction used nPixels   (1,1) double  ocean pixels that entered the fit hasModel  (1,1) logical  whether an ocean model was supplied residualRMS  (T,1) double  RMS of the ocean-fit residual weighted by sqrt(cos(lat)) per pixel [m EWH times the weight] - not a plain EWH RMS; the sigmas above scale with it</td></tr>
+<tr><td><code>d1</code></td><td>(1,1) struct  exactly the layout shLowLevel.readTN13 returns - sigmas included, which shCoefficients.addDegree1 requires - so it drops straight into shSeries.addDegree1. Fields epoch, t0, t1  (T,1) double  epoch and span bounds [decimal years] C10, C11, S11  (T,1) double  the geocentre coefficients sigC10, sigC11, sigS11  (T,1) double  their 1-sigma, from the ocean-fit residual propagated through the least-squares solution, AREA-NORMALISED: the residual of a field band-limited to degree L = Nmax has about nEff = f * (L+1)^2 independent values over an ocean of area fraction f (the Shannon number, Simons, Dahlen &amp; Wieczorek 2006, SIAM Review 48(3), N = (L+1)^2 A / (4 pi)), so sigma^2 = rms^2 * diag(inv(A&#x27;A)) * nPix / (nEff - 4), with four fitted parameters. The sigmas then do not depend on the grid density: 1, 2 and 4 deg grids agree to 4 % (measured on the reference problem); a per-pixel count made them scale as 1/sqrt(nPix). NaN when nEff &lt;= 4. The evaluation grid is taken to cover the sphere</td></tr>
+<tr><td><code>info</code></td><td>(1,1) struct  fields cond      (T,1) double  condition number of the column-equilibrated design matrix per epoch - equilibrated so the number reflects the GEOMETRY of the ocean domain, not the units of the columns. A rising value warns that the domain is too small or too lopsided BEFORE the noise shows it oceanFraction  (1,1) double  area fraction used nPixels   (1,1) double  ocean pixels that entered the fit hasModel  (1,1) logical  whether an ocean model was supplied residualRMS  (T,1) double  RMS of the ocean-fit residual weighted by sqrt(cos(lat)) per pixel [m EWH times the weight] - not a plain EWH RMS; the sigmas above scale with it nEff      (1,1) double  oceanFraction * (Nmax+1)^2, the independent observations the sigmas count</td></tr>
 </table>
 <b>Example</b><pre>    LN = shLowLevel.readLoveNumbers(&quot;loadLoveNumbers.txt&quot;);
     d1 = shLowLevel.estimateDegree1(ts, isOcean, kn = LN.kn);
@@ -573,7 +574,7 @@ code itself.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>X</code></td><td>: x :</td><td>double</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Order</code></td><td>1 x 1</td><td>double</td><td>1</td></tr><tr><td><code>Shrink</code></td><td>1 x 1</td><td>double</td><td>0</td></tr><tr><td><code>CondFun</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Structure</code></td><td>1 x 1</td><td>string</td><td>&quot;full&quot;</td></tr><tr><td><code>Blocks</code></td><td>n x 1</td><td>cell</td><td>{}</td></tr><tr><td><code>Sigma0Add</code></td><td>n x 1</td><td>double</td><td>[]</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>model</code></td><td>(1,1) struct  the process model, fields Phi     (1 x p) cell of (P x P) double  coefficient matrices Q       (P x P) double  symmetric PSD process-noise covariance Sigma0  (P x P) double  empirical auto-covariance Sigma(0): the stationary state covariance, and the filter&#x27;s initial covariance order   (1,1) double   the VAR order p P       (1,1) double   state dimension specRadius (1,1) double  spectral radius of the companion matrix; &lt; 1 is stable, and anything else raises a warning because filtering an unstable model diverges over long gaps</td></tr>
+<tr><td><code>model</code></td><td>(1,1) struct  the process model, fields Phi     (1 x p) cell of (P x P) double  coefficient matrices Q       (P x P) double  symmetric PSD process-noise covariance Sigma0  (P x P) double  empirical auto-covariance Sigma(0): the stationary state covariance, and the filter&#x27;s initial covariance for Order 1 SigmaCompanion  (pP x pP) double  stationary covariance of the companion state [x_t; ...; x_(t-p+1)]: the block-Toeplitz matrix with block (i, j) = Sigma(j-i) (masked to the Structure&#x27;s blocks), which a Yule-Walker fit reproduces, so S = Bc S Bc&#x27; + Qc holds (measured residual 1e-16 relative, VAR(2)). The filter&#x27;s initial covariance for Order &gt; 1; equal to Sigma0 for Order 1 order   (1,1) double   the VAR order p P       (1,1) double   state dimension specRadius (1,1) double  spectral radius of the companion matrix; &lt; 1 is stable, and anything else raises a warning because filtering an unstable model diverges over long gaps</td></tr>
 </table>
 <b>Example</b><pre>    [~, resid] = tsModel.climatology;              % reduce long-term parts
     idx = shLowLevel.shIndex(tsModel.nmax);
@@ -629,8 +630,8 @@ code itself.</p>
 <tr><td><code>Xres</code></td><td>P x T          X - model</td></tr>
 <tr><td><code>coef</code></td><td>ncol x P       [bias; trend; cosA; sinA; cosSA; sinSA; cosP1; sinP1; ...; hinge1; ...], ncol = 6 + 2*numel(Periods) + numel(Breaks)</td></tr>
 <tr><td><code>A</code></td><td>T x ncol       design matrix (unweighted)</td></tr>
-<tr><td><code>coefSigma</code></td><td>ncol x P       1-sigma per coefficient: sqrt(resVar_p * diag(inv(A&#x27;WA))); OLS formula, validated by Monte Carlo (ratios 0.99-1.02). For Robust=true the final IRLS weights enter W (approximation, documented).</td></tr>
-<tr><td><code>resVar</code></td><td>1 x P          residual variance rss/(T - ncol)</td></tr>
+<tr><td><code>coefSigma</code></td><td>ncol x P       1-sigma per coefficient: sqrt(resVar_p * diag(inv(A&#x27;WA))); OLS formula, validated by Monte Carlo (ratios 0.99-1.02); the AR(1) sandwich under ARCorrect. For Robust=true the final IRLS weights enter W (approximation, documented).</td></tr>
+<tr><td><code>resVar</code></td><td>1 x P          residual variance rss/(nnz(w &gt; 0) - ncol), rss the weighted residual sum of squares; zero-weight epochs do not count (with w = 0 on some epochs the sigmas equal those of the fit to the others)</td></tr>
 <tr><td><code>ar1</code></td><td>1 x P          bias-corrected lag-1 residual auto- correlation actually applied (clamped to [0, 0.99]; 0 when ARCorrect=false or T &lt;= ncol + 2)</td></tr>
 </table>
 </div>
@@ -2160,7 +2161,7 @@ code itself.</p>
 <p class="h1line">Han fan filter (degree x order Gaussian) - shLowLevel.shFanFilter.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td>required</td></tr><tr><td><code>rDegKm</code></td><td>1 x 1</td><td>double</td><td>required</td></tr><tr><td><code>rOrdKm</code></td><td>1 x 1</td><td>double</td><td>required</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>out</code></td><td>(1 x 1) shCoefficients   fan-filtered</td></tr>
+<tr><td><code>out</code></td><td>(1 x 1) shCoefficients   fan-filtered; sigmas scaled by the same weights Wn(n)*Wm(m), as shSeries.fan does</td></tr>
 </table>
 </div>
 <div class="entry" id="shCoefficients.fromVec">
@@ -2856,7 +2857,7 @@ code itself.</p>
 <h3><code>shSeries.minus(a, b)</code></h3>
 <p class="h1line">Subtract a field (shCoefficients) or an epoch-matched series.</p>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>out</code></td><td>(1 x 1) shSeries   per-month difference (series or single field)</td></tr>
+<tr><td><code>out</code></td><td>(1 x 1) shSeries   per-month difference (series or single field). Series minus series: an operand without sigmas is taken as exact, so the sigmas are the RSS of both operands&#x27; sigmas when both carry them, the one side&#x27;s when only one does, and [] when neither does. Minus a field keeps the series&#x27; sigmas (a field&#x27;s own sigmas are not combined)</td></tr>
 </table>
 </div>
 <div class="entry" id="shSeries.poleTideConvert">
@@ -3191,4 +3192,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 04-Dec-2026 (v10.0.0). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 04-Dec-2026 (v10.1.0). Generated by tools - do not edit.</p></div></body></html>
