@@ -1130,7 +1130,9 @@ methods
         %   Outputs
         %     out        (1 x 1) shSeries   per-month difference (series or single field).
         %                Series minus series: the sigmas are the RSS of both
-        %                operands' sigmas when both carry them, else [];
+        %                operands' sigmas when both carry them, else [] (to
+        %                subtract an exact model series and keep the data's
+        %                sigmas, give the model zero SigmaCs/SigmaSs);
         %                minus a field keeps the series' sigmas
         %
         %   Error identifiers

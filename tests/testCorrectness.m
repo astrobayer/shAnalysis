@@ -6428,7 +6428,10 @@ kn = -0.30 * (0:10)' ./ ((0:10)' + 3.0);          % synthetic Love numbers
 obs = vecSeries(Xobs, ep, idx, sig);
 bg = vecSeries(Z, ep, idx, []);
 [t1, o1] = shLowLevel.regionalKalman(obs, B, ModelSeries = tsm, kn = kn, Background = bg);
-[t0, o0] = shLowLevel.regionalKalman(obs - bg, B, ModelSeries = tsm, kn = kn);
+% the background is exact: zero sigmas, so obs - b keeps the observation
+% sigmas (series minus series takes the RSS, and [] if one side has none)
+bg0 = vecSeries(Z, ep, idx, 0 * sig);
+[t0, o0] = shLowLevel.regionalKalman(obs - bg0, B, ModelSeries = tsm, kn = kn);
 verifyTrue(testCase, isequal(t1.Cs, t0.Cs + bg.Cs) && isequal(t1.Ss, t0.Ss + bg.Ss));
 verifyTrue(testCase, isequal(o1.a, o0.a) && isequal(o1.sigA, o0.sigA));
 verifyTrue(testCase, isequal(t1.sigmaCs, t0.sigmaCs));
@@ -7372,7 +7375,10 @@ tsObs = vecSeries(Xt + sig .* randn(P, 36), ep, idx, sig);
 end
 
 function s = climSeriesAt(clim, ts)
-%CLIMSERIESAT The climatology CLIM at the epochs of TS, with its constants.
+%CLIMSERIESAT The climatology CLIM at the epochs of TS, with its constants,
+%   and zero sigmas where TS has sigmas: an evaluated model is exact, so
+%   TS - s keeps TS's sigmas (series minus series takes the RSS, and []
+%   if one side has none).
 n1 = ts.nmax + 1;
 C = zeros(n1, n1, ts.nEpochs);
 S = C;
@@ -7381,7 +7387,11 @@ for k = 1:ts.nEpochs
     C(:, :, k) = g.C;
     S(:, :, k) = g.S;
 end
-s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+zC = []; zS = [];
+if ~isempty(ts.sigmaCs), zC = zeros(size(C)); end
+if ~isempty(ts.sigmaSs), zS = zeros(size(S)); end
+s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R, ...
+    SigmaCs = zC, SigmaSs = zS);
 end
 
 % ------------------------------------------- A33: one GeoJSON reader

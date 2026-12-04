@@ -230,7 +230,12 @@ if ~isempty(opts.GIA)
         dt = ts.epochs(k) - t0;
         Cs(:, :, k) = dt * gT.C; Ss(:, :, k) = dt * gT.S;
     end
-    ts = ts - shSeries(Cs, Ss = Ss, Epochs = ts.epochs);
+    % the GIA model is taken as exact: zero sigmas keep the series' own
+    % (series minus series takes their RSS, and [] if one side has none)
+    zC = []; zS = [];
+    if ~isempty(ts.sigmaCs), zC = zeros(size(Cs)); end
+    if ~isempty(ts.sigmaSs), zS = zeros(size(Ss)); end
+    ts = ts - shSeries(Cs, Ss = Ss, Epochs = ts.epochs, SigmaCs = zC, SigmaSs = zS);
     steps(end+1) = sprintf("GIA trend removed (t0 = %.2f)", t0);
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end

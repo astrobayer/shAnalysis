@@ -715,5 +715,16 @@ for k = 1:nT
     C(:, :, k) = g.C;
     S(:, :, k) = g.S;
 end
-s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+% an evaluated model is exact: zero sigmas, so TS - s keeps TS's sigmas
+% (series minus series takes their RSS, and [] if one side has none)
+[zC, zS] = exactSigmas(ts, size(C));
+s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R, ...
+    SigmaCs = zC, SigmaSs = zS);
+end
+
+function [zC, zS] = exactSigmas(ts, sz)
+%EXACTSIGMAS Zero sigma stacks where TS carries sigmas, else [].
+zC = []; zS = [];
+if ~isempty(ts.sigmaCs), zC = zeros(sz); end
+if ~isempty(ts.sigmaSs), zS = zeros(sz); end
 end
