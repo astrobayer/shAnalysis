@@ -905,7 +905,11 @@ methods
         %   with shCoefficients.read; models are ALWAYS user-supplied,
         %   never embedded. Trends computed after this are GIA-corrected.
         %   The GIA model is truncated to the series nmax; a model with
-        %   smaller nmax is zero-padded with a note in history.
+        %   smaller nmax is zero-padded with a note in history. A model
+        %   (and a Sigma) with other GM or R than the series is first
+        %   converted to the series' GM and R with toReference, exactly,
+        %   and the history records it (the GravIS ICE-6G_D file carries
+        %   R = 6378136.46).
         %
         %   [OUT, INFO] = ts.removeGIA(GIA, Sigma=SIG) also PROPAGATES the
         %   model's own uncertainty (v5.2.0). Until v5.1.1 the model was
@@ -962,10 +966,6 @@ methods
         %   Error identifiers
         %     shSeries:removeGIA:badSigma
         %         Sigma is not square or does not match gia in size
-        %     shSeries:removeGIA:constantsMismatch
-        %         gia differs from the series in GM or R (the rule of
-        %         shCoefficients' arithmetic) - convert it first with
-        %         gia.toReference(GM = ts.GM, R = ts.R)
         %     shSeries:removeGIA:noEpoch
         %         an epoch is NaN or Inf; the model is a rate times
         %         (t - T0), which needs every t
@@ -976,15 +976,25 @@ methods
             opts.T0 (1,1) double = NaN
             opts.Sigma = []
         end
-        if constantsDiffer(obj.GM, obj.R, gia.GM, gia.R)
-            error('shSeries:removeGIA:constantsMismatch', '%s', ...
-                constantsMismatchText(obj, gia.GM, gia.R, 'the GIA model', ...
-                'gia.toReference(GM = ts.GM, R = ts.R)'));
-        end
         if ~all(isfinite(obj.epochs))
             error('shSeries:removeGIA:noEpoch', ...
                 ['removeGIA requires a finite epoch for every entry - ' ...
                  'drop the epochs without one first.']);
+        end
+        % a model with other GM/R (GravIS ICE-6G_D: R = 6378136.46) is
+        % converted to the series' constants first, as toReference does
+        giaNote = strings(0, 1);
+        if gia.GM ~= obj.GM || gia.R ~= obj.R
+            giaNote(end+1) = sprintf(['GIA model rescaled from GM=%.10e, ' ...
+                'R=%.4f to GM=%.10e, R=%.4f'], gia.GM, gia.R, obj.GM, obj.R);
+            gia = gia.toReference(GM = obj.GM, R = obj.R);
+        end
+        if isa(opts.Sigma, 'shCoefficients') && ...
+                (opts.Sigma.GM ~= obj.GM || opts.Sigma.R ~= obj.R)
+            giaNote(end+1) = sprintf(['GIA Sigma rescaled from GM=%.10e, ' ...
+                'R=%.4f to GM=%.10e, R=%.4f'], opts.Sigma.GM, opts.Sigma.R, ...
+                obj.GM, obj.R);
+            opts.Sigma = opts.Sigma.toReference(GM = obj.GM, R = obj.R);
         end
         t0 = opts.T0;
         if isnan(t0), t0 = mean(obj.epochs); end
@@ -1019,6 +1029,9 @@ methods
             dt = obj.epochs(k) - t0;
             out.Cs(:, :, k) = obj.Cs(:, :, k) - gC * dt;
             out.Ss(:, :, k) = obj.Ss(:, :, k) - gS * dt;
+        end
+        for q = 1:numel(giaNote)
+            out.history(end+1) = giaNote(q);
         end
         out.history(end+1) = sprintf( ...
             "GIA removed (model nmax=%d, T0=%.4f)", ...
@@ -1113,6 +1126,13 @@ methods
         %   Each epoch of OBJ is matched to the nearest GAX epoch within
         %   Tolerance [yr]. Missing matches error (or, with
         %   AllowMissing=true, leave those epochs unchanged with a note).
+        %
+        %   A GAX series with other GM or R than the series (CSR's GAC/GAD
+        %   carry 3.986004418e14 / 6378136.6 against the GSM's
+        %   3.986004415e14 / 6378136.3) is first converted to the series'
+        %   GM and R exactly as shCoefficients.toReference does
+        %   (shLowLevel.rescaleGMR, epoch by epoch), and the history
+        %   records the conversion. Equal constants are added unchanged.
         %   Inputs
         %     gax  (1 x 1) shSeries  GAX product to add back, epoch-matched;
         %          read a folder or file list with shSeries.read first
@@ -1121,11 +1141,6 @@ methods
         %     out        (1 x 1) shSeries   background model added back epoch-matched (e.g. GSM + GAD)
         %
         %   Error identifiers
-        %     shSeries:restore:constantsMismatch
-        %         the GAX series differs in GM or R (the rule of
-        %         shCoefficients' arithmetic); convert its epochs first,
-        %         shSeries(arrayfun(@(k) gax.at(k).toReference(GM = ts.GM,
-        %         R = ts.R), 1:gax.nEpochs))
         %     shSeries:restore:epochMismatch
         %         no GAX epoch lies within Tolerance of a series epoch and
         %         AllowMissing is false
@@ -1145,12 +1160,7 @@ methods
             error('shSeries:restore:sizeMismatch', ...
                 'nmax differs (%d vs %d) - truncate first.', obj.nmax, gax.nmax);
         end
-        if constantsDiffer(obj.GM, obj.R, gax.GM, gax.R)
-            error('shSeries:restore:constantsMismatch', '%s', ...
-                constantsMismatchText(obj, gax.GM, gax.R, 'the GAX series', ...
-                ['shSeries(arrayfun(@(k) gax.at(k).toReference(GM = ts.GM, ' ...
-                 'R = ts.R), 1:gax.nEpochs))']));
-        end
+        rescale = gax.GM ~= obj.GM || gax.R ~= obj.R;   % toReference's rule
         [~, clash] = mergeTideSystem(obj.tideSystem, gax.tideSystem);
         if clash
             error('shSeries:restore:tideMismatch', '%s', tideMismatchText( ...
@@ -1161,8 +1171,13 @@ methods
         for k = 1:obj.nEpochs
             [d, j] = min(abs(gax.epochs - obj.epochs(k)));
             if isfinite(d) && d <= opts.Tolerance
-                out.Cs(:,:,k) = obj.Cs(:,:,k) + gax.Cs(:,:,j);
-                out.Ss(:,:,k) = obj.Ss(:,:,k) + gax.Ss(:,:,j);
+                gC = gax.Cs(:,:,j); gS = gax.Ss(:,:,j);
+                if rescale
+                    [gC, gS] = shLowLevel.rescaleGMR(gC, gS, gax.GM, gax.R, ...
+                        obj.GM, obj.R);
+                end
+                out.Cs(:,:,k) = obj.Cs(:,:,k) + gC;
+                out.Ss(:,:,k) = obj.Ss(:,:,k) + gS;
             elseif opts.AllowMissing
                 nMissing = nMissing + 1;
             else
@@ -1172,6 +1187,11 @@ methods
             end
         end
         out.productType = obj.productType + "+" + gax.productType;
+        if rescale
+            out.history(end+1) = sprintf(['%s rescaled from GM=%.10e, ' ...
+                'R=%.4f to GM=%.10e, R=%.4f'], gax.productType, gax.GM, ...
+                gax.R, obj.GM, obj.R);
+        end
         out.history(end+1) = sprintf("restored %s (%d/%d epochs matched)", ...
             gax.productType, obj.nEpochs - nMissing, obj.nEpochs);
     end

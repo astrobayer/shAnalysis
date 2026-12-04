@@ -5895,13 +5895,13 @@ verifyError(testCase, @() shLowLevel.readDDK("DDK9"), 'shLowLevel:readDDK:badSou
 verifyError(testCase, @() shLowLevel.readDDK('ddk0'), 'shLowLevel:readDDK:badSource');
 end
 
-function testSeriesOperatorsConstantsMismatchIDs(testCase)
-%TESTSERIESOPERATORSCONSTANTSMISMATCHIDS N-012, numerics review 9.3.1:
-%   series minus, restore and removeGIA (shSeries and shClimatology)
-%   never compared GM/R, although shCoefficients.minus refuses the same
-%   pair (R .3 against .46: ITSG against EIGEN-6C4, 5.3 mm EWH). Oracle:
-%   the class's own rule, refused with constantsMismatch; the documented
-%   conversion (toReference) makes each call run.
+function testSeriesMinusConstantsMismatchID(testCase)
+%TESTSERIESMINUSCONSTANTSMISMATCHID N-012, numerics review 9.3.1: series
+%   minus never compared GM/R, although shCoefficients.minus refuses the
+%   same pair (R .3 against .46: ITSG against EIGEN-6C4, 5.3 mm EWH).
+%   Oracle: the class's own rule, refused with constantsMismatch; the
+%   documented conversion (toReference) makes the call run. restore and
+%   removeGIA convert instead (ruled 2026-12-04; testCorrectness).
 rng(30);
 C = tril(randn(7)) * 1e-10; S = tril(randn(7), -1) * 1e-10;
 g = shCoefficients(C, S, R = 6378136.3, Epoch = 2010);
@@ -5913,22 +5913,6 @@ d = ts - st.toReference(GM = ts.GM, R = ts.R);
 verifyEqual(testCase, d.nEpochs, 1);
 b = shSeries(shCoefficients(C, S, R = 6378137.0, Epoch = 2010));
 verifyError(testCase, @() ts - b, 'shSeries:minus:constantsMismatch');
-verifyError(testCase, @() ts.restore(b), 'shSeries:restore:constantsMismatch');
-bConv = shSeries(arrayfun(@(k) b.at(k).toReference(GM = ts.GM, R = ts.R), ...
-    1:b.nEpochs));
-r = ts.restore(bConv);
-verifyEqual(testCase, r.nEpochs, 1);
-gia = shCoefficients(C, S, R = 6371000);
-verifyError(testCase, @() ts.removeGIA(gia), 'shSeries:removeGIA:constantsMismatch');
-gi = gia.toReference(GM = ts.GM, R = ts.R);
-verifyEqual(testCase, ts.removeGIA(gi).nEpochs, 1);
-t12 = randomSeries(2, 12);
-clim = t12.climatology();
-giaC = shCoefficients(tril(ones(3)) * 1e-11, zeros(3), R = 6371000);
-verifyError(testCase, @() clim.removeGIA(giaC), ...
-    'shClimatology:removeGIA:constantsMismatch');
-c2 = clim.removeGIA(giaC.toReference(GM = clim.GM, R = clim.R));
-verifyEqual(testCase, c2.nmax, clim.nmax);
 end
 
 function testGMToleranceIsOnePartIn1e12(testCase)

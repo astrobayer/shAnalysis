@@ -109,28 +109,25 @@ methods
         %     out  (1,1) shClimatology  copy with the GIA trend removed from the
         %          trend component; history appended
         %
-        %   Error identifiers
-        %     shClimatology:removeGIA:constantsMismatch
-        %         gia differs from the climatology in GM by more than 1e-12
-        %         or in R by more than 1e-9, relative (the rule of
-        %         shCoefficients' arithmetic) - convert it first with
-        %         gia.toReference(GM = clim.GM, R = clim.R)
+        %   A GIA model with other GM or R than the climatology is first
+        %   converted to its GM and R with gia.toReference, exactly, and
+        %   the history records it (the GravIS ICE-6G_D file carries
+        %   R = 6378136.46).
         %
         arguments
             obj
             gia (1,1) shCoefficients
         end
-        % the GM/R rule of shCoefficients.checkPair (see shSeries)
-        if abs(obj.GM - gia.GM) > 1e-12 * obj.GM || abs(obj.R - gia.R) > 1e-9 * obj.R
-            error('shClimatology:removeGIA:constantsMismatch', ...
-                ['GM/R differ: %.10e / %.4f here, %.10e / %.4f in the GIA ' ...
-                 'model. Nothing is rescaled silently; convert first: ' ...
-                 'gia.toReference(GM = clim.GM, R = clim.R).'], ...
-                obj.GM, obj.R, gia.GM, gia.R);
+        note = strings(0, 1);
+        if gia.GM ~= obj.GM || gia.R ~= obj.R
+            note = sprintf(['GIA model rescaled from GM=%.10e, R=%.4f to ' ...
+                'GM=%.10e, R=%.4f'], gia.GM, gia.R, obj.GM, obj.R);
+            gia = gia.toReference(GM = obj.GM, R = obj.R);
         end
         n1 = obj.nmax + 1;
         nc = min(n1, size(gia.C, 1));
         out = obj;
+        if ~isempty(note), out.history(end+1) = note; end
         out.trendC(1:nc, 1:nc) = obj.trendC(1:nc, 1:nc) - gia.C(1:nc, 1:nc);
         out.trendS(1:nc, 1:nc) = obj.trendS(1:nc, 1:nc) - gia.S(1:nc, 1:nc);
         out.history(end+1) = sprintf( ...

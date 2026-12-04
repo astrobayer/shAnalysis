@@ -2204,6 +2204,30 @@ Z1 = shLowLevel.hydroExtremeIndex([nan(1, T); y'], ep);
 verifyTrue(tc, all(isnan(Z1(1, :))));
 end
 
+% ---- WP20 (numerics review 9.3.1) ----
+function testRestoreCSRGADRealData(tc)
+%TESTRESTORECSRGADREALDATA realdata. N-012, numerics review 9.3.1, as
+%   ruled 2026-12-04 (option 1): CSR RL06.3 GSM (3.986004415e14 /
+%   6378136.3) restores CSR's own GAD (3.986004418e14 / 6378136.6); the
+%   GAD is converted to the GSM's constants first. Oracle: the GAD
+%   converted by hand with toReference, restored - bitwise.
+df = shLowLevel.dataFolder();
+assumeTrue(tc, strlength(df) > 0, 'no data pool set');
+d = fullfile(df, 'series', '01_GRACE_CSR_CSR_Release_06.3__GFO_');
+g = dir(fullfile(d, '96x96', 'unfiltered', 'GSM-2_2019*.gfc'));
+a = dir(fullfile(d, 'GAX_products', 'GAD', 'GAD-2_2019*.gfc'));
+assumeTrue(tc, ~isempty(g) && ~isempty(a), "no CSR RL06.3 GSM/GAD of 2019 in " + d);
+ts = shSeries.read(string(fullfile({g.folder}, {g.name})));
+gad = shSeries.read(string(fullfile({a.folder}, {a.name}))).truncate(ts.nmax);
+verifyTrue(tc, gad.GM ~= ts.GM && gad.R ~= ts.R, 'the pair no longer differs');
+out = ts.restore(gad, AllowMissing = true);
+byHand = shSeries(arrayfun(@(k) gad.at(k).toReference(GM = ts.GM, R = ts.R), ...
+    1:gad.nEpochs));
+ref = ts.restore(byHand, AllowMissing = true);
+verifyTrue(tc, isequal(out.Cs, ref.Cs) && isequal(out.Ss, ref.Ss));
+verifyTrue(tc, any(contains(out.history, "GAD rescaled from")));
+end
+
 function testRegionalClosedLoopAtFullSize(testCase)
 %TESTREGIONALCLOSEDLOOPATFULLSIZE Does the 8f closed loop fit this machine?
 %   WP9 row 9d, opt-in: a MEASUREMENT, not a check of numbers. WP8 row 8f

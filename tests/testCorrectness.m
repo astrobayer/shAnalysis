@@ -9180,6 +9180,67 @@ verifyTrue(testCase, isequal(tF.Cs(:, :, 1), Cf) && isequal(tF.Ss(:, :, 1), Sf),
     'ts.applyDDK');
 end
 
+function testRestoreRescalesToSeriesConstants(testCase)
+%TESTRESTORERESCALESTOSERIESCONSTANTS N-012, numerics review 9.3.1, as
+%   ruled 2026-12-04 (option 1): restore converts a GAX series with other
+%   GM/R to the series' constants before adding it. Oracle: restoring the
+%   product converted by hand with toReference, epoch by epoch - bitwise,
+%   since both apply shLowLevel.rescaleGMR to the same coefficients. The
+%   constants are CSR RL06.3's: GSM 3.986004415e14 / 6378136.3, GAD
+%   3.986004418e14 / 6378136.6. With equal constants the sum is the
+%   plain one, bitwise (the code of 10.1.1).
+rng(32);
+L = 8; T = 4; ep = 2019 + ((0:T-1)' + 0.5) / 12;
+gsm = shSeries(randn(L+1, L+1, T) .* tril(ones(L+1)) * 1e-10, ...
+    Ss = randn(L+1, L+1, T) .* tril(ones(L+1), -1) * 1e-10, Epochs = ep, ...
+    GM = 3.986004415e14, R = 6378136.3, ProductType = "GSM");
+Cg = randn(L+1, L+1, T) .* tril(ones(L+1)) * 1e-10;
+Sg = randn(L+1, L+1, T) .* tril(ones(L+1), -1) * 1e-10;
+gad = shSeries(Cg, Ss = Sg, Epochs = ep, GM = 3.986004418e14, R = 6378136.6, ...
+    ProductType = "GAD");
+out = gsm.restore(gad);
+byHand = shSeries(arrayfun(@(k) gad.at(k).toReference(GM = gsm.GM, ...
+    R = gsm.R), 1:T), ProductType = "GAD");
+ref = gsm.restore(byHand);
+verifyTrue(testCase, isequal(out.Cs, ref.Cs) && isequal(out.Ss, ref.Ss));
+verifyTrue(testCase, any(contains(out.history, "GAD rescaled from")));
+verifyFalse(testCase, isequal(out.Cs, gsm.Cs + Cg), 'no conversion happened');
+gadEq = shSeries(Cg, Ss = Sg, Epochs = ep, GM = gsm.GM, R = gsm.R, ...
+    ProductType = "GAD");
+plain = gsm.restore(gadEq);
+verifyTrue(testCase, isequal(plain.Cs, gsm.Cs + Cg) && isequal(plain.Ss, gsm.Ss + Sg));
+verifyFalse(testCase, any(contains(plain.history, "rescaled")));
+end
+
+function testRemoveGIARescalesToSeriesConstants(testCase)
+%TESTREMOVEGIARESCALESTOSERIESCONSTANTS N-012, numerics review 9.3.1, as
+%   ruled 2026-12-04 (option 1): ts.removeGIA and clim.removeGIA convert
+%   a GIA model with other GM/R (the GravIS ICE-6G_D file: R =
+%   6378136.46) to the series' constants first. Oracle: the same call on
+%   gia.toReference(GM, R) of the series - bitwise, coefficients and
+%   propagated sigmas; with equal constants nothing is converted.
+rng(33);
+L = 6; T = 12; ep = 2010 + ((0:T-1)' + 0.5) / 12;
+ts = shSeries(randn(L+1, L+1, T) .* tril(ones(L+1)) * 1e-10, ...
+    Ss = randn(L+1, L+1, T) .* tril(ones(L+1), -1) * 1e-10, Epochs = ep, ...
+    GM = 3.986004415e14, R = 6378136.3);
+gia = shCoefficients(tril(randn(L+1)) * 1e-11, tril(randn(L+1), -1) * 1e-11, ...
+    SigmaC = tril(ones(L+1)) * 1e-12, SigmaS = tril(ones(L+1), -1) * 1e-12, ...
+    GM = 3.986004415e14, R = 6378136.46);
+giaRef = gia.toReference(GM = ts.GM, R = ts.R);
+[a, ia] = ts.removeGIA(gia);
+[b, ib] = ts.removeGIA(giaRef);
+verifyTrue(testCase, isequal(a.Cs, b.Cs) && isequal(a.Ss, b.Ss));
+verifyTrue(testCase, isequal(a.sigmaCs, b.sigmaCs) && isequal(ia.rateSigmaC, ib.rateSigmaC));
+verifyTrue(testCase, any(contains(a.history, "GIA model rescaled from")));
+verifyFalse(testCase, any(contains(b.history, "rescaled")));
+clim = ts.climatology();
+c1 = clim.removeGIA(gia);
+c2 = clim.removeGIA(giaRef);
+verifyTrue(testCase, isequal(c1.trendC, c2.trendC) && isequal(c1.trendS, c2.trendS));
+verifyTrue(testCase, any(contains(c1.history, "GIA model rescaled from")));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
