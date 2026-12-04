@@ -49,7 +49,8 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 %           alpha      (1,1) double  the regularisation actually used
 %           mode       (1,1) string  "diagonal" | "fullcov"
 %           gainRange  (1,2) double  min and max eigenvalue over all
-%                      blocks
+%                      blocks of the block matrices M themselves (real:
+%                      M is similar to a symmetric matrix)
 %
 %   Example
 %     W = shLowLevel.designFilter(g.sigmaC, g.sigmaS, Alpha = 1);
@@ -135,7 +136,11 @@ for m = 0:nmax
             Sblk = diag(dv(nvec + 1));
         end
         M = (Nblk + opts.Alpha * inv(Sblk)) \ Nblk;             %#ok<MINV>
-        ev = eig((M + M') / 2);
+        % the gains are the eigenvalues of M itself, real because M is
+        % similar to a symmetric matrix; its symmetric part had other
+        % eigenvalues in "fullcov" (7.3 % off, numerics review 9.3.1).
+        % A diagonal M is its own symmetric part, so "diagonal" is bitwise
+        ev = real(eig(M));
         evmin = min(evmin, min(ev)); evmax = max(evmax, max(ev));
         % cs is stored as readDDK stores it, 0 for C and 1 for S: before
         % v5.23.1 it was the char 'c'/'s', which applyDDK's cs == 0 test

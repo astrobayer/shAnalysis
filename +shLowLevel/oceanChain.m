@@ -190,7 +190,7 @@ if isempty(opts.OceanMask)
          'logical grid or an @(lat, lon) handle that is false over land ' ...
          '(see shLowLevel.oceanRMS).']);
 end
-R = 6378136.3; GM = 3.986004415e14; Re = 6371e3;
+R = 6378136.3; GM = 3.986004415e14;
 % ---- corrected series (shared core)
 % Quiet reaches gravisL2B too (v5.23.4): its own default is false, so
 % the chain's Quiet = true used to leave its stages printed
@@ -276,7 +276,9 @@ steps(end+1) = sprintf("EWH synthesis %d epochs, %g-deg grid, nmax %d", ...
 % ---- ocean-mean series + fits
 dphi = deg2rad(st); dlam = deg2rad(st);
 [~, LA2] = meshgrid(lon, lat);
-Apix = (Re^2) * cosd(LA2) * dphi * dlam;
+% the pixel areas on the sphere the EWH layer is defined on, radius R
+% (N-026: 6371 km made every Gt figure 0.224 % low)
+Apix = (R^2) * cosd(LA2) * dphi * dlam;
 wA = Apix(mk); oceanArea = sum(wA);
 X = reshape(E, [], T);
 om = (wA' * X(mk(:), :))' / oceanArea * 100;              % cm

@@ -552,6 +552,7 @@ methods
 
     function out = gaussian(obj, radiusKm)
         %GAUSSIAN Jekeli (1981) isotropic smoothing; sigmas scaled by Wn.
+        %   The sphere radius of the weights is the object's R (in km).
         %
         %   Inputs
         %     radiusKm  (1,1) double  Gaussian filter half-response radius [km]
@@ -563,7 +564,8 @@ methods
             radiusKm (1,1) double {mustBePositive}
         end
         out = obj;
-        [out.C, out.S, Wn] = shLowLevel.shGaussianFilter(obj.C, obj.S, radiusKm);
+        [out.C, out.S, Wn] = shLowLevel.shGaussianFilter(obj.C, obj.S, radiusKm, ...
+            R = obj.R / 1e3);
         if ~isempty(obj.sigmaC)
             out.sigmaC = obj.sigmaC .* Wn(:);
         end
@@ -2129,6 +2131,9 @@ methods (Static)
         %     Method ("auto")  "auto" | "rings" | "ls", see shAnalysisGrid
         %     Weights ("none") ("none" | "coslat") latitude weighting
         %     Kaula (0)     (1 x 1) Kaula regularization for "ls"
+        %     NoiseSigma ([])  (1 x 1) data sigma in the units of GRID that
+        %         the Kaula prior is weighed against; [] implies 1 grid
+        %         unit. See shLowLevel.shAnalysisGrid
         %     kn ([])  load Love numbers, degrees 0..nmax, required for
         %         Quantity="ewh" (user-supplied, never hardcoded)
         %     hn ([])  vertical-deformation Love numbers, degrees 0..nmax
@@ -2167,6 +2172,7 @@ methods (Static)
             opts.Method (1,1) string = "auto"
             opts.Weights (1,1) string = "none"
             opts.Kaula (1,1) double = 0
+            opts.NoiseSigma double = []
             opts.kn double = []
             opts.hn double = []
             opts.rho_ave (1,1) double = 5517
@@ -2198,7 +2204,8 @@ methods (Static)
             Method = opts.Method, Quantity = char(opts.Quantity), ...
             GM = opts.GM, R = opts.R, kn = opts.kn, hn = opts.hn, ...
             rho_ave = opts.rho_ave, rho_water = opts.rho_water, ...
-            Weights = opts.Weights, Kaula = opts.Kaula);
+            Weights = opts.Weights, Kaula = opts.Kaula, ...
+            NoiseSigma = opts.NoiseSigma);
         obj = shCoefficients(C, S, GM = opts.GM, R = opts.R, ...
             Epoch = opts.Epoch, Name = opts.Name, ProductType = "analysis", ...
             History = sprintf("SH analysis (%s, %d points, residRMS %.3g)", ...

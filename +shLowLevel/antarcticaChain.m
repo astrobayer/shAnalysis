@@ -4,12 +4,15 @@ function [gt, rep] = antarcticaChain(folder, gravisFolder, opts)
 %   [GT, REP] = shLowLevel.antarcticaChain(FOLDER, GRAVISFOLDER, kn=KN)
 %   runs the same chain as greenlandChain with the 25 GravIS AIS
 %   drainage-basin polygons as the mask (guide chapter V7). With the
-%   tested defaults and COST-G RL02.1 this returns -125.7 Gt/yr against
-%   the AWI joint-inversion -146.9 - read V7 before interpreting the
+%   tested defaults and COST-G RL02.1 this returns -126.0 Gt/yr against
+%   the AWI joint-inversion -146.9 (derived, not re-run: -125.7 measured
+%   with a 6371 km area radius, times (R/6371 km)^2 = 1.00224 for the
+%   EWH radius R the mass integral uses) - read V7 before interpreting the
 %   14%: it is the documented distance between map-based estimators and
 %   the Sasgen forward-modelling class (the official TU Dresden kernel
 %   grid shows the same per-basin damping, correlation 0.905), and the
-%   GIA correction (+52.2 Gt/yr over the AIS) is not optional here.
+%   GIA correction (+52.3 Gt/yr over the AIS, scaled alike) is not
+%   optional here.
 %   REP.basins reports the per-basin masses over the 25 polygons.
 %
 %   Inputs

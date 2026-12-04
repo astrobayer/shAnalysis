@@ -22,6 +22,18 @@ function Wn = shGaussianWeights(nmax, radius_km, opts)
 %   of the spatial-domain Gaussian kernel in Legendre polynomials:
 %   max abs difference 2.4e-14 over n=0..60, radius=300 km.
 %
+%   High degrees: the forward recursion is unstable for these decaying
+%   weights and loses relative accuracy long before they are negligible
+%   (relative error > 1e-6 from n = 120 at 300 km). From the first degree
+%   where it disagrees with the closed form
+%     W_n = I_{n+1/2}(b) / I_{1/2}(b),  b = ln(2) / (2*sin(x/2)^2),
+%   x = radius/R (besseli scaled; the sin form avoids the cancellation
+%   of 1 - cos x) by more than 1e-12 relative, the closed form is used.
+%   Below that degree the weights are the recursion's; the switch sits at
+%   n = 195, 76, 49, 23 and 13 for 50, 300, 500, 1000 and 2000 km.
+%   Accuracy, measured against 60-digit mpmath for 50..2000 km, n <= 240:
+%   relative error <= 1e-12 wherever W_n > 1e-300.
+%
 %   Usage: [Cf, Sf] = shGaussianFilter(C, S, radius_km) applies these
 %   weights to coefficient matrices directly.
 %
@@ -47,17 +59,26 @@ if nmax >= 1
 end
 for n = 1:nmax-1
     Wn(n+2) = -(2*n+1)/b * Wn(n+1) + Wn(n);
-    % The forward three-term recursion is unstable once the weights have
-    % decayed to (relative) machine noise -- for large averaging radii or
-    % very high degrees it then oscillates with exponentially growing
-    % amplitude. The true kernel is positive and monotonically
-    % non-increasing, so the first violation marks the breakdown point:
-    % clamp everything from there on to 0 (standard practical safeguard,
-    % cf. Wahr et al. 1998 usage of the Jekeli recursion).
+    % The forward three-term recursion is unstable for the decaying
+    % weights: it loses relative accuracy as they decay and then
+    % oscillates with growing amplitude. The true kernel is positive and
+    % monotonically non-increasing, so the first violation marks the
+    % breakdown; the closed form below replaces everything from there.
     if Wn(n+2) < 0 || Wn(n+2) > Wn(n+1)
-        Wn(n+2:end) = 0;
+        Wn(n+2:end) = NaN;
         break
     end
+end
+% the closed form (N-027, numerics review 9.3.1) from the first degree
+% where the recursion has lost relative accuracy: there the two disagree
+% by more than 1e-12 relative (the Bessel ratio is good to 2.2e-13 on
+% n <= 240, measured against mpmath); below it the recursion's values
+% are kept as they are
+if nmax >= 1
+    bB = log(2) / (2 * sin(radius_km / R / 2)^2);
+    WB = besseli((0:nmax)' + 0.5, bB, 1) ./ besseli(0.5, bB, 1);
+    k = find(~(abs(Wn - WB) <= 1e-12 * WB), 1);
+    Wn(k:end) = WB(k:end);
 end
 
 end
