@@ -5,8 +5,11 @@ function [Cf, Sf] = shDestripe(C, S, opts)
 %   [CF, SF] = SHDESTRIPE(C, S) removes the smoothly-varying-with-degree
 %   component of C(n,m), S(n,m) at each fixed order m (separately for
 %   even and odd n, since correlated GRACE errors alias into that
-%   parity split), for all orders m >= 'minOrder'. Coefficients at
-%   m < minOrder are passed through unchanged.
+%   parity split), for all orders m >= MinOrder. Coefficients at
+%   m < MinOrder are passed through unchanged.
+%
+%   Inputs
+%     C, S  (nmax+1 x nmax+1) double  coefficients, C(n+1,m+1)
 %
 %   Options
 %     MinOrder (6)   non-negative integer: lowest order to filter
@@ -35,11 +38,11 @@ function [Cf, Sf] = shDestripe(C, S, opts)
 %   Vandermonde and backslash, 1.4e-13 absolute at PolyOrder 8, n 180,
 %   on unit-variance coefficients (0.06 to 0.18 with the raw degree).
 %
-%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Outputs
 %     Cf         (nmax+1 x nmax+1) double   destriped cosine coefficients
 %     Sf         (nmax+1 x nmax+1) double   destriped sine coefficients
 %
+%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 arguments

@@ -9,8 +9,8 @@ function B = regionalBasis(idx, region, opts)
 %   solution or normal equation becomes T' N T and T' b, a grid or point
 %   functional A_SH T, and a model series becomes basis coefficients
 %   through the projector B.Proj (K x P). This is the state of the
-%   regional Kalman filter of CLAUDE.md WP8 (Kurtenbach 2012, C-683,
-%   outlook; Woehnke et al. 2025; Steffen et al. 2026).
+%   regional Kalman filter shLowLevel.regionalKalman (Kurtenbach 2012,
+%   C-683, outlook; Woehnke et al. 2025; Steffen et al. 2026).
 %
 %   Four types (Type option):
 %     "rbf"      radial basis functions after Eicker (2008) and Woehnke et
@@ -79,7 +79,7 @@ function B = regionalBasis(idx, region, opts)
 %   Only grid points with a non-zero mask are formed, so the cost grows
 %   with the region, not with the sphere.
 %
-%   Land mass with its sea-level fingerprint (Ocean, v5.30.0 - WP9 9h).
+%   Land mass with its sea-level fingerprint (Ocean, v5.30.0).
 %   With Ocean = an ocean region, every column of T becomes the land
 %   part of its basis function together with the elastic sea-level
 %   response that land mass causes - so the coefficients are LAND mass
@@ -275,6 +275,12 @@ function B = regionalBasis(idx, region, opts)
 %         with a type other than "mascon"
 %
 %   References
+%     Kurtenbach, E. (2012), Entwicklung eines Kalman-Filters zur
+%       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
+%       der Satellitenmission GRACE, DGK C-683.
+%     Steffen, R., Woehnke, V., Weigelt, M., Eicker, A. (2026), Improved
+%       regional mass change estimation using Slepian functions in a
+%       Kalman filter framework, IAG Symposia, doi:10.1007/1345_2026_348.
 %     Eicker, A. (2008), Gravity field refinement by radial basis functions
 %       from in-situ satellite data, PhD thesis, University of Bonn.
 %     Woehnke, V., Eicker, A., Weigelt, M., et al. (2025), Kalman filter

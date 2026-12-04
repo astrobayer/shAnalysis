@@ -25,8 +25,19 @@ function [Ct, St] = shEvalGFCT(model, epoch)
 %   as decimal years; yyyymmdd epochs are now converted, and an 8-column
 %   acos/asin line is read as EIGEN-style 'period in the last column'.
 %
-%   Claude (Sonnet 4.6), 2026-07-11; ICGEM 2.0 support:
-%   Claude (Fable 5), 2026-08-07.
+%   Inputs
+%     model  (1,1) struct  as shLowLevel.shReadGFC returns it; the fields
+%            read here are
+%            C, S   (nmax+1 x nmax+1) double  the constant part,
+%                   C(n+1,m+1)
+%            variableTerms  (1,:) struct array  the time-variable terms,
+%                   fields type ('gfct'/'trnd'/'acos'/'asin'), n, m, C,
+%                   S, t0, t1 (epochs [decimal years]; NaN when absent)
+%                   and period ([yr]; NaN = annual); empty for a static
+%                   model
+%     epoch  (1,1) double  evaluation epoch [decimal years], the time
+%            scale of t0 and t1
+%
 %   Outputs
 %     Ct  (nmax+1 x nmax+1) double  cosine coefficients at the epoch
 %     St  (nmax+1 x nmax+1) double  sine coefficients at the epoch
@@ -39,6 +50,9 @@ function [Ct, St] = shEvalGFCT(model, epoch)
 %         the requested epoch lies outside every gfct validity interval
 %     shLowLevel:shEvalGFCT:unknownType
 %         a variable-term type in the file is not recognised
+%
+%   Claude (Sonnet 4.6), 2026-07-11; ICGEM 2.0 support:
+%   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 Ct = model.C;

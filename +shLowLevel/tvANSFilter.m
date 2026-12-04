@@ -7,7 +7,7 @@ function [Xf, op, info] = tvANSFilter(X, tYears, idx, opts)
 %     1. deterministic model fit (bias/trend/annual/semi-annual); the
 %        stochastic filter only ever sees the residuals
 %     2. noise covariance shape N (empirical per-order/parity blocks, or
-%        a released full covariance via opts.NoiseCov)
+%        a released full covariance via the NoiseCov option)
 %     3. per-month VCE factors s(t):  N_t = s(t) * N
 %     4. iterative data-driven signal covariance S
 %     5. one generalized eigendecomposition  S*U = N*U*diag(lam),
@@ -15,7 +15,7 @@ function [Xf, op, info] = tvANSFilter(X, tYears, idx, opts)
 %            W_t = S (S + s_t N)^(-1) = V * diag(lam./(lam+s_t)) * U'
 %        with V = inv(U'): one O(P^3) factorization for the whole series,
 %        O(P^2) per month (equivalence unit-tested)
-%     6. optional hard linear constraints (opts.Constraints, P x q, e.g.
+%     6. optional hard linear constraints (the Constraints option, e.g.
 %        an ocean-mass kernel): Ac'*xf = Ac'*x to machine precision
 %     7. deterministic model added back unfiltered
 %
@@ -32,29 +32,13 @@ function [Xf, op, info] = tvANSFilter(X, tYears, idx, opts)
 %   stationary structure.
 %
 %   Inputs
-%     X            (P,T) double    coefficient vectors per epoch
-%     tYears       (T,1) double    decimal years
-%     idx          struct          from shLowLevel.shIndex
-%     opts.NoiseCov ([])     (P,P) double  full covariance ([]: empirical)
-%     opts.Constraints ([])  (P,q) double  constraint kernels
-%     opts.SignalMode   'isotropic' (default) | 'inhomogeneous'
-%     opts.NIterSignal  (1,1) double  signal-covariance iterations, 3
-%     opts.Robust       (1,1) logical robust deterministic fit, false
-%     opts.Shrinkage    (1,1) double  empirical noise-cov shrinkage, 0.1
-%     opts.VCEMinDegree (1,1) double  default round(2/3 * idx.Lmax)
-%     opts.Blocks       'auto' (default) | 'on' | 'off'
-%         Block-diagonal fast path: with SignalMode='isotropic', no
-%         constraints and a noise covariance that is block-diagonal in
-%         this partition (the empirical one, or an external NoiseCov
-%         that buildNoiseCov verifies to be), both S and N are block-
-%         diagonal per (order, C/S, degree parity), so the generalized
-%         eigendecomposition decouples into O(Lmax^2) small blocks. This
-%         removes the O(P^3) wall and the dense P x P memory footprint,
-%         making Lmax = 96-120 tractable. 'auto' engages it exactly when
-%         the conditions hold, falling back quietly to the full path for
-%         an external NoiseCov that is not block-diagonal; results are
-%         IDENTICAL to the full path (validated: 1.8e-15). 'on' errors
-%         if conditions are violated.
+%     X       (P,T) double   coefficient vectors per epoch, IDX ordering
+%     tYears  (T,1) double   epochs in decimal years (monthly epochs are
+%             mid-month)
+%     idx     (1,1) struct   from shLowLevel.shIndex; its field Lmax is the
+%             maximum degree (called Nmax elsewhere in the toolbox) and its
+%             field minDegree is the Nmin option of shLowLevel.shIndex
+%
 %   Outputs
 %     Xf     (P,T) double   filtered series (deterministic part restored)
 %     op  (1,1) struct  the filter operator, for shLowLevel.opApply,
@@ -89,17 +73,43 @@ function [Xf, op, info] = tvANSFilter(X, tYears, idx, opts)
 %                      the filtered residual per coefficient and month,
 %                      diag((I-W_t)S) = (V.^2)*(s_t*lam./(lam+s_t)),
 %                      validated to 3.5e-16 against the direct matrix
-%                      product. With constraints (v2.5) this is the
+%                      product. With constraints this is the
 %                      EXACT diagonal of (W-I)S(W-I)' + s*W*N*W'; the
 %                      earlier unconstrained formula underestimated
 %                      along constrained directions
 %
 %   Options
+%     NoiseCov ([]) (P,P) double  a released full noise covariance; [] =
+%         the empirical per-order/parity covariance of the residuals
+%     Constraints ([]) (P,q) double  hard linear constraint kernels Ac
+%         (e.g. an ocean-mass kernel): Ac'*xf = Ac'*x
+%     SignalMode ('isotropic') char  'isotropic' | 'inhomogeneous', the
+%         shLowLevel.buildSignalCov mode
+%     NIterSignal (3) (1,1) double  signal-covariance iterations
+%     Robust (false) (1,1) logical  Huber IRLS deterministic fit
+%         (shLowLevel.fitDeterministicModel)
+%     Shrinkage (0.1) (1,1) double  shrinkage of the empirical noise
+%         covariance towards its diagonal, in [0, 1]
+%     VCEMinDegree (round(2/3 * idx.Lmax)) (1,1) double  lowest degree of
+%         the noise-dominated band the monthly VCE factors are estimated on
+%     Blocks ('auto') char  'auto' | 'on' | 'off'. Block-diagonal fast
+%         path: with SignalMode='isotropic', no constraints and a noise
+%         covariance that is block-diagonal in this partition (the
+%         empirical one, or an external NoiseCov that buildNoiseCov
+%         verifies to be), both S and N are block-diagonal per (order,
+%         C/S, degree parity), so the generalized eigendecomposition
+%         decouples into O(Lmax^2) small blocks. This removes the O(P^3)
+%         wall and the dense P x P memory footprint, making Lmax = 96-120
+%         tractable. 'auto' engages it exactly when the conditions hold,
+%         falling back quietly to the full path for an external NoiseCov
+%         that is not block-diagonal; results are IDENTICAL to the full
+%         path (validated: 1.8e-15). 'on' errors if conditions are
+%         violated; 'off' always takes the full path.
 %     VCEBands ([]) (1,:) double  order-band edges, e.g. [0 16 33 61]:
 %         one monthly VCE factor per order band instead of a single
 %         s(t) for the whole field. Requires the block path
-%         (Blocks="on"/"auto"); the edges must be ascending and cover
-%         0..Lmax. [] (default) = one factor per month (v2.2).
+%         (Blocks="on"/"auto"); the edges are sorted, the first must be
+%         <= 0 and the last > idx.Lmax. [] = one factor per month.
 %
 %   Error identifiers
 %     shLowLevel:tvANSFilter:badBands

@@ -75,9 +75,10 @@ function [files, info] = downloadData(product, selection, opts)
 %   same file name, are always refreshed; everything else present is
 %   skipped, so calling it again fetches only what is new. The grids
 %   (GravIS TWS, the mascons) are also rewritten monthly under one name,
-%   but at 0.2-0.9 GB each they are refreshed only with Update = true. shLowLevel.downloadData("all", PRODUCTS)
-%   takes a subset, e.g. ["itsg", "tn", "gravis"]. A product that fails
-%   does not stop the others; it is reported in info.failed.
+%   but at 0.2-0.9 GB each they are refreshed only with Update = true.
+%   shLowLevel.downloadData("all", PRODUCTS) takes a subset, e.g.
+%   ["itsg", "tn", "gravis"]. A product that fails does not stop the
+%   others; it is reported in info.failed.
 %   T = shLowLevel.downloadData("itsg", List = true) returns what the
 %   TU Graz server offers: one row per release and product folder.
 %   T = shLowLevel.downloadData("icgem", List = true) returns the ICGEM
@@ -120,10 +121,14 @@ function [files, info] = downloadData(product, selection, opts)
 %     Timeout (NaN)    (1,1) double  [s] per request; NaN is the product's
 %                      own: 60 for "itsg", "tn" and "loveNumbers", 120 for
 %                      "ddk", 300 for "icgem" and "gravis", 600 for
-%                      "mascon" (the GAX lane uses 60 throughout)
+%                      "mascon" (the GAX lane uses 60 throughout); with
+%                      List = true, 30 for "itsg" and 60 for "icgem"
 %     Proxy ("")       (1,1) string  per-call proxy, e.g.
 %                      "http://proxy.uni.de:8080"; "" uses MATLAB's Web
-%                      Preferences. Not used by "gax"
+%                      Preferences. A request through it is tried once
+%                      (MaxTries and BaseDelay do not apply). Not used by
+%                      "gax", by List = true, or by the folder listings
+%                      of "itsg" with MONTHS = "all"
 %     BaseURL ("")     (1,1) string  another source: for "itsg", "tn",
 %                      "ddk", "gravis", "loveNumbers" and "mascon" a
 %                      server base URL
@@ -139,10 +144,10 @@ function [files, info] = downloadData(product, selection, opts)
 %                      failure (HTTP 429, 5xx, a network error), with
 %                      exponential backoff between them; not forwarded
 %                      when omitted, so the transport's default 4 applies.
-%                      Not used by "gax"
+%                      Not used by "gax", by List = true, or with a Proxy
 %     BaseDelay (2)    (1,1) double  [s] first backoff wait, doubled after
 %                      every failed attempt; not forwarded when omitted.
-%                      Not used by "gax"
+%                      Not used by "gax", by List = true, or with a Proxy
 %     Nmax (NaN)       (1,1) double  "itsg": 60 | 96 | 120 for the monthly
 %                      solutions, NaN = 96; the daily ones are n40 only
 %     Daily (false)    (1,1) logical  "itsg": the daily Kalman solutions;

@@ -14,7 +14,7 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>[a, rec] = shSeries.slepianProject(obj, G, idx)</code></div>
 <h2>Description</h2>
-<p>[A, REC] = ts.slepianProject(G, IDX) is <a href="shLowLevel_slepianProject.html"><code>shLowLevel.slepianProject</code></a>(ts.Cs, ts.Ss, G, IDX), with the tapers G and the index IDX of <a href="shLowLevel_slepianBasis.html"><code>shLowLevel.slepianBasis</code></a>: A holds one column of Slepian coefficients per epoch, the regional modes in time, and REC the series rebuilt from them.</p>
+<p>[A, REC] = ts.slepianProject(G, IDX) is <a href="shLowLevel_slepianProject.html"><code>shLowLevel.slepianProject</code></a>(ts.Cs, ts.Ss, G, IDX), with the tapers G and the index IDX of <a href="shLowLevel_slepianBasis.html"><code>shLowLevel.slepianBasis</code></a>: A holds one column of Slepian coefficients per epoch, the regional modes in time, and REC a struct whose Cs/Ss stacks hold the series rebuilt from them.</p>
 <h2>Examples</h2>
 <details class="example"><summary>From the help block</summary><div><pre><code>    G = shLowLevel.slepianBasis(idx, @(la, lo) double(la &gt; 60));
     a = ts.slepianProject(G, idx);</code></pre></div></details>
@@ -30,7 +30,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_slepianProject.html"><code>shLowLevel.slepianProject</code></a></li><li><a href="shLowLevel_slepianBasis.html"><code>shLowLevel.slepianBasis</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

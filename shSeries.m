@@ -735,13 +735,18 @@ methods
         %   OUT = ts.applyTN14("TN-14.txt") - series-level convenience
         %   around shCoefficients.applyTN14 (v2.4.1; the per-month epoch
         %   selects the TN entry). All options pass through.
+        %
+        %   Inputs
+        %     tn  (1,1) struct | string  the TN-14 table as returned by
+        %         shLowLevel.readTN14, or the name of a TN-14 file (read once
+        %         per epoch)
         %   Outputs
         %     out        (1 x 1) shSeries   C20/C30 replaced epoch-matched
         %
         %   Options
-        %     Tolerance (0.05)  maximum |epoch difference| [yr] accepted
+        %     Tolerance (0.05) double  maximum |epoch difference| [yr] accepted
         %         when matching a table entry to this epoch
-        %     ReplaceC30 ("auto")  "auto" (replace when the table has a
+        %     ReplaceC30 ("auto") string  "auto" (replace when the table has a
         %         non-NaN C30 for that month) | "never" | "always"
         %
         arguments
@@ -763,11 +768,16 @@ methods
         %ADDDEGREE1 Insert TN-13 geocenter degree-1 per month.
         %   OUT = ts.addDegree1("TN-13.txt") - series-level convenience
         %   around shCoefficients.addDegree1 (v2.4.1).
+        %
+        %   Inputs
+        %     tn  (1,1) struct | string  the TN-13 table as returned by
+        %         shLowLevel.readTN13, or the name of a TN-13 file (read once
+        %         per epoch)
         %   Outputs
         %     out        (1 x 1) shSeries   degree 1 completed epoch-matched
         %
         %   Options
-        %     Tolerance (0.05)  maximum |epoch difference| [yr] accepted
+        %     Tolerance (0.05) double  maximum |epoch difference| [yr] accepted
         %         when matching a table entry to this epoch
         %
         arguments
@@ -1080,10 +1090,18 @@ methods
 
     function out = applyDDK(obj, W)
         %APPLYDDK Apply a DDK decorrelation filter to every epoch.
-        %   OUT = ts.applyDDK(W), W from shLowLevel.readDDK. Degrees above
-        %   the filter's nmax are set to zero in every epoch, as the
-        %   reference filterSH does (shLowLevel.applyDDK). Sigma stacks are
-        %   dropped ([]) - the filter correlates coefficients.
+        %   OUT = ts.applyDDK(W) reads W once with shLowLevel.readDDK and
+        %   filters every epoch with it. Degrees above the filter's nmax
+        %   are set to zero in every epoch, as the reference filterSH does
+        %   (shLowLevel.applyDDK); degrees below the filter's lowest degree
+        %   (typically 2) pass through unchanged. Sigma stacks are dropped ([]) -
+        %   the filter correlates coefficients.
+        %
+        %   Inputs
+        %     W  string | char | (1,1) struct  anything shLowLevel.readDDK
+        %        accepts: a filter name "DDK1".."DDK8" (looked up in the DDK
+        %        folder), a released binary Wbd file, a .mat file, an ASCII
+        %        file in the documented exchange layout, or a W struct
         %   Outputs
         %     out        (1 x 1) shSeries   DDK-decorrelated per month
         %
@@ -1389,9 +1407,9 @@ methods
         %   the tvANS filter handle natively (least-squares fit on the
         %   actual epochs; per-month VCE).
         %
-        %   Outputs  out  shSeries (subset; unchanged if nothing to drop)
         %   Outputs
-        %     out        (1 x 1) shSeries   gap months removed
+        %     out        (1 x 1) shSeries   gap months removed; all epochs kept
+        %                when none is bad (the history still records the call)
         %
         bad = false(1, obj.nEpochs);
         for k = 1:obj.nEpochs
@@ -1857,15 +1875,15 @@ methods
         %         climatology around the filter, and restore it after
         %     FitClimatology (lane default)  "observations" | "filtered":
         %         fit that climatology to the series or to a first filter
-        %         pass (A34)
+        %         pass, so that its noise is not restored unfiltered
         %     Smoother (lane default)  run the RTS pass
         %     QC (lane default)  innovation-based quality control
         %     QCAlpha (lane default)  false-alarm level of that test
         %     StoreCov (lane default)  where the smoother's covariances live
         %     SecondSeries  (1 x 1) shSeries  a second, noisier series of
         %         the same field (an HLSST + SLR combination, Swarm) as a
-        %         second observation group, calibrated on the overlap
-        %         (WP9 9a); not given, nothing changes
+        %         second observation group, calibrated on the overlap;
+        %         not given, nothing changes
         %     SecondNoise (lane default)  "overlap" | per-degree sigmas
         %     SecondScale (lane default)  calibrate the per-degree scale
         %     SecondTolerance (lane default)  epoch matching of the second
@@ -1984,9 +2002,11 @@ methods
         %         bring its epoch back when the folder is read
         %
         %   Example
-        %     ts.write(outFolder, FileNames = "GSM-2_" + spans + "_mine.gfc");
-        %     ts.write(outFolder, FileNames = "anomaly_2020-01.gfc", ...
-        %         TideSystem = "zero_tide");     % the input's tide system
+        %     ts = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));
+        %     outFolder = tempname; mkdir(outFolder);
+        %     ts.write(outFolder);              % NAMES + ".gfc"; reads back
+        %     one = ts.select(1);               % FileNames: one name per epoch
+        %     one.write(outFolder, FileNames = "copy_" + one.names + ".gfc");
         arguments
             obj
             folder (1,1) string
@@ -2347,8 +2367,14 @@ methods
         %   That function documents the method, its grid and its outputs;
         %   D1 drops straight into ts.addDegree1.
         %
+        %   The options are passed on only when given, so their defaults are
+        %   shLowLevel.estimateDegree1's; the values below are those.
+        %
         %   Inputs
-        %     ocean  logical  the ocean mask on the LatDeg x LonDeg grid
+        %     ocean  (nLat x nLon) logical, or a function handle
+        %            f(latDeg, lonDeg) -> logical, true = ocean, on the
+        %            LatDeg x LonDeg grid. User-supplied, like Love numbers:
+        %            a wrong ocean domain changes the answer silently
         %
         %   Outputs
         %     d1    (1,1) struct  as returned by shLowLevel.estimateDegree1,
@@ -2357,13 +2383,24 @@ methods
         %           which documents every field
         %
         %   Options
-        %     kn (lane default)  load Love numbers, which the method needs
-        %     OceanModel (lane default)  an ocean-bottom-pressure model grid
-        %     LatDeg (lane default)  latitudes of the working grid
-        %     LonDeg (lane default)  longitudes of the working grid
-        %     Nmax (lane default)  degree of the analysis
+        %     kn ([]) double  load Love numbers, degrees 0..nmax. REQUIRED:
+        %         the degree-1 value is frame dependent and is never assumed
+        %         (shLowLevel:estimateDegree1:noLoveNumbers without it)
+        %     OceanModel ([]) double  expected ocean mass in EWH [m],
+        %         (nLat x nLon x T) per epoch or (nLat x nLon) static, or []
+        %         for none. OMITTING IT BIASES THE RESULT: the ocean signal
+        %         the model would have explained is attributed to the
+        %         geocentre instead (a warning says so)
+        %     LatDeg (-89:2:89) double  latitudes of the evaluation grid [deg]
+        %     LonDeg (0:2:358) double  longitudes of the evaluation grid [deg]
+        %     Nmax (NaN) double  truncate the observed field before
+        %         evaluation; NaN uses the series' own nmax
         %
         %   Example
+        %     LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+        %         "loveNumbers", "loadLoveNumbers_Gegout97.txt"));
+        %     kn = LN.kn(1:ts.nmax + 1);                 % degrees 0..nmax
+        %     ocean = @(latDeg, lonDeg) abs(latDeg) <= 66 & ~yourLandFcn(latDeg, lonDeg);
         %     d1 = ts.estimateDegree1(ocean, kn = kn);
         %     ts = ts.addDegree1(d1);
         arguments
@@ -2423,7 +2460,8 @@ methods
         %   shLowLevel.slepianProject(ts.Cs, ts.Ss, G, IDX), with the tapers
         %   G and the index IDX of shLowLevel.slepianBasis: A holds one
         %   column of Slepian coefficients per epoch, the regional modes in
-        %   time, and REC the series rebuilt from them.
+        %   time, and REC a struct whose Cs/Ss stacks hold the series
+        %   rebuilt from them.
         %
         %   Inputs
         %     G    (P,K) double  Slepian tapers, from shLowLevel.slepianBasis
@@ -2473,14 +2511,15 @@ methods
         %     Threshold (lane default)  slepian concentration cut
         %     NKeep (lane default)  slepian taper count
         %     CapRadiusKm (lane default)  mascon cap radius [km]
-        %     Ocean (lane default)  ocean region: land mass with its sea-level
-        %         fingerprint in every column (WP9 9h)
+        %     Ocean (lane default)  ocean region: every column becomes land
+        %         mass with its sea-level fingerprint (refused for Type "sh")
         %     hn (lane default)  load Love numbers h'_n, with Ocean
         %     SeaLevelTol (lane default)  sea-level equation convergence
         %     SeaLevelMaxIter (lane default)  its iteration limit
         %     kn (lane default)  load Love numbers, required by "mascon" and Ocean
         %     EigTol (lane default)  rbf projector eigenvalue cut
-        %     R (lane default)  sphere radius [m]
+        %     R (lane default)  sphere radius [m]; the lane's 6378136.3 m,
+        %         NOT ts.R, unless given
         %     OverSample (lane default)  mask quadrature refinement
         %     BasinFile (lane default)  GeoJSON for a basin name
         %
@@ -2525,7 +2564,8 @@ methods
         %   [A, REC] = ts.regionalProject(B) is
         %   shLowLevel.regionalProject(ts.Cs, ts.Ss, B): A holds the
         %   coefficients in the basis B of ts.regionalBasis per epoch,
-        %   REC the series rebuilt from them.
+        %   REC a struct whose Cs/Ss stacks hold the series rebuilt from
+        %   them (B.T * a).
         %
         %   Inputs
         %     B  (1,1) struct  a basis from regionalBasis
@@ -2602,8 +2642,8 @@ methods
         %   series' coefficients and sigmas are the observations, the
         %   process model is estimated from TSM in the basis B of
         %   ts.regionalBasis, and the filter and RTS smoother run on the
-        %   basis coefficients. TSK is the smoothed series T a with sigmas
-        %   through T; OUT carries the basis coefficients and, with kn, the
+        %   basis coefficients. TSK is the smoothed series B.T*a with sigmas
+        %   through B.T; OUT carries the basis coefficients and, with kn, the
         %   EWH grid of the region and its basin mean with sigma.
         %   shLowLevel.regionalKalman documents the chain and its oracle.
         %
@@ -2611,7 +2651,7 @@ methods
         %     B  (1,1) struct  a basis from regionalBasis
         %
         %   Outputs
-        %     tsK  (1,1) shSeries  the smoothed series T a
+        %     tsK  (1,1) shSeries  the smoothed series B.T*a
         %     out  (1,1) struct  as returned by shLowLevel.regionalKalman,
         %          which documents every field
         %
@@ -2632,7 +2672,8 @@ methods
         %     NoiseCov (lane default)  noise covariance of the series
         %     Climatology (lane default)  remove and restore it
         %     FitClimatology (lane default)  "observations" | "filtered":
-        %         fit it to the series or to a first filter pass (A34)
+        %         fit it to the series or to a first filter pass, so that
+        %         its noise is not restored unfiltered
         %     Lag (lane default)  smoothing lag in epochs
         %     QC (lane default)  innovation quality control
         %     QCAlpha (lane default)  its false-alarm level
@@ -2791,7 +2832,8 @@ methods
         %     BufferKm (lane default)  growth (> 0) or shrinkage of the
         %         region [km]
         %     TaperKm (lane default)  Gaussian taper radius [km]
-        %     R (lane default)  sphere radius for the km conversions [m]
+        %     R (lane default)  sphere radius for the km conversions [m];
+        %         the lane's 6378136.3 m, NOT ts.R, unless given
         %     OverSample (lane default)  quadrature refinement factor
         %
         %   Example
@@ -2837,7 +2879,8 @@ methods
         %     FarField (lane default)  per-coefficient far-field weight
         %     BufferKm (lane default)  growth of the region [km]
         %     TaperKm (lane default)  Gaussian taper radius [km]
-        %     R (lane default)  sphere radius for the km conversions [m]
+        %     R (lane default)  sphere radius for the km conversions [m];
+        %         the lane's 6378136.3 m, NOT ts.R, unless given
         %     OverSample (lane default)  quadrature refinement factor
         %
         %   Example

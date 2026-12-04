@@ -18,9 +18,9 @@
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>ts = ts.addDegree1(tn13);</code></pre></div></details>
 <h2>Input Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>tn</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">correction-table struct as returned by the matching reader</td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>tn</code></td><td>1 x 1</td><td>-</td><td><code>required</code></td><td class="desc">struct | string  the TN-13 table as returned by <a href="shLowLevel_readTN13.html"><code>shLowLevel.readTN13</code></a>, or the name of a TN-13 file (read once per epoch)</td></tr></table>
 <h2>Name-Value Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>Tolerance</code></td><td>1 x 1</td><td>double</td><td><code>0.05</code></td><td class="desc">maximum |epoch difference| [yr] accepted when matching a table entry to this epoch</td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>Tolerance</code></td><td>1 x 1</td><td>double</td><td><code>0.05</code></td><td class="desc">double  maximum |epoch difference| [yr] accepted when matching a table entry to this epoch</td></tr></table>
 <h2>Output Arguments</h2>
 <table><tr><th>Name</th><th>Description</th></tr><tr><td><code>out</code></td><td class="desc">(1 x 1) <a href="shSeries.html"><code>shSeries</code></a>   degree 1 completed epoch-matched</td></tr></table>
 <h2>Error Identifiers</h2>
@@ -29,7 +29,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shCoefficients_addDegree1.html"><code>shCoefficients.addDegree1</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

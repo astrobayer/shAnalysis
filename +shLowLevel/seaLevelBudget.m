@@ -12,7 +12,7 @@ function rep = seaLevelBudget(mass, total, steric, opts)
 %   ARCorrect, T0 = 2000.0), and the budget CLOSES when
 %       |trend(r)| <= 2 sigma(trend(r)),
 %   sigma AR(1)-corrected. The three fits share one design, so trend(r)
-%   is trend(total - steric) - trend(mass) exactly. WP9 9j; the published
+%   is trend(total - steric) - trend(mass) exactly. The published
 %   budget (WCRP Global Sea Level Budget Group 2018 and its updates) is
 %   the real-data check, run where the products are.
 %
@@ -49,10 +49,17 @@ function rep = seaLevelBudget(mass, total, steric, opts)
 %                       every field
 %
 %   Example
-%     [oc, ~] = shLowLevel.oceanChain(folder, kn = kn, OceanMask = oc);
-%     mass = struct('epochs', oc.epochs, 'value', 10 * oc.oceanMean);  % mm
-%     rep = shLowLevel.seaLevelBudget(mass, gmsl, argo);
-%     tr = rep.trend; sg = rep.trendSigma;               % mass, sides, residual
+%     % synthetic series in mm; with real data MASS is the oceanChain
+%     % output OUT as struct('epochs', out.epochs, 'value', 10 * out.oceanMean),
+%     % TOTAL your altimetry series and STERIC your Argo series
+%     t = 2005 + ((1:144)' - 0.5) / 12;                % mid-month epochs
+%     rng(1); ramp = @(b) b * (t - 2010) + 2 * randn(size(t));
+%     mass = struct('epochs', t, 'value', ramp(1.8));
+%     steric = struct('epochs', t, 'value', ramp(1.2));
+%     noise = randn(size(t));
+%     total = struct('epochs', t, 'value', mass.value + steric.value + noise);
+%     rep = shLowLevel.seaLevelBudget(mass, total, steric);
+%     tr = rep.trend; sg = rep.trendSigma;             % mass, sides, residual
 %     fprintf("residual %.2f +- %.2f mm/yr\n", tr(3), sg(3))
 %
 %   Error identifiers

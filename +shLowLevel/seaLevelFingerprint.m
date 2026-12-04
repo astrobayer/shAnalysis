@@ -36,7 +36,9 @@ function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
 %             |eustatic| (the absolute bound is Tol * |eustatic|)
 %   Outputs
 %     S     (Ngrid,1) double  relative sea-level change over the ocean
-%                             [m per unit load], 0 on land
+%                             [m] for the load given (linear in it, to
+%                             Tol: twice the load gives twice S), 0 on
+%                             land
 %     grid  (1,1) struct  the solver grid, as returned by
 %           shLowLevel.synthesisMatrix (latDeg/lonDeg rings)
 %     info  (1,1) struct  fields

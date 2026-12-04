@@ -2,8 +2,8 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %REGIONALKALMAN Kalman-smoothed regional gravity field in a local basis.
 %
 %   [TS, OUT] = shLowLevel.regionalKalman(OBSIN, B, ModelSeries=TSM) is
-%   the single point of access to the regional Kalman filter of CLAUDE.md
-%   WP8: Kurtenbach's normal-equation filter (2012, DGK C-683, Sec. 3.3)
+%   the single point of access to the regional Kalman filter:
+%   Kurtenbach's normal-equation filter (2012, DGK C-683, Sec. 3.3)
 %   and the RTS smoother on the coefficients a of the regional basis B of
 %   shLowLevel.regionalBasis, after Woehnke et al. (2025, RBF) and Steffen
 %   et al. (2026, Slepian). It chains the pieces the earlier rows built
@@ -110,7 +110,7 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %   process noise the model series gives: Q0 = Proj C Proj', the VAR
 %   coefficients still estimated from ModelSeries. QScale, QBlocks and
 %   EstimateQScale then scale it as they scale the estimated Q, so the
-%   block scales of 8i are the coarse form of a prior whose sigma varies
+%   block scales of QBlocks are the coarse form of a prior whose sigma varies
 %   in space. StartCov likewise replaces Sigma0, the filter's start. A
 %   model series of a few years cannot estimate a full Q in K unknowns;
 %   a prior has K x K structure from two fields. In the closed loop of
@@ -143,7 +143,8 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %     GroundNoise (0)  (1,1) double  pointwise standard deviation of
 %                    the isotropic ground noise [m EWH]; its variance is
 %                    added to Sigma(0) (see regionalProcessModel)
-%     kn ([])        (>=Lmax+1,1) double  load Love numbers: needed by
+%     kn ([])        (>=Lmax+1,1) double  load Love numbers k'_n, kn(1)
+%                    is degree 0, Lmax = B.idx.Lmax: needed by
 %                    GroundNoise and by the EWH outputs
 %     Epochs ([])    (E,1) double  target epoch grid [decimal years];
 %                    [] uses the observation epochs. A grid entry without
@@ -162,14 +163,16 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %     FitClimatology ("observations")  "observations" | "filtered"   what
 %                    that climatology is fitted to, as in kalmanChain:
 %                    "observations" fits it to the (background-reduced)
-%                    series, so the noise of the fit is restored unfiltered
-%                    (A34); "filtered" runs the chain once with Climatology
-%                    = false and no background, fits the climatology to
-%                    that estimate, removes it, filters the residual and
-%                    restores it through Proj - twice the cost; 0.89-1.96
-%                    against 14.5 cm grid RMS in the 8e closed loop
-%                    (tools/dev/validate_climatology_restore.py). Ignored
-%                    when Climatology = false and in records mode.
+%                    series, so the noise of the fit is restored
+%                    unfiltered; "filtered" runs the chain once with
+%                    Climatology = false and no background, fits the
+%                    climatology to that estimate, removes it, filters the
+%                    residual and restores it through Proj - twice the
+%                    cost; 0.89-1.96 against 14.5 cm grid RMS in the
+%                    closed loop of
+%                    tools/dev/validate_climatology_restore.py (see
+%                    kalmanChain). Ignored when Climatology = false and
+%                    in records mode.
 %     Lag (Inf)      (1,1) double  smoothing lag in epochs
 %                    (rtsSmoother's Lag): Inf the full RTS pass, 0 the
 %                    filter estimates alone
@@ -177,8 +180,11 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    kalmanFilter)
 %     QCAlpha (1e-3) (1,1) double  its false-alarm level
 %     StoreCov ("full")  "full" | "matfile"   where the filter keeps the
-%                    covariances the smoother needs (see kalmanFilter); a
-%                    matfile is deleted after smoothing
+%                    covariances the smoother needs (see kalmanFilter):
+%                    "full" in RAM; "matfile" in a v7.3 MAT on disk,
+%                    deleted after smoothing, with the same results.
+%                    kalmanFilter's "diag" cannot be passed: the smoother
+%                    needs the full covariances
 %     AddNoiseCov ([])  (P,P) double  solution mode: an SH covariance in
 %                    B.idx order added to every epoch's noise covariance
 %                    (the formal sigmas' or NoiseCov's; a scalar NoiseCov

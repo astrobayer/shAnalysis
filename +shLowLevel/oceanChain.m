@@ -2,7 +2,7 @@ function [out, rep] = oceanChain(folder, opts)
 %OCEANCHAIN Global-ocean mass chain: barystatic series from GSM + GravIS.
 %
 %   [OUT, REP] = shLowLevel.oceanChain(FOLDER, kn = KN, OceanMask = OC)
-%   runs the ocean sibling of the validated chains (roadmap item 7):
+%   runs the ocean sibling of the validated chains (twsChain, obpChain):
 %   gravisL2B corrections (C20/C30/C21/S21, degree 1, minus NFIL mean,
 %   GIA rate ON by default - the ocean-floor GIA correction matters for
 %   barystatic trends) -> global EWH synthesis on a GridStep graticule
@@ -93,17 +93,18 @@ function [out, rep] = oceanChain(folder, opts)
 %                        on the real globe than in the 1D
 %                        reference). Default 1 = the validated
 %                        point; treat deeper sweeps as aggressive
-%     SeparateCirculation (false) split the pixel residuals (after the
-%                        North-multiplet + Marchenko-Pastur selection,
-%                        capped at 3 modes: the MP edge assumes i.i.d.
-%                        noise and turns liberal under the spatial
-%                        correlation of real GRACE residuals - the cap
-%                        is the honest guard; lamModes is reported
-%                        for inspection, the bulk edge is not) -
-%                        trend + seasonal fit) into coherent residual
-%                        circulation and noise via shLowLevel.eofSeparate
-%                        (North rule); sigMon is then the NOISE RMS and
-%                        OUT gains circulationRMS / nModes / lamModes
+%     SeparateCirculation (false) split the per-pixel residuals of
+%                        the trend + seasonal fit into coherent residual
+%                        circulation and noise with shLowLevel.eofSeparate:
+%                        the North rule with its multiplet extension,
+%                        above the Marchenko-Pastur bulk edge, chooses
+%                        the modes, at most 3 (the edge assumes i.i.d.
+%                        noise and keeps too many modes under the
+%                        spatial correlation of real GRACE residuals).
+%                        sigMon is then the area-weighted RMS of the
+%                        noise, and circulationRMS, nModes and lamModes
+%                        are filled; read lamModes before trusting more
+%                        than the leading modes
 %     Quiet (true)       (1 x 1) suppress progress output
 %
 %   Outputs
@@ -123,7 +124,8 @@ function [out, rep] = oceanChain(folder, opts)
 %                 SeparateCirculation)
 %       nModes    (1 x 1) EOF modes the North rule kept (0 unless
 %                 SeparateCirculation)
-%       lamModes  (K x 1) variance per EOF mode ([] unless
+%       lamModes  (M x 1) variance of every EOF mode, decreasing,
+%                 M = min(ocean pixels, epochs) ([] unless
 %                 SeparateCirculation)
 %     rep  (1,1) struct  fields
 %          steps         (K,1) string  the stages applied, with

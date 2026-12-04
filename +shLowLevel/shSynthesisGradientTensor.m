@@ -18,16 +18,22 @@ function [comps, info] = shSynthesisGradientTensor(C, S, GM, R, latDeg, lonDeg, 
 %   the 'gravity_gradient_rr' kernel route (3e-16); the angular second
 %   derivatives T_pp / T_pl match finite differences at the FD floor.
 %   Second latitude derivatives of the Legendre functions come from
-%   shLowLevel.legendreALFDeriv (frozen stencil applied twice).
+%   shLowLevel.legendreALFDeriv (its closed-form identity applied twice).
 %
 %   Inputs
-%     C, S    (n1,n1) double        Stokes coefficients (use RESIDUAL
-%                                   fields for time-variable work)
-%     GM, R   (1,1) double
-%     latDeg  (1,nlat), lonDeg (1,nlon) double [deg], geocentric
+%     C, S    (n1,n1) double        fully normalized Stokes coefficients,
+%                                   C(n+1,m+1) (use RESIDUAL fields for
+%                                   time-variable work)
+%     GM      (1,1) double          gravitational constant [m^3/s^2]
+%     R       (1,1) double          reference radius [m]
+%     latDeg  (1,nlat) double       geocentric latitudes [deg]
+%     lonDeg  (1,nlon) double       longitudes [deg]
+%
 %   Options
-%     Height (250e3) [m]  evaluation altitude above R
-%     Nmin (2)            zero degrees below nmin
+%     Height (250e3) (1,1) double  evaluation altitude above R [m]
+%     Nmin (2) (1,1) double  degrees below Nmin are zeroed. shSynthesis
+%                  defaults to 0; pass Nmin when comparing
+%
 %   Outputs
 %     comps  (1,1) struct  the six independent components of the
 %            symmetric tensor, each (nlat,nlon) double [1/s^2]; 1 Eotvos

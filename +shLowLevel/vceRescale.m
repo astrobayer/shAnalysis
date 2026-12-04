@@ -9,14 +9,24 @@ function s = vceRescale(N, Xres, idx, opts)
 %   changes (orbit geometry, beta-prime angle, instrument state) that a
 %   stationary filter ignores.
 %
+%   Inputs
+%     N     (P x P) double, or (1,1) struct  the formal noise covariance
+%           of one month in idx ordering, or the block container of
+%           shLowLevel.buildNoiseCov(Assemble = "blocks"); only its
+%           diagonal is read
+%     Xres  (P x T) double  residual coefficient vectors, one month per
+%           column, idx ordering; finite
+%     idx   (1,1) struct  shLowLevel.shIndex of the coefficients
+%
 %   Options
-%     Nmin (round(2/3 * idx.Lmax))  (1 x 1) lower bound of the
+%     Nmin (round(2/3 * idx.Lmax))  (1 x 1) double  lower bound of the
 %             noise-dominated degree band
-%     Rows (true(0,1))  logical row mask restricting the variance-
-%             component estimation to a subset of the coefficient
-%             vector. Empty: no restriction. This is how tvANSFilter's
-%             VCEBands gets one factor per order band - it calls this
-%             function once per band and assembles the rows itself.
+%     Rows (true(0,1))  (P x 1) logical  row mask restricting the
+%             variance-component estimation to a subset of the
+%             coefficient vector. Empty: no restriction. This is how
+%             tvANSFilter's VCEBands gets one factor per order band - it
+%             calls this function once per band and assembles the rows
+%             itself.
 %
 %   Outputs
 %     s          (T x 1) double   one noise variance factor per month

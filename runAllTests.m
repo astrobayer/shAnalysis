@@ -27,10 +27,14 @@ function results = runAllTests(opts)
 %   to tests/runAllTests_results.txt (fixed name, overwritten each run) -
 %   upload that file instead of pasting console text, which gets cut off.
 %
-%   Inputs
-%     opts.SkipPerformance (1,1) logical, default false
-%     opts.Tier ("all")    "all" | "fast" | "realdata" | "speed"
-%     opts.LogFile         text, default fullfile(tests,'runAllTests_results.txt')
+%   Options
+%     SkipPerformance (false)  (1,1) logical  leave out
+%                              tests/testPerformance.m
+%     Tier ("all")             (1,1) string  "all" | "fast" | "realdata" |
+%                              "speed": the tier of each suite to run
+%     LogFile ("")             text  the log file; "" is
+%                              tests/runAllTests_results.txt
+%
 %   Outputs
 %     results  (1,N) matlab.unittest.TestResult  full result array
 %              (pass/fail/duration per test; log written to LogFile)

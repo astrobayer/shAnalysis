@@ -79,11 +79,14 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %         its calendar is not a standard (Gregorian) one
 %
 %   Example
-%     f = fullfile(getpref('shAnalysis', 'GravisFolder'), ...
-%         'GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc');
-%     [tws, lat, lon, info] = shLowLevel.readGrid(f, Var = "tws");  % cm
+%     f = shLowLevel.downloadData("gravis", "tws");   % into <dataFolder>/GravIS
+%     [tws, lat, lon, info] = shLowLevel.readGrid(f(1), Var = "tws");
+%     info.units                                       % "cm"
+%     shLowLevel.downloadData("loveNumbers");
+%     LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+%         "loveNumbers", "loadLoveNumbers_Gegout97.txt"));
 %     g = shCoefficients.analysis(tws(:, :, 1) / 100, lat, lon, 60, ...
-%         Quantity = "ewh", kn = kn, LatType = "geodetic", Fill = 0);
+%         Quantity = "ewh", kn = LN.kn(1:61), LatType = "geodetic", Fill = 0);
 %
 %   See also shLowLevel.writeGrid, shLowLevel.readMascon,
 %   shCoefficients.analysis.

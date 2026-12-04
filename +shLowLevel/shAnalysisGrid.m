@@ -18,14 +18,19 @@ function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
 %
 %   Options
 %     Method    "auto" (default) | "rings" | "ls"
-%     Quantity  'geoid' (default) | 'potential' | 'gravity_anomaly' |
-%               'gravity_disturbance' | 'ewh'  - the grid's physical
-%               Quantity; the degree-dependent kernel (shLowLevel.kernelFactors)
-%               is divided out so C,S are Stokes coefficients. Degrees
-%               with zero kernel (e.g. n=0,1 for gravity_anomaly) are
-%               unobservable and returned as 0 (listed in INFO).
+%     Quantity  'geoid' (default) - the grid's physical quantity, any
+%               of shLowLevel.kernelFactors: 'geoid', 'potential',
+%               'gravity_anomaly', 'gravity_disturbance',
+%               'gravity_gradient_rr', 'none' (dimensionless, kernel 1),
+%               and the mass quantities 'ewh', 'surface_density',
+%               'bottom_pressure' (need kn) and 'deformation_up' (needs kn
+%               and hn). The degree-dependent kernel is divided out so
+%               C,S are Stokes coefficients. Degrees with zero kernel
+%               (n=1 for gravity_anomaly) are unobservable and returned
+%               as 0 (listed in INFO).
 %     GM, R     defaults 3.986004415e14, 6378136.3 (only used via kernel)
-%     kn ([])        load Love numbers, required for Quantity='ewh'
+%     kn ([])        load Love numbers k'_n, degrees 0..nmax; required for
+%                    the mass quantities
 %     rho_ave, rho_water   EWH densities (5517, 1000)
 %     Weights   "none" (default) | "coslat" - area weighting of rings/
 %               points (recommended for equiangular ring grids: rows are

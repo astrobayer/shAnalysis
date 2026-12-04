@@ -26,19 +26,21 @@ function [up, north, east] = shSynthesisDeformation(C, S, R, latDeg, lonDeg, opt
 %                                   static field is not meaningful)
 %     R       (1,1) double [m]
 %     latDeg  (1,nlat) double [deg] geocentric latitude
-%     lonDeg  (1,nlon) double [deg]
-%     opts.kn (>=n1,1) double       load Love numbers k'_n  (REQUIRED)
-%     opts.hn (>=n1,1) double       load Love numbers h'_n  (REQUIRED)
-%     opts.ln (>=n1,1) double       load Love numbers l'_n  (REQUIRED)
-%     opts.Nmin (1,1) double = 1    degrees below nmin are zeroed
-%                                   (degree 0 carries no deformation;
-%                                   include degree 1 ONLY if your
-%                                   coefficients carry geocenter motion
-%                                   in the CF frame consistently)
-%     opts.Mode ("grid") "grid"|"points" = "grid"
-%                                   grid: nlat x nlon outer product;
-%                                   points: equal-length LAT/LON vectors
-%                                   evaluated pairwise (GNSS stations)
+%     lonDeg  (1,nlon) double [deg] longitude
+%
+%   Options
+%     kn (required) (>=n1,1) double  load Love numbers k'_n, degree 0 first
+%     hn (required) (>=n1,1) double  load Love numbers h'_n, degree 0 first
+%     ln (required) (>=n1,1) double  load Love numbers l'_n, degree 0 first
+%     Nmin (1) (1,1) double  degrees below Nmin are zeroed (degree 0
+%                  carries no deformation; include degree 1 ONLY if your
+%                  coefficients carry geocenter motion in the CF frame
+%                  consistently). shSynthesis defaults to 0; pass Nmin
+%                  when comparing
+%     Mode ("grid") string  "grid": nlat x nlon outer product; "points":
+%                  equal-length LAT/LON vectors evaluated pairwise (GNSS
+%                  stations)
+%
 %   Outputs
 %     up, north, east  (nlat,nlon) double for Mode="grid", (np,1) for
 %                      Mode="points"; vertical, north and east elastic

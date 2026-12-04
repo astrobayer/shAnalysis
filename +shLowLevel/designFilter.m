@@ -33,7 +33,9 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 %                      ordering (overrides Kaula/DegVar)
 %     Idx ([])         shLowLevel.shIndex struct, required with
 %                      Noise/Signal
-%     Nmin (2)    first filtered degree; below it W passes through
+%     Nmin (2)         first filtered degree; below it W passes
+%                      through. shSynthesis defaults to 0; pass Nmin
+%                      when comparing
 %     Name ("designFilter")  stored in W.name
 %
 %   Outputs

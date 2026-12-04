@@ -66,10 +66,6 @@ function [x, out] = neqCombine(neqs, opts)
 %   5 checks: fixed == stacked GLS, factor recovery, redundancy
 %   invariant, combined beats singles, equal-noise symmetry).
 %
-%   Reference: Koch (1999) variance component estimation; Foerstner
-%   (1979); Kvas, TU Graz PhD thesis (2019), Secs. 2.1-2.2; the
-%   COST-G combination concept (Jaeggi et al.).
-%
 %   Error identifiers
 %     shLowLevel:neqCombine:badInput
 %         a contribution carries neither N/b nor a readSINEX M/x
@@ -92,6 +88,18 @@ function [x, out] = neqCombine(neqs, opts)
 %         the VCE iteration, checked because it is cheap
 %     shLowLevel:neqCombine:sizeMismatch
 %         a contribution's N or b does not have the dimension of the first
+%
+%   References
+%     Foerstner, W. (1979), Ein Verfahren zur Schaetzung von Varianz- und
+%       Kovarianzkomponenten.
+%     Koch, K.-R. (1999), Parameter estimation and hypothesis testing in
+%       linear models, 2nd ed., Springer (variance component estimation).
+%     Kvas, A. (2019), Estimation of high-frequency mass variations from
+%       satellite gravimetry, PhD thesis, TU Graz, Secs. 2.1-2.2.
+%     Jaeggi, A., Meyer, U., Lasser, M., et al. (2020), International
+%       Combination Service for Time-Variable Gravity Fields (COST-G):
+%       start of operational phase and future perspectives (the COST-G
+%       combination concept).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 22:40 UTC.

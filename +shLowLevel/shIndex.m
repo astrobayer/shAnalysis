@@ -5,23 +5,25 @@ function idx = shIndex(Lmax, opts)
 %   n = Nmin..Lmax (default Nmin = 2; degree 0/1 and the SLR-C20
 %   replacement are assumed to be handled upstream).
 %
-%   Fields: n, m, cs (0=C, 1=S) [P x 1], P, Lmax, minDegree,
-%           pos (Lmax+1 x Lmax+1 x 2) lookup: pos(n+1,m+1,cs+1) -> linear
-%           index (0 if absent).
 %   Inputs
-%     Lmax            maximum spherical-harmonic degree of the index
+%     Lmax  (1,1) double  maximum spherical-harmonic degree of the index
+%           (called Nmax elsewhere in the toolbox), positive integer
 %
 %   Options
-%     Nmin (2)  (1,1) double  first degree included (non-negative integer)
+%     Nmin (2)  (1,1) double  first degree included (non-negative integer).
+%           The synthesis family differs: shSynthesis and
+%           shSynthesisGradient default to 0, shSynthesisDeformation to 1;
+%           pass Nmin when comparing
 %
 %   Outputs
 %     idx  (1,1) struct  the canonical vector ordering of the toolbox, fields
 %          n, m, cs   (P x 1) double  degree, order and 0=cosine/1=sine
 %                     of every element, in vector order
 %          P          (1,1) double    number of elements
-%          Lmax       (1,1) double    maximum degree (the LMAX argument)
-%          minDegree  (1,1) double    first degree included (the Nmin
-%                     option; the FIELD keeps the older spelling)
+%          Lmax       (1,1) double    maximum degree, the LMAX argument
+%                     (Nmax elsewhere in the toolbox)
+%          minDegree  (1,1) double    first degree included, the Nmin
+%                     option (the FIELD keeps the older spelling)
 %          pos        (Lmax+1 x Lmax+1 x 2) double  reverse map, the
 %                     vector position of (n, m, cs) or 0 when absent
 %

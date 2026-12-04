@@ -344,6 +344,10 @@ The full report is `tools/dev/readability_review/REPORT_10.4.0.md`; the IDs belo
 - R1: shared physical options are PascalCase toolbox-wide (`RhoWater`, `SemiMajorAxis`); the snake_case spellings (`rho_water`, `rho_ave`, `a`, `f`) become deprecated aliases in WP27.
 - R2: `Algorithm`/`Method` choose the compute path, `Mode` chooses the output shape (A-016); WP28 applies it.
 
+**Found during WP24, outside a text-only WP** (open):
+- `kalmanChain(..., Smoother=false, StoreCov="full")` reads `filt.dPf` (kalmanChain.m, the no-smoother branch), which `kalmanFilter` fills only for "diag" and "matfile"; inferred from the code, not run. A robustness fix with a test, for a later PATCH.
+- `buildCondFun`: the help's old claim that Kvas' choice is a half-width of about 1100 km was removed as unverifiable; check against Kvas (2019) eq. 2.120 whether `Psi0Km = 1100` is psi0 or the half-width.
+
 ---
 
 ## 5. Work packages (proposals — tick to approve)
@@ -882,7 +886,7 @@ repeated work, each change held to the captured old code on A8.
 | WP | Content | Findings | Fix class | Version | Size |
 |---|---|---|---|---|---|
 | **WP23 — Help that is wrong for the user** `[x] DONE in v10.4.1 (#197)` | Every High help and comment finding: the README and Contents quick starts, examples that do not run, wrong units and meanings, stale statements | E-001 … E-026, A-014 | T | PATCH | M |
-| **WP24 — Help that is incomplete** | Missing Inputs and units, epoch units, house sections, internal labels in help, references, benchmark history out of help | E-027 … E-048, B-001 … B-006, A-022, A-025, D-006, D-012, D-015, D-016 | T | PATCH | M |
+| **WP24 — Help that is incomplete** `[~] BUILT in v10.4.2` | Missing Inputs and units, epoch units, house sections, internal labels in help, references, benchmark history out of help | E-027 … E-048, B-001 … B-006, A-022, A-025, D-006, D-012, D-015, D-016 | T | PATCH | M |
 | **WP25 — Internal renames** | `latVec`→`latDeg`, `N`→`noiseCov`, `lat`→`latRad`, eofSeparate `R`→`resid`, oceanRMS local `erodeMask`, shReadGFC locals, webFetch options, private option names | A-013, A-021, A-023, A-024, A-026, A-030, D-019, R part of A-019 | R | PATCH | S |
 | **WP26 — Shared helpers and splits** | Private helpers for the copied blocks first, then the McCabe > 15 splits named in the report | C-001 … C-021 | S | PATCH | L |
 | **WP27 — One name per quantity** | The High interface renames, each with a one-release deprecation alias | A-001 … A-012 | I | MINOR | M |

@@ -8,9 +8,11 @@ function P = legendreCached(nmax, latRad)
 %   never silently return the wrong P (this removes the documented
 %   footgun of shSynthesis' raw 'P' passthrough).
 %
-%   The cache holds at most 4 entries (FIFO); at nmax=180 with 181
-%   latitudes one entry is ~47 MB. Call shLowLevel.legendreCached('clear') to
-%   empty it.
+%   MEMORY: the cache holds at most 4 entries (first in, first out) and
+%   has no byte cap. One entry is the full array, (nmax+1)^2 * numel(latRad)
+%   * 8 bytes: about 47 MB at nmax 180 with 181 latitudes, but about 7 GB
+%   at nmax 2190 with 181 latitudes - and 4 such entries are kept. Call
+%   shLowLevel.legendreCached('clear') to empty it and release the memory.
 %
 %   Inputs
 %     nmax    (1,1) double   maximum degree, or the char 'clear'

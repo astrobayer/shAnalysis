@@ -28,9 +28,9 @@ function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, opts)
 %   that accept Height in shLowLevel.kernelFactors:
 %
 %     potential, gravity_anomaly, gravity_disturbance,
-%     gravity_gradient_rr                          -> G.up is a field
+%     gravity_gradient_rr                          -> DQ.up is a field
 %     geoid, ewh, surface_density, bottom_pressure,
-%     deformation_up, none                         -> G.up is [] (EMPTY)
+%     deformation_up, none                         -> DQ.up is [] (EMPTY)
 %
 %   The second group are SURFACE concepts - an equivalent water height
 %   one kilometre up is not a smaller equivalent water height, it is
@@ -66,8 +66,11 @@ function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, opts)
 %     hn ([])       load Love numbers h'_n (deformation_up only)
 %     Nmin (0)      degrees below nmin are zeroed. Degree 0 and 1 have no
 %                   horizontal gradient beyond the degree-1 tilt, but
-%                   they DO contribute to G.up - so this is not a free
-%                   choice; keep it equal to the scalar map's
+%                   they DO contribute to DQ.up - so this is not a free
+%                   choice; keep it equal to the scalar map's. The default
+%                   matches shSynthesis (0); shSynthesisDeformation
+%                   defaults to 1, shSynthesisGradientTensor and
+%                   synthesisPoints to 2 - pass Nmin when comparing
 %     Nmax (NaN)    truncation degree; NaN uses all supplied degrees
 %     Height (0)    evaluation height [m] above the evaluation surface; r
 %                   enters both the kernel attenuation and the metric
@@ -98,7 +101,7 @@ function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, opts)
 %     Units ("perMeter")  "perMeter" is the true gradient [Q]/m.
 %         "perRadian" multiplies every component by r, giving dQ/dphi,
 %         (1/cos phi) dQ/dlambda and dQ/d(ln r) - the form a lat/lon
-%         advection step wants, since dphi/dt is then G.north/r directly
+%         advection step wants, since dphi/dt is then DQ.north/r directly
 %     MaxMemGB (4)  memory budget [GB] for the Legendre stack; latitudes
 %         are processed in bands so nmax is not limited by it
 %

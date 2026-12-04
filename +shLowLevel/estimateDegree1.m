@@ -1,5 +1,5 @@
 function [d1, info] = estimateDegree1(ts, ocean, opts)
-%ESTIMATEDEGREE1 Geocentre coefficients from GRACE itself (Swenson 2008).
+%ESTIMATEDEGREE1 Geocentre coefficients from GRACE itself (Swenson et al. 2008).
 %
 %   [D1, INFO] = shLowLevel.estimateDegree1(TS, OCEAN) estimates the
 %   degree-1 coefficients C10, C11, S11 for every epoch of the series TS,
@@ -34,9 +34,11 @@ function [d1, info] = estimateDegree1(ts, ocean, opts)
 %                changes the answer silently
 %
 %   Options
-%     kn ([])  load Love numbers, degrees 0..nmax (REQUIRED - the
-%             degree-1 value is frame dependent and must not be assumed;
-%             see shLowLevel.readLoveNumbers for the frame conversion)
+%     kn ([])  (>=nmax+1,1) double  load Love numbers k'_n, kn(1) is
+%             degree 0, nmax the Nmax option or the series' nmax
+%             (REQUIRED - the degree-1 value is frame dependent and must
+%             not be assumed; see shLowLevel.readLoveNumbers for the frame
+%             conversion)
 %     OceanModel ([])  (nLat x nLon x T) double  expected ocean mass in
 %             EWH [m] per epoch, or (nLat x nLon) for a static field, or
 %             [] for none. OMITTING IT BIASES THE RESULT: whatever ocean
@@ -100,6 +102,16 @@ function [d1, info] = estimateDegree1(ts, ocean, opts)
 %
 %   See also shLowLevel.readTN13, shSeries.addDegree1,
 %   shLowLevel.oceanRMS.
+%
+%   References
+%     Swenson, S., Chambers, D., Wahr, J. (2008), Estimating geocenter
+%       variations from a combination of GRACE and ocean model output,
+%       J. Geophys. Res. 113, B08410, doi:10.1029/2007JB005338.
+%     Wahr, J., Molenaar, M., Bryan, F. (1998), Time variability of the
+%       Earth's gravity field: hydrological and oceanic effects and their
+%       possible detection using GRACE, J. Geophys. Res. 103(B12).
+%     Simons, F. J., Dahlen, F. A., Wieczorek, M. A. (2006), Spatiospectral
+%       concentration on a sphere, SIAM Review 48, 504-536.
 %
 %   Error identifiers
 %     shLowLevel:estimateDegree1:badMask

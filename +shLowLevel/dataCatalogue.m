@@ -168,7 +168,8 @@ r = string(varargin);
 end
 
 function L = render(C, pool)
-% the plan's wording (PLAN_USER_DATA_LEAN_CI.md section 4, item 3)
+% one header line naming the pool, then per product "[ok] name path", or
+% "[missing] name" with the from / file / to lines that say where to get it
 if strlength(pool) == 0
     L = "Data (no pool set: setx DATAPOOL <folder>, or setup_shAnalysis(DataPool = <folder>))";
     root = "<pool>";

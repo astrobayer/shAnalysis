@@ -10,7 +10,8 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %        trend, annual, semi-annual) - the residual approximates the
 %        short-term process (Kurtenbach eq. 3.81)
 %     2. estimate the VAR(Order) process model from the residuals
-%        (shLowLevel.estimateVAR; Order=1 is Kurtenbach's B/Q)
+%        (shLowLevel.estimateVAR; Order=1 is Kurtenbach's B and Q,
+%        written Phi_1 and Q there)
 %     3. build one observation record per requested epoch: a solution
 %        with noise covariance, a SINEX normal equation, or a gap
 %     4. forward Kalman filter with stationary initialization
@@ -104,41 +105,50 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %            missing days works
 %     Tolerance (0.5/365.25)  (1 x 1) max |epoch difference| [yr] to
 %            match an observation to a grid entry
-%     NoiseCov ([])     solution mode: (P x P) double full R, (P x 1)
-%            double diagonal, or (P x T) double per-epoch diagonals;
+%     NoiseCov ([])     solution mode, in shLowLevel.shIndex(nmax) order:
+%            a vector is one diagonal and a square matrix one full
+%            covariance R, both used at every epoch; any other (P x M)
+%            double holds one diagonal per epoch of OBSIN (column k for
+%            epoch k) - so with M = P it is read as a full covariance.
 %            [] derives diagonals from the series' formal sigmas
 %     Climatology (true)  solution mode: reduce OBSIN by its own
 %            climatology before filtering and restore it afterwards
 %     FitClimatology ("observations")  "observations" | "filtered"   what
 %            that climatology is fitted to. "observations" fits it to OBSIN
 %            itself, so the noise of the fit is restored unfiltered in every
-%            epoch (A34). "filtered" runs the chain once with Climatology =
+%            epoch. "filtered" runs the chain once with Climatology =
 %            false, fits the climatology to that smoothed series at the
 %            output epochs, removes it from OBSIN, filters the residual and
-%            restores it - twice the cost. In the 8e closed loop (noise
-%            rising to 3 cm per coefficient at degree 30) the grid RMS is
-%            14.5 cm with "observations", 0.89-1.96 cm with "filtered" and
+%            restores it - twice the cost. In the closed loop of
+%            tools/dev/validate_climatology_restore.py (noise rising to
+%            3 cm per coefficient at degree 30) the grid RMS is 14.5 cm
+%            with "observations", 0.89-1.96 cm with "filtered" and
 %            0.90-2.02 cm with Climatology = false; "filtered" is the better
-%            of the last two once the climatology is strong
-%            (tools/dev/validate_climatology_restore.py). With noise below
+%            of the last two once the climatology is strong. With noise below
 %            the signal the two fits differ little. Ignored when
 %            Climatology = false and in neq mode.
 %     Smoother (true)   run the RTS pass (false: filter only, e.g. for
-%            NRT-style one-way runs a la Kvas Ch. 3; then the internal
-%            filter stores only diagonals and memory stays flat)
+%            NRT-style one-way runs a la Kvas Ch. 3; with StoreCov =
+%            "auto" the internal filter then stores only diagonals and
+%            memory stays flat)
 %     QC ("none")       "none" | "flag" | "reject": innovation-based
 %            per-epoch quality control (Kvas Sec. 3.3; see
 %            kalmanFilter). "reject" keeps blunder epochs out of the
 %            recursion - they become prediction-only and are counted
 %            in REP.nRejected
 %     QCAlpha (1e-3)    false-alarm level of the test
-%     StoreCov ("auto") where the filter keeps the full covariances the
-%            smoother needs: "auto" = "full" (RAM) with the smoother,
-%            "diag" without; "matfile" streams them through a v7.3 MAT
-%            on disk instead - RAM stays flat for long daily runs,
-%            results identical to the last bit. The file is deleted
-%            after smoothing (it is chain-internal); REP.memGB then
-%            reports the DISK footprint
+%     StoreCov ("auto") "auto" | "full" | "matfile"   where the filter
+%            keeps the covariances the smoother needs:
+%            "auto"    "full" with the smoother; with Smoother = false
+%                      only their diagonals (kalmanFilter's "diag",
+%                      which cannot be passed here)
+%            "full"    in RAM, two (pP x pP) matrices per epoch
+%            "matfile" streamed through a v7.3 MAT on disk - RAM stays
+%                      flat for long daily runs, results identical to
+%                      the last bit; the file is chain-internal and
+%                      deleted after the run
+%            REP.memGB is the size of the two full covariances per epoch
+%            with the smoother (on disk for "matfile"), 0 without it
 %     Pattern ("*.snx*")  neq mode: file pattern inside the folder(s)
 %     NeqWeights ([])   multi-center neq mode: (F x 1) double fixed
 %            weights per center (skips per-epoch VCE); [] runs VCE,
@@ -217,10 +227,6 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %   epoch: n40/p1/T365 ~ 16 GB. For long daily series run in windows
 %   or set Smoother=false; REP.memGB reports the actual footprint.
 %
-%   Reference: Kurtenbach, DGK C-683 (2012); Kvas, TU Graz PhD thesis
-%   (2019). Numerics pre-validated in Python
-%   (tools/dev/validate_kalman.py).
-%
 %   Error identifiers
 %     shLowLevel:kalmanChain:badInput
 %         OBSIN is neither an shSeries nor a SINEX folder path
@@ -250,6 +256,15 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %         SecondSeries differs from OBSIN in nmax, GM or R
 %     shLowLevel:kalmanChain:secondNotFinite
 %         SecondSeries holds NaN or Inf
+%
+%   References
+%     Kurtenbach, E. (2012), Entwicklung eines Kalman-Filters zur
+%       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
+%       der Satellitenmission GRACE, DGK C-683.
+%     Kvas, A. (2019), Estimation of high-frequency mass variations from
+%       satellite gravimetry, PhD thesis, TU Graz.
+%
+%   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 20:10 UTC. FitClimatology: Claude (Opus 5.5), 2026-10-21

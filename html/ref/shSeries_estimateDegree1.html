@@ -16,12 +16,16 @@
 <h2>Description</h2>
 <p>[D1, INFO] = ts.estimateDegree1(OCEAN, kn = KN) is <a href="shLowLevel_estimateDegree1.html"><code>shLowLevel.estimateDegree1</code></a>(ts, OCEAN, ...): C10, C11 and S11 for every epoch by the method of Swenson, Chambers &amp; Wahr (2008). That function documents the method, its grid and its outputs; D1 drops straight into ts.addDegree1.</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    d1 = ts.estimateDegree1(ocean, kn = kn);
+<details class="example"><summary>From the help block</summary><div><pre><code>    LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+        &quot;loveNumbers&quot;, &quot;loadLoveNumbers_Gegout97.txt&quot;));
+    kn = LN.kn(1:ts.nmax + 1);                 % degrees 0..nmax
+    ocean = @(latDeg, lonDeg) abs(latDeg) &lt;= 66 &amp; ~yourLandFcn(latDeg, lonDeg);
+    d1 = ts.estimateDegree1(ocean, kn = kn);
     ts = ts.addDegree1(d1);</code></pre></div></details>
 <h2>Input Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>ocean</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">logical  the ocean mask on the LatDeg x LonDeg grid</td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>ocean</code></td><td>nLat x nLon</td><td>-</td><td><code>required</code></td><td class="desc">logical, or a function handle f(latDeg, lonDeg) -&gt; logical, true = ocean, on the LatDeg x LonDeg grid. User-supplied, like Love numbers: a wrong ocean domain changes the answer silently</td></tr></table>
 <h2>Name-Value Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>kn</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">load Love numbers, which the method needs</td></tr><tr><td><code>OceanModel</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">an ocean-bottom-pressure model grid</td></tr><tr><td><code>LatDeg</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">latitudes of the working grid</td></tr><tr><td><code>LonDeg</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">longitudes of the working grid</td></tr><tr><td><code>Nmax</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">degree of the analysis</td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>kn</code></td><td>n x m</td><td>-</td><td><code>-</code></td><td class="desc">double  load Love numbers, degrees 0..nmax. REQUIRED: the degree-1 value is frame dependent and is never assumed (shLowLevel:estimateDegree1:noLoveNumbers without it)</td></tr><tr><td><code>OceanModel</code></td><td>n x m</td><td>-</td><td><code>-</code></td><td class="desc">double  expected ocean mass in EWH [m], (nLat x nLon x T) per epoch or (nLat x nLon) static, or [] for none. OMITTING IT BIASES THE RESULT: the ocean signal the model would have explained is attributed to the geocentre instead (a warning says so)</td></tr><tr><td><code>LatDeg</code></td><td>-89n2n89</td><td>-</td><td><code>-</code></td><td class="desc">double  latitudes of the evaluation grid [deg]</td></tr><tr><td><code>LonDeg</code></td><td>0n2n358</td><td>-</td><td><code>-</code></td><td class="desc">double  longitudes of the evaluation grid [deg]</td></tr><tr><td><code>Nmax</code></td><td>NaN</td><td>-</td><td><code>-</code></td><td class="desc">double  truncate the observed field before evaluation; NaN uses the series&#x27; own nmax</td></tr></table>
 <h2>Output Arguments</h2>
 <table><tr><th>Name</th><th>Description</th></tr><tr><td><code>d1</code></td><td class="desc">(1,1) struct  as returned by <a href="shLowLevel_estimateDegree1.html"><code>shLowLevel.estimateDegree1</code></a>, which documents every field</td></tr><tr><td><code>info</code></td><td class="desc">(1,1) struct  as returned by <a href="shLowLevel_estimateDegree1.html"><code>shLowLevel.estimateDegree1</code></a>, which documents every field</td></tr></table>
 <h2>Error Identifiers</h2>
@@ -30,7 +34,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_estimateDegree1.html"><code>shLowLevel.estimateDegree1</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

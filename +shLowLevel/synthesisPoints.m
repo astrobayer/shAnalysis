@@ -43,15 +43,10 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %                 and 6.6e-14 (disturbance) relative to the field RMS.
 %                 The recursion is vectorised ACROSS POINTS, so its cost
 %                 is nearly independent of the point count.
-%     One is linear in P and the other nearly flat, so in principle they
-%     cross. IN MATLAB THEY DO NOT: "clenshaw" is faster at every point
-%     count measured - P = 1..2000 at nmax 60 and 120, P = 1..200 at
-%     nmax 360 (benchPointsCrossover; 2.0x at the narrowest margin, 34x
-%     at a single point). The crossover exists in the numpy prototype
-%     and not here,
+%     In MATLAB "clenshaw" is the faster of the two at every point count,
 %     because "direct" is bounded by shLowLevel.legendreALF, which
-%     "clenshaw" never calls. So "auto" is "clenshaw" everywhere - see
-%     ClenshawFrom for how that is expressed and how to measure it again.
+%     "clenshaw" never calls; "auto" therefore takes "clenshaw" (see
+%     ClenshawFrom).
 %
 %   Clenshaw is not bitwise, and cannot be: it sums the same terms in a
 %   different order. It is validated against the direct path and against
@@ -59,32 +54,30 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %   paths land within a few tens of eps of the truth and neither
 %   dominates the other.
 %
+%   Inputs
+%     C, S    (n1,n1) double  fully normalized Stokes coefficients,
+%             C(n+1,m+1), equal size
+%     GM      (1,1) double    gravitational constant [m^3/s^2]
+%     R       (1,1) double    reference radius of the coefficients [m]
+%     latDeg  (P,1) double    geocentric latitudes [deg]
+%     lonDeg  (P,1) double    longitudes [deg]
+%     r       (P,1) double    geocentric radii [m]
+%
 %   Options
 %     Quantity ("potential")  "potential" [m^2/s^2] | "disturbance" |
 %                             "anomaly" (both [m/s^2]; multiply by 1e5
 %                             for mGal)
 %     Nmin (2)           first degree included (0 evaluates the
-%                             full field including the central term)
+%                             full field including the central term).
+%                             shSynthesis defaults to 0; pass Nmin when
+%                             comparing
 %     Method ("auto")    "auto" | "direct" | "clenshaw" - which
 %                             summation to use; "auto" chooses "clenshaw"
 %                             once the point count reaches ClenshawFrom
 %     ClenshawFrom (1)   point count at or above which "auto" switches to
-%                             "clenshaw". The default is 1 because MATLAB
-%                             has NO crossover: benchPointsCrossover timed
-%                             both paths at the same points and found
-%                             "clenshaw" ahead at every count measured
-%                             (P = 1..2000 at nmax 60 and 120, P = 1..200
-%                             at nmax 360; narrowest margin 2.0x).
-%                             Until v5.1.1 this was 150 - the
-%                             crossover of the NUMPY prototype
-%                             (tools/dev/validate_points_clenshaw.py,
-%                             "direct" winning at P <= 100), transplanted
-%                             to a language where it does not hold, which
-%                             sent every station list below 150 points
-%                             down the slower path. Raise it to force
-%                             "direct" (the bitwise path) for short lists;
-%                             re-measure with benchPointsCrossover before
-%                             changing the default on a new machine
+%                             "clenshaw"; the default 1 means always.
+%                             Raise it to force "direct" (the bitwise
+%                             path) for short lists
 %     MaxMemGB (4)       memory budget for the "direct" path's Legendre
 %                             block; the chunk size follows from it and
 %                             from nmax. Ignored by "clenshaw", which
@@ -94,9 +87,11 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %     val        (P,1) double  quantity at each point
 %
 %   Example
-%     dg = shLowLevel.synthesisPoints(g.C, g.S, g.GM, g.R, ...
-%         [10; 12], [100; 101], (g.R + 450e3) * [1; 1], ...
-%         Quantity = "disturbance") * 1e5;   % mGal at 450 km
+%     % the J2 (C_20) field alone, at two points 450 km above R
+%     C = zeros(3); S = zeros(3); C(3,1) = -4.84165e-4;
+%     GM = 3.986004415e14; R = 6378136.3;
+%     dg = shLowLevel.synthesisPoints(C, S, GM, R, [10; 12], [100; 101], ...
+%         (R + 450e3) * [1; 1], Quantity = "disturbance") * 1e5   % mGal
 %
 %   Error identifiers
 %     shLowLevel:synthesisPoints:sizeMismatch

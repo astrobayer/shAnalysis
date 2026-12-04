@@ -16,12 +16,13 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %   to the observations' noise covariance - shLowLevel.regionalKalman's
 %   AddNoiseCov does that at every epoch.
 %
-%   What it is and is not (WP9 9i): an L2 estimate from release
+%   What it is and is not: an L2 estimate from release
 %   differences. Two releases that share part of their error see only
 %   the part they do not share - with correlation rho the estimate is
 %   (1 - rho) C (validated) - and an error both releases make alike is
-%   invisible to it; the full answer is an inversion at L1B (HB-STAR),
-%   which is not this toolbox's. Split = 1 when TSB is a reference much
+%   invisible to it; the full answer is an inversion of the L1B
+%   instrument data together with the background models (the approach
+%   of the HB-STAR project), which is not this toolbox's. Split = 1 when TSB is a reference much
 %   better than TSA.
 %
 %   Validated in tools/dev/validate_background_error.py: with 4000 epochs

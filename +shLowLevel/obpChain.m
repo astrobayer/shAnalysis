@@ -65,9 +65,17 @@ function [out, rep] = obpChain(folder, opts)
 %          nRefEpochs    (1,1) double  epochs inside RefPeriod
 %
 %   Example
-%     kn = readmatrix("loadLoveNumbers_Gegout97.txt", FileType = "text", ...
-%         NumHeaderLines = 2);
-%     [out, rep] = shLowLevel.obpChain(serFolder, kn = kn, ...
+%     shLowLevel.downloadData("gax", "GAD");          % series/GAX/GAD
+%     shLowLevel.downloadData("loveNumbers");
+%     a = shLowLevel.downloadData("icgem", "COST-G_RL02");   % GSM-2_* files
+%     f = shLowLevel.downloadData("gravis", "tws");
+%     LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+%         "loveNumbers", "loadLoveNumbers_Gegout97.txt"));
+%     % ocean: no TWS value (the GravIS land grid runs north to south, the
+%     % chain's 1-degree grid south to north), within 66 deg of the equator
+%     [tws, latT] = shLowLevel.readGrid(f(1), Var = "tws");
+%     oc = flipud(isnan(tws(:, :, 1))) & abs(flipud(latT)) <= 66;
+%     [out, rep] = shLowLevel.obpChain(fileparts(a(1)), kn = LN.kn, ...
 %         OceanMask = oc, GADFolder = fullfile(shLowLevel.dataFolder(), ...
 %         "series", "GAX", "GAD"));
 %     imagesc(out.lon, out.lat, out.grid(:, :, end)); axis xy

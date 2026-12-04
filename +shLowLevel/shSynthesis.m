@@ -18,6 +18,14 @@ function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latVec, lonVec, opts)
 %           gridK = shSynthesis(Ck, Sk, GM, R, latVec, lonVec, P=P);
 %       end
 %
+%   Inputs
+%     C, S    (N+1 x N+1) double  fully normalized Stokes coefficients,
+%             C(n+1,m+1) = C_nm, square and of equal size
+%     GM      (1,1) double  geocentric gravitational constant [m^3/s^2]
+%     R       (1,1) double  reference radius of the coefficients [m]
+%     latVec  (:) double    geocentric latitudes [deg]
+%     lonVec  (:) double    longitudes [deg]
+%
 %   Options
 %     P ([])  precomputed Legendre array from a prior call/LEGENDREALF, for
 %          the identical latVec and nmax -- skips recomputing the
@@ -36,8 +44,9 @@ function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latVec, lonVec, opts)
 %       'gravity_gradient_rr' [1/s^2], 'surface_density' [kg/m^2] and
 %       'bottom_pressure' [Pa] (both need 'kn'), 'deformation_up' [m]
 %       (needs 'kn' and 'hn')
-%     Nmin (0), Nmax (size(C,1)-1)  degree range to include. Renamed
-%                    from nmin/nmax in v4.0.0.
+%     Nmin (0), Nmax (size(C,1)-1)  degree range to include. Other
+%                    members of the synthesis family default to Nmin 1
+%                    or 2; pass Nmin when comparing
 %     kn ([])        load Love number vector k_n (index 1 = degree 0), required
 %                    for "ewh"; NOT supplied by default -- see note below.
 %     hn ([])        load Love numbers h'_n, for deformation quantities
@@ -65,18 +74,12 @@ function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latVec, lonVec, opts)
 %     MaxMemGB (4)   Legendre-block memory budget before banding
 %     rho_ave (5517)   average Earth density [kg/m^3] (used for "ewh")
 %     rho_water (1000) water density [kg/m^3] (used for "ewh")
-%     Method ("auto")  "auto" / "direct" / "fft": FFT-along-longitude
-%               synthesis for uniform full-circle longitude grids; 'auto'
-%               picks it whenever applicable. The two differ only in the
-%               last step, along longitude, and neither is faster
-%               everywhere: FFT ran 1.40x faster at nmax 60 / 1 degree
-%               on A8 (the reduction alone), while on MATTHIASPC the
-%               whole call is 0-14 percent faster with direct across 13
-%               sizes from nmax 30 / 1 degree to 360 / 0.5 degree
-%               (v5.12.2). 'auto' keeps FFT. (This row claimed "5-20x"
-%               until v5.5.0; it was never measured.)
-%               Symmetric latitude grids additionally reuse the Legendre
-%               recursion for +/-lat pairs via the parity relation.
+%     Method ("auto")  "auto" / "direct" / "fft": the last step, along
+%               longitude, as an FFT (uniform full-circle longitude grids
+%               only) or as a direct trig product; "auto" takes the FFT
+%               whenever the grid allows it. Symmetric latitude grids
+%               additionally reuse the Legendre recursion for +/-lat
+%               pairs via the parity relation.
 %
 %   NOTE on "ewh": accurate mass-change conversion requires the degree-
 %   dependent load Love numbers k_n (e.g. from a PREM-based table, Wahr et
@@ -157,9 +160,6 @@ latRad = deg2rad(lat);
 lonRad = deg2rad(lon);
 
 if isempty(opts.P)
-    % symmetric-latitude parity trick: Pbar_nm(-lat) = (-1)^(n+m) Pbar_nm(lat)
-    % -> compute the recursion only for unique |lat| and mirror (validated:
-    % exact identity), halving the Legendre cost for symmetric grids.
     banded = [];                                 % Legendre in memory bands
 else
     P = opts.P;
@@ -227,6 +227,9 @@ if isempty(banded)
     banded = needBytes > opts.MaxMemGB * 2^30;
 end
 if ~banded && isempty(opts.P)
+    % symmetric-latitude parity trick: Pbar_nm(-lat) = (-1)^(n+m) Pbar_nm(lat)
+    % -> compute the recursion only for unique |lat| and mirror (validated:
+    % exact identity), halving the Legendre cost for symmetric grids.
     [uab, ~, iu] = unique(abs(latRad));
     if numel(uab) < nlat
         Pu = shLowLevel.legendreALF(nmax, uab);

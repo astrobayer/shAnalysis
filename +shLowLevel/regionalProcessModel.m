@@ -15,7 +15,8 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 %        their order does not matter (Python-validated to 6e-16);
 %     3. the VAR(Order) model is estimated from a_t by
 %        shLowLevel.estimateVAR; Order = 1 is his eqs. 3.84-3.85,
-%           B = Sigma(1) Sigma(0)^-1,   Q = Sigma(0) - B Sigma(1)'.
+%           Phi_1 = Sigma(1) Sigma(0)^-1,   Q = Sigma(0) - Phi_1 Sigma(1)'
+%        (Kurtenbach writes B for Phi_1; here B is the basis).
 %   MODEL has the fields of estimateVAR's output and drives
 %   shLowLevel.kalmanFilter / rtsSmoother with the basis coefficients as
 %   the state. On the SH basis (B.T = I) it IS the model kalmanChain
@@ -23,8 +24,8 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 %
 %   Kurtenbach's two adjustments (Sec. 4.3.5, Table 4.1):
 %     QScale       Q -> alpha Q (his eq. 4.8): less trust in the process
-%                  model where its variability is below the data's. B and
-%                  Sigma(0) are unchanged. In his closed loop alpha = 10
+%                  model where its variability is below the data's. Phi_1
+%                  and Sigma(0) are unchanged. In his closed loop alpha = 10
 %                  cut the largest error RMS from 4.83 to 3.41 cm EWH and
 %                  the mean from 1.12 to 1.01 cm; above ~15 it degrades
 %                  again. Underestimated process variance suppresses
@@ -38,14 +39,14 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 %                  sigma^2 / (P f_n^2) per Stokes coefficient, f_n the EWH
 %                  kernel of kernelFactors (the addition theorem makes the
 %                  pointwise variance exactly sigma^2; Python-validated to
-%                  1.3e-14), carried into the basis as Proj G Proj'.
-%                  Because it changes Sigma(0), it changes B as well as Q
+%                  1.3e-14), carried into the basis as B.Proj G B.Proj'.
+%                  Because it changes Sigma(0), it changes Phi_1 as well as Q
 %                  - in his simulation it made results worse, which is why
 %                  both default to off.
 %
 %   INFO.representation says how much of the model's regional signal the
 %   basis can carry at all: 1 - E(residual) / E(signal), the energies of
-%   x_t - T a_t and of x_t over the buffered region and all epochs (1 for
+%   x_t - B.T a_t and of x_t over the buffered region and all epochs (1 for
 %   the SH basis). A basis that represents 70% of the signal cannot give
 %   the filter more.
 %
@@ -67,7 +68,8 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 %     QScale (1)         (1,1) double  Kurtenbach's alpha
 %     GroundNoise (0)    (1,1) double  pointwise standard deviation of
 %                        the isotropic ground noise [m EWH]
-%     kn ([])            (>=Lmax+1,1) double  load Love numbers, required
+%     kn ([])            (>=Lmax+1,1) double  load Love numbers k'_n,
+%                        kn(1) is degree 0, Lmax = B.idx.Lmax; required
 %                        by GroundNoise > 0 (never invented)
 %
 %   Outputs

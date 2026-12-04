@@ -11,24 +11,28 @@ function [P, D, D2] = legendreALFDeriv(nmax, latRad)
 %     c1 = sqrt(2) if m == 0 else 1     (Pbar_{n,1} normalization)
 %     c2 = sqrt(2) if m == 1 else 1     (Pbar_{n,0} normalization)
 %
-%   with absent neighbors treated as zero. The coefficient pattern was
-%   calibrated per (n,m) by least squares against numerical
-%   differentiation and then frozen (residuals ~1e-9 = finite-difference
-%   floor; Python validation, v2.3). Needed for horizontal load
-%   deformation (shLowLevel.shSynthesisDeformation) and any future gradient/
-%   vector synthesis.
+%   with absent neighbors treated as zero. This is the closed-form
+%   derivative identity of the fully normalized functions (the usual
+%   colatitude form with its sign reversed, since dphi = -dtheta); c1 and
+%   c2 carry the sqrt(2) of the m = 0 normalization. Nothing is fitted:
+%   a Python check against numerical differentiation agrees to ~1e-9, the
+%   finite-difference floor. Used for horizontal load deformation
+%   (shLowLevel.shSynthesisDeformation), the gradient
+%   (shLowLevel.shSynthesisGradient) and the gradient tensor
+%   (shLowLevel.shSynthesisGradientTensor).
 %
 %   Inputs
 %     nmax    (1,1) double            maximum degree
 %     latRad  (1,nlat) double [rad]   geocentric latitudes
+%
 %   Outputs
 %     P  (nmax+1, nmax+1, nlat) double   Pbar_nm(sin lat)
 %     D  (nmax+1, nmax+1, nlat) double   dPbar_nm/dphi [1/rad]
 %     D2 (nmax+1, nmax+1, nlat) double   d2Pbar_nm/dphi2 [1/rad^2]:
-%        the SAME column stencil applied to D - exact, because the
-%        first-derivative identity holds degree-wise as a function of
-%        phi and differentiates term by term (Python-validated vs
-%        numerical second differences, rel ~2e-7 = FD floor; v2.4)
+%        the SAME identity applied to D - exact, because its
+%        coefficients do not depend on phi, so it differentiates term by
+%        term (Python-checked against numerical second differences, rel
+%        ~2e-7 = the finite-difference floor)
 %
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
@@ -62,7 +66,7 @@ end
 end
 
 function B = stencil(A, f1, f2, n1)
-%STENCIL The frozen first-derivative column stencil (validated v2.3).
+%STENCIL The closed-form first-derivative identity as a column stencil.
 Ap = [A(:, 2:end), zeros(n1, 1)];                      % (n, m+1)
 Am = [zeros(n1, 1), A(:, 1:end-1)];                    % (n, m-1)
 B = f1 .* Ap - f2 .* Am;

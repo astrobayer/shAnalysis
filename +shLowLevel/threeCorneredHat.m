@@ -13,11 +13,16 @@ function out = threeCorneredHat(X)
 %   clipped to zero and flagged. Python-validated: recovers set noise
 %   levels [1, 2, 3, 1.5] within 1% at T = 20000.
 %
+%   Inputs
+%     X  (T x N) double  N >= 3 series of the same quantity at the same
+%        T >= 12 epochs, one series per column; finite
+%
 %   Outputs
 %     out        (1,1) struct  fields:
 %                  .sigma    (1,N) double  noise standard deviation per series
 %                  .variance (1,N) double  raw LS variance estimates (may be < 0)
-%                  .pairVar  (P,3) double  [i j var(x_i - x_j)] per pair
+%                  .pairVar  (N(N-1)/2, 3) double  [i j var(x_i - x_j)] per
+%                            pair, i < j
 %                  .clipped  (1,N) logical true where variance was clipped to 0
 %
 %   Example
@@ -36,6 +41,10 @@ function out = threeCorneredHat(X)
 %         X holds a NaN or Inf
 %     shLowLevel:threeCorneredHat:tooShort
 %         fewer than 12 epochs
+%
+%   References
+%     Grubbs, F. E. (1948), On estimating precision of measuring
+%       instruments and product variability.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-08 (v2.6.0).

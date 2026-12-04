@@ -8,7 +8,7 @@ function rep = bprCompare(obp, station, opts)
 %   taken as anomalies about their mean over the epochs they share, in cm
 %   of equivalent water height; a recorder in hPa is converted with
 %       1 hPa = 100 / (RhoWater g) m,   1.019716 cm for 1000 and 9.80665.
-%   WP9 9j. A recorder sees the full column, water and air, as
+%   A recorder sees the full column, water and air, as
 %   obpChain's field does (GAD restored, nothing subtracted); its drift
 %   and tides must be removed before - that is the recorder's processing,
 %   not this toolbox's.

@@ -15,9 +15,10 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %     3+ columns w/o header: AMBIGUOUS (classic Farrell tables order
 %                           h l k, others k h l) - pass Columns=
 %                           explicitly, e.g. Columns="n h l k".
-%     GROOPS matrix files:  the GROOPS data collection's own layout
-%                           (v8.0.0, moved here from the retired
-%                           fetchLoveNumbers): a 'groops matrix' header
+%     GROOPS matrix files:  the GROOPS data collection's own layout,
+%                           as shLowLevel.downloadData("loveNumbers")
+%                           fetches it into <dataFolder>/loveNumbers:
+%                           a 'groops matrix' header
 %                           and 'Matrix( N x C )', then N rows, one per
 %                           degree from 0; C = 1 is k' (the
 %                           loadLoveNumbers_* files), C = 2 is h' l'
@@ -292,7 +293,8 @@ end
 end
 
 function [tf, G] = groopsMatrix(lines, format, filename)
-% GROOPS matrix layout (moved from fetchLoveNumbers, v8.0.0): a
+% GROOPS matrix layout (moved in v8.0.0 from fetchLoveNumbers, now the
+% private "loveNumbers" lane of downloadData): a
 % 'groops matrix' header and 'Matrix( N x C )', then N rows; or the bare
 % numeric body of GROOPS' ak135 files. TF false: read as a table.
 G = [];

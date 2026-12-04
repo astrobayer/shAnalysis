@@ -35,18 +35,21 @@ function filt = kalmanFilter(model, obs, opts)
 %            double) for neq mode; leave all fields [] for a gap
 %
 %   Options
-%     StoreCov ("full")  where the predicted and filtered covariances
-%            live (rtsSmoother needs them in full):
-%            "full"    in RAM: 2 T (pP)^2 doubles - n40, p=1, T=365:
-%                      ~16 GB; keep T or nmax small
-%            "matfile" on disk (v7.3 MAT, partial I/O): RAM stays
+%     StoreCov ("full")  "full" | "matfile" | "diag"   where the
+%            predicted and filtered covariances live (rtsSmoother needs
+%            them in full):
+%            "full"    in RAM, FILT.Pf and FILT.Pp: 2 T (pP)^2 doubles -
+%                      n40, p=1, T=365: ~16 GB; keep T or nmax small
+%            "matfile" on disk (v7.3 MAT, partial I/O), with the
+%                      diagonals FILT.dPf and FILT.dPp in RAM: RAM stays
 %                      flat at one (pP)^2 working copy; the file path
 %                      is returned in FILT.covFile and is the
 %                      CALLER'S to delete - rtsSmoother only reads it.
 %                      Same results as "full" to the last bit
 %                      (unit-tested); slower by the disk
-%            "diag"    only diagonals (filter-only runs, e.g. NRT
-%                      one-pass a la Kvas Ch. 3; smoother refuses)
+%            "diag"    only the diagonals FILT.dPf and FILT.dPp
+%                      (filter-only runs, e.g. NRT one-pass a la Kvas
+%                      Ch. 3; the smoother refuses)
 %     Contribution (true)  record diag(K) (solution) / diag(P+ N)
 %            (neq): the share of the estimate coming from the DATA
 %            rather than the process model - Kurtenbach Sec. 3.3.2
@@ -77,7 +80,7 @@ function filt = kalmanFilter(model, obs, opts)
 %            The neq term omits log|R| + l'R^-1 l, which the normal
 %            equation does not carry and which no model parameter
 %            changes; for N = R^-1, b = R^-1 l the two differ by exactly
-%            that (validate_regional_adaptive.py CLAIM 1, 1.8e-14). Both
+%            that (tools/dev/validate_regional_adaptive.py CLAIM 1, 1.8e-14). Both
 %            are formed through Cholesky factors, never an inverse; the
 %            sum over epochs equals the dense Gaussian -2 log likelihood
 %            of all observations under the joint process prior (CLAIM 1,
@@ -93,7 +96,8 @@ function filt = kalmanFilter(model, obs, opts)
 %           covFile   (1,1) string  path of the v7.3 MAT holding Pf/Pp,
 %                     StoreCov="matfile" only, else "" - delete it when
 %                     you are done with it
-%           B         (pP x P) double  the companion selection matrix
+%           B         (pP x pP) double  the companion transition matrix
+%                     [Phi_1 ... Phi_p; I 0] (Phi_1 itself for p = 1)
 %           contrib   (P x T) double   data share per coefficient, NaN in
 %                     gaps
 %           gap       (1 x T) logical  which epochs had no data
@@ -119,10 +123,6 @@ function filt = kalmanFilter(model, obs, opts)
 %     end
 %     filt = shLowLevel.kalmanFilter(model, obs);
 %
-%   Reference: Kurtenbach, DGK C-683 (2012), Sec. 3.3; Kvas, TU Graz
-%   PhD thesis (2019), Secs. 2.2-2.3.
-%   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
-%
 %   Error identifiers
 %     shLowLevel:kalmanFilter:ambiguousObs
 %         an epoch carries both l/R and N/b - give one observation mode
@@ -135,6 +135,15 @@ function filt = kalmanFilter(model, obs, opts)
 %         or Inf; leave a gap epoch's fields empty instead
 %     shLowLevel:kalmanFilter:sizeMismatch
 %         an epoch's l/R or N/b does not have the state dimension P
+%
+%   References
+%     Kurtenbach, E. (2012), Entwicklung eines Kalman-Filters zur
+%       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
+%       der Satellitenmission GRACE, DGK C-683, Sec. 3.3.
+%     Kvas, A. (2019), Estimation of high-frequency mass variations from
+%       satellite gravimetry, PhD thesis, TU Graz, Secs. 2.2-2.3.
+%
+%   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 20:10 UTC.

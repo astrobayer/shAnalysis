@@ -14,12 +14,19 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>rep = shLowLevel.seaLevelBudget(mass, total, steric)</code><code>rep = shLowLevel.seaLevelBudget(mass, total, steric, Tolerance=0.05)</code></div>
 <h2>Description</h2>
-<p>REP = shLowLevel.seaLevelBudget(MASS, TOTAL, STERIC) closes the sea- level budget on the epochs the three series share: GRACE ocean mass (<a href="shLowLevel_oceanChain.html"><code>shLowLevel.oceanChain</code></a>&#x27;s oceanMean, converted to the unit of the others), total sea level from altimetry and the steric part from Argo, all as global or basin means. The residual r = total - steric - mass and the two sides mass and total - steric are fitted with bias, trend, annual and semi-annual terms (<a href="shLowLevel_fitDeterministicModel.html"><code>shLowLevel.fitDeterministicModel</code></a>, ARCorrect, T0 = 2000.0), and the budget CLOSES when |trend(r)| &lt;= 2 sigma(trend(r)), sigma AR(1)-corrected. The three fits share one design, so trend(r) is trend(total - steric) - trend(mass) exactly. WP9 9j; the published budget (WCRP Global Sea Level Budget Group 2018 and its updates) is the real-data check, run where the products are.</p>
+<p>REP = shLowLevel.seaLevelBudget(MASS, TOTAL, STERIC) closes the sea- level budget on the epochs the three series share: GRACE ocean mass (<a href="shLowLevel_oceanChain.html"><code>shLowLevel.oceanChain</code></a>&#x27;s oceanMean, converted to the unit of the others), total sea level from altimetry and the steric part from Argo, all as global or basin means. The residual r = total - steric - mass and the two sides mass and total - steric are fitted with bias, trend, annual and semi-annual terms (<a href="shLowLevel_fitDeterministicModel.html"><code>shLowLevel.fitDeterministicModel</code></a>, ARCorrect, T0 = 2000.0), and the budget CLOSES when |trend(r)| &lt;= 2 sigma(trend(r)), sigma AR(1)-corrected. The three fits share one design, so trend(r) is trend(total - steric) - trend(mass) exactly. The published budget (WCRP Global Sea Level Budget Group 2018 and its updates) is the real-data check, run where the products are.</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    [oc, ~] = shLowLevel.oceanChain(folder, kn = kn, OceanMask = oc);
-    mass = struct(&#x27;epochs&#x27;, oc.epochs, &#x27;value&#x27;, 10 * oc.oceanMean);  % mm
-    rep = shLowLevel.seaLevelBudget(mass, gmsl, argo);
-    tr = rep.trend; sg = rep.trendSigma;               % mass, sides, residual
+<details class="example"><summary>From the help block</summary><div><pre><code>    % synthetic series in mm; with real data MASS is the oceanChain
+    % output OUT as struct(&#x27;epochs&#x27;, out.epochs, &#x27;value&#x27;, 10 * out.oceanMean),
+    % TOTAL your altimetry series and STERIC your Argo series
+    t = 2005 + ((1:144)&#x27; - 0.5) / 12;                % mid-month epochs
+    rng(1); ramp = @(b) b * (t - 2010) + 2 * randn(size(t));
+    mass = struct(&#x27;epochs&#x27;, t, &#x27;value&#x27;, ramp(1.8));
+    steric = struct(&#x27;epochs&#x27;, t, &#x27;value&#x27;, ramp(1.2));
+    noise = randn(size(t));
+    total = struct(&#x27;epochs&#x27;, t, &#x27;value&#x27;, mass.value + steric.value + noise);
+    rep = shLowLevel.seaLevelBudget(mass, total, steric);
+    tr = rep.trend; sg = rep.trendSigma;             % mass, sides, residual
     fprintf(&quot;residual %.2f +- %.2f mm/yr\n&quot;, tr(3), sg(3))</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>mass</code></td><td>1 x 1</td><td>struct</td><td><code>required</code></td><td class="desc"></td></tr><tr><td><code>total</code></td><td>1 x 1</td><td>struct</td><td><code>required</code></td><td class="desc"></td></tr><tr><td><code>steric</code></td><td>1 x 1</td><td>struct</td><td><code>required</code></td><td class="desc"></td></tr></table>
@@ -33,7 +40,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_oceanChain.html"><code>shLowLevel.oceanChain</code></a></li><li><a href="shLowLevel_fitDeterministicModel.html"><code>shLowLevel.fitDeterministicModel</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

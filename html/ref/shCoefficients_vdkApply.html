@@ -16,9 +16,15 @@
 <h2>Description</h2>
 <p>[OUT, INFO] = g.vdkApply(N, SIGM) filters G with its own monthly normal-equation matrix N, xf = (N + alpha M) \ (N x) (Horvath et al. 2018), through <a href="shLowLevel_vdkApply.html"><code>shLowLevel.vdkApply</code></a>, which documents the filter, its relation to tvANS and its cost. G&#x27;s coefficients are taken in Index ordering - by default <a href="shLowLevel_shIndex.html"><code>shLowLevel.shIndex</code></a>(nmax, Nmin = 2), the ordering of <a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a>(..., Index = idx) - filtered, and put back. Coefficients outside Index pass through unchanged. As with g.applyDDK the formal sigmas are NOT propagated through the filter; they become NaN. Alpha goes to <a href="shLowLevel_vdkApply.html"><code>shLowLevel.vdkApply</code></a> only when given, so &quot;(lane default)&quot; below is that function&#x27;s.</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    idx = shLowLevel.shIndex(96, Nmin = 2);
-    snx = shLowLevel.readSINEX(f, Index = idx);
-    gf = g.vdkApply(snx.M, ab(mo, :), Index = idx, Alpha = 1);</code></pre></div></details>
+<details class="example"><summary>From the help block</summary><div><pre><code>    % a synthetic month: noise sigma growing as n^2, Kaula-type signal
+    C = 1e-10 * tril(ones(11)); S = C; S(:, 1) = 0;
+    g = shCoefficients(C, S);
+    idx = shLowLevel.shIndex(10, Nmin = 2);
+    N = diag(1 ./ (1e-12 * idx.n.^2).^2);      % normal equations
+    gf = g.vdkApply(N, [1e-9, -2], Index = idx, Alpha = 1);
+    % with real data: N = snx.M of shLowLevel.readSINEX(FILE,
+    % Index = idx) on a NEQ SINEX (snx.kind &#x27;NEQ&#x27;), and [a, b] the
+    % month&#x27;s row of ts.signalVarianceKaula()</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>N</code></td><td>P x P</td><td>double</td><td><code>required</code></td><td class="desc">double  normal-equation matrix in Index ordering</td></tr><tr><td><code>sigM</code></td><td>n x m</td><td>double</td><td><code>required</code></td><td class="desc">double  the signal sigma per parameter, or [a, b] for sigma = a * l^b, as <a href="shLowLevel_vdkApply.html"><code>shLowLevel.vdkApply</code></a> takes it</td></tr></table>
 <h2>Name-Value Arguments</h2>
@@ -31,7 +37,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_vdkApply.html"><code>shLowLevel.vdkApply</code></a></li><li><a href="shLowLevel_shIndex.html"><code>shLowLevel.shIndex</code></a></li><li><a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

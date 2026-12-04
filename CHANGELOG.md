@@ -1,5 +1,97 @@
 # Changelog
 
+## [10.4.2] - 2026-12-04 - WP24: help that was incomplete
+
+A PATCH release: WP24 of the readability review of 10.4.0
+(`tools/dev/readability_review/REPORT_10.4.0.md`, CLAUDE.md 4.6). It
+changes help text, comments and message strings only. No numerical result
+changes.
+
+### Changed
+- Missing Inputs sections and units added (E-035, E-037, E-046):
+  `shSynthesis`, `shSynthesisGradientTensor` and `synthesisPoints` (GM in
+  m^3/s^2, R in m, geocentric latitudes in degrees), `shEvalGFCT` (the
+  MODEL fields it reads), the six spectral helpers, `poleTideConvert`,
+  `vceRescale`, `threeCorneredHat`, `fitDeterministicModel`,
+  `basinDeconvolve` (the fields of `op`). Options that were listed under
+  Inputs as `opts.X` now sit in an Options section with their defaults
+  (`tvANSFilter`, `mcPropagate`, `writeGFC`, `runAllTests`,
+  `synthesisMatrix`, `shSynthesisDeformation`).
+- Epochs carry their unit and time scale (E-033): `shClimatology.eval`,
+  `shCoefficients.evalAt`, `readSINEX` (NaN with `Only="estimate"`),
+  `poleTideConvert`. `parseGraceFilename` states what `epochStart` and
+  `epochStop` mean for each file-name convention (E-043).
+- `shClimatology` documents its read-only properties, including the row
+  layout of `coefSigma`, and `amplitudeMap` has a clean syntax (E-032).
+- `shSeries`: `estimateDegree1` states the lane's options, defaults and
+  the OceanModel bias, with an example that defines `kn` and `ocean`
+  (E-027); `write`'s example writes one epoch (E-028); `applyTN14`,
+  `addDegree1` and `applyDDK` document `tn` and `W` (E-029, E-030);
+  `regionalBasis`, `basinKernel` and `sensitivityKernel` say they use the
+  lane's R of 6378136.3 m, not `ts.R` (D-012).
+- One symbol, one meaning inside each help (A-022, A-025): the VAR
+  transition is `Phi_1`, the basis map `B.T`; `shIndex`'s field `Lmax`
+  is the Nmax of the rest of the toolbox, `minDegree` the `Nmin` option.
+  `kalmanFilter`'s output `B` is the (pP x pP) companion transition
+  matrix (it was described as a pP x P selection matrix).
+- Each synthesis function states its own `Nmin` default and that they
+  differ (0, 1 or 2) (D-015). `StoreCov` lists exactly the values each of
+  `kalmanFilter`, `kalmanChain` and `regionalKalman` accepts (D-016);
+  `kalmanChain`'s `NoiseCov` states the P x M rule (E-038).
+- `buildCondFun`: `Psi0Km` is the e-folding distance psi0 of
+  exp(-psi/psi0); the half-width is psi0 ln 2 (E-039). `kn` inputs state
+  their size and that `kn(1)` is degree 0 (E-040).
+- Stale download advice replaced by `shLowLevel.downloadData` calls in
+  `readLoveNumbers`, `readDDK` (help and the `notInPool` message) and the
+  ICGEM catalogue note (E-041).
+- Examples that would not run rewritten (E-042): `readGrid`,
+  `seriesFiles`, `seaLevelBudget`, `leakageCorrect` (now the regularised
+  call), `obpChain`, `vdkApply`, `synthesisPoints`, `diffSpectrum`,
+  `shCoefficients.vdkApply`.
+- Meanings stated: `readSHM` returns GM/R as NaN when absent (E-044);
+  `writeGrid` and `downloadData` options (E-045); `basinScaling` option
+  casing in help and messages (E-046); `oceanChain` `SeparateCirculation`
+  and `lamModes`, `seaLevelFingerprint` S in m (E-047); `legendreCached`
+  memory per entry, (nmax+1)^2 x numel(lat) x 8 bytes, up to 4 entries
+  (E-048); `shAnalysisGrid`'s quantity list, `shSynthesisGradient` DQ
+  fields, `vdkApply` `cholOK`, `kernelFactors` Height, `legendreALFDeriv`
+  as the closed-form identity (E-036).
+- Internal labels in user help (WP numbers, "HANDOVER D1", "A34", plan
+  files not in the repo) replaced by what they mean (B-001); References
+  sections with full citations; Kurtenbach (2012) is a single-author
+  thesis (B-003); the twsChain ring-order comment (B-004); the
+  shSynthesis parity comment beside its code (B-005); compareSeries says
+  it does not unify GM/R, unlike compareSolutions (D-006).
+- Provenance strings printed by `demo_shAnalysis`, written by
+  `writeGFC` and returned by `shLowLevel.version` no longer name a stale
+  model (B-006).
+- README: the opt-in test list carries no count; "What is new" is
+  retitled "Selected headlines (v3.0.0 - v5.27.0)" (E-034).
+
+### Moved out of the help (B-002)
+Benchmark history, kept here verbatim in substance:
+- `shSynthesis` Method: FFT ran 1.40x faster at nmax 60 / 1 degree on A8
+  (the reduction alone); on MATTHIASPC the whole call was 0-14 percent
+  faster with "direct" across 13 sizes from nmax 30 / 1 degree to
+  360 / 0.5 degree (v5.12.2). The row claimed "5-20x" until v5.5.0
+  without a measurement.
+- `synthesisPoints`: "clenshaw" was faster than "direct" at every point
+  count measured - P = 1..2000 at nmax 60 and 120, P = 1..200 at nmax
+  360 (benchPointsCrossover; 2.0x at the narrowest margin, 34x at one
+  point). The default ClenshawFrom was 150 until v5.1.1, the crossover of
+  the numpy prototype (tools/dev/validate_points_clenshaw.py), which does
+  not hold in MATLAB. Re-measure with benchPointsCrossover before changing
+  the default on a new machine.
+- `filterSpec`: before v5.7.0 eight functions parsed the filter
+  vocabulary separately and disagreed (twsChain turned "gaussX" into NaN
+  results without error; oceanChain and obpChain read any text as a
+  Gaussian; four chains accepted a negative radius as no filter).
+
+### Found, not changed here
+- `kalmanChain(..., Smoother=false, StoreCov="full")` reads `filt.dPf`,
+  which `kalmanFilter` fills only for "diag" and "matfile" (inferred from
+  the code, not run). Outside a text-only WP; recorded in CLAUDE.md 4.6.
+
 ## [10.4.1] - 2026-12-04 - WP23: help that was wrong for the user
 
 A PATCH release: WP23 of the readability review of 10.4.0
