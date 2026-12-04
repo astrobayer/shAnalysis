@@ -86,6 +86,9 @@ CF-1.8 export, provenance sidecars, geoMap bridge (`toGrid`, `gridHandover`).
 ## 2. Non-negotiable conventions (unchanged, carried from the handover)
 
 - `C(n+1,m+1)` indexing; geocentric latitudes; `legendreALF` takes **radians**.
+- Monthly epochs are **mid-month decimal years** (decided 2026-12-04, Q3 of
+  4.5). A function that bins by calendar month refuses epochs that are not
+  mid-month instead of guessing.
 - No hardcoded physical constants or version strings. `Contents.m` line 2 is
   the only version; `shLowLevel.version` reads it. Defaults
   `GM=3.986004415e14`, `R=6378136.3`, `f=1/298.257223563`, overridable.
@@ -308,11 +311,11 @@ The full report is `tools/dev/numerics_review/REPORT_9.3.1.md`. The probes besid
 Fault detection is 122 of 143 mutations. None of the sigma defects above is caught by a test.
 
 **Open questions** (report §15):
-- Q1: no output has a required accuracy.
-- Q2: does Horvath 2018 eq. 2 mean a degree RMS or a per-coefficient sigma? This decides N-024, the Kaula fit feeding VDK, which is too weak by up to (2l+1) if read one way.
-- Q3: are mid-month epochs required toolbox-wide (N-021)?
-- Q4: what should happen to DDK degrees above the filter's Lmax (R-005)?
-- Q5: the LOD scale, 86164 s or 86400 s.
+- Q1: no output has a required accuracy. **Open.**
+- Q2: does Horvath 2018 eq. 2 mean a degree RMS or a per-coefficient sigma? This decides N-024, the Kaula fit feeding VDK, which is too weak by up to (2l+1) if read one way. **Decided 2026-12-04:** [a, b] is the average sigma per coefficient of a degree, the Kaula rule. vdkApply reads it right; signalVarianceKaula must fit that, not the degree RMS (21d).
+- Q3: are mid-month epochs required toolbox-wide (N-021)? **Decided 2026-12-04: yes** (§2; 19c).
+- Q4: what should happen to DDK degrees above the filter's Lmax (R-005)? **Decided 2026-12-04: zero them**, as filterSH does (20d).
+- Q5: the LOD scale, 86164 s or 86400 s. **Open** (needs the IERS 2010 ch. 8 text).
 
 ---
 
@@ -752,16 +755,16 @@ repeated work, each change held to the captured old code on A8.
   profile run against 0.050 s in 6.1.2's, on unchanged code - one run's
   spread until a second `profile` run says otherwise.
 
-### WP16–WP22 — From the numerics review of 9.3.1 (4.5)   `[ ] PROPOSED 2026-12-04, none approved`
+### WP16–WP22 — From the numerics review of 9.3.1 (4.5)   `[~] ALL APPROVED 2026-12-04` (Matthias: "All work packages are approved")
 
 **Shared rules.**
 - Proposed from the review in 4.5; the finding IDs are the report's.
 - Each row is its own branch, draft PR and release.
 - The row's probe from `tools/dev/numerics_review/` moves into `tests/` in the same PR. It fails before the change and passes after.
 - **Order: WP16 first.** It makes the defects visible to the suite, so every later fix is held by a test that failed without it.
-- Rows marked **decision** need Matthias' choice before they are built.
+- Rows marked **decision** needed Matthias' choice; all five were decided on 2026-12-04, as stated in each row.
 
-**WP16 — Tests that can see the defects** `[ ]`
+**WP16 — Tests that can see the defects** `[ ] approved 2026-12-04`
 - Version: PATCH. Size: M. Fix class T.
 - Product code: none. It flips nothing.
 
@@ -773,17 +776,17 @@ repeated work, each change held to the captured old code on A8.
 | 16d | Sigma paths. Monte Carlo with 4000 series in one call, ±3 sd, over all six climatology coefficients with and without ARCorrect (L-004). Plus S and sigmaS in the plus/minus tests, the mean-model sigma, and the eval extra periods. | Monte Carlo scatter |
 | 16e | Gaussian weights against the Bessel ratio I_{n+½}(b)/I_{½}(b). A destripe case at m = MinOrder and a windowed P3/W7 case. The shEvalGFCT asin-S, minute and semi-annual cases. estimateDegree1 noise-free at 1e-6 (L-005, L-006). | mpmath CSV; independent LS; the spec formula |
 
-**WP17 — Silent wrong results (the four Critical findings)** `[ ]`
+**WP17 — Silent wrong results (the four Critical findings)** `[ ] approved 2026-12-04`
 - Version: PATCH per row, except 17c.
 
 | Row | Content | Oracle | Fix |
 |---|---|---|---|
 | 17a | `synthesisPoints` Clenshaw on pre-scaled coefficients, so the sum and P̄mm are both carried at 1e-280 (N-001) | `direct` at nmax 2190, lat 60/70/89°, r = R and R + 450 km, 1e-13 | N |
 | 17b | `poleTideConvert` S21: separate C/S ocean constants, −1.7232e-10·(m2 − 0.03365 m1) (N-002) | IERS 2010 eq. 6.24 | N |
-| 17c | **decision**: refuse a tide-system mismatch in plus/minus (`shCoefficients:operands:tideMismatch`), and carry `tideSystem` on shSeries (N-003). It makes a call that ran before stop working: MAJOR by §2's rule, unless Matthias rules it a fix | IERS eq. 6.13 offset in a test | G/I |
+| 17c | **decided** ("D17c approved"): refuse a tide-system mismatch in plus/minus (`shCoefficients:operands:tideMismatch`), and carry `tideSystem` on shSeries (N-003). It makes a call that ran before stop working: MAJOR by §2's rule, unless Matthias rules it a fix | IERS eq. 6.13 offset in a test | G/I |
 | 17d | `mcPropagate` accumulates `y − y0` (N-004). Also restore the caller's RNG after `Seed=` (L-009) | true sigma of a C20 functional, Monte Carlo | B |
 
-**WP18 — Uncertainty outputs** `[ ]`
+**WP18 — Uncertainty outputs** `[ ] approved 2026-12-04`
 - Version: PATCH, or MINOR where an option is added. Size: M.
 
 | Row | Content | Oracle |
@@ -793,20 +796,20 @@ repeated work, each change held to the captured old code on A8.
 | 18c | `chi2Quantile = 2*gammaincinv(p, k/2)` (N-011) | exact |
 | 18d | Series minus series takes the RSS of the sigmas (N-014). `g.fan` scales its sigmas (N-016). Epochs are sorted in the raw constructor and before the AR fit (N-015). | `shCoefficients.minus`; `ts.fan`; permutation invariance |
 | 18e | `kalmanFilter` for VAR order > 1 starts from the stationary companion covariance, i.e. estimateVAR's block-Toeplitz S (N-019) | joint least squares with the true prior |
-| 18f | **decision**: estimateDegree1's formal sigmas, area-normalised or documented as grid-dependent (N-022) | the 1° / 2° / 4° ratio |
+| 18f | **decided** ("area-normalized"): estimateDegree1's formal sigmas are area-normalised (N-022) | the 1° / 2° / 4° ratio |
 
-**WP19 — Readers and time** `[ ]`
+**WP19 — Readers and time** `[ ] approved 2026-12-04`
 - Version: PATCH. Size: S–M.
 
 | Row | Content | Oracle |
 |---|---|---|
 | 19a | `shReadGFC`: the column layout comes from `header.errors` (0, 2 or 4 sigma columns). Refuse `norm unnormalized`. Close the file with `onCleanup` on every path (N-007, R-007). | ICGEM format 2023, pp. 2–4 |
 | 19b | `icgemDate2Year`: `hm = round(frac*1e4)`, with day, hour and minute validated (N-020) | all 1440 hhmm codes on 6 dates |
-| 19c | **decision (Q3)**: `hydroExtremeIndex` either derives the calendar month from a datetime or refuses non-mid-month epochs (N-021). The same row adds the NaN-aware detrend (R-003). | month counts on month-start epochs |
+| 19c | **decided (Q3: "yes")**: mid-month epochs are required, so `hydroExtremeIndex` refuses epochs that are not mid-month (N-021). The same row adds the NaN-aware detrend (R-003). | month counts on month-start epochs |
 | 19d | Low: readTN14 epochs from the MJD; readSINEX 4-digit years; writeGFC `%.16e` | the file's own MJD; a round trip |
 | 19e | `shEvalGFCT` piece search hoisted out of the loop (P-001: **measured 48–109×, bit-identical**) | `isequal` at three epochs |
 
-**WP20 — Refuse what is not finite or not valid** `[ ]`
+**WP20 — Refuse what is not finite or not valid** `[ ] approved 2026-12-04`
 - Version: PATCH, as new identifiers on paths that gave a silent NaN, 0 or eps. Size: M.
 - One rule: **non-finite input is refused with an identifier, unless the function documents how it handles gaps.**
 
@@ -815,9 +818,9 @@ repeated work, each change held to the captured old code on A8.
 | 20a | The NaN rule in signalVarianceKaula, vceRescale, threeCorneredHat, mcPropagate, hydroExtremeIndex, trendBreaks, removeGIA (epochs), estimateVAR, buildNoiseCov and eofSeparate (R-003, N-017, N-018, R-011) |
 | 20b | Validation: kalmanFilter R and l (R-004); the 1+kn = 0 guard in shSynthesisDeformation and sleSolve (R-001); legendreALF casts to double (R-002); shDestripe, buildCondFun and readDDK options (R-006); ChunkSize must be an integer (R-008) |
 | 20c | GM/R checks on series minus, restore and removeGIA (N-012); GM tolerance 1e-9 → 1e-12 (N-013) |
-| 20d | **decision (Q4)**: DDK degrees above the filter's nmax: refuse, zero (as filterSH does) or pass through (R-005) |
+| 20d | **decided (Q4: "zero them")**: `applyDDK` sets degrees above the filter's nmax to zero, as filterSH does, and says so in its help (R-005) |
 
-**WP21 — Claims and remaining numerics** `[ ]`
+**WP21 — Claims and remaining numerics** `[ ] approved 2026-12-04`
 - Version: PATCH or MINOR. Size: M.
 
 | Row | Content |
@@ -825,17 +828,17 @@ repeated work, each change held to the captured old code on A8.
 | 21a | `shAnalysisGrid` residRMS counts every order of the grid (N-009) |
 | 21b | `legendreALF`: locate the near-pole loss in the m ≥ 1 columns, or correct the claim to the measured 2.6e-10 (N-010) |
 | 21c | A `NoiseSigma` option for the Kaula-regularised analysis, the default keeping today's numbers (N-023) |
-| 21d | **decision (Q2)**: signalVarianceKaula and vdkApply agree on the unit of [a, b] once Horvath 2018 eq. 2 is read (N-024) |
+| 21d | **decided (Q2)**: [a, b] is the average sigma per coefficient of a degree (the Kaula rule), as vdkApply reads it. signalVarianceKaula fits degree RMS / sqrt(2n+1) instead of the degree RMS (N-024). |
 | 21e | slepianBasis states its boundary-quantisation error, or weights cells by fractional coverage (N-025) |
 | 21f | The mass integrals use the EWH radius R, not 6371 km: −0.224 % in every Gt figure (N-026). Plus the other Low N findings of report §4. |
 
-**WP22 — Speed, measured** `[ ]`
+**WP22 — Speed, measured** `[ ] approved 2026-12-04`
 - Version: PATCH. Size: S per row. Timings were taken on MATTHIASPC, quiet machine; the data are in `speed_baseline.json`.
 
 | Row | Content | Measured | Results |
 |---|---|---|---|
-| 22a | `gridScaling` and `leakageDataDriven` through leakageCorrect's once-built per-order operator (P-002) | 8.9× (T 24), 11.7× (T 60) | rounding level, 1.8e-15; **decision** |
-| 22b | tvANSFilter: the per-month loops batched per block (P-003) | 7.2× on the loops, about 2.4× per call | rounding level, 4e-16; **decision** |
+| 22a | `gridScaling` and `leakageDataDriven` through leakageCorrect's once-built per-order operator (P-002) | 8.9× (T 24), 11.7× (T 60) | rounding level, 1.8e-15; approved |
+| 22b | tvANSFilter: the per-month loops batched per block (P-003) | 7.2× on the loops, about 2.4× per call | rounding level, 4e-16; approved |
 
 - P-001 is in WP19 because it is bit-identical.
 - P-004 to P-006 (1.0–1.8×) are not proposed.
@@ -856,6 +859,15 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-04 — **WP16–WP22 approved, with five decisions** (Matthias: "All
+  work packages are approved").
+  - 17c: "D17c approved". Plus and minus refuse a tide-system mismatch and shSeries carries the tide system. This is MAJOR, 10.0.0.
+  - 18f: "area-normalized". estimateDegree1's sigmas are area-normalised.
+  - 19c (Q3): "yes". Mid-month epochs are required (§2), and hydroExtremeIndex refuses others.
+  - 20d (Q4): "zero them". applyDDK zeroes degrees above the filter's nmax.
+  - 21d (Q2): "It is an average sigma per degree and relates to the Kaula rule". [a, b] is the per-coefficient average sigma of a degree, so signalVarianceKaula changes and vdkApply stays.
+  - Q1 (required accuracy) and Q5 (the LOD scale) stay open.
+  - The plan: one branch and one PR per WP (§3), in the order 16 → 22, each based on the one before, so the version bumps follow that order.
 - 2026-12-04 — **Numerics review of 9.3.1 recorded; WP16–WP22 proposed**
   (Matthias: "Go ahead" on turning the review into work packages).
   - **The review:** Tier A on MATTHIASPC at `8909131b`, six parallel reviewers, the probes rerun by the coordinator. The findings are in 4.5.
@@ -1705,10 +1717,10 @@ table or `Contents.m` line 2, never from this paragraph.
 
 **Open, in the order of what they buy:**
 
-**−1. WP16–WP22 (2026-12-04): awaiting approval.**
+**−1. WP16–WP22 (2026-12-04): approved, being built in order 16 → 22.**
 - The numerics review of 9.3.1 (4.5) found four silent wrong results (N-001 to N-004) and seven High findings.
 - The proposal is WP16 first (tests that fail on the defects), then WP17 (the Critical rows).
-- Five rows wait on a decision: 17c, 18f, 19c, 20d, 21d (Q1 to Q5 of 4.5).
+- The five decisions are recorded in 6.1. Q1 and Q5 stay open.
 
 0. **WP9, in its table's order** (approved 2026-10-23): 9e is DONE as
    6.3.0 (6.1, 2026-11-19); what remains is a run in MATLAB on the
