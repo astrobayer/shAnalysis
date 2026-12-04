@@ -136,9 +136,9 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %                         per order, as shLowLevel.leakageCorrect does,
 %                         and applies it as two matrix products per order
 %                         - the same map, its rounding reordered: the
-%                         leakageOnce series agrees with "chain" to 9.1e-16
+%                         leakageOnce series agrees with "chain" to 1.1e-15
 %                         relative on a 1-degree grid at nmax 89, and
-%                         the call is 9x faster at 24 epochs, 14x at 120
+%                         the call is 10x faster at 24 epochs, 14x at 120
 %                         (one run each, R2026a). It needs a ring grid
 %                         and a degree filter ("none" or
 %                         "gauss<radiusKm>"). "auto"

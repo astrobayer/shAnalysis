@@ -10072,7 +10072,7 @@ function testGridScalingOperatorIsTheChain(testCase)
 %   Algorithm = "chain", the per-epoch path, which is the function before
 %   WP22 unchanged (measured isequaln against it). Tolerance 1e-12 on
 %   k relative to max |k|: the WP10 precedent for the same operator
-%   (testLeakageCorrectOperatorIsTheChain; measured here 1.8e-15 on a
+%   (testLeakageCorrectOperatorIsTheChain; measured 2.2e-15 on a
 %   1-degree grid). The NaN pattern must be the same. A W struct
 %   (designFilter; DDK reads into one too) couples coefficients, so
 %   "auto" falls back to the chain and "operator" refuses. The wall
@@ -10126,7 +10126,7 @@ function testLeakageDataDrivenOperatorIsTheChain(testCase)
 %   once, as leakageCorrect's per-order operator. Oracle: Algorithm =
 %   "chain", the function before WP22 unchanged (measured isequal
 %   against it). Tolerance 1e-12 relative to each series' maximum, the
-%   WP10 precedent (measured 9.1e-16 on leakageOnce, 1-degree grid).
+%   WP10 precedent (measured 1.1e-15 on leakageOnce, 1-degree grid).
 %   A W struct falls back to the chain; "operator" refuses it. Wall
 %   times logged, not asserted.
 [lat, lon, truth, ~, mask, nmax] = leakageFixture();

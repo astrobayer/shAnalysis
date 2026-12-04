@@ -310,8 +310,8 @@ if strcmp(op.layout, 'blocks')
     % The per-month loop through opApply computed the same products one
     % column at a time; batched, the rounding of the matrix products is
     % reordered (3.7e-16 of max |Xfres| and 4.3e-16 of max sigma at
-    % Lmax 96, T 200) and the loops run 5x faster, the call 2x to 2.6x
-    % at Lmax 60 to 120.
+    % Lmax 96, T 200) and the loops run about 6x faster, the call 2.2x to
+    % 2.6x at Lmax 60 to 120.
     for k = 1:numel(op.blocks)
         b = op.blocks(k);
         sk = op.sBlocks(k, :);                   % = s' unless banded

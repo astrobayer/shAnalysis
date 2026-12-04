@@ -52,8 +52,8 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %             once, per order, as shLowLevel.leakageCorrect does, and
 %             applies it as two matrix products per order and epoch - the
 %             same map, its rounding reordered: against "chain", max |dk|
-%             1.8e-15 and the same NaN pattern on a 1-degree grid at
-%             nmax 89, and 7x faster at 24 epochs, 12x at 120 (one run
+%             2.2e-15 and the same NaN pattern on a 1-degree grid at
+%             nmax 89, and 7x faster at 24 epochs, 13x at 120 (one run
 %             each, R2026a). It needs a ring grid and a degree filter
 %             ("none" or "gauss<radiusKm>"). "auto" takes the
 %             operator where it applies and its factors fit 2 GB, and the
