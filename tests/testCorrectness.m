@@ -5006,8 +5006,10 @@ end
 function testRotationExcitationIERS2010AndLengthOfDay(testCase)
 %TESTROTATIONEXCITATIONIERS2010ANDLENGTHOFDAY the default constants are the
 %   IERS Conventions (2010) Table 1.1 values turned into M, C and A by the
-%   definitions of J2 and H, and dLOD is chi3 times the rotation period
-%   2 pi / Omega (ESMGFZ Product Description, eq. 2.8 read dimensionally).
+%   definitions of J2 and H, and dLOD is chi3 times the nominal length of
+%   day L0 = 86400 s (IERS Conventions 2010, Glossary and eq. 7.21; since
+%   10.4.0, before which it was 2 pi / Omega = 86164.1 s, Q5 of the
+%   numerics review of 9.3.1).
 %   Every number is pinned from tools/dev/validate_excitation.py CLAIMs 4
 %   and 5, which also checks C and A against ESMGFZ's own Table 2.1.
 kn = [0; 0.027; -0.301];
@@ -5021,17 +5023,22 @@ verifyEqual(testCase, info.earth.C, 8.0343718677901266e+37, 'RelTol', 1e-14);
 verifyEqual(testCase, info.earth.A, 8.008068981341215e+37, 'RelTol', 1e-14);
 verifyEqual(testCase, u.chi1, -38.636008081516209, 'RelTol', 1e-14);
 verifyEqual(testCase, u.chi3, -4.8560214957516874e-10, 'RelTol', 1e-14);
-verifyEqual(testCase, info.lodScale, 86164100.637189433, 'RelTol', 1e-14);
-verifyEqual(testCase, u.dLOD, -0.041841472485630353, 'RelTol', 1e-14);
+verifyEqual(testCase, info.lodScale, 86400000);
+verifyEqual(testCase, u.dLOD, -0.041956025723294578, 'RelTol', 1e-14);
 verifyEqual(testCase, u.dLOD, info.lodScale * u.chi3);
 % mass moved towards the equator lowers C20 and must lengthen the day
 d = shLowLevel.rotationExcitation(0, 0, C20 = -1e-10, kn = kn, ...
     Reference = "none");
 verifyGreaterThan(testCase, d.dLOD, 0);
-% dLOD scales with the rotation period, 2 pi / Omega
-[~, i2] = shLowLevel.rotationExcitation(0, 0, kn = kn, ...
-    Omega = 2 * 7.292115e-5);
-verifyEqual(testCase, i2.lodScale, info.lodScale / 2, 'RelTol', 1e-15);
+% dLOD scales with DayLength
+[~, i2] = shLowLevel.rotationExcitation(0, 0, kn = kn, DayLength = 43200);
+verifyEqual(testCase, i2.lodScale, info.lodScale / 2);
+% the deprecated Omega still sets L0 = 2 pi / Omega, the pre-10.4.0 scale,
+% and says so
+[~, i3] = verifyWarning(testCase, @() shLowLevel.rotationExcitation(0, 0, ...
+    kn = kn, Omega = 7.292115e-5), ...
+    'shLowLevel:rotationExcitation:omegaDeprecated');
+verifyEqual(testCase, i3.lodScale, 86164100.637189433, 'RelTol', 1e-14);
 % without C20 there is no axial term at all
 verifyEmpty(testCase, shLowLevel.rotationExcitation(0, 0, kn = kn).dLOD);
 end

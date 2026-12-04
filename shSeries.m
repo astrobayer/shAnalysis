@@ -3033,7 +3033,9 @@ methods
         %     Reference (lane default)  remove the series mean, or not
         %     PolarFactor (lane default)  the 1.098 of eq. (1)
         %     AxialFactor (lane default)  the 0.753 of eq. (1)
-        %     Omega (lane default)  the Earth's mean angular velocity
+        %     DayLength (lane default)  L0 [s], the nominal length of day
+        %         dLOD scales with (86400)
+        %     Omega ([])  DEPRECATED since 10.4.0; see the lane
         %
         %   Example
         %     tbl = ts.excitation(kn = kn, TN14 = tnFile);
@@ -3046,6 +3048,7 @@ methods
             opts.Reference
             opts.PolarFactor
             opts.AxialFactor
+            opts.DayLength
             opts.Omega
         end
         src = obj;
