@@ -783,20 +783,24 @@ story += [para("13. Climatology, alias periods, AR(1) significance "
           para("<b>AR(1) correction.</b> GRACE residuals are temporally "
                "correlated; white-noise sigmas are optimistic. "
                "ARCorrect=true estimates the lag-1 residual "
-               "autocorrelation r<sub>1</sub> per coefficient and "
-               "inflates sigmas by")]
-story += eq(r"\sigma_{\mathrm{AR(1)}}=\sigma\;\sqrt{\frac{1+r_1}{1-r_1}}")
-story += [para("&mdash; the standard first-order effective-sample-size "
-               "correction, since v2.5 applied to the Kendall bias-"
-               "corrected r<sub>1</sub>' = r<sub>1</sub> + "
-               "(1+3r<sub>1</sub>)/T. Monte-Carlo validation: uncorrected "
-               "sigmas underestimate the empirical trend scatter by "
-               "2.00&times; (&phi; = 0.6, T = 120); with the raw-"
-               "r<sub>1</sub> inflation the ratio is 1.065, with the "
-               "bias-corrected r<sub>1</sub> 1.028 (1.152 &rarr; 1.079 "
-               "at T = 60). Still first-order and slightly conservative "
-               "&mdash; the residual few percent stems from the "
-               "regression absorbing low-frequency noise.")]
+               "autocorrelation r<sub>1</sub> per coefficient, with the "
+               "Kendall bias correction r<sub>1</sub>' = r<sub>1</sub> + "
+               "(1+3r<sub>1</sub>)/T, and propagates AR(1) noise "
+               "R<sub>ij</sub> = r<sub>1</sub>'<sup>|i&minus;j|</sup> "
+               "through the fit")]
+story += eq(r"\mathrm{Cov}=s^2\,(A^TA)^{-1}A^TRA\,(A^TA)^{-1},\quad s^2=\frac{r^Tr}{\mathrm{tr}(MR)}")
+story += [para("&mdash; the sandwich covariance for every column, M the "
+               "residual projector, s<sup>2</sup> unbiased under that "
+               "noise. A single factor sqrt((1+r<sub>1</sub>)/(1&minus;"
+               "r<sub>1</sub>)) is right only at zero frequency and made "
+               "the annual and semi-annual sigmas 1.3&times; and "
+               "2&times; too large. Monte-Carlo validation (40000 "
+               "series, &phi; = 0.6, T = 120): scatter / claimed sigma "
+               "1.01, 1.01, 1.02, 1.02, 0.985, 0.984 for bias, trend and "
+               "the four seasonal terms, where white-noise sigmas "
+               "understate the trend scatter 2.0&times;. The lag runs in "
+               "sample order, so a gap in the epochs is treated as "
+               "adjacent samples.")]
 
 story += [para("14. GIA correction (v2.2)", "h2"),
           para("Secular Stokes trends mix present-day mass change with "
@@ -1191,8 +1195,8 @@ story += [para("Honest scope note: an 11&deg;-cap basin average of the "
     "epoch into prediction-only &mdash; essential in a RECURSIVE "
     "estimator, where one accepted blunder propagates into every later "
     "state (test: rejecting one 50-sigma epoch cuts downstream error "
-    "by &gt; 20%). Thresholds from the base-MATLAB Wilson&ndash;"
-    "Hilferty quantile, accuracy measured against scipy.",
+    "by &gt; 20%). Thresholds from the exact chi-square quantile "
+    "2&middot;gammaincinv(p, k/2), base MATLAB.",
     "Joseph-stabilized update (v3.22): decided on a 50-digit-reference "
     "A/B, not textbook habit &mdash; with R small against a "
     "wide-spectrum prior (the strong-daily-data regime) the standard "
@@ -2114,8 +2118,8 @@ story += bullets([
     "uncertainty included since v2.5 (pointwise; epoch-correlated "
     "through the shared fit).",
     "Climatology sigmas &rarr; OLS/weighted/robust; AR(1) correction "
-    "first-order with Kendall-corrected r<sub>1</sub> (v2.5; residual "
-    "~3% optimism from regression absorption).",
+    "as the sandwich covariance with Kendall-corrected r<sub>1</sub> "
+    "(scatter / sigma 0.98&ndash;1.04 in Monte Carlo).",
     "GIA &rarr; the model's rate sigma propagates with removeGIA(Sigma=) "
     "(v5.2.0); for a trend add info.rateSigmaC/S, which is fully "
     "correlated in time; without a sigma field use the model spread.",
