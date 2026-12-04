@@ -1,5 +1,53 @@
 # Changelog
 
+## [9.3.2] - 2026-12-04 - WP16: tests that can see the defects (numerics review of 9.3.1)
+
+A PATCH release: tests only, no toolbox file changes, no numbers change.
+It is the first work package from the numerics review of 9.3.1
+(`tools/dev/numerics_review/`, CLAUDE.md 4.5), approved by Matthias on
+2026-12-04. Every added test passes on this code. A test that fails on a
+known defect lands with that defect's fix, never here.
+
+### Tests
+- `gridScaling` against an independent per-pixel regression (L-001):
+  `testGridScalingIsThePerPixelRegression`. The suite used to miss 4 of
+  6 injected faults in it; this test detects all six.
+- Tolerances tightened to about 3x the value measured on R2026a (L-002,
+  L-007, L-008, L-010). Each test names its measured value and the claim
+  it guards:
+  - `testScaledLegendreSumRule`: 1e-14 / 6e-13 / 1.5e-11 at 0 / 45 /
+    89 deg. 89.99 deg stays at 1e-9: its 2.57e-10 refutes the help's
+    3e-11 (N-010, WP21).
+  - `testAnalysisRingRoundTrip`: 1.2e-14.
+  - `testFFTSynthesisNonZeroStartLon`: 5e-15 relative.
+  - `testTvANSBlocksMatchFull`: 2.1e-16 / 6.5e-15 relative.
+  - `testVdkApplyCore`: down to 7e-16.
+  - `testCondFunIdentityAtInf`: 1.4e-14 relative.
+  - `testLeakageCorrectRecoversAKnownDisc`: the disc mean to the help's
+    1e-3.
+  - `testKalmanRTSEqualsBatchAdjustment`: the states, and now also the
+    smoothed sigmas, at 1e-12.
+- Sigma paths (L-004):
+  - `testArithmeticAndSigmaRSS` also checks S and sigmaS.
+  - New Monte Carlo tests at +-3 sampling sd:
+    `testClimatologyWhiteNoiseSigmasMonteCarlo`,
+    `testFitDeterministicModelARCorrectTrendMonteCarlo` (the trend and the
+    Kendall-corrected ar1) and `testSeriesMeanModelSigmaMonteCarlo`.
+  - Also new: `testClimatologyEvalWithExtraPeriods`.
+- Kernels pinned to independent oracles (L-005, L-006):
+  - `testGaussianWeightsAgainstTheBesselRatio`;
+  - `testShDestripeAgainstAnIndependentLeastSquaresFit` (MinOrder and the
+    window);
+  - `testShEvalGFCTAsinSineAndSemiannual`;
+  - `testIcgemDate2YearMinutesWithinAnHour`;
+  - `testEstimateDegree1NoiseFreeIsExact` (1e-12).
+- Fault injection, on scratch copies: 19 mutations that the review found
+  undetected are now detected (0 of 19 before, 19 of 19 after).
+- testCorrectness 245 -> 255 methods; 515 -> 525 runs in all.
+
+### Verdict
+- Tier A on MATTHIASPC (R2026a): see CLAUDE.md 6.2 for the fast-tier run and the gates.
+
 ## [9.3.1] - 2026-12-04 - the data-pool convention amended: ACX2, gracefoReading's download functions
 
 A PATCH release: documentation only, no function changes.
