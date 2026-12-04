@@ -1129,11 +1129,12 @@ methods
         %     b  (1,1) shSeries or shCoefficients  subtrahend (epoch-wise for series)
         %   Outputs
         %     out        (1 x 1) shSeries   per-month difference (series or single field).
-        %                Series minus series: the sigmas are the RSS of both
-        %                operands' sigmas when both carry them, else [] (to
-        %                subtract an exact model series and keep the data's
-        %                sigmas, give the model zero SigmaCs/SigmaSs);
-        %                minus a field keeps the series' sigmas
+        %                Series minus series: an operand without sigmas
+        %                is taken as exact, so the sigmas are the RSS of
+        %                both operands' sigmas when both carry them, the
+        %                one side's when only one does, and [] when
+        %                neither does. Minus a field keeps the series'
+        %                sigmas (a field's own sigmas are not combined)
         %
         %   Error identifiers
         %     shSeries:minus:badInput
@@ -1179,18 +1180,10 @@ methods
             out = a;
             out.Cs = a.Cs - b.Cs; out.Ss = a.Ss - b.Ss;
             % independent errors of a difference add in quadrature, as in
-            % shCoefficients.minus; without sigmas on both sides there is
-            % no sigma of the difference
-            if ~isempty(a.sigmaCs) && ~isempty(b.sigmaCs)
-                out.sigmaCs = sqrt(a.sigmaCs.^2 + b.sigmaCs.^2);
-            else
-                out.sigmaCs = [];
-            end
-            if ~isempty(a.sigmaSs) && ~isempty(b.sigmaSs)
-                out.sigmaSs = sqrt(a.sigmaSs.^2 + b.sigmaSs.^2);
-            else
-                out.sigmaSs = [];
-            end
+            % shCoefficients.minus; an operand without sigmas is exact,
+            % so the other's carry through unchanged
+            out.sigmaCs = differenceSigma(a.sigmaCs, b.sigmaCs);
+            out.sigmaSs = differenceSigma(a.sigmaSs, b.sigmaSs);
             out.history(end+1) = "subtracted series (" + b.productType + ")";
         else
             error('shSeries:minus:badInput', 'Unsupported operand for minus.');
@@ -3208,6 +3201,17 @@ function msg = tideMismatchText(ta, tb, what)
 msg = sprintf(['The tide systems differ: "%s" here, "%s" in %s. Their C20 ' ...
     'differ by the permanent tide (IERS 2010 eq. 6.13); nothing is ' ...
     'converted silently.'], ta, tb, what);
+end
+
+function s = differenceSigma(sa, sb)
+% sigma of a difference of independent operands; [] means exact
+if isempty(sa)
+    s = sb;
+elseif isempty(sb)
+    s = sa;
+else
+    s = sqrt(sa.^2 + sb.^2);
+end
 end
 
 function [ep, ord] = sortWithNaN(ep)

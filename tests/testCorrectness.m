@@ -6428,10 +6428,7 @@ kn = -0.30 * (0:10)' ./ ((0:10)' + 3.0);          % synthetic Love numbers
 obs = vecSeries(Xobs, ep, idx, sig);
 bg = vecSeries(Z, ep, idx, []);
 [t1, o1] = shLowLevel.regionalKalman(obs, B, ModelSeries = tsm, kn = kn, Background = bg);
-% the background is exact: zero sigmas, so obs - b keeps the observation
-% sigmas (series minus series takes the RSS, and [] if one side has none)
-bg0 = vecSeries(Z, ep, idx, 0 * sig);
-[t0, o0] = shLowLevel.regionalKalman(obs - bg0, B, ModelSeries = tsm, kn = kn);
+[t0, o0] = shLowLevel.regionalKalman(obs - bg, B, ModelSeries = tsm, kn = kn);
 verifyTrue(testCase, isequal(t1.Cs, t0.Cs + bg.Cs) && isequal(t1.Ss, t0.Ss + bg.Ss));
 verifyTrue(testCase, isequal(o1.a, o0.a) && isequal(o1.sigA, o0.sigA));
 verifyTrue(testCase, isequal(t1.sigmaCs, t0.sigmaCs));
@@ -7375,10 +7372,7 @@ tsObs = vecSeries(Xt + sig .* randn(P, 36), ep, idx, sig);
 end
 
 function s = climSeriesAt(clim, ts)
-%CLIMSERIESAT The climatology CLIM at the epochs of TS, with its constants,
-%   and zero sigmas where TS has sigmas: an evaluated model is exact, so
-%   TS - s keeps TS's sigmas (series minus series takes the RSS, and []
-%   if one side has none).
+%CLIMSERIESAT The climatology CLIM at the epochs of TS, with its constants.
 n1 = ts.nmax + 1;
 C = zeros(n1, n1, ts.nEpochs);
 S = C;
@@ -7387,11 +7381,7 @@ for k = 1:ts.nEpochs
     C(:, :, k) = g.C;
     S(:, :, k) = g.S;
 end
-zC = []; zS = [];
-if ~isempty(ts.sigmaCs), zC = zeros(size(C)); end
-if ~isempty(ts.sigmaSs), zS = zeros(size(S)); end
-s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R, ...
-    SigmaCs = zC, SigmaSs = zS);
+s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
 end
 
 % ------------------------------------------- A33: one GeoJSON reader
@@ -8683,12 +8673,14 @@ verifyEqual(testCase, q(p, 2), -2 * log1p(-p), 'RelTol', 1e-13);
 end
 
 function testSeriesMinusSeriesCombinesSigmas(testCase)
-%TESTSERIESMINUSSERIESCOMBINESSIGMAS N-014, numerics review 9.3.1.
-%   Series minus series kept the left operand's sigmas (3 where the
-%   difference of independent errors 3 and 4 has 5). Oracle:
-%   shCoefficients.minus epoch by epoch, which takes the RSS, exactly
-%   (the same formula); and [] when one operand carries no sigmas, as
-%   shCoefficients.minus gives.
+%TESTSERIESMINUSSERIESCOMBINESSIGMAS N-014, numerics review 9.3.1
+%   (rule approved 2026-12-04: a side without sigmas is exact). Series
+%   minus series kept the left operand's sigmas (3 where the difference
+%   of independent errors 3 and 4 has 5). Oracles, all exact:
+%   - both sides carry sigmas: shCoefficients.minus epoch by epoch, which
+%     takes the RSS with the same formula;
+%   - one side only: that side's sigmas unchanged, whichever side it is;
+%   - neither: no sigmas.
 %   (Replaces probes_g6/seriesMinusSeriesCombinesSigmas.)
 rng(1804, 'twister');
 n1 = 4; T = 3; t = 2010 + ((0:T-1)' + 0.5) / 12;
@@ -8703,9 +8695,11 @@ for k = 1:T
 end
 bare = shSeries(b.Cs, Ss = b.Ss, Epochs = t);
 d1 = a - bare; d2 = bare - a;
-verifyEmpty(testCase, d1.sigmaCs);
-verifyEmpty(testCase, d1.sigmaSs);
-verifyEmpty(testCase, d2.sigmaCs);
+verifyEqual(testCase, {d1.sigmaCs, d1.sigmaSs}, {a.sigmaCs, a.sigmaSs});
+verifyEqual(testCase, {d2.sigmaCs, d2.sigmaSs}, {a.sigmaCs, a.sigmaSs});
+d3 = bare - shSeries(a.Cs, Ss = a.Ss, Epochs = t);
+verifyEmpty(testCase, d3.sigmaCs);
+verifyEmpty(testCase, d3.sigmaSs);
 end
 
 function testCoefficientFanScalesSigmasLikeSeriesFan(testCase)
