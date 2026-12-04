@@ -13,14 +13,13 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %   change in the length of day it causes:
 %
 %       chi3 = -g R^2 M 2 sqrt(5) / ((1 + k2') 3 C) dC20,           g = 0.753
-%       dLOD = (2 pi / Omega) chi3
+%       dLOD = L0 chi3,     L0 = 86400 s
 %
 %   dC21, dS21 and dC20 are the changes of the coefficients about their
 %   mean over the series (Reference = "mean"), or the input itself when it
 %   already holds changes (Reference = "none"). M and R are the Earth's
 %   mass and radius, C and A its principal moments of inertia, k2' the
-%   degree-2 load Love number, kn(3), and Omega the Earth's mean angular
-%   velocity.
+%   degree-2 load Love number, kn(3), and L0 the nominal length of day.
 %
 %   The Earth's constants
 %   Earth = "IERS2010", the default, takes them from the IERS Conventions
@@ -37,11 +36,14 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %   the caller's own; info.earth reports the four that were used.
 %
 %   The length of day
-%   dLOD = (2 pi / Omega) chi3 is eq. (2.8) of the ESMGFZ Product
-%   Description Document (Dobslaw & Dill 2019) together with its eqs.
-%   (2.3) and (2.13): the axial excitation times the rotation period. The
-%   equation prints 2 pi Omega; only 2 pi / Omega is a time, and that is
-%   how it is read here. Its sign agrees with eq. (1): mass moving away
+%   dLOD = L0 chi3 with L0 = 86400 s follows the IERS Conventions (2010):
+%   the length of day is the difference between the duration of a day as
+%   measured by UT1 and 86400 SI seconds (Glossary), and m3 = -chi3 is
+%   the fractional variation in the rotation rate (Section 7.1, eq. 7.21),
+%   so dLOD = -L0 m3 = L0 chi3. Up to 10.3.0 the scale was the sidereal
+%   period 2 pi / Omega = 86164.1 s, after the ESMGFZ Product Description
+%   Document (Dobslaw & Dill 2019, eq. 2.8, which prints 2 pi Omega):
+%   0.27 percent smaller. The sign agrees with eq. (1): mass moving away
 %   from the axis lowers C20, raises chi3 and lengthens the day.
 %
 %   The factors
@@ -87,7 +89,7 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %           polarScale   (1,1) double  chi1 [mas] per unit dC21 (and chi2
 %                        per unit dS21)
 %           axialScale   (1,1) double  chi3 per unit dC20
-%           lodScale     (1,1) double  dLOD [ms] per unit chi3, 2 pi / Omega
+%           lodScale     (1,1) double  dLOD [ms] per unit chi3, L0 in ms
 %           removedMean  (1,3) double  the means of C21, S21 and C20 that
 %                        were removed: zeros with Reference = "none", NaN
 %                        for C20 when it was not given
@@ -106,9 +108,11 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %                 mean over the series, or take the input as changes
 %     PolarFactor (1.098)  the factor in the first two lines of eq. (1)
 %     AxialFactor (0.753)  the factor in the third line of eq. (1)
-%     Omega       (7.292115e-5)  the Earth's mean angular velocity
-%                 [rad/s], as in ESMGFZ's Table 2.1; dLOD scales with
-%                 2 pi / Omega
+%     DayLength   (86400)  L0, the nominal length of day [s] that dLOD
+%                 scales with (IERS Conventions 2010, Glossary)
+%     Omega       ([])  DEPRECATED since 10.3.1: the Earth's mean angular
+%                 velocity [rad/s]. Given, it sets L0 = 2 pi / Omega, the
+%                 scale before 10.3.1, and warns; use DayLength
 %
 %   Example
 %     chi = shLowLevel.rotationExcitation(squeeze(ts.Cs(3, 2, :)), ...
@@ -129,13 +133,18 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %         C21, S21 and C20 do not hold one value per epoch each
 %     shLowLevel:rotationExcitation:nanInput
 %         an input holds NaN or Inf, which the mean cannot skip
+%     shLowLevel:rotationExcitation:omegaDeprecated
+%         warning - Omega was given; it sets L0 = 2 pi / Omega for this
+%         release, and DayLength replaces it
 %
 %   References
 %     Chen, J. L., and C. R. Wilson (2003), Low degree gravitational
 %       changes from earth rotation and geophysical models, Geophys. Res.
 %       Lett. 30(24), 2257, doi:10.1029/2003GL018688 - equation (1).
 %     Petit, G., and B. Luzum (eds.) (2010), IERS Conventions (2010), IERS
-%       Technical Note 36 - Table 1.1, Chapter 1 as updated 16 Nov 2017.
+%       Technical Note 36 - Table 1.1, Chapter 1 as updated 16 Nov 2017;
+%       Section 7.1 (eq. 7.21) and the Glossary (length of day) for L0,
+%       read in version 1.3.0.
 %     Dobslaw, H., and R. Dill (2019), Product Description Document:
 %       Effective Angular Momentum Functions from Earth System Modelling
 %       at GFZ, rev. 1.1 - eqs. (2.3), (2.8), (2.13) and Table 2.1.
@@ -161,7 +170,8 @@ arguments
         ["mean", "none"])} = "mean"
     opts.PolarFactor (1,1) double {mustBePositive} = 1.098
     opts.AxialFactor (1,1) double {mustBePositive} = 0.753
-    opts.Omega (1,1) double {mustBePositive} = 7.292115e-5
+    opts.DayLength (1,1) double {mustBePositive, mustBeFinite} = 86400
+    opts.Omega double {mustBeScalarOrEmpty, mustBePositive} = []
 end
 need = ["M", "R", "C", "A"];
 if (ischar(opts.Earth) || isstring(opts.Earth)) && isscalar(string(opts.Earth))
@@ -221,8 +231,17 @@ r2m = E.R^2 * E.M;
 % eq. (1) solved for chi
 polarScale = -opts.PolarFactor * r2m / ((1 + k2) * sqrt(3/5) * (E.C - E.A)) * mas;
 axialScale = -opts.AxialFactor * r2m * 2 * sqrt(5) / ((1 + k2) * 3 * E.C);
-% the rotation period in ms: dLOD per unit chi3 (Dobslaw & Dill, eq. 2.8)
-lodScale = 2 * pi / opts.Omega * 1e3;
+% L0 in ms: dLOD per unit chi3 (IERS Conventions 2010, Glossary and eq. 7.21)
+L0 = opts.DayLength;
+if ~isempty(opts.Omega)
+    warning('shLowLevel:rotationExcitation:omegaDeprecated', ...
+        ['Omega is deprecated since 10.3.1: dLOD now scales with the ' ...
+        'nominal length of day L0 = 86400 s (IERS Conventions 2010). ' ...
+        'This call uses L0 = 2 pi / Omega = %.6g s; pass DayLength ' ...
+        'instead.'], 2 * pi / opts.Omega);
+    L0 = 2 * pi / opts.Omega;
+end
+lodScale = L0 * 1e3;
 
 removed = [0, 0, NaN];
 if opts.Reference == "mean"

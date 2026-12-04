@@ -29,8 +29,11 @@ WHERE THE EQUATION COMES FROM
   dynamical flattening H, from which M, C and A follow by definition.
   The ESMGFZ EAM Product Description Document (Dobslaw & Dill, rev. 1.1,
   2019) gives dLOD in eq. (2.8), with eqs. (2.3) and (2.13): the axial
-  excitation times 2 pi / Omega. The equation prints 2 pi Omega; only
-  2 pi / Omega is a time, and that is how it is read.
+  excitation times 2 pi / Omega (printed 2 pi Omega). Since v10.3.1 the
+  scale is the IERS Conventions (2010) one instead: the length of day is
+  the excess of a UT1 day over 86400 SI s (Glossary) and m3 = -chi3 the
+  fractional variation of the rotation rate (eq. 7.21), so
+  dLOD = L0 chi3 with L0 = 86400 s - 0.27 percent above 2 pi / Omega.
 
 THE CLAIMS
   CLAIM 0  the inverse pair. The toolbox solves eq. (1) for chi; the
@@ -47,14 +50,13 @@ THE CLAIMS
            J2 = (C - A)/(M a_E^2) and H = (C - A)/C, with A the mean
            equatorial moment - and they agree with the C and A that
            ESMGFZ tabulates (Table 2.1), a separate publication.
-  CLAIM 5  dLOD = (2 pi / Omega) chi3, and its sign: mass moved towards
+  CLAIM 5  dLOD = L0 chi3, L0 = 86400 s, and its sign: mass moved towards
            the equator lowers C20 and must lengthen the day. Plus the
            IERS 2010 unit responses the tests pin.
   CLAIM 6  opt-in, with SHX_EARTHROTATION_FOLDER: the observed length of
-           day (EOP 14 C04) against (2 pi / Omega) chi3 of the ESMGFZ
+           day (EOP 14 C04) against L0 chi3 of the ESMGFZ
            atmosphere, ocean, hydrology and sea level, monthly, with a
-           25-month running mean removed - slope near one, which is the
-           check on reading eq. (2.8) as 2 pi / Omega.
+           25-month running mean removed - slope near one.
   Reported, not asserted: eq. (1)'s axial 0.753 against ESMGFZ's
   alpha3 alpha4, and its polar 1.098 against alpha1 alpha2.
 """
@@ -166,6 +168,7 @@ IERS2010 = dict(G=6.67428e-11, GM=3.986004418e14, aE=6378136.6,
                 J2=1.0826359e-3, H=3273795e-9)
 # ESMGFZ EAM Product Description Document (Dobslaw & Dill 2019), Table 2.1
 PDD = dict(C=8.0365e37, A=8.0102e37, Omega=7.292115e-5)
+L0_S = 86400.0   # nominal length of day [s], IERS Conventions 2010 Glossary
 
 
 def iers2010_earth():
@@ -193,13 +196,13 @@ def check_iers():
 
 
 def check_lod():
-    """CLAIM 5: dLOD = (2 pi / Omega) chi3, its sign, and the IERS 2010
+    """CLAIM 5: dLOD = L0 chi3 (L0 = 86400 s), its sign, and the IERS 2010
     unit responses."""
     E = iers2010_earth()
-    scale = 2.0 * math.pi / PDD["Omega"] * 1e3        # ms per unit chi3
+    scale = L0_S * 1e3        # ms per unit chi3 (IERS 2010 Glossary, eq. 7.21)
     c1, _, c3 = inverse([1e-10], [0.0], [1e-10], E=E, reference="none")
     _, _, down = inverse([0.0], [0.0], [-1e-10], E=E, reference="none")
-    print("  LOD       2 pi / Omega = %.17g ms per unit chi3" % scale)
+    print("  LOD       L0 = %.17g ms per unit chi3" % scale)
     print("            IERS2010: chi1 per dC21 = 1e-10: %.17g mas" % c1[0])
     print("            IERS2010: chi3 per dC20 = 1e-10: %.17g" % c3[0])
     print("            IERS2010: dLOD per dC20 = 1e-10: %.17g ms"
@@ -256,9 +259,9 @@ def running_residual(x, half=12):
 
 def check_lod_against_eop():
     """CLAIM 6 (opt-in): the observed length of day against
-    dLOD = (2 pi / Omega) chi3, chi3 the ESMGFZ total of atmosphere, ocean,
+    dLOD = L0 chi3, chi3 the ESMGFZ total of atmosphere, ocean,
     hydrology (mass and motion) and barystatic sea level. A slope near one
-    is the check on reading eq. (2.8) as 2 pi / Omega."""
+    is the check on the scale."""
     folder = os.environ.get("SHX_EARTHROTATION_FOLDER", "")
     eopf = os.path.join(folder, "EOP14C04.mat")
     if not folder or not os.path.isfile(eopf):
@@ -267,7 +270,7 @@ def check_lod_against_eop():
         return True
     import scipy.io as sio
     eop = sio.loadmat(eopf)["EOP"]
-    scale = 2.0 * math.pi / PDD["Omega"] * 1e3
+    scale = L0_S * 1e3
     parts = []
     for prod, ncol, cols in (("AAM", 6, [2, 5]), ("OAM", 6, [2, 5]),
                              ("HAM", 6, [2, 5]), ("SLAM", 3, [2])):
@@ -291,7 +294,7 @@ def check_lod_against_eop():
     slope = float(mh @ oh / (mh @ mh))
     print("  EOP       %d days, %s .. %s, %d months" % (
         common.size, dates[0], dates[-1], om.size))
-    print("            observed LOD against (2 pi / Omega) chi3, a 25-month "
+    print("            observed LOD against L0 chi3, a 25-month "
           "running mean removed: corr %.3f, slope %.3f, RMS obs %.4f ms, "
           "model %.4f ms" % (corr, slope, oh.std(), mh.std()))
     print("            read as printed, 2 pi Omega, the slope would be %.3g"

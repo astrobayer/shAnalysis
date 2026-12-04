@@ -26,7 +26,7 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **10.3.0**, 04-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **10.4.0**, 04-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 134 `+shLowLevel` functions (+20 private), 3 root functions. 99 of the 134 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule); v9.2.0 added the GravIS, Love-number and CSR mascon lanes and `"all"`; v9.3.0 added `seriesFiles` (series folders read as downloaded, archives included) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **580 methods / 594 runs**: Correctness 298, Contract 190, Robustness 69, Science 9, Performance 14 methods (28 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 553** (every PR; committed excerpts only), realdata 10, speed 31 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
@@ -86,6 +86,12 @@ CF-1.8 export, provenance sidecars, geoMap bridge (`toGrid`, `gridHandover`).
 ## 2. Non-negotiable conventions (unchanged, carried from the handover)
 
 - `C(n+1,m+1)` indexing; geocentric latitudes; `legendreALF` takes **radians**.
+- **Numerical error budget** (decided 2026-12-04, Q1 of 4.5): no required
+  accuracy is set, because accuracy depends on the input data. The
+  calculations must contribute a bounded, ideally no, error to the error
+  budget. A lane's own numerical error is either at rounding level or
+  bounded and stated in its help, and a review judges it by that, not by
+  a target.
 - Monthly epochs are **mid-month decimal years** (decided 2026-12-04, Q3 of
   4.5). Real ones sit up to 15.5 d from the calendar mid-month (GSM file
   names, TN-13), so the rule enforced is **not on a calendar-month
@@ -313,11 +319,11 @@ The full report is `tools/dev/numerics_review/REPORT_9.3.1.md`. The probes besid
 Fault detection is 122 of 143 mutations. None of the sigma defects above is caught by a test.
 
 **Open questions** (report §15):
-- Q1: no output has a required accuracy. **Open.**
+- Q1: no output has a required accuracy. **Decided 2026-12-04:** none is set, because accuracy depends on the input data. The criterion is that the calculations contribute a bounded, ideally no, error to the budget (§2).
 - Q2: does Horvath 2018 eq. 2 mean a degree RMS or a per-coefficient sigma? This decides N-024, the Kaula fit feeding VDK, which is too weak by up to (2l+1) if read one way. **Decided 2026-12-04:** [a, b] is the average sigma per coefficient of a degree, the Kaula rule. vdkApply reads it right; signalVarianceKaula must fit that, not the degree RMS (21d).
 - Q3: are mid-month epochs required toolbox-wide (N-021)? **Decided 2026-12-04: yes** (§2; 19c).
 - Q4: what should happen to DDK degrees above the filter's Lmax (R-005)? **Decided 2026-12-04: zero them**, as filterSH does (20d).
-- Q5: the LOD scale, 86164 s or 86400 s. **Open** (needs the IERS 2010 ch. 8 text).
+- Q5: the LOD scale, 86164 s or 86400 s. **Decided 2026-12-04 from the IERS Conventions (2010) v1.3.0, supplied by Matthias:** 86400 s (Glossary: the length of day against 86400 SI s; eq. 7.21: m3 the fractional rate variation). Built in 10.4.0.
 
 ---
 
@@ -861,6 +867,12 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-04 — **Q1 and Q5 answered; 10.4.0.**
+  - Q1 (Matthias): "Accuracy depends on the input data and therefore a required accuracy is not useful. The important thing is that the calculations have a bounded, ideally no, contribution to the error budget." Recorded as a §2 convention.
+  - Q5: Matthias supplied the IERS Conventions (2010) v1.3.0 (TN36). Chapter 8 has no explicit ΔLOD-from-χ3 formula, but the Glossary defines the LOD against 86400 SI s, and eq. 7.21 makes m3 = −χ3 the fractional rate variation. So dLOD = L0 χ3 with L0 = 86400 s, not the sidereal 2π/Ω of ESMGFZ's eq. 2.8: +0.274 % on every dLOD.
+  - New option `DayLength`; `Omega` is deprecated with a warning and still gives the old scale for one release.
+  - `validate_excitation.py` CLAIM 5 now uses L0. CLAIM 6, the EOP slope near one, is opt-in and was not re-run here: it would move by 0.27 %.
+  - MINOR.
 - 2026-12-04 — **10.3.0: WP22, measured speed-ups, plus the leakage items WP21 left.**
   - gridScaling and leakageDataDriven run through leakageCorrect's once-built operator; the chain helpers now live in one private `leakageChain.m`. `Algorithm = "chain"` keeps the old path `isequaln`.
   - tvANSFilter batches its months per block, still within WP16's tightened tolerances.
@@ -1709,6 +1721,7 @@ The last releases only; the full board, in version order, is
 | v10.1.2 (WP20: the NaN rule, input validation, GM/R check on minus and 1e-12 tolerance, restore/removeGIA convert to the series' GM/R as ruled, DDK zeroes above its nmax; PATCH) | ☑ 18 gates + mlint + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked | ◑ **Tier A on MATTHIASPC**: fast tier predicted 536, ran 536 - 536 passed, 0 failed; 34 outputs of 21 changed functions isequaln to 10.1.1 on valid input; CSR GSM + own GAD restore runs (realdata test) | ☑ A8 run 47339361153 on `2e3dabf8`: 536 tests (fast tier), all passed; gates green | ☑ #191 → `14bc9b02`, released |
 | v10.2.0 (WP21: residRMS over every order, legendreALF claim measured, NoiseSigma, per-coefficient Kaula fit, slepianBasis error stated, mass on the EWH radius, Low N items; MINOR) | ☑ 18 gates + mlint + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked | ◑ **Tier A on MATTHIASPC**: fast tier predicted 547, ran 547 - 547 passed, 0 failed | ☑ A8 run 47341921552 on `456fe06c`: 547 tests (fast tier), all passed; gates green | ☑ #192 → `ddd2984f`, released |
 | v10.3.0 (WP22: gridScaling/leakageDataDriven through the once-built operator, tvANS batched per block, Morozov iterate, direct deviation for W structs, oceanRMS/bprCompare on evalMask's R; MINOR) | ☑ 18 gates + mlint + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked | ◑ **Tier A on MATTHIASPC**: fast tier predicted 553, ran 553 - 553 passed, 0 failed; `Algorithm = "chain"` isequaln to 10.2.0 | ☑ A8 run 47347438142 on `792bcb00`: 553 tests (fast tier), all passed; gates green | ☑ #193 → `31bf9ce4`, released |
+| v10.4.0 (dLOD on the IERS nominal day L0 = 86400 s, `DayLength`, `Omega` deprecated; Q1 and Q5 answered; MINOR) | ☑ 18 gates + mlint + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked; validate_excitation CLAIMs 0-5 OK | ◑ **Tier A on MATTHIASPC**: fast tier predicted 553, ran 553 - 553 passed, 0 failed | ◐ pending | ◐ pending |
 | v9.3.0 (the data pool as downloaded: `seriesFiles`, the ICGEM series `.zip` kept and read in place, DATA_POOL.md sections 1-5 revised) | ☑ 18 gates + mlint (14 files) + make_demos + 15 self-test suites (290 passed, 1 skipped), 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 515 runs (Robustness 66); CI pending | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |

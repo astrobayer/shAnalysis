@@ -1,5 +1,43 @@
 # Changelog
 
+## [10.4.0] - 2026-12-04 - dLOD on the IERS nominal day; Q1 and Q5 of the numerics review answered
+
+A MINOR release: a new option `DayLength` on
+`shLowLevel.rotationExcitation` and `ts.excitation`, and `Omega` is
+deprecated. Q5 of the numerics review of 9.3.1 is answered from the
+IERS Conventions (2010), version 1.3.0, supplied by Matthias.
+
+### Changed
+- `rotationExcitation` and `ts.excitation`: dLOD = L0 chi3 with
+  L0 = 86400 s, the nominal length of day of the IERS Conventions (2010):
+  - the Glossary defines the length of day as the difference between
+    the duration of a day as measured by UT1 and 86400 SI s;
+  - Section 7.1, eq. 7.21, gives m3 = -chi3 as the fractional variation
+    in the rotation rate.
+- The scale was the sidereal period 2 pi / Omega = 86164.1 s, after
+  ESMGFZ's Product Description (Dobslaw & Dill 2019, eq. 2.8). Every
+  dLOD and `info.lodScale` grows by 0.274 percent; chi1, chi2 and chi3
+  are unchanged.
+
+### Added
+- Option `DayLength` (default 86400) [s], the L0 that dLOD scales with.
+
+### Deprecated
+- Option `Omega`. Given, it still sets L0 = 2 pi / Omega, the scale
+  before this release, and warns
+  `shLowLevel:rotationExcitation:omegaDeprecated`. It will be removed
+  in the next MAJOR release.
+
+### Tests
+- `testRotationExcitationIERS2010AndLengthOfDay` is re-pinned to
+  L0 = 86400 s, from `tools/dev/validate_excitation.py` CLAIM 5, which
+  now uses the IERS scale. The test also checks `DayLength` and the
+  deprecation warning.
+- The test count is unchanged (594 runs).
+
+### Verdict
+- Tier A on MATTHIASPC (R2026a); the board row is in CLAUDE.md 6.2.
+
 ## [10.3.0] - 2026-12-04 - WP22: measured speed-ups, and the leakage items left by WP21 (numerics review of 9.3.1)
 
 A MINOR release (WP22, approved 2026-12-04): new `Algorithm` options on
