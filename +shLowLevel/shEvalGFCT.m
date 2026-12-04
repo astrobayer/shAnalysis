@@ -59,21 +59,27 @@ if isV2
     % constant part; trnd/acos/asin terms apply only while EPOCH lies in
     % their own interval, referenced to their own t0. Requesting an epoch
     % outside every piece raises shLowLevel:shEvalGFCT:epochOutside.
+    % Per (n,m) key the FIRST piece in file order whose [t0, t1) holds
+    % EPOCH is taken, found in one pass over all pieces with
+    % accumarray(@min) over the piece indices.
     isP = strcmp({vt.type}, 'gfct');
     pcs = vt(isP);
-    keys = unique([[pcs.n]', [pcs.m]'], 'rows');
-    for q = 1:size(keys, 1)
-        n = keys(q,1); m = keys(q,2);
-        sel = pcs([pcs.n] == n & [pcs.m] == m);
-        inIv = arrayfun(@(p) epoch >= p.t0 && epoch < p.t1, sel);
-        if ~any(inIv)
-            error('shLowLevel:shEvalGFCT:epochOutside', ...
-                ['Epoch %.4f lies outside every gfct validity interval ' ...
-                 'for (n=%d, m=%d).'], epoch, n, m);
-        end
-        p = sel(find(inIv, 1));
-        Ct(n+1,m+1) = p.C;
-        St(n+1,m+1) = p.S;
+    pn = [pcs.n]'; pm = [pcs.m]';
+    [keys, ~, g] = unique([pn, pm], 'rows');
+    inIv = epoch >= [pcs.t0]' & epoch < [pcs.t1]';
+    idxIn = reshape(find(inIv), [], 1);          % a column, even for 1 piece
+    first = accumarray(g(idxIn), idxIn, [size(keys, 1), 1], @min, 0);
+    if any(first == 0)
+        q = find(first == 0, 1);
+        error('shLowLevel:shEvalGFCT:epochOutside', ...
+            ['Epoch %.4f lies outside every gfct validity interval ' ...
+             'for (n=%d, m=%d).'], epoch, keys(q,1), keys(q,2));
+    end
+    pC = [pcs.C]'; pS = [pcs.S]';
+    for q = 1:numel(first)
+        k = first(q);
+        Ct(pn(k)+1, pm(k)+1) = pC(k);
+        St(pn(k)+1, pm(k)+1) = pS(k);
     end
 end
 

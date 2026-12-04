@@ -13,7 +13,9 @@ function model = shReadGFC(filename)
 %                       (ICGEM 1.0 gfct files: the constant/reference
 %                       part; ICGEM 2.0: the gfct piece with the latest
 %                       t0 for each n, m)
-%     .sigmaC, .sigmaS same layout, formal errors (NaN if not given)
+%     .sigmaC, .sigmaS same layout, the first sigma pair of each record
+%                       (formal or calibrated; the calibrated pair under
+%                       "errors calibrated_and_formal"); NaN if not given
 %     .header          struct of all raw header key:value pairs
 %     .variableTerms   struct array of time-variable terms from gfct-style
 %                       files (gfct pieces of ICGEM 2.0, trnd/acos/asin
@@ -25,9 +27,23 @@ function model = shReadGFC(filename)
 %                       shLowLevel.icgemDate2Year; NaN when absent),
 %                       .period ([yr] for acos/asin; NaN when the file
 %                       gives none, 1 for the ICGEM 1.0 >= 9-column
-%                       layout).
+%                       layout of the 2-sigma files).
 %                       Empty struct array if the file is a plain (static)
 %                       gfc model.
+%
+%   COLUMN LAYOUT: the header's "errors" keyword sets the number of sigma
+%   columns in every record (ICGEM format 2023, pp. 3-4): "no" 0,
+%   "formal" or "calibrated" 2, "calibrated_and_formal" 4. The epochs
+%   t0/t1 and the period follow the sigmas, in icgem1.0 and icgem2.0
+%   files alike. A file without the keyword (or with another value) is
+%   read with 2 sigma columns, as before. Under 2 sigma columns the
+%   icgem1.0 time-variable lines keep the reader's established rules: an
+%   8-column acos/asin line gives the period, a line of 9 or more
+%   columns gives t0/t1 with a period of 1 yr. A gfc line keeps columns
+%   5-6 as sigmas under every layout (several "errors no" models carry
+%   them). A time-variable record shorter than its layout is refused.
+%   Only fully normalised coefficients are read: a header "norm" other
+%   than fully_normalized (the spec's default) is refused.
 %
 %   See SHEVALGFCT to evaluate C(t), S(t) at a specific epoch from a
 %   gfct-type MODEL, assuming the common annual-trend + annual-periodic
@@ -58,6 +74,11 @@ function model = shReadGFC(filename)
 %         the file cannot be opened
 %     shLowLevel:shReadGFC:noData
 %         no gfc/gfct coefficient records were found in the file
+%     shLowLevel:shReadGFC:notFullyNormalized
+%         the header's norm is not fully_normalized (e.g. unnormalized)
+%     shLowLevel:shReadGFC:badLayout
+%         a gfct/trnd/acos/asin record has fewer parameters than the
+%         header's errors layout needs for its epochs or period
 %     shLowLevel:shReadGFC:incomplete
 %         warning: fewer coefficient records than the header's degree
 %         range implies
@@ -66,15 +87,25 @@ function model = shReadGFC(filename)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 readFilename = filename;
+tmpDir = '';
 if endsWith(filename, '.gz')
     tmpDir = tempname;
     mkdir(tmpDir);
-    unzipped = gunzip(filename, tmpDir);
+    try
+        unzipped = gunzip(filename, tmpDir);
+    catch me
+        rmdir(tmpDir, 's');
+        rethrow(me);
+    end
     readFilename = unzipped{1};
-    cleanupTemp = onCleanup(@() rmdir(tmpDir, 's')); %#ok<NASGU>
 end
 
 fid = fopen(readFilename, 'r');
+% one cleanup closes the file and then removes the gunzip folder, on
+% every exit path, error or not (R-007): two onCleanup objects would be
+% destroyed in no guaranteed order, and Windows cannot remove a folder
+% that holds an open file
+cleanupFile = onCleanup(@() releaseFile(fid, tmpDir)); %#ok<NASGU>
 if fid < 0
     error('shLowLevel:shReadGFC:fileNotFound', 'Cannot open file: %s', filename);
 end
@@ -125,6 +156,8 @@ if fastPath                                     %#ok<ALIGN>
     % group failing the consumed-everything check drops the whole file
     % to the legacy line parser (its skip/NaN semantics stay
     % authoritative for dirty records).
+    checkNorm(header, filename);
+    nSig = sigmaColumns(header);
     body = txtAll(eoh+1:end);
     body = regexprep(body, '^\s*#[^\n]*\n', '', 'lineanchors');
     isV2f = isfield(header, 'format') && ...
@@ -185,7 +218,6 @@ if fastPath                                     %#ok<ALIGN>
         Gv{ki} = Vs; Gn{ki} = uw;
     end
     if okBulk && isempty(Gv{1}) && isempty(Gv{2})
-        fclose(fid);
         error('shLowLevel:shReadGFC:noData', ...
             'No gfc/gfct data records found in %s', filename);
     end
@@ -206,33 +238,48 @@ if fastPath                                     %#ok<ALIGN>
                     okBulk = false; break
                 end
                 nmax = max(nmax, max(V(:, 1)));
+                % columns after the sigmas sit at V(:, 4 + nSig + k)
+                tc0 = 5 + nSig;
                 if ki <= 2 && ~(ki == 2 && isV2f)
-                    % gfc, and gfct under ICGEM 1.0: the constant part
+                    % gfc, and gfct under ICGEM 1.0: the constant part.
+                    % gfc keeps columns 5-6 as sigmas under every layout
+                    % (files with "errors no" that carry them anyway);
+                    % a gfct line without sigmas has its epoch there
                     r = nan(N2, 6);
-                    r(:, 1:min(nc, 6)) = V(:, 1:min(nc, 6));
+                    nk = min(nc, 6);
+                    if ki == 2 && nSig == 0, nk = min(nc, 4); end
+                    r(:, 1:nk) = V(:, 1:nk);
                     rows = [rows; r]; %#ok<AGROW>
-                    if ki == 2 && nc >= 7       % parts>=8: t0 = V(:,7)
+                    if ki == 2 && nc >= tc0     % the gfct epoch
                         gfctT0 = [gfctT0; V(:, 1:2), ...
-                            shLowLevel.icgemDate2Year(V(:, 7))]; %#ok<AGROW>
+                            shLowLevel.icgemDate2Year(V(:, tc0))]; %#ok<AGROW>
                     end
                     continue
                 end
                 t0 = nan(N2, 1); t1 = t0; per = t0;
                 if ki == 2                      % gfct, ICGEM 2.0 piece
-                    if nc < 8, okBulk = false; break, end
-                    t0 = shLowLevel.icgemDate2Year(V(:, 7));
-                    t1 = shLowLevel.icgemDate2Year(V(:, 8));
+                    if nc < tc0 + 1, okBulk = false; break, end
+                    t0 = shLowLevel.icgemDate2Year(V(:, tc0));
+                    t1 = shLowLevel.icgemDate2Year(V(:, tc0 + 1));
                 elseif isV2f
-                    % 2.0 real-world layout: ... t0 t1 [period last]
+                    % 2.0 layout: ... t0 t1 [period last]
                     if ki == 3
-                        if nc < 8, okBulk = false; break, end
-                        t0 = shLowLevel.icgemDate2Year(V(:, 7));
-                        t1 = shLowLevel.icgemDate2Year(V(:, 8));
+                        if nc < tc0 + 1, okBulk = false; break, end
+                        t0 = shLowLevel.icgemDate2Year(V(:, tc0));
+                        t1 = shLowLevel.icgemDate2Year(V(:, tc0 + 1));
                     else
-                        if nc < 9, okBulk = false; break, end
-                        t0 = shLowLevel.icgemDate2Year(V(:, 7));
-                        t1 = shLowLevel.icgemDate2Year(V(:, 8));
-                        per = V(:, 9);
+                        if nc < tc0 + 2, okBulk = false; break, end
+                        t0 = shLowLevel.icgemDate2Year(V(:, tc0));
+                        t1 = shLowLevel.icgemDate2Year(V(:, tc0 + 1));
+                        per = V(:, tc0 + 2);
+                    end
+                elseif nSig ~= 2
+                    % 1.0 under "errors no" / "calibrated_and_formal":
+                    % the spec layout; trnd has no epoch (taken from the
+                    % gfct line), acos/asin carry the period
+                    if ki > 3
+                        if nc < tc0, okBulk = false; break, end
+                        per = V(:, tc0);
                     end
                 else
                     % 1.0 disambiguation (per subgroup width, matching
@@ -254,7 +301,6 @@ if fastPath                                     %#ok<ALIGN>
         if ~isempty(varNum)
             varRows = [varT, num2cell(varNum)];
         end
-        fclose(fid);
     else
         fastPath = false;                       % dirty -> line parser
         header = struct(); rows = []; nmax = 0;
@@ -270,6 +316,8 @@ while ischar(line)
     if inHeader
         if startsWith(tok, 'end_of_head')
             inHeader = false;
+            checkNorm(header, filename);
+            nSig = sigmaColumns(header);
         elseif ~isempty(tok) && ~startsWith(tok, '#')
             parts = strsplit(tok);
             if numel(parts) >= 2
@@ -294,12 +342,15 @@ while ischar(line)
             parts(2:end) = strrep(strrep(parts(2:end), 'D', 'E'), 'd', 'e');
             isV2 = isfield(header, 'format') && ischar(header.format) ...
                 && contains(lower(header.format), 'icgem2.0');
+            % parts{k0} is the first column after the sigmas
+            k0 = 6 + nSig;
             if strcmp(key, 'gfc') || (strcmp(key, 'gfct') && ~isV2)
                 n = str2double(parts{2});
                 m = str2double(parts{3});
                 Cnm = str2double(parts{4});
                 Snm = str2double(parts{5});
-                if numel(parts) >= 7
+                isT = strcmp(key, 'gfct');
+                if numel(parts) >= 7 && ~(isT && nSig == 0)
                     sC = str2double(parts{6});
                     sS = str2double(parts{7});
                 else
@@ -307,16 +358,17 @@ while ischar(line)
                 end
                 rows(end+1, :) = [n m Cnm Snm sC sS]; %#ok<AGROW>
                 nmax = max(nmax, n);
-                if strcmp(key, 'gfct') && numel(parts) >= 8
+                if isT && numel(parts) >= k0
                     % ICGEM 1.0: reference epoch of this coefficient
                     gfctT0(end+1, :) = ...
-                        [n m shLowLevel.icgemDate2Year(str2double(parts{8}))]; %#ok<AGROW>
+                        [n m shLowLevel.icgemDate2Year(str2double(parts{k0}))]; %#ok<AGROW>
                 end
             elseif strcmp(key, 'gfct')                     % ICGEM 2.0 piece
+                needColumns(parts, k0 + 1, filename);
                 n = str2double(parts{2});
                 m = str2double(parts{3});
-                t0 = shLowLevel.icgemDate2Year(str2double(parts{8}));
-                t1 = shLowLevel.icgemDate2Year(str2double(parts{9}));
+                t0 = shLowLevel.icgemDate2Year(str2double(parts{k0}));
+                t1 = shLowLevel.icgemDate2Year(str2double(parts{k0 + 1}));
                 varRows(end+1,:) = {'gfct', n, m, str2double(parts{4}), ...
                     str2double(parts{5}), t0, t1, NaN}; %#ok<AGROW>
                 nmax = max(nmax, n);
@@ -328,17 +380,27 @@ while ischar(line)
                 Sval = str2double(parts{5});
                 t0 = NaN; t1 = NaN; period = NaN;
                 if isV2
-                    % 2.0: trnd -> ... sigC sigS t0 t1
-                    %      acos/asin -> ... sigC sigS t0 t1 period[yr]
+                    % 2.0: trnd -> ... [sigmas] t0 t1
+                    %      acos/asin -> ... [sigmas] t0 t1 period[yr]
                     if strcmp(key, 'trnd')
-                        t0 = shLowLevel.icgemDate2Year(str2double(parts{8}));
-                        t1 = shLowLevel.icgemDate2Year(str2double(parts{9}));
+                        needColumns(parts, k0 + 1, filename);
+                        t0 = shLowLevel.icgemDate2Year(str2double(parts{k0}));
+                        t1 = shLowLevel.icgemDate2Year(str2double(parts{k0 + 1}));
                     else
-                        % 2.0 real-world layout (GRGS RL05, spec):
-                        % ... sigC sigS t0 t1 period
-                        t0 = shLowLevel.icgemDate2Year(str2double(parts{8}));
-                        t1 = shLowLevel.icgemDate2Year(str2double(parts{9}));
-                        period = str2double(parts{10});
+                        % 2.0 layout (GRGS RL05, spec):
+                        % ... [sigmas] t0 t1 period
+                        needColumns(parts, k0 + 2, filename);
+                        t0 = shLowLevel.icgemDate2Year(str2double(parts{k0}));
+                        t1 = shLowLevel.icgemDate2Year(str2double(parts{k0 + 1}));
+                        period = str2double(parts{k0 + 2});
+                    end
+                elseif nSig ~= 2
+                    % 1.0 under "errors no" / "calibrated_and_formal":
+                    % the spec layout; trnd has no epoch (the gfct line
+                    % gives it), acos/asin carry the period
+                    if ~strcmp(key, 'trnd')
+                        needColumns(parts, k0, filename);
+                        period = str2double(parts{k0});
                     end
                 else
                     % 1.0 conventions vary; disambiguation (documented):
@@ -362,7 +424,6 @@ while ischar(line)
     end
     line = fgetl(fid);
 end
-fclose(fid);
 end                                             % fastPath / legacy
 
 if isempty(rows) && isempty(varRows)
@@ -502,4 +563,54 @@ else
     model.modelname = '';
 end
 
+end
+
+function releaseFile(fid, tmpDir)
+%RELEASEFILE Close the file (when it was opened), then drop the gunzip folder.
+if fid >= 0 && ~isempty(fopen(fid))
+    fclose(fid);
+end
+if ~isempty(tmpDir) && isfolder(tmpDir)
+    rmdir(tmpDir, 's');
+end
+end
+
+function checkNorm(header, filename)
+%CHECKNORM Refuse coefficients that are not fully normalised (ICGEM 2023 p. 2).
+if ~isfield(header, 'norm')
+    return                                      % the spec's default
+end
+nv = lower(strtrim(char(string(header.norm))));
+if ~strcmp(nv, 'fully_normalized')
+    error('shLowLevel:shReadGFC:notFullyNormalized', ...
+        ['%s: header "norm %s" - only fully normalised coefficients are ' ...
+         'read; every function of the toolbox assumes them.'], filename, nv);
+end
+end
+
+function nSig = sigmaColumns(header)
+%SIGMACOLUMNS Sigma columns per record from the header's errors keyword.
+%   ICGEM format 2023 pp. 3-4: "no" 0, "formal" or "calibrated" 2,
+%   "calibrated_and_formal" 4. A file without the keyword, or with
+%   another value, keeps the 2-column layout the reader always used.
+nSig = 2;
+if ~isfield(header, 'errors')
+    return
+end
+switch lower(strtrim(char(string(header.errors))))
+    case 'no'
+        nSig = 0;
+    case 'calibrated_and_formal'
+        nSig = 4;
+end
+end
+
+function needColumns(parts, k, filename)
+%NEEDCOLUMNS Refuse a record shorter than the header's errors layout demands.
+if numel(parts) < k
+    error('shLowLevel:shReadGFC:badLayout', ...
+        ['%s: a "%s" record has %d parameters where the header''s errors ' ...
+         'layout needs %d (ICGEM format 2023 pp. 3-4): %s'], filename, ...
+        parts{1}, numel(parts) - 1, k - 1, strjoin(parts, ' '));
+end
 end

@@ -5545,6 +5545,69 @@ y = [];
 error('test:mcPropagate:boom', 'the functional failed');
 end
 
+% ---- WP19 (numerics review 9.3.1) ----
+function testShReadGFCLayoutAndNormIDs(testCase)
+%TESTSHREADGFCLAYOUTANDNORMIDS R-007 / N-007, numerics review 9.3.1:
+%   a header norm other than fully_normalized is refused, not read as
+%   fully normalised (the probe's C20 came back sqrt(5) too large), and
+%   a time-variable record shorter than the header's errors layout is
+%   refused - on the line parser and on the bulk path.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+hdr = 'product_type gravity_field\nmax_degree 2\n';
+f = fullfile(d, 'unn.gfc');
+drvAWriteText(f, sprintf([hdr 'norm unnormalized\nerrors no\nend_of_head ===\n' ...
+    'gfc 0 0 1.0 0.0\ngfc 2 0 -1.0826e-03 0.0\n']));
+verifyError(testCase, @() shLowLevel.shReadGFC(f), ...
+    'shLowLevel:shReadGFC:notFullyNormalized');
+% icgem2.0 gfct without t1 (2-sigma layout: 8 parameters needed)
+f = fullfile(d, 'v2short.gfc');
+drvAWriteText(f, sprintf([hdr 'format icgem2.0\nerrors formal\nend_of_head ===\n' ...
+    'gfct 2 0 -4.0e-04 0.0 1e-12 0.0 20050101.0000\n']));
+verifyError(testCase, @() shLowLevel.shReadGFC(f), 'shLowLevel:shReadGFC:badLayout');
+% icgem1.0 "errors no" acos without its period
+f = fullfile(d, 'v1short.gfc');
+drvAWriteText(f, sprintf([hdr 'errors no\nend_of_head ===\n' ...
+    'gfct 2 0 -4.0e-04 0.0 20050101\nacos 2 0 2.0e-11 0.0\n']));
+verifyError(testCase, @() shLowLevel.shReadGFC(f), 'shLowLevel:shReadGFC:badLayout');
+end
+
+function testIcgemDate2YearBadDateID(testCase)
+%TESTICGEMDATE2YEARBADDATEID N-020, numerics review 9.3.1: a date code
+%   with a month, day, hour or minute out of range is refused instead of
+%   being carried into the next day or month (day 32, minute 61 and
+%   hour 24 read as later dates before).
+for v = [20040230, 20050229, 20041301, 20040132, 20040101.2400, 20040101.0061]
+    verifyError(testCase, @() shLowLevel.icgemDate2Year(v), ...
+        'shLowLevel:icgemDate2Year:badDate', sprintf('%.4f', v));
+end
+end
+
+function testHydroExtremeIndexNotMidMonthID(testCase)
+%TESTHYDROEXTREMEINDEXNOTMIDMONTHID N-021, numerics review 9.3.1 (Q3:
+%   mid-month epochs are required): a monthly series whose epochs are
+%   month starts (1st, 00:00) is refused by DSI and WSDI; StorageDeficit,
+%   which does not bin by month, takes it, and so does daily data under
+%   Climatology = "monthly".
+ep = zeros(120, 1);
+for k = 1:120
+    y = 2003 + floor((k - 1) / 12); mo = mod(k - 1, 12) + 1;
+    ep(k) = y + days(datetime(y, mo, 1) - datetime(y, 1, 1)) / ...
+        days(datetime(y + 1, 1, 1) - datetime(y, 1, 1));
+end
+x = sin(2 * pi * ep);
+verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep), ...
+    'shLowLevel:hydroExtremeIndex:notMidMonth');
+verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Mode = "WSDI"), ...
+    'shLowLevel:hydroExtremeIndex:notMidMonth');
+Sd = shLowLevel.hydroExtremeIndex(x, ep, Mode = "StorageDeficit");
+verifyNumElements(testCase, Sd, numel(x));
+epd = 2015 + (0:3*365-1)' / 365;               % daily, 00:00
+[~, info] = shLowLevel.hydroExtremeIndex(sin(2 * pi * epd), epd, ...
+    Climatology = "monthly", Detrend = "none");
+verifyEqual(testCase, sum(info.nPerMonth), numel(epd));
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)

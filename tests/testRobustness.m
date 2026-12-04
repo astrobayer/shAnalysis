@@ -398,24 +398,27 @@ function testRealTN14GSFC(tc)
 % 2026-08-07): 258 solution windows, starts 2002.2548 .. 2026.4137,
 % last window stop 2026.4959; C30 valid from 2012.16 (GRACE-FO era
 % backfilled by SLR). Head values are immutable history and pinned
-% exactly (independent Python parse of the 10-column layout, column 2
-% = window START year fraction, column 10 = window STOP - the v2.5
-% pin confused the two). Tail checks are lower bounds so a refreshed
-% upstream file with additional months still passes.
+% exactly (independent Python parse of the 10-column layout). The
+% epochs come from the MJD columns 1 (START) and 9 (STOP), as decimal
+% years (numerics review 9.3.1, 19d): MJD 52368 = 4 April 2002, 52395
+% = 1 May 2002, 55987 = 1 March 2012, 61192 = 1 June 2026, 61222 =
+% 1 July 2026; tolerance 1e-12 yr, 4 ulp of a decimal year. Tail
+% checks are lower bounds so a refreshed upstream file with additional
+% months still passes.
 f = fullfile(tc.TestData.dataDir, 'TN-14_C30_C20_SLR_GSFC.txt');
 verifyTrue(tc, isfile(f), 'real TN-14 file not present');
 tn = shLowLevel.readTN14(f);
 verifyGreaterThanOrEqual(tc, numel(tn.epoch), 258);
 verifyEqual(tc, tn.C20(1), -4.8416934147454e-04, 'AbsTol', 0);
 verifyEqual(tc, tn.sigmaC20(1), 0.1628e-10, 'AbsTol', 1e-16);
-verifyEqual(tc, tn.epochStart(1), 2002.2548, 'AbsTol', 0);
-verifyEqual(tc, tn.epochStop(1), 2002.3288, 'AbsTol', 0);
-verifyGreaterThanOrEqual(tc, tn.epochStart(end), 2026.4137);
-verifyGreaterThanOrEqual(tc, tn.epochStop(end), 2026.4959);
+verifyEqual(tc, tn.epochStart(1), 2002 + 93/365, 'AbsTol', 1e-12);
+verifyEqual(tc, tn.epochStop(1), 2002 + 120/365, 'AbsTol', 1e-12);
+verifyGreaterThanOrEqual(tc, tn.epochStart(end), 2026 + 151/365 - 1e-12);
+verifyGreaterThanOrEqual(tc, tn.epochStop(end), 2026 + 181/365 - 1e-12);
 verifyGreaterThan(tc, tn.epochStop(end), tn.epochStart(end));
 verifyTrue(tc, all(isfinite(tn.C20)));
 firstC30 = find(isfinite(tn.C30), 1);
-verifyEqual(tc, tn.epochStart(firstC30), 2012.1639, 'AbsTol', 0);
+verifyEqual(tc, tn.epochStart(firstC30), 2012 + 60/366, 'AbsTol', 1e-12);
 verifyTrue(tc, all(diff(tn.epochStart) > 0));
 end
 
@@ -2125,6 +2128,76 @@ FLx.name = "missing" + (1:2)' + ".gfc";
     FileList = FLx, Dest = dst, Pause = 0, MaxFailures = 1, Quiet = true), ...
     'shLowLevel:downloadData:tooManyFailures');
 verifyNumElements(tc, i3.failed, 1);
+end
+
+% ---- WP19 (numerics review 9.3.1) ----
+function testShReadGFCClosesFileOnEveryPath(tc)
+%TESTSHREADGFCCLOSESFILEONEVERYPATH R-007, numerics review 9.3.1: no
+%   exit path of shReadGFC leaves its file open - a record refused for
+%   its layout, a file without data, a refused norm and a good read -
+%   and a .gz read leaves no gunzip folder behind. Oracle: fopen('all')
+%   names no file of this test afterwards. Before, every error after
+%   fopen leaked the handle.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+hdr = 'product_type gravity_field\nmax_degree 2\n';
+bodies = {[hdr 'format icgem2.0\nend_of_head ===\n' ...
+              'gfct 2 0 -4.0e-04 0.0 20050101.0000 20100101.0000\n'], ...
+          [hdr 'end_of_head ===\nnothing here\n'], ...
+          [hdr 'norm unnormalized\nend_of_head ===\ngfc 2 0 -1e-3 0.0\n'], ...
+          [hdr 'end_of_head ===\ngfc 2 0 -4.8e-04 0.0 1e-11 0.0\n']};
+for k = 1:numel(bodies)
+    f = fullfile(d, sprintf('f%d.gfc', k));
+    fid = fopen(f, 'w'); fprintf(fid, '%s', sprintf(bodies{k})); fclose(fid);
+    try
+        shLowLevel.shReadGFC(f);
+    catch
+    end
+    try
+        ids = openedFiles();                   % R2024a+
+    catch
+        ids = fopen('all');
+    end
+    names = arrayfun(@fopen, ids, 'UniformOutput', false);
+    verifyFalse(tc, any(contains(names, d)), sprintf('file %d left open', k));
+end
+gzip(fullfile(d, 'f4.gfc'));
+before = dir(tempdir);
+m = shLowLevel.shReadGFC(fullfile(d, 'f4.gfc.gz'));
+verifyEqual(tc, m.C(3, 1), -4.8e-04);
+after = dir(tempdir);
+verifyEmpty(tc, setdiff({after([after.isdir]).name}, {before([before.isdir]).name}), ...
+    'a gunzip folder was left behind');
+end
+
+function testHydroExtremeIndexOneGapBlanksOnlyItself(tc)
+%TESTHYDROEXTREMEINDEXONEGAPBLANKSONLYITSELF R-003, numerics review
+%   9.3.1: one NaN (or Inf) epoch is a gap. The cell is detrended on
+%   its finite epochs and its climatology and sigma use them, so Z is
+%   NaN at the gap only; before, the detrend turned the whole series
+%   NaN. Oracles: the least-squares slope of the finite epochs
+%   (lscov, tolerance 1e-12 relative: two solvers of a 2-column
+%   problem on O(1) data); the cell without gaps next to it is bitwise
+%   the same as when the first cell has no gap.
+rng(23, 'twister');
+T = 120; ep = 2003 + ((0:T-1)' + 0.5) / 12;
+x = sin(2 * pi * ep) + 0.02 * (ep - 2003) + 0.1 * randn(T, 1);
+y = cos(2 * pi * ep) + 0.1 * randn(T, 1);
+for bad = [NaN, Inf]
+    xg = x; xg(50) = bad;
+    [Z, info] = shLowLevel.hydroExtremeIndex([xg'; y'], ep);
+    verifyEqual(tc, find(~isfinite(Z(1, :))), 50, 'only the gap epoch is NaN');
+    verifyTrue(tc, all(isfinite(Z(2, :))), 'the cell without a gap');
+    fin = (1:T)' ~= 50;
+    b = lscov([ones(nnz(fin), 1), ep(fin)], x(fin));
+    verifyEqual(tc, info.trendPerYr(1), b(2), RelTol = 1e-12);
+    [Z0, info0] = shLowLevel.hydroExtremeIndex([x'; y'], ep);
+    verifyTrue(tc, isequal(Z(2, :), Z0(2, :)), 'gap-free cell changed');
+    verifyTrue(tc, isequal(info.trendPerYr(2), info0.trendPerYr(2)));
+end
+% a cell with fewer than two finite epochs stays NaN, without an error
+Z1 = shLowLevel.hydroExtremeIndex([nan(1, T); y'], ep);
+verifyTrue(tc, all(isnan(Z1(1, :))));
 end
 
 function testRegionalClosedLoopAtFullSize(testCase)
