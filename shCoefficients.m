@@ -30,7 +30,8 @@ classdef shCoefficients
 %     nmax           (1,1) double  (dependent, from size(C))
 %     epoch          (1,1) double  decimal years, NaN if unknown/mixed
 %     productType    (1,1) string  "GSM"|"GAA".."GAD"|"static"|"difference"|...
-%     tideSystem     (1,1) string  from the file header, "unknown" otherwise
+%     tideSystem     (1,1) string  from the file header, "unknown" otherwise;
+%                    plus and minus refuse two different stated systems
 %     name           (1,1) string
 %     header         struct        raw header key:value pairs
 %     variableTerms  struct array  gfct time-variable terms (see evalAt)
@@ -175,6 +176,13 @@ methods
         %         sets epoch = NaN instead of checking
         %     shCoefficients:operands:sizeMismatch
         %         the operands differ in nmax - truncate first
+        %     shCoefficients:operands:tideMismatch
+        %         both operands state a tide system ("tide_free",
+        %         "zero_tide", "mean_tide") and they differ: their C20
+        %         differ by the permanent tide (IERS 2010 eq. 6.13, 4.2e-9),
+        %         which no subtraction removes. Nothing is converted. An
+        %         operand whose tideSystem is "unknown" or "" passes; the
+        %         result keeps the left operand's tideSystem
         %
         [a, b] = shCoefficients.checkPair(a, b, 'plus');
         shCoefficients.checkEpochs(a, b, 0.02, 'plus');
@@ -203,6 +211,13 @@ methods
         %         toReference(GM=..., R=...)
         %     shCoefficients:operands:sizeMismatch
         %         the operands differ in nmax - truncate first
+        %     shCoefficients:operands:tideMismatch
+        %         both operands state a tide system ("tide_free",
+        %         "zero_tide", "mean_tide") and they differ: their C20
+        %         differ by the permanent tide (IERS 2010 eq. 6.13, 4.2e-9),
+        %         which no subtraction removes. Nothing is converted. An
+        %         operand whose tideSystem is "unknown" or "" passes; the
+        %         result keeps the left operand's tideSystem
         %
         [a, b] = shCoefficients.checkPair(a, b, 'minus');
         out = a.combine(b, -1, "difference");
@@ -2193,6 +2208,16 @@ methods (Static, Access = private)
             error('shCoefficients:operands:constantsMismatch', ...
                 ['GM/R differ between operands - convert first with ' ...
                  'toReference(GM=..., R=...) (exact spectral rescaling).']);
+        end
+        % two STATED tide systems must agree (IERS 2010 eq. 6.13: the
+        % permanent tide differs C20 by 4.2e-9); "unknown" or "" passes
+        ta = lower(strtrim(a.tideSystem)); tb = lower(strtrim(b.tideSystem));
+        if ~any(ta == ["", "unknown"]) && ~any(tb == ["", "unknown"]) && ta ~= tb
+            error('shCoefficients:operands:tideMismatch', ...
+                ['%s: the operands are "%s" and "%s"; their C20 differ by ' ...
+                 'the permanent tide (IERS 2010 eq. 6.13). Convert one ' ...
+                 'first; nothing is converted silently.'], ...
+                opname, a.tideSystem, b.tideSystem);
         end
     end
 

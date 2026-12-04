@@ -29,6 +29,10 @@ classdef shSeries
 %     GM, R         (1,1) double
 %     nmax, nEpochs (dependent)
 %     productType   (1,1) string
+%     tideSystem    (1,1) string  the tide system its epochs state
+%                   ("tide_free" | "zero_tide" | "mean_tide"), "unknown"
+%                   when none does; operations that combine it with
+%                   another field or series refuse a different stated one
 %     names         (T,1) string
 %     history       string column
 %
@@ -49,6 +53,7 @@ properties (SetAccess = private)
     GM (1,1) double = 3.986004415e14
     R (1,1) double = 6378136.3
     productType (1,1) string = "unknown"
+    tideSystem (1,1) string = "unknown"
     names (:,1) string = string.empty(0,1)
     history string = string.empty(0,1)
 end
@@ -85,6 +90,9 @@ methods
         %     R (6378136.3)  reference radius [m] of the series
         %     ProductType ("unknown")  provider product code shared by all
         %         epochs, e.g. "GSM"
+        %     TideSystem ("unknown")  tide system of the raw-stack form:
+        %         "tide_free" | "zero_tide" | "mean_tide" | "unknown". The
+        %         object-array form takes it from the elements instead
         %     Names (string.empty(0,1))  display labels, one per solution/series
         %     SigmaCs ([])  formal 1-sigma stack for Cs, same size
         %     SigmaSs ([])  formal 1-sigma stack for Ss, same size
@@ -99,6 +107,11 @@ methods
         %         GM or R differ between epochs of the series
         %     shSeries:shSeries:sizeMismatch
         %         the epochs do not all share nmax - truncate first
+        %     shSeries:shSeries:tideMismatch
+        %         the elements state different tide systems (IERS 2010
+        %         eq. 6.13: their C20 differ by the permanent tide).
+        %         Elements stating none ("unknown" or "") pass; the series
+        %         carries the one system the others state
         arguments
             in
             opts.Ss double = []
@@ -106,6 +119,7 @@ methods
             opts.GM (1,1) double = 3.986004415e14
             opts.R (1,1) double = 6378136.3
             opts.ProductType (1,1) string = "unknown"
+            opts.TideSystem (1,1) string = "unknown"
             opts.Names (:,1) string = string.empty(0,1)
             opts.SigmaCs double = []
             opts.SigmaSs double = []
@@ -155,6 +169,16 @@ methods
             obj.names = nmv(ord);
             obj.GM = arr(1).GM; obj.R = arr(1).R;
             obj.productType = arr(1).productType;
+            obj.tideSystem = "unknown";
+            for k = 1:T
+                [obj.tideSystem, clash] = mergeTideSystem(obj.tideSystem, ...
+                    arr(k).tideSystem);
+                if clash
+                    error('shSeries:shSeries:tideMismatch', '%s', ...
+                        tideMismatchText(obj.tideSystem, arr(k).tideSystem, ...
+                        sprintf('epoch %d', k)));
+                end
+            end
             obj.history = sprintf("series from %d shCoefficients (Nmax=%d)", T, nm);
         else
             % raw-stack form
@@ -175,6 +199,7 @@ methods
             obj.epochs = opts.Epochs;
             obj.GM = opts.GM; obj.R = opts.R;
             obj.productType = opts.ProductType;
+            obj.tideSystem = opts.TideSystem;
             obj.names = opts.Names;
             obj.sigmaCs = opts.SigmaCs; obj.sigmaSs = opts.SigmaSs;
             if isempty(opts.History)
@@ -213,8 +238,8 @@ methods
         if numel(obj.names) >= k, nm = obj.names(k); end
         g = shCoefficients(obj.Cs(:,:,k), obj.Ss(:,:,k), SigmaC = sc, ...
             SigmaS = ss, GM = obj.GM, R = obj.R, Epoch = obj.epochs(k), ...
-            ProductType = obj.productType, Name = nm, ...
-            History = [obj.history; sprintf("extracted epoch %d", k)]);
+            ProductType = obj.productType, TideSystem = obj.tideSystem, ...
+            Name = nm, History = [obj.history; sprintf("extracted epoch %d", k)]);
     end
 
     % --------------------------------------------------- series statistics
@@ -438,7 +463,8 @@ methods
         end
         g = shCoefficients(Cm, Sm, SigmaC = sc, SigmaS = ss, GM = obj.GM, ...
             R = obj.R, Epoch = ep, ProductType = obj.productType, ...
-            Name = nameStr, History = [obj.history; note]);
+            TideSystem = obj.tideSystem, Name = nameStr, ...
+            History = [obj.history; note]);
     end
 
     function [clim, resid] = climatology(obj, opts)
@@ -1024,6 +1050,9 @@ methods
         %         AllowMissing is false
         %     shSeries:restore:sizeMismatch
         %         nmax differs from the GAX field - truncate first
+        %     shSeries:restore:tideMismatch
+        %         the series and the GAX series state different tide
+        %         systems; "unknown" on either side passes
         %
         arguments
             obj
@@ -1034,6 +1063,11 @@ methods
         if obj.nmax ~= gax.nmax
             error('shSeries:restore:sizeMismatch', ...
                 'nmax differs (%d vs %d) - truncate first.', obj.nmax, gax.nmax);
+        end
+        [~, clash] = mergeTideSystem(obj.tideSystem, gax.tideSystem);
+        if clash
+            error('shSeries:restore:tideMismatch', '%s', tideMismatchText( ...
+                obj.tideSystem, gax.tideSystem, 'the GAX series'));
         end
         out = obj;
         nMissing = 0;
@@ -1071,11 +1105,21 @@ methods
         %         series minus series needs matching epoch sets
         %     shSeries:minus:sizeMismatch
         %         the operands differ in nmax
+        %     shSeries:minus:tideMismatch
+        %         both operands state a tide system and they differ (IERS
+        %         2010 eq. 6.13: their C20 differ by the permanent tide).
+        %         "unknown" or "" on either side passes; the result keeps
+        %         the series' tideSystem
         %
         if isa(b, 'shCoefficients')
             if a.nmax ~= b.nmax
                 error('shSeries:minus:sizeMismatch', ...
                     'nmax differs (%d vs %d).', a.nmax, b.nmax);
+            end
+            [~, clash] = mergeTideSystem(a.tideSystem, b.tideSystem);
+            if clash
+                error('shSeries:minus:tideMismatch', '%s', tideMismatchText( ...
+                    a.tideSystem, b.tideSystem, 'the field'));
             end
             out = a;
             out.Cs = a.Cs - b.C;
@@ -1089,6 +1133,11 @@ methods
             if a.nEpochs ~= b.nEpochs || any(abs(a.epochs - b.epochs) > 0.05)
                 error('shSeries:minus:epochMismatch', ...
                     'Series minus requires matching epoch sets.');
+            end
+            [~, clash] = mergeTideSystem(a.tideSystem, b.tideSystem);
+            if clash
+                error('shSeries:minus:tideMismatch', '%s', tideMismatchText( ...
+                    a.tideSystem, b.tideSystem, 'the other series'));
             end
             out = a;
             out.Cs = a.Cs - b.Cs; out.Ss = a.Ss - b.Ss;
@@ -1768,12 +1817,13 @@ methods
         %         is meant to be read back as a series, and the default
         %         read pattern "*.gfc*" would pick up every
         %         "<file>.gfc.provenance.json" as well
-        %     TideSystem ("")  forwarded to g.write (v6.5.0): the tide
-        %         system every file's header states. A series carries
-        %         none, so omitted every header says "unknown", as before;
-        %         a reader that needs it (an orbit's force model) refuses
-        %         such a file. State the system of the data the series was
-        %         made from
+        %     TideSystem ("")  forwarded to g.write: the tide system
+        %         every file's header states. Omitted, each header states
+        %         the series' tideSystem ("unknown" for a series that
+        %         carries none; a reader that needs it, an orbit's force
+        %         model, refuses such a file). Given, it labels a series
+        %         that states none; for one that states a system it must
+        %         name the same (shCoefficients:write:tideSystemConflict)
         %
         %   Error identifiers
         %     shSeries:write:noFolder
@@ -3083,6 +3133,31 @@ if numel(used) > 1
     info.coverage = min(1, numel(used) * dt / max(rg(2) - rg(1), eps));
     info.maxGapYears = max(diff(used));
 end
+end
+
+function [t, clash] = mergeTideSystem(ta, tb)
+%MERGETIDESYSTEM The common tide system of two operands.
+%   CLASH is true when both state a system ("tide_free", "zero_tide",
+%   "mean_tide") and they differ: the two C20 differ by the permanent tide
+%   (IERS 2010 eq. 6.13, 4.2e-9). "unknown" or "" is compatible with any
+%   system; T is the stated one, or "unknown" when neither states one.
+na = lower(strtrim(ta)); nb = lower(strtrim(tb));
+unknownA = any(na == ["", "unknown"]); unknownB = any(nb == ["", "unknown"]);
+clash = ~unknownA && ~unknownB && na ~= nb;
+if ~unknownA
+    t = ta;
+elseif ~unknownB
+    t = tb;
+else
+    t = "unknown";
+end
+end
+
+function msg = tideMismatchText(ta, tb, what)
+%TIDEMISMATCHTEXT The message of every shSeries tideMismatch error.
+msg = sprintf(['The tide systems differ: "%s" here, "%s" in %s. Their C20 ' ...
+    'differ by the permanent tide (IERS 2010 eq. 6.13); nothing is ' ...
+    'converted silently.'], ta, tb, what);
 end
 
 function [ep, ord] = sortWithNaN(ep)
