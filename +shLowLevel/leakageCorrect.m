@@ -173,10 +173,18 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %   monotone residual, divergence bound).
 %
 %   Example
-%     ewh = g.synthesis(-89:89, 0:359, Quantity = "ewh", kn = kn);
-%     [m, info] = shLowLevel.leakageCorrect(ewh, -89:89, 0:359, ...
-%         Filter = "gauss300", Mask = basinMask);
-%     fprintf("%d iterations, residual %.2e\n", info.iterations, info.residual);
+%     % a 0.5 m disc of 6 deg radius, seen through a 300 km Gaussian,
+%     % with 1 cm white noise; the mask admits mass up to 8 deg out
+%     lat = -89.5:89.5; lon = 0.5:359.5;
+%     [LO, LA] = meshgrid(lon, lat);
+%     d = acosd(min(1, sind(LA) * sind(65) + cosd(LA) * cosd(65) .* cosd(LO - 315)));
+%     g = shCoefficients.analysis(0.5 * (d <= 6), lat, lon, 89);
+%     obs = g.gaussian(300).synthesis(lat, lon);
+%     noise = 0.01;
+%     obs = obs + noise * randn(size(obs));
+%     [m, info] = shLowLevel.leakageCorrect(obs, lat, lon, ...
+%         Filter = "gauss300", Mask = (d <= 8), NoiseLevel = noise);
+%     fprintf("stopped by %s after %d iterations\n", info.stoppedBy, info.iterations);
 %
 %   See also shLowLevel.gridScaling, shLowLevel.basinDeconvolve,
 %   shLowLevel.basinScaling.

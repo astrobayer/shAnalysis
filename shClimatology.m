@@ -25,8 +25,26 @@ classdef shClimatology
 %   synthesis, spectra, filtering - applies to them directly).
 %
 %   Properties (read-only)
-%     t0            (1,1) double   reference epoch, decimal years
-%     GM, R, nmax   template constants
+%     t0            (1,1) double   reference epoch [decimal years]
+%     GM, R, nmax   template constants (nmax dependent, from size(biasC))
+%     biasC, biasS  (nmax+1 x nmax+1) double  the field at t0, C(n+1, m+1)
+%                   layout like every component below
+%     trendC, trendS  (nmax+1 x nmax+1) double  trend [1/yr]
+%     cosAnnC, cosAnnS, sinAnnC, sinAnnS  (nmax+1 x nmax+1) double  annual
+%                   cos/sin terms, phase relative to t0
+%     cosSemiC, cosSemiS, sinSemiC, sinSemiS  (nmax+1 x nmax+1) double
+%                   semi-annual cos/sin terms, phase relative to t0
+%     periods       (1 x K) double  the extra periods [yr]; empty without
+%                   Periods=
+%     extraCosC, extraCosS, extraSinC, extraSinS  (nmax+1 x nmax+1 x K)
+%                   double  cos/sin terms of the extra periods, page k
+%                   for periods(k); [] when K = 0
+%     coefSigma     ((6+2K) x 2*Nc) double  1-sigma of every fitted
+%                   coefficient, Nc = (nmax+1)^2; [] when the fit gave
+%                   none. Rows: 1 bias, 2 trend, 3 annual cos, 4 annual
+%                   sin, 5 semi-annual cos, 6 semi-annual sin, then 5+2k
+%                   cos and 6+2k sin of periods(k). Columns: C(:) in 1:Nc,
+%                   S(:) in Nc+1:2*Nc
 %     history       string column
 %
 %   See also shSeries, shCoefficients.
@@ -136,6 +154,11 @@ methods
 
     function g = eval(obj, epoch)
         %EVAL Evaluate the full climatology at an epoch -> shCoefficients.
+        %   G = clim.eval(EPOCH) sums every fitted component at EPOCH.
+        %
+        %   Inputs
+        %     epoch  (1,1) double  decimal year, on the scale of t0 (a
+        %            monthly epoch is mid-month); any instant may be given
         %   Outputs
         %     g          (1 x 1) shCoefficients   model field evaluated at the epoch
         %
@@ -242,14 +265,20 @@ methods
 
     function [A, lat, lon, phase] = amplitudeMap(obj, which, latVec, lonVec, opts)
         %AMPLITUDEMAP Pointwise seasonal amplitude (and phase) map.
-        %   [A, LAT, LON, PHASE] = clim.amplitudeMap(WHICH, ... with WHICH
-        %   "annual" | "semiannual" | k (index into clim.periods, v2.1),
-        %   LATVEC, LONVEC, Quantity=..., kn=...) synthesizes the cos and
-        %   sin component fields and combines them pointwise:
+        %   [A, LAT, LON, PHASE] = clim.amplitudeMap(WHICH, LATVEC, LONVEC)
+        %   [A, LAT, LON, PHASE] = clim.amplitudeMap(..., Quantity = Q, kn = KN)
+        %   synthesizes the cos and sin component fields of the harmonic
+        %   WHICH and combines them pointwise:
         %       A     = sqrt(fc.^2 + fs.^2)
         %       PHASE = atan2(fs, fc)   [rad, relative to t0]
         %   (amplitude of a harmonic is NOT a linear functional of the
         %   coefficients, so it must be formed in the space domain).
+        %
+        %   Inputs
+        %     which   (1,1) string | double  "annual" | "semiannual" | k, an
+        %             index into clim.periods (the extra periods only)
+        %     latVec  (1 x nlat) double  geocentric latitudes [deg]
+        %     lonVec  (1 x nlon) double  longitudes [deg]
         %   Outputs
         %     A          (nlat x nlon) double   amplitude of the harmonic in the requested quantity
         %     lat        (1 x nlat) double   latitudes
@@ -336,7 +365,8 @@ methods (Static)
     %     CoefSigma ([])    1-sigma uncertainties of coef, same layout
     %
     %   Outputs
-        %     obj        (1 x 1) shClimatology   rebuilt from a coefficient table with the series' layout
+        %     obj        (1 x 1) shClimatology   rebuilt from a coefficient table with the
+        %                series' layout
         %
         %   Error identifiers
         %     shClimatology:fromCoef:badInput

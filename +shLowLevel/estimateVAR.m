@@ -2,15 +2,15 @@ function model = estimateVAR(X, opts)
 %ESTIMATEVAR Empirical VAR(p) process model from an SH state series.
 %
 %   MODEL = shLowLevel.estimateVAR(X) estimates the stochastic process
-%   model of Kurtenbach et al. (2012) from a centred state realization:
+%   model of Kurtenbach (2012) from a centred state realization:
 %   the vector autoregressive model
 %       x_t = Phi_1 x_{t-1} + ... + Phi_p x_{t-p} + w,  w ~ N(0, Q)
 %   determined by the Yule-Walker equations from the empirical
 %   (cross-)covariances Sigma(h) = 1/(T-h) sum x_i x_{i-h}' of the
 %   series (Kvas 2019, Sec. 2.4). For Order = 1 this is EXACTLY the
 %   closed form of Kurtenbach (2012), eqs. (3.84)-(3.85):
-%       B = Sigma(1) Sigma(0)^-1,  Q = Sigma(0) - B Sigma(0) B'
-%   (unit-tested against it). The realization X is typically a
+%       Phi_1 = Sigma(1) Sigma(0)^-1,  Q = Sigma(0) - Phi_1 Sigma(0) Phi_1'
+%   (unit-tested against it; Kurtenbach writes B for Phi_1). The realization X is typically a
 %   geophysical model series (AOD1B/GAX, ESA ESM, hydrology) reduced
 %   by mean, trend and (semi-)annual cycle - shSeries.climatology does
 %   that reduction; the state ordering is shLowLevel.shIndex.
@@ -36,7 +36,7 @@ function model = estimateVAR(X, opts)
 %                   Sigma(0) only, after Shrink and before CondFun: a
 %                   temporally uncorrelated part of the process - the
 %                   isotropic ground noise of Kurtenbach (2012, Sec. 4.3.5
-%                   and 5.2), which changes the dynamics B as well as Q
+%                   and 5.2), which changes the dynamics Phi_k as well as Q
 %                   because Sigma(0) changes. A vector is a diagonal.
 %                   Shrink is the special case s*trace(Sigma(0))/P * I
 %                   (bitwise: testEstimateVARSigma0AddGeneralisesShrink).
@@ -83,7 +83,9 @@ function model = estimateVAR(X, opts)
 %                    block-Toeplitz matrix with block (i, j) = Sigma(j-i)
 %                    (masked to the Structure's blocks), which a
 %                    Yule-Walker fit reproduces, so S = Bc S Bc' + Qc
-%                    holds (measured residual 1e-16 relative, VAR(2)).
+%                    holds (measured residual 1e-16 relative, VAR(2)),
+%                    Bc = [Phi_1 ... Phi_p; I 0] the companion matrix and
+%                    Qc = blkdiag(Q, 0).
 %                    The filter's initial covariance for Order > 1;
 %                    equal to Sigma0 for Order 1
 %            order   (1,1) double   the VAR order p
@@ -102,12 +104,6 @@ function model = estimateVAR(X, opts)
 %         X(:, k) = shLowLevel.vecFromCS(g.C, g.S, idx);
 %     end
 %     model = shLowLevel.estimateVAR(X, Order=1);
-%
-%   Reference: Kurtenbach, DGK C-683 (2012), Sec. 3.2; Kvas, TU Graz
-%   PhD thesis (2019), Secs. 2.3-2.4; Luetkepohl (2005).
-%   Numerics pre-validated in Python (tools/dev/validate_kalman.py);
-%   Order > 1 against validate_regional_adaptive.py CLAIM 4.
-%   Yule-Walker block order corrected: Claude (Opus 5.5), 2026-10-21 (A35).
 %
 %   Error identifiers
 %     shLowLevel:estimateVAR:badBlocks
@@ -132,8 +128,21 @@ function model = estimateVAR(X, opts)
 %         solve singular; drop that coefficient from the state or use
 %         Shrink > 0
 %
+%   References
+%     Kurtenbach, E. (2012), Entwicklung eines Kalman-Filters zur
+%       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
+%       der Satellitenmission GRACE, DGK C-683, Sec. 3.2.
+%     Kvas, A. (2019), Estimation of high-frequency mass variations from
+%       satellite gravimetry, PhD thesis, TU Graz, Secs. 2.3-2.4.
+%     Luetkepohl, H. (2005), New introduction to multiple time series
+%       analysis, Springer.
+%
+%   Numerics pre-validated in Python (tools/dev/validate_kalman.py);
+%   Order > 1 against tools/dev/validate_regional_adaptive.py CLAIM 4.
+%
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 20:10 UTC.
+%   Yule-Walker block order corrected: Claude (Opus 5.5), 2026-10-21 (A35).
 
 arguments
     X (:,:) double {mustBeNonempty}

@@ -9,9 +9,10 @@ function W = readDDK(source, opts)
 %
 %   Accepted SOURCE forms:
 %     "DDK1".."DDK8"       the filter's name: the file is looked up in
-%                          the DDK folder only (v8.0.0; default
-%                          <dataFolder>/DDK, see setup_shAnalysis for
-%                          where to download it)
+%                          the DDK folder only (v8.0.0;
+%                          shLowLevel.dataLocation("DDKFolder"), default
+%                          <dataFolder>/DDK); fetch it there with
+%                          shLowLevel.downloadData("ddk", n)
 %     binary Wbd file      the released filter files (Rietbroek/Kusche
 %                          'BIN' format, type BDFULLV0), e.g.
 %                          Wbd_2-120.a_1d12p_4 from
@@ -91,8 +92,8 @@ function W = readDDK(source, opts)
 %         the ASCII file holds no block
 %     shLowLevel:readDDK:notInPool
 %         the named DDK file is not in the DDK folder (<dataFolder>/DDK, or
-%         SHX_DDK_FOLDER / the DDKFolder preference); download it by hand
-%         (v8.0.0, was notFetched)
+%         SHX_DDK_FOLDER / the DDKFolder preference); fetch it with
+%         shLowLevel.downloadData("ddk", n) (v8.0.0, was notFetched)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
@@ -125,11 +126,11 @@ if (ischar(source) || isstring(source)) && ...
     hit = cand(arrayfun(@isfile, cand));
     if isempty(hit)
         error('shLowLevel:readDDK:notInPool', ...
-            ['%s (%s) is not in the DDK folder (%s).\nDownload it from ' ...
-             'github.com/strawpants/GRACE-filter (data/DDK) into ' ...
-             '<pool>/GravityField/DDK/; setup_shAnalysis lists every ' ...
-             'product and its folder.'], upper(sc), char(fn), ...
-            char(ternary(strlength(dd) > 0, dd, "no data pool set")));
+            ['%s (%s) is not in the DDK folder (%s).\nFetch it with ' ...
+             'shLowLevel.downloadData("ddk", %d) (source: ' ...
+             'github.com/strawpants/GRACE-filter, data/DDK).'], ...
+            upper(sc), char(fn), ...
+            char(ternary(strlength(dd) > 0, dd, "no data pool set")), k);
     end
     W = shLowLevel.readDDK(hit(1), Nmax = opts.Nmax);
     return

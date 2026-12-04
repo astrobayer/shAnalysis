@@ -14,7 +14,7 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>B = shLowLevel.regionalBasis(idx, region)</code><code>B = shLowLevel.regionalBasis(idx, region, Type=&quot;rbf&quot;, BufferKm=600, Grid=&quot;icosahedral&quot;, ...)</code></div>
 <h2>Description</h2>
-<p>B = shLowLevel.regionalBasis(IDX, REGION) builds a set of K space-localising basis functions for REGION and returns them as the matrix B.T (P x K) that maps basis coefficients a to spherical-harmonic coefficients in IDX ordering, x = B.T * a, band-limited at IDX.Lmax. Every basis enters the rest of the toolbox through T alone: an SH solution or normal equation becomes T&#x27; N T and T&#x27; b, a grid or point functional A_SH T, and a model series becomes basis coefficients through the projector B.Proj (K x P). This is the state of the regional Kalman filter of CLAUDE.md WP8 (Kurtenbach 2012, C-683, outlook; Woehnke et al. 2025; Steffen et al. 2026).</p>
+<p>B = shLowLevel.regionalBasis(IDX, REGION) builds a set of K space-localising basis functions for REGION and returns them as the matrix B.T (P x K) that maps basis coefficients a to spherical-harmonic coefficients in IDX ordering, x = B.T * a, band-limited at IDX.Lmax. Every basis enters the rest of the toolbox through T alone: an SH solution or normal equation becomes T&#x27; N T and T&#x27; b, a grid or point functional A_SH T, and a model series becomes basis coefficients through the projector B.Proj (K x P). This is the state of the regional Kalman filter <a href="shLowLevel_regionalKalman.html"><code>shLowLevel.regionalKalman</code></a> (Kurtenbach 2012, C-683, outlook; Woehnke et al. 2025; Steffen et al. 2026).</p>
 <h2>Examples</h2>
 <details class="example"><summary>From the help block</summary><div><pre><code>    idx = shLowLevel.shIndex(60);
     B = shLowLevel.regionalBasis(idx, &quot;Elbe&quot;);            % RBF, Kaula
@@ -35,8 +35,8 @@
 <h2>Version History</h2>
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
-<p class="none">No other entity is named in this help block.</p>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<ul class="seealso"><li><a href="shLowLevel_regionalKalman.html"><code>shLowLevel.regionalKalman</code></a></li></ul>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

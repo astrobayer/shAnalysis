@@ -20,11 +20,21 @@ function writeGrid(filename, grid, latDeg, lonDeg, opts)
 %               geocentric unless you converted; attribute 'lat_type')
 %     lonDeg    (nlon,1) double [deg, 0..360)
 %   Options
-%     Name ("field"), Units (""),
-%     Epochs ([])  (T,1) decimal years, one per layer (required when
-%                  T > 1; optional, and then written, when T = 1),
-%     LatType ("geocentric"), Description ("")
-%     Sidecar (true)  write <file>.provenance.json alongside the output
+%     Name ("field")       (1,1) string  the netCDF variable name of the
+%                          field, also the file's title attribute
+%     Units ("")           (1,1) string  its units attribute; "" writes
+%                          none
+%     Epochs ([])          (T,1) double  decimal years, one per layer
+%                          (required when T > 1; optional, and then
+%                          written, when T = 1)
+%     LatType ("geocentric")  (1,1) string  the latitude type, stored as
+%                          the lat_type attribute that readGrid reports
+%                          as info.latType; not checked against LAT
+%     Description ("")     (1,1) string  the field's long_name and the
+%                          global description attribute; "" writes no
+%                          description and Name as long_name
+%     Sidecar (true)       (1,1) logical  write <file>.provenance.json
+%                          alongside the output
 %
 %   Error identifiers
 %     shLowLevel:writeGrid:badEpochs

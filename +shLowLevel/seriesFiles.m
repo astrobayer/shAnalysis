@@ -44,8 +44,8 @@ function [files, archive] = seriesFiles(folder, opts)
 %                            "" for a file in FOLDER itself
 %
 %   Example
-%     f = shLowLevel.seriesFiles(fullfile(shLowLevel.dataFolder(), ...
-%         "series", "COST-G_RL02"));
+%     a = shLowLevel.downloadData("icgem", "COST-G_RL02");  % the series' archive
+%     f = shLowLevel.seriesFiles(fileparts(a(1)));     % its folder below series/
 %     ts = shSeries.read(f);
 %
 %   Error identifiers

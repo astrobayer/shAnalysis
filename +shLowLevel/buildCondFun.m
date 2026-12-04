@@ -41,9 +41,11 @@ function [f, info] = buildCondFun(idx, opts)
 %   Options
 %     kn (required)  (>= Lmax+1 x 1) double  load Love numbers k'_n,
 %          kn(1) is degree 0 (kernelFactors contract)
-%     Psi0Km (Inf)   (1 x 1) double  taper scale psi0 [km] of
-%          exp(-psi/psi0); Inf disables the taper. Kvas' choice
-%          corresponds to a half-width of ~1100 km
+%     Psi0Km (Inf)   (1 x 1) double  the e-folding distance psi0 [km]
+%          of the taper exp(-psi/psi0), used as given: the correlation
+%          falls to 1/e at psi0 and to 1/2 at the half-width psi0 ln 2
+%          (0.69 psi0). Inf disables the taper. The example's
+%          Psi0Km = 1100 is psi0 = 1100 km, a half-width of 762 km
 %     Regions ([])   region assignment for the block mask: a function
 %          handle id = fun(latDeg, lonDeg) (array-valued, numeric ids;
 %          e.g. @(la, lo) la >= 0) or an (M x 1) numeric vector on the
@@ -54,12 +56,14 @@ function [f, info] = buildCondFun(idx, opts)
 %          converts Psi0Km to spherical distance (geocentric sphere)
 %     Basis ([])  (1 x 1) struct  a regional basis from
 %          shLowLevel.regionalBasis on IDX: f then conditions the K x K
-%          covariances of its coefficients, Sigma~ = Proj f_SH(T Sigma T')
-%          Proj' - the coefficients to SH, Kvas' conditioning there, and
-%          back with the basis projector. Proj T = I, so with Z = 1 and
-%          T = 1 it is the identity (to 1.1e-10, the projector's own
-%          tolerance), and congruence keeps it positive semidefinite
-%          (validate_regional_adaptive.py CLAIM 5). Pass it as
+%          covariances of its coefficients,
+%            Sigma~ = Basis.Proj f_SH(Basis.T Sigma Basis.T') Basis.Proj'
+%          - the coefficients to SH, Kvas' conditioning there, and back
+%          with the basis projector. Basis.Proj Basis.T = I, so with
+%          Z = 1 and no taper it is the identity (to 1.1e-10, the
+%          projector's own tolerance), and congruence keeps it positive
+%          semidefinite (tools/dev/validate_regional_adaptive.py
+%          CLAIM 5). Pass it as
 %          regionalKalman(..., CondFun = f) or as regionalProcessModel's
 %          CondFun
 %     NLat ([])      (1 x 1) double  Gauss-Legendre rings (default
@@ -92,9 +96,6 @@ function [f, info] = buildCondFun(idx, opts)
 %   products. Numerics pre-validated in Python
 %   (tools/dev/validate_condfun.py).
 %
-%   Reference: Kvas, TU Graz PhD thesis (2019), Sec. 2.4, eqs.
-%   (2.117)-(2.120); Schur product theorem e.g. Horn & Johnson.
-%
 %   Error identifiers
 %     shLowLevel:buildCondFun:badGrid
 %         NLat < Lmax+1 or NLon < 2*Lmax+1: the quadrature is no longer
@@ -106,6 +107,13 @@ function [f, info] = buildCondFun(idx, opts)
 %         conditioning function would divide by zero
 %     shLowLevel:buildCondFun:badBasis
 %         Basis is not a regional basis on IDX
+%
+%   References
+%     Kvas, A. (2019), Estimation of high-frequency mass variations from
+%       satellite gravimetry, PhD thesis, TU Graz, Sec. 2.4, eqs.
+%       (2.117)-(2.120).
+%     Horn, R. A., Johnson, C. R. (1985), Matrix analysis, Cambridge
+%       University Press (the Schur product theorem).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 21:30 UTC.

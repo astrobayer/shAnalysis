@@ -44,13 +44,21 @@ function [xf, info] = vdkApply(x, N, degOfPar, sigM, opts)
 %
 %   Outputs
 %     xf   (P x 1) double  filtered coefficient vector
-%     info (1 x 1) struct  alpha, P, cholOK (true when (N + alpha M)
-%          factorized cleanly)
+%     info (1 x 1) struct  fields
+%          alpha  (1,1) double   the filter strength used
+%          P      (1,1) double   number of parameters
+%          cholOK (1,1) logical  always true: a factorization that fails
+%                 raises shLowLevel:vdkApply:notSPD instead of returning
 %
 %   Example
-%     idx = shLowLevel.shIndex(96, Nmin = 2);
-%     snx = shLowLevel.readSINEX(f, Index = idx);
-%     xf = shLowLevel.vdkApply(snx.x, snx.M, idx.n, ab(mo, :), Alpha = 1);
+%     % a synthetic month: noise sigma growing as n^2, Kaula-type signal
+%     idx = shLowLevel.shIndex(10);
+%     N   = diag(1 ./ (1e-12 * idx.n.^2).^2);       % normal equations
+%     x   = 1e-10 * ones(idx.P, 1);
+%     xf  = shLowLevel.vdkApply(x, N, idx.n, [1e-9, -2], Alpha = 1);
+%     % with real data: N = snx.M and x = snx.x from
+%     % shLowLevel.readSINEX(FILE, Index = idx) of a NEQ SINEX (snx.kind
+%     % 'NEQ'), [a, b] = one row of shLowLevel.signalVarianceKaula's AB
 %
 %   Error identifiers
 %     shLowLevel:vdkApply:badSize  x, N, degOfPar inconsistent

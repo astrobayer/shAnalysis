@@ -28,7 +28,9 @@ classdef shCoefficients
 %     GM             (1,1) double  [m^3/s^2]
 %     R              (1,1) double  [m]
 %     nmax           (1,1) double  (dependent, from size(C))
-%     epoch          (1,1) double  decimal years, NaN if unknown/mixed
+%     epoch          (1,1) double  decimal year; for a monthly solution the
+%                    mid-point of its span (read takes it from the file
+%                    name); NaN if unknown/mixed
 %     productType    (1,1) string  "GSM"|"GAA".."GAD"|"static"|"difference"|...
 %     tideSystem     (1,1) string  from the file header, "unknown" otherwise;
 %                    plus and minus refuse two different stated systems
@@ -406,16 +408,22 @@ methods
         %APPLYTN14 Replace C20 (and C30 where provided) from a TN-14 table.
         %   OUT = obj.applyTN14(TN) with TN from shLowLevel.readTN14 (or a
         %   filename). Requires a finite obj.epoch; the nearest TN epoch
-        %   within opts.Tolerance (default 0.05 yr) is used.
-        %   Options
-        %     ReplaceC30 ("auto")  "auto" replaces C30 when the table
-        %                 carries it, "always"/"never" force the choice;
-        %                 with obj.nmax < 3 the C30 step is skipped
-        %                 silently, whatever the choice
-        %   opts.ReplaceC30: "auto" (default: replace when the table has a
-        %   non-NaN C30 for that month), "never", "always".
+        %   within Tolerance is used.
+        %
+        %   Inputs
+        %     tn  (1,1) struct | string  the TN-14 table as returned by
+        %         shLowLevel.readTN14, or the name of a TN-14 file
         %   Outputs
-        %     out        (1 x 1) shCoefficients   C20 (and C30 when available) replaced by the SLR values, sigmas updated
+        %     out        (1 x 1) shCoefficients   C20 (and C30 when available) replaced by
+        %                the SLR values, sigmas updated
+        %
+        %   Options
+        %     Tolerance (0.05) double  maximum |epoch difference| [yr] accepted
+        %         when matching a table entry to this epoch
+        %     ReplaceC30 ("auto") string  "auto" replaces C30 when the table
+        %         has a non-NaN C30 for that month, "always"/"never" force the
+        %         choice; with obj.nmax < 3 the C30 step is skipped silently,
+        %         whatever the choice
         %
         %   Error identifiers
         %     shCoefficients:applyTN14:epochNotInTable
@@ -465,16 +473,20 @@ methods
         %ADDDEGREE1 Insert TN-13 geocenter (degree-1) coefficients.
         %   OUT = obj.addDegree1(TN) with TN from shLowLevel.readTN13 (or a
         %   filename) sets C10, C11, S11 (with their sigmas) from the
-        %   TN-13 record nearest to obj.epoch (within opts.Tolerance,
-        %   default 0.05 yr). Without degree 1, EWH/mass grids are
-        %   systematically biased - this completes the standard
-        %   GSM + TN-14 + TN-13 processing chain.
+        %   TN-13 record nearest to obj.epoch (within Tolerance). Without
+        %   degree 1, EWH/mass grids are systematically biased - this
+        %   completes the standard GSM + TN-14 + TN-13 processing chain.
         %
-        %   Inputs   tn   struct from shLowLevel.readTN13, or filename
-        %            Tolerance (1,1) double = 0.05 [yr]
-        %   Outputs  out  shCoefficients with degree 1 set
+        %   Inputs
+        %     tn  (1,1) struct | string  the TN-13 table as returned by
+        %         shLowLevel.readTN13, or the name of a TN-13 file
         %   Outputs
-        %     out        (1 x 1) shCoefficients   degree-1 row set from the TN-13 record nearest to obj.epoch
+        %     out        (1 x 1) shCoefficients   degree-1 row set from the TN-13 record
+        %                nearest to obj.epoch
+        %
+        %   Options
+        %     Tolerance (0.05) double  maximum |epoch difference| [yr] accepted
+        %         when matching a table entry to this epoch
         %
         %   Error identifiers
         %     shCoefficients:addDegree1:badIndex
@@ -1466,9 +1478,15 @@ methods
         %     Alpha (lane default)  filter strength
         %
         %   Example
-        %     idx = shLowLevel.shIndex(96, Nmin = 2);
-        %     snx = shLowLevel.readSINEX(f, Index = idx);
-        %     gf = g.vdkApply(snx.M, ab(mo, :), Index = idx, Alpha = 1);
+        %     % a synthetic month: noise sigma growing as n^2, Kaula-type signal
+        %     C = 1e-10 * tril(ones(11)); S = C; S(:, 1) = 0;
+        %     g = shCoefficients(C, S);
+        %     idx = shLowLevel.shIndex(10, Nmin = 2);
+        %     N = diag(1 ./ (1e-12 * idx.n.^2).^2);      % normal equations
+        %     gf = g.vdkApply(N, [1e-9, -2], Index = idx, Alpha = 1);
+        %     % with real data: snx = shLowLevel.readSINEX(FILE, Index = idx)
+        %     % on a NEQ SINEX (snx.kind 'NEQ'), N = snx.M, and [a, b] the
+        %     % month's row of ts.signalVarianceKaula()
         arguments
             obj
             N double
@@ -1519,6 +1537,14 @@ methods
     % ---------------------------------------------------------- gfct, I/O
     function out = evalAt(obj, epoch)
         %EVALAT Evaluate gfct time-variable terms at an epoch.
+        %   OUT = g.evalAt(EPOCH) is shLowLevel.shEvalGFCT on this model's
+        %   constant part and variable terms.
+        %
+        %   Inputs
+        %     epoch  (1,1) double  decimal year, on the same scale as the
+        %            model's t0 values (the reader converts yyyymmdd epochs
+        %            of the file to decimal years); any instant, not only a
+        %            mid-month one
         %   Outputs
         %     out        (1 x 1) shCoefficients   gfct variable terms evaluated at the epoch;
         %                a static model (no variable terms) keeps its C, S,

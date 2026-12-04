@@ -41,7 +41,12 @@ function snx = readSINEX(filename, opts)
 %                    matrix, per Output=; [] when absent
 %          kind      (1,:) char  'COVA' | 'NEQ' | '' ('estimate' on
 %                    the Only="estimate" path)
-%          epoch     (1,1) double  the solution's reference epoch
+%          epoch     (1,1) double  the reference epoch (YY:DDD:SSSSS or
+%                    YYYY:DDD:SSSSS) of the first SOLUTION/ESTIMATE line,
+%                    as a decimal year (day of year and seconds over the
+%                    days of that year), in the file's own time scale;
+%                    NaN when no line carries one, and always NaN on the
+%                    Only="estimate" path
 %          GM        (1,1) double  earth_gravity_constant of the
 %                    +FILE/COMMENT block; NaN when the file states none
 %                    (v6.3.0, both read paths)

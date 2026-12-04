@@ -18,7 +18,8 @@ function [S, info] = buildSignalCov(Xres, N, idx, opts)
 %        fields:  S = G * S_iso * G'  with  G = A * diag(sqrt(d/mean(d))) * Y,
 %        where Y/A are the exact synthesis/analysis operators. For a
 %        constant map, G = I and the isotropic case is recovered exactly
-%        (unit-tested). This yields Klees-style non-stationarity - less
+%        (unit-tested). This yields a non-stationary signal covariance
+%        in the spirit of the optimal filter of Klees et al. (2008) - less
 %        smoothing where the data show strong signal (continents), more
 %        over the quiet ocean.
 %
@@ -47,6 +48,11 @@ function [S, info] = buildSignalCov(Xres, N, idx, opts)
 %   Error identifiers
 %     shLowLevel:buildSignalCov:blocksIsotropicOnly
 %         a block-form N was given with a Mode other than "isotropic"
+%
+%   References
+%     Klees, R., Revtova, E. A., Gunter, B. C., Ditmar, P., Oudman, E.,
+%       Winsemius, H. C., Savenije, H. H. G. (2008), The design of an
+%       optimal filter for monthly GRACE gravity models.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 

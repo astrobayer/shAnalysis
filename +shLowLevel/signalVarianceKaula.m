@@ -54,8 +54,9 @@ function [ab, info] = signalVarianceKaula(Cs, Ss, epochs, opts)
 %     shLowLevel:signalVarianceKaula:notFinite  CS, SS or EPOCHS holds a
 %         NaN or Inf
 %
-%   Reference: Horvath, Murboeck, Pail, Horwath (2018), Geosciences 8,
-%   323, doi:10.3390/geosciences8090323.
+%   References
+%     Horvath, A., Murboeck, M., Pail, R., Horwath, M. (2018),
+%       Geosciences 8, 323, doi:10.3390/geosciences8090323.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.13.0).

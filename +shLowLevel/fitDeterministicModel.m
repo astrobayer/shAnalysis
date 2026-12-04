@@ -10,27 +10,34 @@ function [model, Xres, coef, A, coefSigma, resVar, ar1] = fitDeterministicModel(
 %   with tc = t - T0 and optional extra periods p_k [years] - e.g. the
 %   GRACE tidal alias periods S2 = 161/365.25, K2 = 3.66, K1 = 7.48.
 %
+%   Inputs
+%     X       (P x T) double  one coefficient time series per row
+%     tYears  (T x 1) double  epochs [decimal years]
+%
 %   Options
-%     T0       (NaN)    reference epoch [decimal years]; NaN uses mean(tYears)
-%     Periods (double.empty(1,0))  ([])   extra periods p_k [years], row vector
-%     Weights  ([])   T x 1 per-epoch weights (e.g. 1./s from VCE);
-%                     weighted LS with sqrt(w)-scaled rows
-%     Robust   (false) Huber IRLS per coefficient
-%     HuberK   (1.5), MaxIter (10)
-%     ARCorrect (false) coefSigma for AR(1) residual noise. r is the
-%              lag-1 autocorrelation of each residual series with the
-%              Kendall/Marriott-Pope bias correction r + (1+3r)/T,
-%              clamped to [0, 0.99] (output ar1). The covariance is the
-%              sandwich s2*Ni*G*Ni, Ni = inv(Aw'*Aw), G = Aw'*R*Aw,
-%              R(i,j) = r^|i-j|, for every column (bias, trend, the
-%              periodic terms, Periods and Breaks), with Aw the
-%              sqrt(w)-scaled design. s2 = rss/tr(M*R), M = I - Aw*Ni*Aw'
-%              over the epochs with w > 0, is unbiased when the noise is
-%              AR(1) with that r; with r = 0 it is resVar. The lag is in
-%              SAMPLE order, |i-j| counts rows, not years: at a gap in
-%              the epochs the two samples either side are treated as
-%              neighbours, so the correlation across a gap is
-%              overstated, and a zero-weight epoch still counts as a lag.
+%     T0 (NaN)      (1 x 1) double  reference epoch [decimal years]; NaN
+%                   uses mean(tYears)
+%     Periods (double.empty(1,0))  (1 x K) double  extra periods p_k
+%                   [years], positive
+%     Weights ([])  (T x 1) double  non-negative per-epoch weights (e.g.
+%                   1./s from VCE): weighted LS with sqrt(w)-scaled rows;
+%                   [] weighs every epoch 1
+%     Robust (false)  (1 x 1) logical  Huber IRLS per coefficient
+%     HuberK (1.5)  (1 x 1) double  Huber tuning constant (Robust only)
+%     MaxIter (10)  (1 x 1) double  IRLS iterations (Robust only)
+%     ARCorrect (false)  (1 x 1) logical  coefSigma for AR(1) residual
+%              noise. r is the lag-1 autocorrelation of each residual series with the
+%              Kendall/Marriott-Pope bias correction r + (1+3r)/T, clamped to
+%              [0, 0.99] (output ar1). The covariance is the sandwich
+%              s2*Ni*G*Ni, Ni = inv(Aw'*Aw), G = Aw'*R*Aw, R(i,j) = r^|i-j|,
+%              for every column (bias, trend, the periodic terms, Periods and
+%              Breaks), with Aw the sqrt(w)-scaled design. s2 = rss/tr(M*R),
+%              M = I - Aw*Ni*Aw' over the epochs with w > 0, is unbiased when
+%              the noise is AR(1) with that r; with r = 0 it is resVar. The
+%              lag is in SAMPLE order, |i-j| counts rows, not years: at a gap
+%              in the epochs the two samples either side are treated as
+%              neighbours, so the correlation across a gap is overstated, and
+%              a zero-weight epoch still counts as a lag.
 %              Monte Carlo (40000 AR(1) series, monthly, sample scatter /
 %              rms claimed sigma, [bias trend cosA sinA cosSA sinSA]):
 %                phi 0.6 T 120: 1.01 1.01 1.02 1.02 0.985 0.984
@@ -39,9 +46,9 @@ function [model, Xres, coef, A, coefSigma, resVar, ar1] = fitDeterministicModel(
 %                phi 0.8 T 180: 0.986 0.989 1.00 1.00 0.983 0.987
 %              (white-noise sigmas understate the phi 0.6 trend scatter
 %              2.0x). The remaining few percent come from the sample r.
-%     Breaks (double.empty(1,0))  epochs [decimal years] of continuous
-%         piecewise-linear trend hinges; each adds a max(0, t - tb)
-%         column to the design matrix
+%     Breaks (double.empty(1,0))  (1 x B) double  epochs [decimal
+%         years] of continuous piecewise-linear trend hinges; each adds a
+%         max(0, t - tb) column to the design matrix
 %
 %   Outputs
 %     model      P x T          fitted deterministic part
@@ -70,6 +77,12 @@ function [model, Xres, coef, A, coefSigma, resVar, ar1] = fitDeterministicModel(
 %     shLowLevel:fitDeterministicModel:fewEpochs
 %         warning - fewer epochs with w > 0 than model parameters, so the fit has no
 %         redundancy and the sigmas come back NaN
+%
+%   References
+%     Kendall, M. G. (1954), Note on bias in the estimation of
+%       autocorrelation.
+%     Marriott, F. H. C., Pope, J. A. (1954), Bias in the estimation of
+%       autocorrelations.
 %
 %   Claude (Fable 5), 2026-08-07 (extends the 2026-08-07 6-parameter fit).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).

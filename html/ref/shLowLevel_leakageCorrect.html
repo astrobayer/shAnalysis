@@ -16,10 +16,18 @@
 <h2>Description</h2>
 <p>[MCORR, INFO] = shLowLevel.leakageCorrect(GRID, LATDEG, LONDEG, Filter = ...) recovers the mass field that, pushed through the SAME processing chain the data saw, reproduces the observed filtered GRID. The chain F is analysis -&gt; filter -&gt; synthesis, and the correction is the fixed-point iteration</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    ewh = g.synthesis(-89:89, 0:359, Quantity = &quot;ewh&quot;, kn = kn);
-    [m, info] = shLowLevel.leakageCorrect(ewh, -89:89, 0:359, ...
-        Filter = &quot;gauss300&quot;, Mask = basinMask);
-    fprintf(&quot;%d iterations, residual %.2e\n&quot;, info.iterations, info.residual);
+<details class="example"><summary>From the help block</summary><div><pre><code>    % a 0.5 m disc of 6 deg radius, seen through a 300 km Gaussian,
+    % with 1 cm white noise; the mask admits mass up to 8 deg out
+    lat = -89.5:89.5; lon = 0.5:359.5;
+    [LO, LA] = meshgrid(lon, lat);
+    d = acosd(min(1, sind(LA) * sind(65) + cosd(LA) * cosd(65) .* cosd(LO - 315)));
+    g = shCoefficients.analysis(0.5 * (d &lt;= 6), lat, lon, 89);
+    obs = g.gaussian(300).synthesis(lat, lon);
+    noise = 0.01;
+    obs = obs + noise * randn(size(obs));
+    [m, info] = shLowLevel.leakageCorrect(obs, lat, lon, ...
+        Filter = &quot;gauss300&quot;, Mask = (d &lt;= 8), NoiseLevel = noise);
+    fprintf(&quot;stopped by %s after %d iterations\n&quot;, info.stoppedBy, info.iterations);
 
   See also shLowLevel.gridScaling, shLowLevel.basinDeconvolve,
   shLowLevel.basinScaling.</code></pre></div></details><details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>ewh = g.synthesis(-89:89, 0:359, Quantity = &quot;ewh&quot;, kn = kn);
@@ -37,7 +45,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_gridScaling.html"><code>shLowLevel.gridScaling</code></a></li><li><a href="shLowLevel_basinDeconvolve.html"><code>shLowLevel.basinDeconvolve</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

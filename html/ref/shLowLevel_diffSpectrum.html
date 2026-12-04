@@ -16,7 +16,10 @@
 <h2>Description</h2>
 <p>SPEC = shLowLevel.diffSpectrum(C1, S1, C2, S2) compares two solutions in the spectral domain: the difference degree amplitude localizes the disagreement in wavelength, the degree correlation separates &quot;same pattern, different amplitude&quot; from genuine disagreement, and the crossover of the difference against the signal spectrum gives the effective resolution of agreement as a single scalar. Inputs must share the same size; truncate beforehand for mixed degrees (the <a href="shLowLevel_compareSolutions.html"><code>shLowLevel.compareSolutions</code></a> wrapper does this automatically).</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    gF = g.gaussian(350);
+<details class="example"><summary>From the help block</summary><div><pre><code>    % g: any shCoefficients object, e.g. g = shCoefficients.read(gfcFile)
+    gF = g.gaussian(350);
+    spec = shLowLevel.diffSpectrum(g.C, g.S, gF.C, gF.S);
+    semilogy(spec.n, [spec.amp1, spec.diffAmp]); grid on</code></pre></div></details><details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>    gF = g.gaussian(350);
     spec = shLowLevel.diffSpectrum(g.C, g.S, gF.C, gF.S);
     semilogy(spec.n, [spec.amp1, spec.diffAmp]); grid on</code></pre></div></details>
 <h2>Input Arguments</h2>
@@ -31,7 +34,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_compareSolutions.html"><code>shLowLevel.compareSolutions</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

@@ -16,11 +16,14 @@
 <h2>Description</h2>
 <p>[GRID, LAT, LON, INFO] = shLowLevel.readGrid(FILE) reads the one latitude-longitude field in FILE - a 2-D grid, or a 3-D stack with a time axis - and returns it in the toolbox&#x27;s layout: GRID is (nlat x nlon) or (nlat x nlon x T), LAT and LON are column vectors [deg], and INFO.epochs holds the epochs as decimal years. It is the inverse of <a href="shLowLevel_writeGrid.html"><code>shLowLevel.writeGrid</code></a>, and it reads CF grids from elsewhere too - hydrological models, GravIS Level-3 grids - so that they can enter <a href="shCoefficients_analysis.html"><code>shCoefficients.analysis</code></a>. [...] = shLowLevel.readGrid(FILE, Var = NAME) names the variable when the file holds several on the grid, as GravIS grids do (tws, std_tws, leakage, model_atmosphere).</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    f = fullfile(getpref(&#x27;shAnalysis&#x27;, &#x27;GravisFolder&#x27;), ...
-        &#x27;GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc&#x27;);
-    [tws, lat, lon, info] = shLowLevel.readGrid(f, Var = &quot;tws&quot;);  % cm
+<details class="example"><summary>From the help block</summary><div><pre><code>    f = shLowLevel.downloadData(&quot;gravis&quot;, &quot;tws&quot;);   % into &lt;dataFolder&gt;/GravIS
+    [tws, lat, lon, info] = shLowLevel.readGrid(f(1), Var = &quot;tws&quot;);
+    info.units                                       % &quot;cm&quot;
+    shLowLevel.downloadData(&quot;loveNumbers&quot;);
+    LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+        &quot;loveNumbers&quot;, &quot;loadLoveNumbers_Gegout97.txt&quot;));
     g = shCoefficients.analysis(tws(:, :, 1) / 100, lat, lon, 60, ...
-        Quantity = &quot;ewh&quot;, kn = kn, LatType = &quot;geodetic&quot;, Fill = 0);
+        Quantity = &quot;ewh&quot;, kn = LN.kn(1:61), LatType = &quot;geodetic&quot;, Fill = 0);
 
   See also shLowLevel.writeGrid, shLowLevel.readMascon,
   shCoefficients.analysis.</code></pre></div></details>
@@ -36,7 +39,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_writeGrid.html"><code>shLowLevel.writeGrid</code></a></li><li><a href="shLowLevel_readMascon.html"><code>shLowLevel.readMascon</code></a></li><li><a href="shCoefficients_analysis.html"><code>shCoefficients.analysis</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

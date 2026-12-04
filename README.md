@@ -269,13 +269,14 @@ Five suites run: numerical correctness, API contract, robustness,
 **science** (regression against values published outside this toolbox -
 defining constants, load Love numbers, the closed-form EWH kernel,
 geocentre amplitudes) and performance (speed budgets measured per
-machine). The seven opt-in real-data tests above run whenever their
-data is set up.
+machine). The opt-in real-data tests above run whenever their data is
+set up.
 
-## What is new
+## Selected headlines (v3.0.0 - v5.27.0)
 
-The **[CHANGELOG](CHANGELOG.md)** carries the full history with the
-reasoning behind each change. The headlines since v3.0.0:
+A few headlines of those releases; later releases, and the full history
+with the reasoning behind each change, are in the
+**[CHANGELOG](CHANGELOG.md)**.
 
 **More from the observations (v5.25.0 - v5.27.0).** A second, noisier
 series - an HLSST + SLR combination, Swarm - enters `ts.kalman` as a

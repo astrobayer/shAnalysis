@@ -13,9 +13,30 @@ function [avgHat, out] = basinDeconvolve(B, op, opts)
 %   prototype). The deterministic part is added back via B'*model (it was
 %   never filtered).
 %
+%   Inputs
+%     B   (P x K) double  the basin kernels as SH vectors, one column per
+%         basin, in the ordering of op.idx (shLowLevel.basinKernel, or
+%         ts.basinKernel)
+%     op  (1,1) struct  the filter operator, the second output of
+%         shLowLevel.tvANSFilter (or of ts.filter("tvANS")), which
+%         documents every field. The fields read here:
+%           tYears   (T x 1) double  the epochs; T is numel(tYears)
+%           layout   'full' | 'blocks', and with it Ut, V (P x P) for
+%                    'full' or blocks and sBlocks (nBlocks x T) for
+%                    'blocks'
+%           lam      (P x 1) double  generalized eigenvalues
+%           s        (T x 1) double  per-month variance factors
+%           Ac       the constraint operator ([] when unconstrained;
+%                    otherwise shLowLevel.opApply also reads SA and M)
+%           model    (P x T) double  the deterministic part, added back
+%           Xfres    (P x T) double  the filtered residuals
+%           detLeverage, detResVar  the deterministic fit's leverage
+%                    and residual variance (optional; without them
+%                    out.sigma omits the deterministic term)
+%
 %   Options
-%     Ridge (0)  Tikhonov parameter for ill-conditioned basin sets,
-%                RELATIVE to the spectral norm of A (v2.1):
+%     Ridge (0)  (1,1) double  Tikhonov parameter for ill-conditioned
+%                basin sets, RELATIVE to the spectral norm of A (v2.1):
 %                c = (A'A + lam^2 I) \ (A' v)  with  lam = Ridge*||A||_2.
 %                An absolute ridge is silently absorbed by floating-point
 %                addition whenever ||A'A|| >> ridge^2, leaving the system

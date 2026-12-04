@@ -9,6 +9,10 @@ function Wn = shGaussianWeights(nmax, radius_km, opts)
 %   WN = SHGAUSSIANWEIGHTS(..., R=R_km) sets the sphere radius used in
 %   b = ln(2)/(1-cos(radius/R)), default R = 6378.1363 km.
 %
+%   Inputs
+%     nmax       (1,1) double  maximum degree of the weights
+%     radius_km  (1,1) double  averaging radius [km]
+%
 %   Options
 %     R (6378.1363)  (1,1) double  sphere radius [km] in the b formula
 %
@@ -37,10 +41,10 @@ function Wn = shGaussianWeights(nmax, radius_km, opts)
 %   Usage: [Cf, Sf] = shGaussianFilter(C, S, radius_km) applies these
 %   weights to coefficient matrices directly.
 %
-%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Outputs
 %     Wn         (nmax+1 x 1) double   Jekeli (1981) weights, W(1) = 1, monotone non-increasing
 %
+%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 arguments

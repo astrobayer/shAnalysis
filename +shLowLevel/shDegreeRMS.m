@@ -14,6 +14,10 @@ function spec = shDegreeRMS(C, S, opts)
 %   computes the error degree amplitude .errAmplitude from formal errors,
 %   using the same degree-RMS formula applied to sigC, sigS.
 %
+%   Inputs
+%     C, S  (nmax+1 x nmax+1) double  fully normalized coefficients,
+%           C(n+1,m+1)
+%
 %   Options
 %     R (6378136.3)  (1,1) double  reference radius [m]
 %     Nmin (0)       (1,1) double  lowest degree to include; coefficients
@@ -22,7 +26,6 @@ function spec = shDegreeRMS(C, S, opts)
 %     SigmaC ([])    formal 1-sigma of C, same layout
 %     SigmaS ([])    formal 1-sigma of S, same layout
 %
-%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Outputs
 %     spec  (1,1) struct  fields
 %           degree        (nmax+1 x 1) double  the degree axis
@@ -37,6 +40,7 @@ function spec = shDegreeRMS(C, S, opts)
 %                         the same for the formal errors; present only
 %                         when sigmas were supplied
 %
+%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 arguments

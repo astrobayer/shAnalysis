@@ -13,7 +13,7 @@ function [a, rec] = regionalProject(Cs, Ss, B)
 %   For a Slepian basis this is shLowLevel.slepianProject with G = B.T
 %   (A = G' X); for an "sh" basis A is X itself. This is how a geophysical
 %   model series becomes the realisation the regional process model is
-%   estimated from (CLAUDE.md WP8, row 8b).
+%   estimated from (shLowLevel.regionalProcessModel).
 %
 %   Inputs
 %     Cs  (n+1,n+1,T) double  cosine coefficients, n >= B.idx.Lmax (T = 1

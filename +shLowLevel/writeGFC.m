@@ -8,18 +8,25 @@ function writeGFC(filename, C, S, GM, R, opts)
 %   the same doubles bit for bit (NaN sigmas are written as 0).
 %
 %   Inputs
-%     filename   char/string
+%     filename   char/string  the file to write (overwritten if it exists)
 %     C, S       (nmax+1)x(nmax+1) double   fully normalized coefficients
 %     GM         (1,1) double  [m^3/s^2]
 %     R          (1,1) double  [m]
-%     opts.SigmaC, opts.SigmaS  same layout, formal errors ([] -> zeros,
-%                               errors flag written as 'no')
-%     opts.ModelName ("shAnalysis_export")   string   default "shAnalysis_export"
-%     opts.TideSystem ("unknown")  string   default "unknown"
-%     opts.Comment     string   extra header comment lines ("" = none)
-%     opts.Sidecar (true)  logical  write <file>.provenance.json beside it
-%   Outputs: none (file on disk; plus <file>.provenance.json sidecar
-%   with tool version/MATLAB/metadata unless Sidecar = false, v2.7.0)
+%
+%   Outputs
+%     none - the file on disk, plus a <file>.provenance.json sidecar with
+%     the tool version, MATLAB release and metadata unless Sidecar = false
+%
+%   Options
+%     SigmaC ([]) double  formal errors of C, same layout; written only
+%         when SigmaC and SigmaS are both given, else zeros are written
+%         and the header's errors flag reads "no"
+%     SigmaS ([]) double  formal errors of S, same layout
+%     ModelName ("shAnalysis_export") string  the header's modelname
+%     TideSystem ("unknown") string  the header's tide_system
+%     Comment ("") string  one header comment line written as "# ..."
+%         first; "" writes none
+%     Sidecar (true) logical  write <file>.provenance.json beside the file
 %
 %   Error identifiers
 %     shLowLevel:writeGFC:badInput
@@ -61,7 +68,7 @@ cl = onCleanup(@() fclose(fid));
 if strlength(opts.Comment) > 0
     fprintf(fid, '# %s\n', char(opts.Comment));
 end
-fprintf(fid, '# written by shAnalysis (Claude, Fable 5), %s\n', ...
+fprintf(fid, '# written by shAnalysis (with the help of Claude), %s\n', ...
     char(datetime('now', Format = 'yyyy-MM-dd HH:mm')));
 fprintf(fid, 'product_type            gravity_field\n');
 fprintf(fid, 'modelname               %s\n', char(opts.ModelName));

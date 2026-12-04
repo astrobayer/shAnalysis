@@ -23,7 +23,9 @@ function [rep, h] = compareSolutions(g1, g2, opts)
 %   Options
 %     LatDeg (-89:2:89), LonDeg (0:2:358)  comparison grid
 %     Quantity ("geoid")   synthesis quantity; "ewh" etc. need kn ([])
-%     kn ([])              load Love numbers (user-supplied, 0..nmax)
+%     kn ([])              (>=nmax+1,1) double  load Love numbers k'_n,
+%                          kn(1) is degree 0, nmax the common nmax
+%                          (user-supplied)
 %     Mask ([])            nlat x nlon logical region restriction
 %     Names (["solution 1","solution 2"])
 %     Plot (false)

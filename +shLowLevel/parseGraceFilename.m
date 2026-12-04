@@ -17,12 +17,26 @@ function meta = parseGraceFilename(filename)
 %     filename  char/string   path or bare filename
 %   Outputs
 %     meta  (1,1) struct  fields
-%           productType (1,1) string  "GSM"|"GAA"|"GAB"|"GAC"|"GAD", or
-%                       "unknown" when no prefix matches
+%           productType (1,1) string  "GSM"|"GAA"|"GAB"|"GAC"|"GAD" from
+%                       the PPP prefix (also of a renamed file that keeps
+%                       it); "GSM" for an ITSG monthly or daily name (one
+%                       starting with "ITSG"); "unknown" otherwise, the
+%                       QuantumFrontiers names included
 %           epochStart, epochStop (1,1) double  coverage span
-%                       [decimal years], NaN when no date pattern matches
-%           epoch       (1,1) double  span mid-point [decimal years], NaN
-%                       with the span
+%                       [decimal years], NaN when no date pattern matches.
+%                       Their meaning depends on the name convention:
+%                         PPP-2_YYYYDDD-YYYYDDD  the middle of the first
+%                           and of the last day, year + (doy - 0.5) / days
+%                           in that year
+%                         ITSG ..._YYYY-MM-DD    the start and the end of
+%                           the day, its middle -/+ 0.5/365.25
+%                         ..._YYYY-MM, ..._YYYY_MM  the month boundaries
+%                           as twelfths of the year, year + (month - 1)/12
+%                           and year + month/12
+%           epoch       (1,1) double  span mid-point [decimal years]: for
+%                       monthly names year + (month - 0.5)/12, for the
+%                       ITSG daily names the middle of the day; NaN with
+%                       the span
 %
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).

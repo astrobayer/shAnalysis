@@ -16,8 +16,8 @@
 <h2>Description</h2>
 <p>FILES = shLowLevel.seriesFiles(FOLDER) returns the full paths of the files in FOLDER whose names match &quot;*.gfc*&quot;, and of the files matching it inside every archive in FOLDER (*.zip, *.tgz, *.tar.gz), as one column sorted by file name. A series is kept as it was downloaded (docs/DATA_POOL.md section 2): its single .gfc files, the series&#x27; .zip archive that ICGEM serves, or both. Nothing has to be unpacked, renamed or sorted; <a href="shSeries_read.html"><code>shSeries.read</code></a>, <a href="shSeries_fromFolder.html"><code>shSeries.fromFolder</code></a> and the chains that read a series folder list it through this function. [FILES, ARCHIVE] = shLowLevel.seriesFiles(FOLDER) also says where each file came from: the archive&#x27;s path, or &quot;&quot; for a file that lies in FOLDER itself.</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    f = shLowLevel.seriesFiles(fullfile(shLowLevel.dataFolder(), ...
-        &quot;series&quot;, &quot;COST-G_RL02&quot;));
+<details class="example"><summary>From the help block</summary><div><pre><code>    a = shLowLevel.downloadData(&quot;icgem&quot;, &quot;COST-G_RL02&quot;);  % the series&#x27; archive
+    f = shLowLevel.seriesFiles(fileparts(a(1)));     % its folder below series/
     ts = shSeries.read(f);</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>folder</code></td><td>1 x 1</td><td>string</td><td><code>required</code></td><td class="desc">string  the series folder</td></tr></table>
@@ -31,7 +31,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shSeries_read.html"><code>shSeries.read</code></a></li><li><a href="shSeries_fromFolder.html"><code>shSeries.fromFolder</code></a></li><li><a href="shLowLevel_downloadData.html"><code>shLowLevel.downloadData</code></a></li><li><a href="shLowLevel_dataCatalogue.html"><code>shLowLevel.dataCatalogue</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

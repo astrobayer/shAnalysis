@@ -35,6 +35,14 @@ function varargout = poleTideConvert(varargin)
 %   checks A->A = 0, A->B = -(B->A) and the dominant-term dS21 trend.
 %   Magnitudes 1e-11..1e-10 over 2005-2020.
 %
+%   Inputs
+%     G      (1,1) shCoefficients  solution with a finite epoch, which
+%            is the time t of the mean-pole models
+%     C, S   (nmax+1 x nmax+1) double  coefficient triangles, nmax >= 2
+%     EPOCH  (1,1) double  decimal year of the solution (for a monthly
+%            solution its mid-month epoch); the models take it as t, the
+%            time scale does not matter at their precision
+%
 %   Options
 %     From (1,1) string = "IERS2010"   convention of the input solution
 %     To (1,1) string = "IERS2018"     target convention

@@ -28,13 +28,8 @@ function [spec, msg] = filterSpec(F, opts)
 %   documented and pinned, and an identifier belongs to the file that
 %   raises it. With one output, a bad specification is an error.
 %
-%   Before v5.7.0 eight functions parsed this vocabulary each on their
-%   own, and they did not agree. Measured on the old code: twsChain turned
-%   "gaussX" into NaN results without any error; oceanChain and obpChain
-%   read ANY text as a Gaussian, so "DDK3" became a radius of NaN, which
-%   makes 60 of 61 weights NaN at degree 60; and in the four chains that
-%   never checked the radius, a negative one gave weights of about 1 - no
-%   filter at all.
+%   The lanes read their Filter option through this function, so they
+%   all accept and refuse the same specifications.
 %
 %   Inputs
 %     F  text scalar or struct  the specification

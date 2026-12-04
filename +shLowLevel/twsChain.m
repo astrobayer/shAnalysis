@@ -198,8 +198,9 @@ K = numel(want);
 % ---- per-basin box synthesis (Legendre recycled across epochs)
 series = zeros(K, T);
 for k = 1:K
-    % the basin box from its outer rings ([lat lon], as the GeoJSON has
-    % them), the mask from readBasin's wrap-safe region (A33)
+    % the basin box from its outer rings (readBasin returns them
+    % [latDeg lonDeg]; the GeoJSON has [lon lat]), the mask from
+    % readBasin's wrap-safe region (A33)
     kb = find(allN == want(k), 1);
     bi = binfo(kb);
     Pall = vertcat(bi.rings{~bi.hole});

@@ -9,8 +9,9 @@ function [C, info] = maternCovariance(idx, opts)
 %   W white noise. RHO and S are the LOCAL practical range [km] and the
 %   LOCAL pointwise standard deviation: scalars give the stationary Matern
 %   field, function handles f(latDeg, lonDeg) a non-stationary one - the
-%   form HB-STAR and R-INLA use, with log kappa and log tau given as
-%   fields. kappa = sqrt(8) / RHO (the correlation is about 0.13 at
+%   non-stationary form of Lindgren et al. (2011), which the R-INLA
+%   software (Rue et al. 2009) implements, with log kappa and log tau
+%   given as fields. kappa = sqrt(8) / RHO (the correlation is about 0.13 at
 %   distance RHO in the plane), on the sphere of radius R.
 %
 %   Discretisation. Galerkin in the 4pi-normalised SH of degrees 0..Lmax
@@ -61,8 +62,9 @@ function [C, info] = maternCovariance(idx, opts)
 %                        vectors and returns a column
 %     Sigma (1)          (1,1) double | function handle  local pointwise
 %                        standard deviation, positive [m EWH with kn]
-%     kn ([])            (>=Lmax+1,1) double  load Love numbers; with them
-%                        the field is EWH, see Units
+%     kn ([])            (>=Lmax+1,1) double  load Love numbers k'_n,
+%                        kn(1) is degree 0, Lmax = IDX.Lmax; with them the
+%                        field is EWH, see Units
 %     GM (3.986004415e14) (1,1) double  [m^3/s^2], for the EWH kernel
 %     R (6378136.3)      (1,1) double  [m], the sphere's radius
 %     OverSample (2)     (1,1) double  grid over-sampling of the Gram
@@ -103,6 +105,9 @@ function [C, info] = maternCovariance(idx, opts)
 %       between Gaussian fields and Gaussian Markov random fields: the
 %       stochastic partial differential equation approach, J. R. Stat.
 %       Soc. B 73, 423-498.
+%     Rue, H., Martino, S., Chopin, N. (2009), Approximate Bayesian
+%       inference for latent Gaussian models by using integrated nested
+%       Laplace approximations.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-06 (WP9 9g).

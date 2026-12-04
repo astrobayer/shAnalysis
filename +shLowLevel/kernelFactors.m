@@ -44,8 +44,9 @@ function [kernel, radialExp, units] = kernelFactors(quantity, nmax, GM, R, opts)
 %     opts.Height    (1,1) double = 0      [m] evaluation height above R:
 %                    multiplies the potential-type kernels by the upward-
 %                    continuation attenuation (R/r)^p with r = R+Height
-%                    (p = n+1 potential/geoid-as-potential-ratio... see
-%                    below; p = n+2 anomaly/disturbance; p = n+3 T_rr).
+%                    (p = n+1 for potential, n+2 for gravity_anomaly and
+%                    gravity_disturbance, n+3 for gravity_gradient_rr -
+%                    the exponents returned as RADIALEXP).
 %                    Python-validated against -d/dr and d2/dr2 of the
 %                    continued potential (2e-10 / 7e-7 = check's own
 %                    truncation). Surface quantities (ewh,

@@ -20,8 +20,8 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                 variances or a scalar); A = B.T. A monthly or daily
 %                 GRACE solution, an ITSG series with its SINEX covariance.
 %     "neq"       an SH normal equation, carried into the basis:
-%                 N = T' N_SH T, b = T' b_SH. NEQ is a struct with fields
-%                 N and b (and optionally ltpl, nobs) - or a
+%                 N = B.T' N_SH B.T, b = B.T' b_SH. NEQ is a struct with
+%                 fields N and b (and optionally ltpl, nobs) - or a
 %                 shLowLevel.readSINEX result of kind 'NEQ' read with
 %                 Index = B.idx (fields M, x, stats: N = M, b = M x,
 %                 ltpl and nobs from the STATISTICS block). M is taken
@@ -30,7 +30,7 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                 NOT converted, so pass a normal matrix. ltpl passes
 %                 through unchanged: the basis does not change the data,
 %                 only the parameters. GNSS loading and other groups built
-%                 OUTSIDE shAnalysis enter here (CLAUDE.md WP8).
+%                 OUTSIDE shAnalysis enter here.
 %     "points"    point functionals of the field: Values at LatDeg/LonDeg
 %                 (geocentric) and Height above R, in any Quantity of
 %                 shLowLevel.kernelFactors - a grid of EWH (Woehnke et
@@ -54,7 +54,7 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                 two orbits.
 %     "lgd"       line-of-sight gravity differences of a satellite pair,
 %                 LGD = e . (gB - gA), e = (rB - rA) / |rB - rA| - the
-%                 definition of lgdToolbox (HANDOVER D1). PositionA and
+%                 definition of lgdToolbox. PositionA and
 %                 PositionB (M x 3) are the two satellites at the M epochs
 %                 of one arc, in time order, in the EARTH-FIXED frame of
 %                 the coefficients: lgdToolbox works in an inertial frame,
@@ -65,8 +65,8 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                 Values are the LGD as the same field sees them - residual
 %                 to a background when the basis carries a residual field
 %                 (Route A with ReferenceLgd, or Route B of lgdToolbox).
-%                 The along-track processing stays in lgdToolbox (CLAUDE.md
-%                 WP8): its band filter is passed as Operator and applied
+%                 The along-track processing stays in lgdToolbox: its band
+%                 filter is passed as Operator and applied
 %                 ONCE to [Values, A], data first. lgd.spectralOperator
 %                 fits its edge predictor on that first column and applies
 %                 the fitted map to every column, so the design is
@@ -82,7 +82,7 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                 Validated against lgdToolbox's forward models
 %                 (tools/dev/validate_regional_lgd.py): degrees 0 and 2
 %                 reproduce lgdReferenceJ2 to 1.7e-15 |g|, degree 0 its
-%                 50-digit Kepler pair (O2) to 5.3e-16 |g|.
+%                 50-digit Kepler pair to 5.3e-16 |g|.
 %
 %   The design of "points" uses only band-limited synthesis, so a point
 %   outside the region sees whatever the basis functions carry there; the
@@ -120,7 +120,9 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                    shLowLevel.kernelFactors
 %     Direction ([]) (M,3) double  ECEF directions; rows are normalised
 %     Combine ([])   (Q,M) double  linear combinations of the M points
-%     kn ([])        load Love numbers, for the mass quantities
+%     kn ([])        (>=Lmax+1,1) double  load Love numbers k'_n, kn(1) is
+%                    degree 0, Lmax = B.idx.Lmax; for the mass quantities
+%                    (shLowLevel.kernelFactors)
 %     GM (3.986004415e14)  (1,1) double  [m^3/s^2]
 %     R (6378136.3)  (1,1) double  reference radius [m]
 %     Name ("")      (1,1) string  label of the contribution; the kind
@@ -173,7 +175,9 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %         no epoch is left once the invalid and non-finite rows are dropped
 %
 %   References
-%     Kurtenbach, E. (2012), DGK C-683, Sec. 3.3.
+%     Kurtenbach, E. (2012), Entwicklung eines Kalman-Filters zur
+%       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
+%       der Satellitenmission GRACE, DGK C-683, Sec. 3.3.
 %     Woehnke, V., Eicker, A., Weigelt, M., et al. (2025), Kalman filter
 %       framework for a regional mass change model from GRACE satellite
 %       gravity, GEM - Int. J. Geomath. 16:2, eqs. 10 and A6.

@@ -17,18 +17,27 @@ function [k, info] = basinScaling(op, b, tsModel, opts)
 %
 %   Inputs
 %     op       operator, one of
-%                struct  from shLowLevel.tvANSFilter (applied via shLowLevel.opApply)
+%                struct  from shLowLevel.tvANSFilter (applied via
+%                        shLowLevel.opApply); it carries idx and tYears
 %                (P,P) double  static matrix operator (Gaussian, DDK,
-%                        fan as a matrix in idx (struct()) ordering)
-%                handle  @(x, t) -> filtered x
+%                        fan as a matrix in Idx ordering)
+%                handle  @(x, k) -> filtered x, x the (P,1) coefficient
+%                        vector and k the epoch index into TYears
 %     b        (P,1)      basin kernel (shLowLevel.basinKernel, idx order)
-%     tsModel  shSeries   model series matched by nearest epoch within
-%                         0.05 yr against opts.tYears ([]) / op.tYears
+%     tsModel  shSeries   model series, each epoch of TYears (op.tYears
+%                         for a struct) matched to the nearest model
+%                         epoch within 0.05 yr
+%
 %   Options
-%     Idx (struct())      required for matrix/handle operators
-%                         (shLowLevel.shIndex); structs carry their own
-%     TYears ([])         required for matrix/handle operators
-%     PerMonth (false)    also return monthly factors aTrue./aFilt
+%     Idx (struct())   struct  the shLowLevel.shIndex ordering; required
+%                      for a matrix or handle operator, a struct
+%                      operator carries its own
+%     TYears ([])      (1,:) double  the epochs [decimal years] the
+%                      operator is applied at; required for a matrix or
+%                      handle operator, a struct operator carries its own
+%     PerMonth (false) (1,1) logical  also return the monthly factors
+%                      aTrue ./ aFilt as info.kMonthly
+%
 %   Outputs
 %     k     (1,1) double  regression scaling factor
 %     info  (1,1) struct  fields
@@ -49,7 +58,7 @@ function [k, info] = basinScaling(op, b, tsModel, opts)
 %         OP is neither a tvANS struct, a P x P matrix nor a function
 %         handle, or the matrix is not P x P
 %     shLowLevel:basinScaling:needIdx
-%         a matrix or handle operator was given without Idx= and TYears=;
+%         a matrix or handle operator was given without Idx and TYears;
 %         only a tvANS struct carries them itself
 %     shLowLevel:basinScaling:tooFewMatches
 %         fewer than 3 model epochs matched TYears within 0.05 yr - the
@@ -71,7 +80,7 @@ if isstruct(op) && isfield(op, 'idx')
 elseif isnumeric(op)
     assert(isfield(opts.Idx, 'P') && ~isempty(opts.TYears), ...
         'shLowLevel:basinScaling:needIdx', ...
-        'Matrix operators need idx= and tYears=.');
+        'Matrix operators need Idx= and TYears=.');
     idx = opts.Idx; tY = opts.TYears;
     assert(isequal(size(op), [idx.P idx.P]), 'shLowLevel:basinScaling:badOp', ...
         'Matrix operator must be P x P.');
@@ -79,7 +88,7 @@ elseif isnumeric(op)
 elseif isa(op, 'function_handle')
     assert(isfield(opts.Idx, 'P') && ~isempty(opts.TYears), ...
         'shLowLevel:basinScaling:needIdx', ...
-        'Handle operators need idx= and tYears=.');
+        'Handle operators need Idx= and TYears=.');
     idx = opts.Idx; tY = opts.TYears;
     applyOp = op;
 else
@@ -106,7 +115,7 @@ for t = 1:T
     aFilt(t) = (b' * xf) / bb;
 end
 assert(nnz(matched) >= 3, 'shLowLevel:basinScaling:tooFewMatches', ...
-    'Only %d model epochs matched tYears within 0.05 yr.', nnz(matched));
+    'Only %d model epochs matched TYears within 0.05 yr.', nnz(matched));
 u = aFilt(matched); v = aTrue(matched);
 k = (u' * v) / (u' * u);
 res = v - k * u;

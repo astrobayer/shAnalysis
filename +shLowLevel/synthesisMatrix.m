@@ -11,18 +11,22 @@ function [Y, w, grid] = synthesisMatrix(idx, opts)
 %   (vectorized over all Gauss-Legendre latitudes in one call): the GL
 %   nodes t in cos(colatitude) map to geocentric latitude lat = asin(t).
 %
-%   Grid: NLat Gauss-Legendre latitude rings (default idx.Lmax + 1), NLon
-%   equiangular longitudes (default 2*Lmax+2), latitude-major rows:
-%   row = (i-1)*NLon + j.
+%   Grid: NLat Gauss-Legendre latitude rings, NLon equiangular
+%   longitudes, latitude-major rows: row = (i-1)*NLon + j.
 %
 %   Inputs
-%     idx        struct   from shLowLevel.shIndex
-%     opts.NLat  (1,1)    number of latitude rings   [default Lmax+1]
-%     opts.NLon  (1,1)    number of longitudes  [default 2*idx.Lmax + 2]
-%     opts.GridOnly (false)  return Y = [] and only the weights and the
-%                 grid. The matrix is NLat*NLon x P doubles - 0.9 GB at
-%                 Lmax 60 and OverSample 2, 5.6 GB at Lmax 96 - and a
-%                 caller that wants the grid (evalMask) must not pay for it
+%     idx  (1,1) struct  from shLowLevel.shIndex; its field Lmax is the
+%          maximum degree (called Nmax elsewhere in the toolbox) and its
+%          field minDegree is the Nmin option of shLowLevel.shIndex
+%
+%   Options
+%     NLat (idx.Lmax + 1) (1,1) double  number of latitude rings
+%     NLon (2*idx.Lmax + 2) (1,1) double  number of longitudes
+%     GridOnly (false) (1,1) logical  return Y = [] and only the weights
+%          and the grid. The matrix is NLat*NLon x P doubles - 0.9 GB at
+%          Lmax 60 and OverSample 2, 5.6 GB at Lmax 96 - and a caller that
+%          wants the grid (evalMask) must not pay for it
+%
 %   Outputs
 %     Y      (NLat*NLon x idx.P) double   synthesis matrix ([] with GridOnly)
 %     w      (NLat*NLon x 1)     double   quadrature weights, sum(w) = 1

@@ -14,8 +14,12 @@ function out = readSHM(filename, opts)
 %   it - and because the keyword is the only thing distinguishing a rate
 %   model from a field, a gfc parser fed one of these fails outright
 %   rather than returning something subtly wrong. GM and the reference
-%   radius are taken from the YAML header
-%   (earth_gravity_param / mean_equator_radius).
+%   radius are taken from the YAML header: the first header line holding
+%   "gravitational constant" (for GM) or "equator radius" (for R), as the
+%   long_name of the entry does, and the "value :" found on it or on the
+%   five lines below. An entry not found leaves the field NaN - there is
+%   no default (shLowLevel.shReadGFC falls back to the toolbox's GM and R
+%   instead).
 %
 %   The GravIS auxiliary products this reads - the mean field, the
 %   ICE-6G_D (VM5a) GIA rate model, and the monthly Level-2B solutions -
@@ -41,8 +45,10 @@ function out = readSHM(filename, opts)
 %                          rates per year
 %                  sigmaC, sigmaS  (nmax+1 x nmax+1) double, or [] when
 %                          the file carries none (GRDOTA never does)
-%                  GM      (1,1) double  [m^3/s^2] from the header
-%                  R       (1,1) double  [m] from the header
+%                  GM      (1,1) double  [m^3/s^2] from the header;
+%                          NaN when it states none
+%                  R       (1,1) double  [m] from the header; NaN when it
+%                          states none
 %                  nmax    (1,1) double  Nmax when given (a Nmax above
 %                          the file's degree zero-pads C and S), else
 %                          the file's maximum degree

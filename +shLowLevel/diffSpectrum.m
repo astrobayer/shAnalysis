@@ -33,6 +33,7 @@ function spec = diffSpectrum(C1, S1, C2, S2)
 %                                           agreement to nmax)
 %
 %   Example
+%     % g: any shCoefficients object, e.g. g = shCoefficients.read(gfcFile)
 %     gF = g.gaussian(350);
 %     spec = shLowLevel.diffSpectrum(g.C, g.S, gF.C, gF.S);
 %     semilogy(spec.n, [spec.amp1, spec.diffAmp]); grid on

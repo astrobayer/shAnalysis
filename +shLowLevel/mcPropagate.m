@@ -16,16 +16,23 @@ function out = mcPropagate(fun, g, opts)
 %                    reordered via Index=idx) - Cholesky factorization
 %
 %   Inputs
-%     fun   function handle   y = fun(gs), gs an shCoefficients sample;
-%                             y numeric (any fixed size, column-ized)
+%     fun   (1,1) function handle  y = fun(gs), gs an shCoefficients
+%           sample; y numeric (any fixed size, column-ized)
 %     g     (1,1) shCoefficients   with sigmas (or Cov supplied)
-%     opts.N (1,1) double = 500    number of samples
-%     opts.Cov double = []         full covariance (P x P, Idx ordering)
-%     opts.Idx struct = struct([]) shLowLevel.shIndex for Cov
-%     opts.Seed ([]) double = []        rng seed for reproducibility; the
-%                                  caller's global rng state is restored
-%                                  on return
-%     opts.KeepSamples (1,1) logical = false
+%
+%   Options
+%     N (500)            (1,1) double  number of samples, a positive
+%                        integer
+%     Cov ([])           (P x P) double  full covariance in Idx ordering;
+%                        [] samples from the sigmas of G
+%     Idx (struct([]))   (1,1) struct  the shLowLevel.shIndex of Cov;
+%                        required with Cov
+%     Seed ([])          (1,1) double  rng seed for reproducibility; the
+%                        caller's global rng state is restored on return.
+%                        [] draws from the current rng state
+%     KeepSamples (false)  (1,1) logical  also return the draws in
+%                        OUT.samples
+%
 %   Outputs
 %     out  (1,1) struct  Monte-Carlo moments of the functional, fields
 %          mean   size(fun(g)) double  sample mean

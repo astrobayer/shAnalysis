@@ -4,8 +4,8 @@ function [a, rec] = slepianProject(Cs, Ss, G, idx)
 %   [A, REC] = shLowLevel.slepianProject(CS, SS, G, IDX) projects one or
 %   many coefficient sets onto the Slepian tapers G from
 %   shLowLevel.slepianBasis: A = G' * X where X stacks the (C, S)
-%   coefficients in IDX ordering. This is the missing application half
-%   of the concentration problem (roadmap item 8): a regional time
+%   coefficients in IDX ordering. This is the application half of the
+%   concentration problem that slepianBasis solves: a regional time
 %   series analysis estimates only the ~Shannon leading Slepian
 %   coefficients instead of all P spherical-harmonic ones - the
 %   well-posed alternative to Kaula-regularized regional least squares.

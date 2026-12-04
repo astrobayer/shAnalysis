@@ -22,14 +22,14 @@
 <h2>Name-Value Arguments</h2>
 <p class="none">None.</p>
 <h2>Output Arguments</h2>
-<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>P</code></td><td class="desc">(nmax+1, nmax+1, nlat) double   Pbar_nm(sin lat)</td></tr><tr><td><code>D</code></td><td class="desc">(nmax+1, nmax+1, nlat) double   dPbar_nm/dphi [1/rad] D2 (nmax+1, nmax+1, nlat) double   d2Pbar_nm/dphi2 [1/rad^2]: the SAME column stencil applied to D - exact, because the first-derivative identity holds degree-wise as a function of phi and differentiates term by term (Python-validated vs numerical second differences, rel ~2e-7 = FD floor; v2.4)</td></tr></table>
+<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>P</code></td><td class="desc">(nmax+1, nmax+1, nlat) double   Pbar_nm(sin lat)</td></tr><tr><td><code>D</code></td><td class="desc">(nmax+1, nmax+1, nlat) double   dPbar_nm/dphi [1/rad] D2 (nmax+1, nmax+1, nlat) double   d2Pbar_nm/dphi2 [1/rad^2]: the SAME identity applied to D - exact, because its coefficients do not depend on phi, so it differentiates term by term (Python-checked against numerical second differences, rel ~2e-7 = the finite-difference floor)</td></tr></table>
 <h2>Error Identifiers</h2>
 <p class="none">None documented in the help block. Argument validation raises the <code>MATLAB:*</code> identifiers of the <code>arguments</code> block.</p>
 <h2>Version History</h2>
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_legendreALF.html"><code>shLowLevel.legendreALF</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

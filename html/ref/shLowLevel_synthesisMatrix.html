@@ -18,9 +18,9 @@
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>[Y, w] = shLowLevel.synthesisMatrix(idx);    % quadrature-consistent pair</code></pre></div></details>
 <h2>Input Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>idx</code></td><td>1 x 1</td><td>struct</td><td><code>required</code></td><td class="desc">struct   from <a href="shLowLevel_shIndex.html"><code>shLowLevel.shIndex</code></a></td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>idx</code></td><td>1 x 1</td><td>struct</td><td><code>required</code></td><td class="desc">struct  from <a href="shLowLevel_shIndex.html"><code>shLowLevel.shIndex</code></a>; its field Lmax is the maximum degree (called Nmax elsewhere in the toolbox) and its field minDegree is the Nmin option of <a href="shLowLevel_shIndex.html"><code>shLowLevel.shIndex</code></a></td></tr></table>
 <h2>Name-Value Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>NLat</code></td><td>1 x 1</td><td>double</td><td><code>idx.Lmax + 1</code></td><td class="desc">number of latitude rings   [default Lmax+1]</td></tr><tr><td><code>NLon</code></td><td>1 x 1</td><td>double</td><td><code>2*idx.Lmax + 2</code></td><td class="desc">number of longitudes  [default 2*idx.Lmax + 2]</td></tr><tr><td><code>GridOnly</code></td><td>1 x 1</td><td>logical</td><td><code>false</code></td><td class="desc">return Y = [] and only the weights and the grid. The matrix is NLat*NLon x P doubles - 0.9 GB at Lmax 60 and OverSample 2, 5.6 GB at Lmax 96 - and a caller that wants the grid (evalMask) must not pay for it</td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>NLat</code></td><td>1 x 1</td><td>double</td><td><code>idx.Lmax + 1</code></td><td class="desc">(1,1) double  number of latitude rings</td></tr><tr><td><code>NLon</code></td><td>1 x 1</td><td>double</td><td><code>2*idx.Lmax + 2</code></td><td class="desc">(1,1) double  number of longitudes</td></tr><tr><td><code>GridOnly</code></td><td>1 x 1</td><td>logical</td><td><code>false</code></td><td class="desc">(1,1) logical  return Y = [] and only the weights and the grid. The matrix is NLat*NLon x P doubles - 0.9 GB at Lmax 60 and OverSample 2, 5.6 GB at Lmax 96 - and a caller that wants the grid (evalMask) must not pay for it</td></tr></table>
 <h2>Output Arguments</h2>
 <table><tr><th>Name</th><th>Description</th></tr><tr><td><code>Y</code></td><td class="desc">(NLat*NLon x idx.P) double   synthesis matrix ([] with GridOnly)</td></tr><tr><td><code>w</code></td><td class="desc">(NLat*NLon x 1)     double   quadrature weights, sum(w) = 1</td></tr><tr><td><code>grid</code></td><td class="desc">(1,1) struct  fields theta   (NLat x 1) double  co-latitude of each ring [rad] lambda  (NLon x 1) double  longitude of each column [rad] latDeg  (NLat x 1) double  the same latitudes [deg] lonDeg  (NLon x 1) double  the same longitudes [deg]</td></tr></table>
 <h2>Error Identifiers</h2>
@@ -29,7 +29,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_shIndex.html"><code>shLowLevel.shIndex</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

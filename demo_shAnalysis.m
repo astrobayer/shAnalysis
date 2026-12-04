@@ -44,15 +44,14 @@ function reg = demo_shAnalysis(cases, opts)
 %   Love numbers in the demos are SYNTHETIC - real work requires a real
 %   loading model (PREM table), supplied by you.
 %
-%   Claude (Fable 5), 2026-08-07 (v2.4).
-%   Outputs
-%     reg        (D x 1) struct   demo registry, fields id, title, fns
-%                (the exercised API) and run (the case's function handle)
-%
 %   Inputs
 %     cases   (1 x n) string  demo IDs to run, e.g. "D01" or ["D01" "D13"];
 %             "core" expands to the curated smoke set, "all" runs the
 %             full registry in order
+%
+%   Outputs
+%     reg        (D x 1) struct   demo registry, fields id, title, fns
+%                (the exercised API) and run (the case's function handle)
 %
 %   Options
 %     Visible (true)  (1 x 1) logical  show figures (false keeps them
@@ -63,7 +62,6 @@ function reg = demo_shAnalysis(cases, opts)
 %     StopOnError (false)  (1 x 1) logical  true stops at the first failing
 %                 case; false (default) prints FAILED and continues -
 %                 the fail-and-continue contract the suite exercises
-%
 %
 %   Error identifiers
 %     shAnalysis:demo:casesFailed
@@ -124,7 +122,7 @@ if ~isempty(failList)
 end
 fprintf(' ----\n');
 v = shLowLevel.version();
-fprintf('Provenance: %s v%s, Claude (Fable 5), %s.\n', ...
+fprintf('Provenance: %s v%s, with the help of Claude, %s.\n', ...
     v.Name, v.Version, v.Date);
 if ~isempty(failList) && nargout == 0
     warning('shAnalysis:demo:casesFailed', 'Failed cases: %s. Rerun individually or with StopOnError=true for debugging.', ...

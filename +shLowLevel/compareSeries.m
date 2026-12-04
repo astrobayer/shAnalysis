@@ -6,7 +6,8 @@ function [rep, h] = compareSeries(tsList, opts)
 %   matched to the reference within MatchTolerance (unmatched epochs
 %   are dropped and reported - never interpolated across gaps), all
 %   series are truncated to the smallest nmax. GM/R are NOT unified:
-%   each series keeps its own constants, so pass series that share them.
+%   each series keeps its own constants, so pass series that share them
+%   (shLowLevel.compareSolutions rescales instead).
 %   Per solution k >= 2 the standard temporal metric set is computed on
 %   a scalar comparison series y_k(t) - a basin average when Basin= is
 %   given (recommended for hydrology; below the filter resolution,
@@ -36,8 +37,11 @@ function [rep, h] = compareSeries(tsList, opts)
 %     MatchTolerance (0.02) epoch matching tolerance [yr]
 %     Basin ([]), Idx ([])  P x 1 basin vector + shLowLevel.shIndex struct:
 %                           y = Basin' * coefficient vector per epoch
-%     LatDeg (-88:4:88), LonDeg (0:6:354), Quantity ("geoid"), kn ([]),
+%     LatDeg (-88:4:88), LonDeg (0:6:354), Quantity ("geoid"),
 %     Mask ([])             synthesis path when Basin is not given
+%     kn ([])               (>=nmax+1,1) double  load Love numbers k'_n,
+%                           kn(1) is degree 0, nmax the common nmax; for
+%                           the mass quantities of the synthesis path
 %     Plot (false)
 %
 %   Outputs
@@ -76,6 +80,9 @@ function [rep, h] = compareSeries(tsList, opts)
 %     shLowLevel:compareSeries:tooFewEpochs
 %         fewer than 12 epochs are common to all series - the temporal
 %         metrics need them
+%
+%   See also shLowLevel.compareSolutions (rescales GM/R instead),
+%   shLowLevel.threeCorneredHat.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-08 (v2.6.0).
@@ -126,7 +133,7 @@ if nnz(common) < 12
 end
 tC = tRef(common);
 T = numel(tC);
-% ---- common nmax + GM/R, subset every series
+% ---- common nmax (GM/R are NOT unified, see help), subset every series
 nmax = min(cellfun(@(t) t.nmax, tsList));
 for k = 1:N
     tk = tsList{k};
