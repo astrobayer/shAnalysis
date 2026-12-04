@@ -9367,6 +9367,53 @@ for i = 1:2
 end
 end
 
+function testMassIntegralsUseTheEwhRadius(testCase)
+%TESTMASSINTEGRALSUSETHEEWHRADIUS N-026, numerics review 9.3.1: the mass
+%   integrals of gravisRegionChain (greenlandChain, antarcticaChain) and
+%   oceanChain used 6371 km while the EWH layer is defined on the sphere
+%   of radius R = 6378136.3 m (kernelFactors 'ewh'): every Gt figure was
+%   0.224 % low. Oracle (derivation): mass = rho_w * R^2 * sum(m .*
+%   cos(lat)) dphi dlam with the R of the synthesis. Tolerance 1e-12
+%   relative: only the summation order differs. greenlandChain runs on
+%   a synthetic trend grid (TrendGrid=), oceanChain on eight synthetic
+%   2005 months (the shipped GravIS tables cover them). Replaces
+%   probes_g5/N_g5_1_massIntegralUsesTheEwhRadius.
+R = 6378136.3;
+lat = (-89.5:1:89.5)'; lon = (0.5:1:359.5)';
+[LO, LA] = meshgrid(lon, lat);
+tg = 0.01 * exp(-((LA - 72).^2 + (LO - 318).^2 / 4) / 30);   % m/yr
+S = struct('trendGrid', tg, 'lat', lat, 'lon', lon, 'sigTrend', NaN);
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+c0 = onCleanup(@() warning(ws));
+[gt, rep] = shLowLevel.greenlandChain("", "", kn = zeros(200, 1), ...
+    TrendGrid = S, Filter = "none", NoiseLevel = 1e-6, MaxIter = 3, ...
+    NeighbourBoxes = [], Quiet = true);
+A = R^2 * cosd(LA) * deg2rad(1)^2;
+verifyEqual(testCase, gt, sum(rep.m(rep.mask) .* A(rep.mask)) * 1000 / 1e12, ...
+    'RelTol', 1e-12, 'greenlandChain: the mass integral must use the EWH radius');
+d = tempname; mkdir(d); c1 = onCleanup(@() rmIfFolder(d));
+nmax = 6; n1 = nmax + 1;
+mn = shLowLevel.readSHM(fullfile(shLowLevel.gravisDataFolder(), ...
+    "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"), Nmax = nmax);
+first = [1 32 60 91 121 152 182 213]; last = [31 59 90 120 151 181 212 243];
+rng(213);
+lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
+for k = 1:numel(first)
+    g = shCoefficients(mn.C + 1e-10 * k * tril(randn(n1)), ...
+        mn.S + 1e-10 * lowS .* randn(n1));
+    g.write(fullfile(d, sprintf("GSM-2_2005%03d-2005%03d_TEST.gfc", first(k), last(k))), ...
+        Sidecar = false);
+end
+out = shLowLevel.oceanChain(d, kn = zeros(n1, 1), OceanMask = @(la, lo) la < 0, ...
+    GridStep = 10, CoastBufferKm = 0, Filter = "none");
+la10 = (-85:10:85)';
+area = R^2 * sum(cosd(la10(la10 < 0))) * 36 * deg2rad(10)^2;
+verifyEqual(testCase, out.oceanArea, area, 'RelTol', 1e-12, ...
+    'oceanChain: the ocean area must use the EWH radius');
+verifyEqual(testCase, out.trendGt, out.trend / 1e3 * area * 1000 / 1e12, ...
+    'RelTol', 1e-12, 'oceanChain: trendGt');
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

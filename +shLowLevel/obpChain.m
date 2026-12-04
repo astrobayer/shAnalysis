@@ -122,7 +122,7 @@ if isempty(opts.OceanMask)
          'grid or an @(lat, lon) ' ...
          'handle that is false over land (see shLowLevel.oceanRMS).']);
 end
-R = 6378136.3; GM = 3.986004415e14; Re = 6371e3;
+R = 6378136.3; GM = 3.986004415e14;
 % ---- corrected series (shared core)
 % Quiet reaches gravisL2B too (v5.23.4): its own default is false, so
 % the chain's Quiet = true used to leave its stages printed
@@ -185,7 +185,7 @@ steps(end+1) = sprintf("anomalies vs mean of %d ref epochs; land NaN", ...
 % ---- diagnostic ocean mean (contains the atmospheric term!)
 dphi = deg2rad(st); dlam = deg2rad(st);
 [~, LA2] = meshgrid(lon, lat);
-Apix = (Re^2) * cosd(LA2) * dphi * dlam;
+Apix = (R^2) * cosd(LA2) * dphi * dlam;          % EWH radius (N-026)
 wA = Apix(mk);
 X = reshape(G, [], T);
 omOBP = (wA' * X(mk(:), :))' / sum(wA);

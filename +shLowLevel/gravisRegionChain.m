@@ -186,7 +186,7 @@ if isnan(noise), noise = S.sigTrend; end
     MaxIter = opts.MaxIter, Quiet = true);
 steps(end+1) = sprintf("leakage inversion: %d iterations, stopped by %s", ...
     info.iterations, info.stoppedBy);
-gt = local_mass(m, lat, lon, mask);
+gt = local_mass(m, lat, lon, mask, opts.R);
 say(sprintf('%s: %+.1f Gt/yr (%d it, %s)', region, gt, ...
     info.iterations, info.stoppedBy));
 rep = struct('trendGrid', S.trendGrid, 'lat', lat, 'lon', lon, ...
@@ -201,17 +201,19 @@ if region == "antarctica"
     nm = strings(K,1); gtb = zeros(K,1);
     for k = 1:K
         nm(k) = binfo(k).name;
-        gtb(k) = local_mass(m, lat, lon, basinMasks{k});
+        gtb(k) = local_mass(m, lat, lon, basinMasks{k}, opts.R);
     end
     rep.basins = table(nm, gtb, 'VariableNames', {'name', 'gt'});
 end
 end
 
-function gt = local_mass(m, lat, lon, mask)
-Re = 6371e3;
+function gt = local_mass(m, lat, lon, mask, R)
+% mass [Gt] of the EWH map M [m] over MASK, integrated on the sphere of
+% radius R the EWH layer is defined on (kernelFactors 'ewh'; N-026: the
+% former 6371 km made every Gt figure 0.224 % low)
 dphi = deg2rad(abs(lat(2)-lat(1))); dlam = deg2rad(abs(lon(2)-lon(1)));
 [~, LA] = meshgrid(lon, lat);
-A = (Re^2) * cosd(LA) * dphi * dlam;
+A = (R^2) * cosd(LA) * dphi * dlam;
 gt = sum(m(mask) .* A(mask), 'omitnan') * 1000 / 1e12;
 end
 
