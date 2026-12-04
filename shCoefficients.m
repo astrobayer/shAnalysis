@@ -1484,8 +1484,8 @@ methods
         %     idx = shLowLevel.shIndex(10, Nmin = 2);
         %     N = diag(1 ./ (1e-12 * idx.n.^2).^2);      % normal equations
         %     gf = g.vdkApply(N, [1e-9, -2], Index = idx, Alpha = 1);
-        %     % with real data: N = snx.M of shLowLevel.readSINEX(FILE,
-        %     % Index = idx) on a NEQ SINEX (snx.kind 'NEQ'), and [a, b] the
+        %     % with real data: snx = shLowLevel.readSINEX(FILE, Index = idx)
+        %     % on a NEQ SINEX (snx.kind 'NEQ'), N = snx.M, and [a, b] the
         %     % month's row of ts.signalVarianceKaula()
         arguments
             obj

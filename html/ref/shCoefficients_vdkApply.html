@@ -22,8 +22,8 @@
     idx = shLowLevel.shIndex(10, Nmin = 2);
     N = diag(1 ./ (1e-12 * idx.n.^2).^2);      % normal equations
     gf = g.vdkApply(N, [1e-9, -2], Index = idx, Alpha = 1);
-    % with real data: N = snx.M of shLowLevel.readSINEX(FILE,
-    % Index = idx) on a NEQ SINEX (snx.kind &#x27;NEQ&#x27;), and [a, b] the
+    % with real data: snx = shLowLevel.readSINEX(FILE, Index = idx)
+    % on a NEQ SINEX (snx.kind &#x27;NEQ&#x27;), N = snx.M, and [a, b] the
     % month&#x27;s row of ts.signalVarianceKaula()</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>N</code></td><td>P x P</td><td>double</td><td><code>required</code></td><td class="desc">double  normal-equation matrix in Index ordering</td></tr><tr><td><code>sigM</code></td><td>n x m</td><td>double</td><td><code>required</code></td><td class="desc">double  the signal sigma per parameter, or [a, b] for sigma = a * l^b, as <a href="shLowLevel_vdkApply.html"><code>shLowLevel.vdkApply</code></a> takes it</td></tr></table>
