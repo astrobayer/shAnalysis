@@ -298,28 +298,36 @@ else
         'detLeverage', detLev, 'detResVar', detResVar(:));
 end
 
-% 7. filter each month, add model back
+% 7. filter each month and add the model back. The posterior 1-sigma of
+% the filtered residuals is diag((I-W_t)S)
+%   = (V.^2) * (s_t*lam./(lam+s_t))   (Python-validated, 3.5e-16)
 Xfres = zeros(P, T);
-for t = 1:T
-    Xfres(:, t) = shLowLevel.opApply(op, Xres(:, t), t);
+sigmaXfres = zeros(P, T);
+if strcmp(op.layout, 'blocks')
+    % all months of a block in one product: the gains lam./(lam+s_t) form
+    % a p_b x T matrix, so W_t x_t for every t is V * (G .* (Ut * Xres)),
+    % and the sigma is (V.^2) * (s_t*lam./(lam+s_t)) for every t at once.
+    % The per-month loop through opApply computed the same products one
+    % column at a time; batched, the rounding of the matrix products is
+    % reordered (3.7e-16 of max |Xfres| and 4.3e-16 of max sigma at
+    % Lmax 96, T 200) and the loops run 5x faster, the call 2x to 2.6x
+    % at Lmax 60 to 120.
+    for k = 1:numel(op.blocks)
+        b = op.blocks(k);
+        sk = op.sBlocks(k, :);                   % = s' unless banded
+        Xfres(b.rows, :) = b.V * ((b.lam ./ (b.lam + sk)) ...
+            .* (b.Ut * Xres(b.rows, :)));
+        sigmaXfres(b.rows, :) = (b.V.^2) * (sk .* b.lam ./ (b.lam + sk));
+    end
+else
+    for t = 1:T
+        Xfres(:, t) = shLowLevel.opApply(op, Xres(:, t), t);
+    end
 end
 op.Xfres = Xfres;
 Xf = Xfres + model;
 
-% posterior 1-sigma of the filtered residuals: diag((I-W_t)S)
-%   = (V.^2) * (s_t*lam./(lam+s_t))   (Python-validated, 3.5e-16)
-sigmaXfres = zeros(P, T);
-if strcmp(op.layout, 'blocks')
-    for k = 1:numel(op.blocks)
-        V2 = op.blocks(k).V.^2;
-        lb = op.blocks(k).lam;
-        for t = 1:T
-            skt = op.sBlocks(k, t);              % = s(t) unless banded
-            sigmaXfres(op.blocks(k).rows, t) = ...
-                V2 * (skt * lb ./ (lb + skt));
-        end
-    end
-else
+if ~strcmp(op.layout, 'blocks')
     V2 = op.V.^2;
     if isempty(Ac)
         for t = 1:T

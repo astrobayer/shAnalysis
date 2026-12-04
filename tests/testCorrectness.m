@@ -10148,3 +10148,53 @@ verifyError(testCase, @() shLowLevel.leakageDataDriven(g(:, :, 1:12), lat, ...
     lon, Mask = double(mask), Filter = W, Nmax = nmax, ...
     Algorithm = "operator"), 'shLowLevel:leakageDataDriven:noOperator');
 end
+
+function testTvANSBatchedIsThePerMonthLoop(testCase)
+%TESTTVANSBATCHEDISTHEPERMONTHLOOP P-003, numerics review 9.3.1.
+%   On the block path tvANSFilter applies W_t and forms the posterior
+%   sigma for all months of a block in one product. Oracle: the per-month
+%   loops it replaced (opApply per month, the sigma per block and month),
+%   kept below as tvANSPerMonthReference and run on the returned operator.
+%   Tolerance 1e-14 relative to the maximum: the batching reorders the
+%   rounding of the matrix products only (measured 3.7e-16 on X and
+%   4.3e-16 on sigma at Lmax 96, T 200). Both the single VCE factor and
+%   VCEBands (a different factor per block) are covered.
+rng(1, 'twister');
+Lmax = 20; T = 40;
+idx = shLowLevel.shIndex(Lmax, Nmin = 2);
+t = 2003 + (0:T-1)' / 12;
+X = 1e-10 * randn(idx.P, T) .* (1 + idx.n / 10).^2 ...
+    + 3e-10 * cos(2 * pi * t') .* randn(idx.P, 1) ./ (1 + idx.n);
+for bands = {[], [0 7 14 Lmax + 1]}
+    [Xf, op, info] = shLowLevel.tvANSFilter(X, t, idx, VCEBands = bands{1});
+    verifyEqual(testCase, op.layout, 'blocks');
+    [XfresR, sigR] = tvANSPerMonthReference(op);
+    verifyLessThanOrEqual(testCase, max(abs(op.Xfres(:) - XfresR(:))) ...
+        / max(abs(XfresR(:))), 1e-14, 'filtered residuals');
+    verifyLessThanOrEqual(testCase, max(abs(Xf(:) - (XfresR(:) ...
+        + op.model(:)))) / max(abs(Xf(:))), 1e-14, 'filtered series');
+    verifyLessThanOrEqual(testCase, max(abs(info.sigmaXfres(:) - sigR(:))) ...
+        / max(sigR(:)), 1e-14, 'posterior sigma');
+end
+end
+
+function [Xfres, sig] = tvANSPerMonthReference(op)
+%TVANSPERMONTHREFERENCE tvANSFilter's step 7 on the block path before WP22.
+%   The per-month loops, verbatim but for the names: opApply per month,
+%   and the posterior sigma per block and month.
+[P, T] = size(op.Xres);
+Xfres = zeros(P, T);
+for t = 1:T
+    Xfres(:, t) = shLowLevel.opApply(op, op.Xres(:, t), t);
+end
+sig = zeros(P, T);
+for k = 1:numel(op.blocks)
+    V2 = op.blocks(k).V.^2;
+    lb = op.blocks(k).lam;
+    for t = 1:T
+        skt = op.sBlocks(k, t);
+        sig(op.blocks(k).rows, t) = V2 * (skt * lb ./ (lb + skt));
+    end
+end
+sig = sqrt(max(sig, 0));
+end
