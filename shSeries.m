@@ -105,7 +105,8 @@ methods
         %         the raw-stack form needs a square Cs, a matching Ss=, and one
         %         Epochs= entry per layer
         %     shSeries:shSeries:constantsMismatch
-        %         GM or R differ between epochs of the series
+        %         GM differs between epochs of the series by more than 1e-12
+        %         or R by more than 1e-9, relative
         %     shSeries:shSeries:sizeMismatch
         %         the epochs do not all share nmax - truncate first
         %     shSeries:shSeries:tideMismatch
@@ -136,8 +137,7 @@ methods
                         'All epochs must share nmax (epoch %d has %d, expected %d) - truncate first.', ...
                         k, arr(k).nmax, nm);
                 end
-                if abs(arr(k).GM - arr(1).GM) > 1e-9*arr(1).GM || ...
-                   abs(arr(k).R - arr(1).R) > 1e-9*arr(1).R
+                if constantsDiffer(arr(1).GM, arr(1).R, arr(k).GM, arr(k).R)
                     error('shSeries:shSeries:constantsMismatch', ...
                         'GM/R differ within the series (epoch %d).', k);
                 end
@@ -962,6 +962,10 @@ methods
         %   Error identifiers
         %     shSeries:removeGIA:badSigma
         %         Sigma is not square or does not match gia in size
+        %     shSeries:removeGIA:constantsMismatch
+        %         gia differs from the series in GM or R (the rule of
+        %         shCoefficients' arithmetic) - convert it first with
+        %         gia.toReference(GM = ts.GM, R = ts.R)
         %     shSeries:removeGIA:noEpoch
         %         an epoch is NaN or Inf; the model is a rate times
         %         (t - T0), which needs every t
@@ -971,6 +975,11 @@ methods
             gia (1,1) shCoefficients
             opts.T0 (1,1) double = NaN
             opts.Sigma = []
+        end
+        if constantsDiffer(obj.GM, obj.R, gia.GM, gia.R)
+            error('shSeries:removeGIA:constantsMismatch', '%s', ...
+                constantsMismatchText(obj, gia.GM, gia.R, 'the GIA model', ...
+                'gia.toReference(GM = ts.GM, R = ts.R)'));
         end
         if ~all(isfinite(obj.epochs))
             error('shSeries:removeGIA:noEpoch', ...
@@ -1110,6 +1119,11 @@ methods
         %     out        (1 x 1) shSeries   background model added back epoch-matched (e.g. GSM + GAD)
         %
         %   Error identifiers
+        %     shSeries:restore:constantsMismatch
+        %         the GAX series differs in GM or R (the rule of
+        %         shCoefficients' arithmetic); convert its epochs first,
+        %         shSeries(arrayfun(@(k) gax.at(k).toReference(GM = ts.GM,
+        %         R = ts.R), 1:gax.nEpochs))
         %     shSeries:restore:epochMismatch
         %         no GAX epoch lies within Tolerance of a series epoch and
         %         AllowMissing is false
@@ -1128,6 +1142,12 @@ methods
         if obj.nmax ~= gax.nmax
             error('shSeries:restore:sizeMismatch', ...
                 'nmax differs (%d vs %d) - truncate first.', obj.nmax, gax.nmax);
+        end
+        if constantsDiffer(obj.GM, obj.R, gax.GM, gax.R)
+            error('shSeries:restore:constantsMismatch', '%s', ...
+                constantsMismatchText(obj, gax.GM, gax.R, 'the GAX series', ...
+                ['shSeries(arrayfun(@(k) gax.at(k).toReference(GM = ts.GM, ' ...
+                 'R = ts.R), 1:gax.nEpochs))']));
         end
         [~, clash] = mergeTideSystem(obj.tideSystem, gax.tideSystem);
         if clash
@@ -1172,6 +1192,10 @@ methods
         %   Error identifiers
         %     shSeries:minus:badInput
         %         the right operand is neither an shCoefficients nor an shSeries
+        %     shSeries:minus:constantsMismatch
+        %         the operands differ in GM or R (the rule of
+        %         shCoefficients' arithmetic) - convert a field first with
+        %         toReference(GM = ts.GM, R = ts.R)
         %     shSeries:minus:epochMismatch
         %         series minus series needs matching epoch sets
         %     shSeries:minus:sizeMismatch
@@ -1192,6 +1216,11 @@ methods
                 error('shSeries:minus:tideMismatch', '%s', tideMismatchText( ...
                     a.tideSystem, b.tideSystem, 'the field'));
             end
+            if constantsDiffer(a.GM, a.R, b.GM, b.R)
+                error('shSeries:minus:constantsMismatch', '%s', ...
+                    constantsMismatchText(a, b.GM, b.R, 'the field', ...
+                    'g.toReference(GM = ts.GM, R = ts.R)'));
+            end
             out = a;
             out.Cs = a.Cs - b.C;
             out.Ss = a.Ss - b.S;
@@ -1209,6 +1238,11 @@ methods
             if clash
                 error('shSeries:minus:tideMismatch', '%s', tideMismatchText( ...
                     a.tideSystem, b.tideSystem, 'the other series'));
+            end
+            if constantsDiffer(a.GM, a.R, b.GM, b.R)
+                error('shSeries:minus:constantsMismatch', '%s', ...
+                    constantsMismatchText(a, b.GM, b.R, 'the other series', ...
+                    'toReference epoch by epoch'));
             end
             out = a;
             out.Cs = a.Cs - b.Cs; out.Ss = a.Ss - b.Ss;
@@ -3234,6 +3268,20 @@ function msg = tideMismatchText(ta, tb, what)
 msg = sprintf(['The tide systems differ: "%s" here, "%s" in %s. Their C20 ' ...
     'differ by the permanent tide (IERS 2010 eq. 6.13); nothing is ' ...
     'converted silently.'], ta, tb, what);
+end
+
+function tf = constantsDiffer(GMa, Ra, GMb, Rb)
+%CONSTANTSDIFFER The GM/R rule of shCoefficients.checkPair: GM to 1e-12
+%   relative (a 7.5e-10 GM difference moves C00 by 7.5e-10, 4.8 mm of
+%   geoid, under the exact rescale), R to 1e-9 relative.
+tf = abs(GMa - GMb) > 1e-12 * GMa || abs(Ra - Rb) > 1e-9 * Ra;
+end
+
+function msg = constantsMismatchText(ts, GMb, Rb, what, fix)
+%CONSTANTSMISMATCHTEXT The message of every shSeries constantsMismatch.
+msg = sprintf(['GM/R differ: %.10e / %.4f here, %.10e / %.4f in %s. ' ...
+    'Nothing is rescaled silently; convert first: %s.'], ts.GM, ts.R, ...
+    GMb, Rb, what, fix);
 end
 
 function s = differenceSigma(sa, sb)

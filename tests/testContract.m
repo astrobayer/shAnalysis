@@ -5895,6 +5895,62 @@ verifyError(testCase, @() shLowLevel.readDDK("DDK9"), 'shLowLevel:readDDK:badSou
 verifyError(testCase, @() shLowLevel.readDDK('ddk0'), 'shLowLevel:readDDK:badSource');
 end
 
+function testSeriesOperatorsConstantsMismatchIDs(testCase)
+%TESTSERIESOPERATORSCONSTANTSMISMATCHIDS N-012, numerics review 9.3.1:
+%   series minus, restore and removeGIA (shSeries and shClimatology)
+%   never compared GM/R, although shCoefficients.minus refuses the same
+%   pair (R .3 against .46: ITSG against EIGEN-6C4, 5.3 mm EWH). Oracle:
+%   the class's own rule, refused with constantsMismatch; the documented
+%   conversion (toReference) makes each call run.
+rng(30);
+C = tril(randn(7)) * 1e-10; S = tril(randn(7), -1) * 1e-10;
+g = shCoefficients(C, S, R = 6378136.3, Epoch = 2010);
+st = shCoefficients(C, S, R = 6378136.46);
+verifyError(testCase, @() g - st, 'shCoefficients:operands:constantsMismatch');
+ts = shSeries(g);
+verifyError(testCase, @() ts - st, 'shSeries:minus:constantsMismatch');
+d = ts - st.toReference(GM = ts.GM, R = ts.R);
+verifyEqual(testCase, d.nEpochs, 1);
+b = shSeries(shCoefficients(C, S, R = 6378137.0, Epoch = 2010));
+verifyError(testCase, @() ts - b, 'shSeries:minus:constantsMismatch');
+verifyError(testCase, @() ts.restore(b), 'shSeries:restore:constantsMismatch');
+bConv = shSeries(arrayfun(@(k) b.at(k).toReference(GM = ts.GM, R = ts.R), ...
+    1:b.nEpochs));
+r = ts.restore(bConv);
+verifyEqual(testCase, r.nEpochs, 1);
+gia = shCoefficients(C, S, R = 6371000);
+verifyError(testCase, @() ts.removeGIA(gia), 'shSeries:removeGIA:constantsMismatch');
+gi = gia.toReference(GM = ts.GM, R = ts.R);
+verifyEqual(testCase, ts.removeGIA(gi).nEpochs, 1);
+t12 = randomSeries(2, 12);
+clim = t12.climatology();
+giaC = shCoefficients(tril(ones(3)) * 1e-11, zeros(3), R = 6371000);
+verifyError(testCase, @() clim.removeGIA(giaC), ...
+    'shClimatology:removeGIA:constantsMismatch');
+c2 = clim.removeGIA(giaC.toReference(GM = clim.GM, R = clim.R));
+verifyEqual(testCase, c2.nmax, clim.nmax);
+end
+
+function testGMToleranceIsOnePartIn1e12(testCase)
+%TESTGMTOLERANCEISONEPARTIN1E12 N-013, numerics review 9.3.1: a GM
+%   tolerance of 1e-9 relative let 3.986004415e14 against 3.986004418e14
+%   (7.5e-10, GRACE against WGS84/EGM96) through; its exact rescale moves
+%   C00 by 7.5e-10, 4.8 mm of geoid. The tolerance is 1e-12 in
+%   shCoefficients' arithmetic and in the shSeries constructor; a
+%   difference of 1e-13 (one rounding of a printed GM) still combines.
+C = eye(3); S = zeros(3);
+a = shCoefficients(C, S, GM = 3.986004415e14, Epoch = 2010);
+b = shCoefficients(C, S, GM = 3.986004418e14, Epoch = 2010);
+verifyError(testCase, @() a - b, 'shCoefficients:operands:constantsMismatch');
+verifyError(testCase, @() a + b, 'shCoefficients:operands:constantsMismatch');
+verifyError(testCase, @() shSeries([a; b]), 'shSeries:shSeries:constantsMismatch');
+c = shCoefficients(C, S, GM = 3.986004415e14 * (1 + 1e-13), Epoch = 2010);
+ac = a + c;
+verifyEqual(testCase, ac.nmax, 2);
+tsAC = shSeries([a; c]);
+verifyEqual(testCase, tsAC.nEpochs, 2);
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)

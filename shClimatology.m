@@ -109,9 +109,24 @@ methods
         %     out  (1,1) shClimatology  copy with the GIA trend removed from the
         %          trend component; history appended
         %
+        %   Error identifiers
+        %     shClimatology:removeGIA:constantsMismatch
+        %         gia differs from the climatology in GM by more than 1e-12
+        %         or in R by more than 1e-9, relative (the rule of
+        %         shCoefficients' arithmetic) - convert it first with
+        %         gia.toReference(GM = clim.GM, R = clim.R)
+        %
         arguments
             obj
             gia (1,1) shCoefficients
+        end
+        % the GM/R rule of shCoefficients.checkPair (see shSeries)
+        if abs(obj.GM - gia.GM) > 1e-12 * obj.GM || abs(obj.R - gia.R) > 1e-9 * obj.R
+            error('shClimatology:removeGIA:constantsMismatch', ...
+                ['GM/R differ: %.10e / %.4f here, %.10e / %.4f in the GIA ' ...
+                 'model. Nothing is rescaled silently; convert first: ' ...
+                 'gia.toReference(GM = clim.GM, R = clim.R).'], ...
+                obj.GM, obj.R, gia.GM, gia.R);
         end
         n1 = obj.nmax + 1;
         nc = min(n1, size(gia.C, 1));
