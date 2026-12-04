@@ -58,7 +58,19 @@ function [d1, info] = estimateDegree1(ts, ocean, opts)
 %         C10, C11, S11  (T,1) double  the geocentre coefficients
 %         sigC10, sigC11, sigS11  (T,1) double  their 1-sigma, from the
 %                        ocean-fit residual propagated through the
-%                        least-squares solution
+%                        least-squares solution, AREA-NORMALISED: the
+%                        residual of a field band-limited to degree L =
+%                        Nmax has about nEff = f * (L+1)^2 independent
+%                        values over an ocean of area fraction f (the
+%                        Shannon number, Simons, Dahlen & Wieczorek 2006,
+%                        SIAM Review 48(3), N = (L+1)^2 A / (4 pi)), so
+%                        sigma^2 = rms^2 * diag(inv(A'A)) * nPix /
+%                        (nEff - 4), with four fitted parameters. The
+%                        sigmas then do not depend on the grid density:
+%                        1, 2 and 4 deg grids agree to 4 % (measured on
+%                        the reference problem); a per-pixel count made
+%                        them scale as 1/sqrt(nPix). NaN when nEff <= 4.
+%                        The evaluation grid is taken to cover the sphere
 %     info  (1,1) struct  fields
 %           cond      (T,1) double  condition number of the
 %                     column-equilibrated design matrix per epoch -
@@ -73,6 +85,8 @@ function [d1, info] = estimateDegree1(ts, ocean, opts)
 %                     weighted by sqrt(cos(lat)) per pixel [m EWH times
 %                     the weight] - not a plain EWH RMS; the sigmas
 %                     above scale with it
+%           nEff      (1,1) double  oceanFraction * (Nmax+1)^2, the
+%                     independent observations the sigmas count
 %
 %   Validated in tools/dev/validate_degree1.py: exact recovery of a known
 %   geocentre from a synthetic land/ocean world, 1.5-4% error at 2 mm
@@ -190,21 +204,31 @@ for k = 1:T
     rms(k) = sqrt(mean((A * (x .* colScale(:)) - b).^2));
 end
 % formal sigmas from the ocean fit residual, propagated through the
-% least-squares solution: sigma^2 * diag(inv(A'A)) on the equilibrated
-% system, undone by the same column scaling. shCoefficients.addDegree1
-% REQUIRES these fields, so a table without them is not a drop-in
-% replacement for TN-13 whatever the help text claims.
+% least-squares solution: rms^2 * diag(inv(A'A)) on the equilibrated
+% system, undone by the same column scaling, treats every pixel as an
+% independent observation and so scales as 1/sqrt(nPix) with the grid.
+% Area-normalised: the residual of a field band-limited to nmax carries
+% about nEff = oceanFraction * (nmax+1)^2 independent values over the
+% ocean (the Shannon number), so the pixel count is replaced by nEff,
+% less the four parameters: Cov = rms^2 * inv(A'A) * nPix / (nEff - 4).
+% shCoefficients.addDegree1 REQUIRES these fields, so a table without
+% them is not a drop-in replacement for TN-13.
+oceanFraction = sum(w(isOc)) / sum(w(:));
+nEff = oceanFraction * (nmax + 1)^2;
+areaScale = NaN;
+if nEff > 4, areaScale = sqrt(nnz(isOc) / (nEff - 4)); end
 covScale = (colScale(:) * colScale(:).');
 sig = zeros(T, 3);
 for k = 1:T
     Cx = inv(A' * A) ./ covScale;                           %#ok<MINV>
-    sig(k, :) = rms(k) * sqrt(abs(diag(Cx(1:3, 1:3)))).';
+    sig(k, :) = areaScale * rms(k) * sqrt(abs(diag(Cx(1:3, 1:3)))).';
 end
 d1 = struct('epoch', ts.epochs(:), 'C10', C10, 'C11', C11, 'S11', S11, ...
     'sigC10', sig(:, 1), 'sigC11', sig(:, 2), 'sigS11', sig(:, 3), ...
     't0', ts.epochs(:), 't1', ts.epochs(:));
-info = struct('cond', cnd, 'oceanFraction', sum(w(isOc)) / sum(w(:)), ...
-    'nPixels', nnz(isOc), 'hasModel', hasModel, 'residualRMS', rms);
+info = struct('cond', cnd, 'oceanFraction', oceanFraction, ...
+    'nPixels', nnz(isOc), 'hasModel', hasModel, 'residualRMS', rms, ...
+    'nEff', nEff);
 if ~hasModel
     warning('shLowLevel:estimateDegree1:noOceanModel', ...
         ['No OceanModel given. Whatever real ocean signal a model ' ...

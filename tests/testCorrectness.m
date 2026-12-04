@@ -8869,6 +8869,42 @@ Bc = [model.Phi{1}, model.Phi{2}; eye(P), zeros(P)];
 Qc = blkdiag(model.Q, zeros(P));
 end
 
+function testEstimateDegree1SigmaGridInvariant(testCase)
+%TESTESTIMATEDEGREE1SIGMAGRIDINVARIANT N-022, numerics review 9.3.1
+%   (decided 2026-12-04: "area-normalized"). The same field on the same
+%   ocean domain must give the same uncertainty whatever the evaluation
+%   grid density. The per-pixel sigmas scaled as 1/sqrt(nPix): 1.48e-12,
+%   7.67e-13 and 3.73e-13 at 4, 2 and 1 deg. Oracle: the 1-deg value; the
+%   4- and 2-deg sigmas within 5 % of it (measured 3.8 %; the 4-deg grid
+%   resolves the domain boundary and the residual less well - its C10
+%   itself is 12 % off, which the test bounds as a precondition).
+%   info.nEff is oceanFraction * (Nmax+1)^2 exactly.
+%   (Replaces probes_g3/L_estimateDegree1SigmaGridInvariant.)
+kn = [0; 0.021; -0.3054; -0.1960; zeros(17, 1)];
+nmax = 12; latT = -89:1:89; lonT = 0:1:359;
+[LO, LA] = meshgrid(lonT, latT);
+oc = @(la, lo) ~(((la > 10) & (la < 70) & (lo > 250) & (lo < 350)) | ...
+    ((la > -40) & (la < 30) & (lo > 10) & (lo < 60)));
+truth = zeros(size(LA)); land = ~oc(LA, LO);
+truth(land) = 0.05 * sind(3 * LO(land));
+gT = shCoefficients.analysis(truth, latT, lonT, nmax, Quantity = "ewh", kn = kn);
+Cs = gT.C; Ss = gT.S; Cs(2, :) = 0; Ss(2, :) = 0;
+ts = shSeries(cat(3, Cs, Cs), Ss = cat(3, Ss, Ss), Epochs = [2008.0; 2008.1]);
+st = [4 2 1];
+sg = zeros(3, 3); c10 = zeros(1, 3);
+for k = 1:3
+    la = -90 + st(k)/2:st(k):90 - st(k)/2; lo = 0:st(k):360 - st(k);
+    [d1, info] = verifyWarning(testCase, @() shLowLevel.estimateDegree1(ts, oc, ...
+        kn = kn, LatDeg = la, LonDeg = lo, Nmax = nmax), ...
+        'shLowLevel:estimateDegree1:noOceanModel');
+    sg(:, k) = [d1.sigC10(1); d1.sigC11(1); d1.sigS11(1)];
+    c10(k) = d1.C10(1);
+    verifyEqual(testCase, info.nEff, info.oceanFraction * (nmax + 1)^2);
+end
+assertLessThan(testCase, abs(c10 / c10(3) - 1), 0.15);
+verifyEqual(testCase, sg(:, 1:2), repmat(sg(:, 3), 1, 2), 'RelTol', 0.05);
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
