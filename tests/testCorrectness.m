@@ -8672,6 +8672,102 @@ verifyEqual(testCase, q(p, 1), 2 * erfinv(p).^2, 'RelTol', 1e-13);
 verifyEqual(testCase, q(p, 2), -2 * log1p(-p), 'RelTol', 1e-13);
 end
 
+function testSeriesMinusSeriesCombinesSigmas(testCase)
+%TESTSERIESMINUSSERIESCOMBINESSIGMAS N-014, numerics review 9.3.1.
+%   Series minus series kept the left operand's sigmas (3 where the
+%   difference of independent errors 3 and 4 has 5). Oracle:
+%   shCoefficients.minus epoch by epoch, which takes the RSS, exactly
+%   (the same formula); and [] when one operand carries no sigmas, as
+%   shCoefficients.minus gives.
+%   (Replaces probes_g6/seriesMinusSeriesCombinesSigmas.)
+rng(1804, 'twister');
+n1 = 4; T = 3; t = 2010 + ((0:T-1)' + 0.5) / 12;
+mk = @(s) shSeries(randn(n1, n1, T), Ss = randn(n1, n1, T), Epochs = t, ...
+    SigmaCs = s * (1 + rand(n1, n1, T)), SigmaSs = s * (1 + rand(n1, n1, T)));
+a = mk(3); b = mk(4);
+d = a - b;
+for k = 1:T
+    g = a.at(k) - b.at(k);
+    verifyEqual(testCase, d.sigmaCs(:, :, k), g.sigmaC);
+    verifyEqual(testCase, d.sigmaSs(:, :, k), g.sigmaS);
+end
+bare = shSeries(b.Cs, Ss = b.Ss, Epochs = t);
+d1 = a - bare; d2 = bare - a;
+verifyEmpty(testCase, d1.sigmaCs);
+verifyEmpty(testCase, d1.sigmaSs);
+verifyEmpty(testCase, d2.sigmaCs);
+end
+
+function testCoefficientFanScalesSigmasLikeSeriesFan(testCase)
+%TESTCOEFFICIENTFANSCALESSIGMASLIKESERIESFAN N-016, numerics review
+%   9.3.1. g.fan left the sigmas unscaled while ts.fan and g.gaussian
+%   scale them (440 of 441 sigmas differed, by 0.4-100 %). Oracle: the
+%   fan filter is linear and diagonal, so a sigma scales by the same
+%   weight Wn(n)*Wm(m) as its coefficient: ts.fan on a series of g,
+%   exactly, and the coefficient ratio C_filtered / C.
+%   (Replaces probes_g6/coefficientFanScalesSigmasLikeSeriesFan.)
+rng(1805, 'twister');
+n1 = 21;
+C = tril(randn(n1)) * 1e-10; S = tril(randn(n1)) * 1e-10; S(:, 1) = 0;
+g = shCoefficients(C, S, SigmaC = abs(C) + 1e-12, SigmaS = abs(S) + 1e-12);
+gs = shSeries([g g]).fan(500, 700).at(1);
+gc = g.fan(500, 700);
+verifyEqual(testCase, gc.C, gs.C);
+verifyEqual(testCase, gc.sigmaC, gs.sigmaC);
+verifyEqual(testCase, gc.sigmaS, gs.sigmaS);
+on = C ~= 0;
+verifyEqual(testCase, gc.sigmaC(on) ./ g.sigmaC(on), gc.C(on) ./ C(on), ...
+    'RelTol', 1e-13);
+end
+
+function testRawStackConstructorSortsEpochs(testCase)
+%TESTRAWSTACKCONSTRUCTORSORTSEPOCHS N-015, numerics review 9.3.1. The
+%   constructor's help promises an "epoch-sorted" stack; the raw-stack
+%   form kept the given order. Oracles: the same stacks given in time
+%   order (every stack, the sigma stacks and the names permuted alike),
+%   exactly; and an already sorted input comes back bit-identical.
+%   (Replaces probes_g6/rawStackConstructorSortsEpochs.)
+rng(1806, 'twister');
+n1 = 4; T = 5;
+t = 2010 + ((0:T-1)' + 0.5) / 12;
+Cs = randn(n1, n1, T); Ss = randn(n1, n1, T);
+sC = rand(n1, n1, T); sS = rand(n1, n1, T);
+nm = "m" + (1:T)';
+s1 = shSeries(Cs, Ss = Ss, Epochs = t, SigmaCs = sC, SigmaSs = sS, Names = nm);
+verifyEqual(testCase, {s1.Cs, s1.Ss, s1.sigmaCs, s1.sigmaSs, s1.names, s1.epochs}, ...
+    {Cs, Ss, sC, sS, nm, t});
+p = [3 5 1 4 2];
+s2 = shSeries(Cs(:, :, p), Ss = Ss(:, :, p), Epochs = t(p), ...
+    SigmaCs = sC(:, :, p), SigmaSs = sS(:, :, p), Names = nm(p));
+verifyEqual(testCase, {s2.Cs, s2.Ss, s2.sigmaCs, s2.sigmaSs, s2.names, s2.epochs}, ...
+    {Cs, Ss, sC, sS, nm, t});
+end
+
+function testClimatologyARSigmaIndependentOfStorageOrder(testCase)
+%TESTCLIMATOLOGYARSIGMAINDEPENDENTOFSTORAGEORDER N-015, numerics review
+%   9.3.1. ARCorrect's lag-1 product ran in storage order, and select
+%   keeps the order it is given, so the same (t, x) set gave AR sigmas
+%   22 % apart. Oracle: the fit of the time-ordered series, exactly (the
+%   fit sees the same columns in the same order); the residual series
+%   stays in the caller's storage order. trendBreaks alike.
+%   (Replaces probes_g6/climatologyARSigmaIndependentOfStorageOrder.)
+rng(1807, 'twister');
+n1 = 4; T = 60;
+t = 2004 + (0:T-1)' / 12 + 0.04;
+ts = shSeries(randn(n1, n1, T) * 1e-11, Ss = randn(n1, n1, T) * 1e-11, Epochs = t);
+p = [1:2:T, 2:2:T];
+[c1, r1] = ts.climatology(ARCorrect = true);
+[c2, r2] = ts.select(p).climatology(ARCorrect = true);
+verifyEqual(testCase, c2.coefSigma, c1.coefSigma);
+verifyEqual(testCase, {c2.biasC, c2.trendC, c2.cosAnnS, c2.sinSemiC}, ...
+    {c1.biasC, c1.trendC, c1.cosAnnS, c1.sinSemiC});
+verifyEqual(testCase, r2.Cs, r1.Cs(:, :, p));
+verifyEqual(testCase, r2.epochs, t(p));
+b1 = ts.trendBreaks(Breaks = 2007, ARCorrect = true);
+b2 = ts.select(p).trendBreaks(Breaks = 2007, ARCorrect = true);
+verifyEqual(testCase, b2, b1);
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
