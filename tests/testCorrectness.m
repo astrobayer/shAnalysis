@@ -8135,6 +8135,30 @@ for k = 1:size(cases, 1)
 end
 end
 
+function testIcgemDate2YearEveryHhmmCode(testCase)
+%TESTICGEMDATE2YEAREVERYHHMMCODE N-020, numerics review 9.3.1: every one
+%   of the 1440 yyyymmdd.hhmm codes of six dates (a leap day, a year end,
+%   a centurial non-leap 2100) against datetime arithmetic. Before, a
+%   code .hh00 stored just below its decimal value read as hh - 1 and 100
+%   minutes: 66 of 8640 codes 2400 s late. Tolerance 1e-12 yr (31 us):
+%   4 ulp of a decimal year near 2100; the measured difference is 0.
+dates = [2002 8 15; 2004 2 29; 2016 12 31; 2019 1 1; 2100 3 1; 2023 7 31];
+[hh, mi] = ndgrid(0:23, 0:59);
+hh = hh(:); mi = mi(:);
+for k = 1:size(dates, 1)
+    y0 = dates(k, 1); mo = dates(k, 2); dd = dates(k, 3);
+    v = str2double(compose('%04d%02d%02d.%02d%02d', y0, mo, dd, hh, mi));
+    ny = days(datetime(y0 + 1, 1, 1) - datetime(y0, 1, 1));
+    want = y0 + (days(datetime(y0, mo, dd) - datetime(y0, 1, 1)) + ...
+        (hh + mi / 60) / 24) / ny;
+    verifyEqual(testCase, shLowLevel.icgemDate2Year(v), want, ...
+        sprintf('%04d-%02d-%02d', y0, mo, dd), AbsTol = 1e-12);
+end
+% minute 60 is the next full hour (EIGEN-6S4 (v2), GRGS: 20041226.0060)
+verifyEqual(testCase, shLowLevel.icgemDate2Year(20041226.0060), ...
+    shLowLevel.icgemDate2Year(20041226.0100));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

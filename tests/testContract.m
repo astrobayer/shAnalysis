@@ -5452,6 +5452,17 @@ drvAWriteText(f, sprintf([hdr 'errors no\nend_of_head ===\n' ...
 verifyError(testCase, @() shLowLevel.shReadGFC(f), 'shLowLevel:shReadGFC:badLayout');
 end
 
+function testIcgemDate2YearBadDateID(testCase)
+%TESTICGEMDATE2YEARBADDATEID N-020, numerics review 9.3.1: a date code
+%   with a month, day, hour or minute out of range is refused instead of
+%   being carried into the next day or month (day 32, minute 61 and
+%   hour 24 read as later dates before).
+for v = [20040230, 20050229, 20041301, 20040132, 20040101.2400, 20040101.0061]
+    verifyError(testCase, @() shLowLevel.icgemDate2Year(v), ...
+        'shLowLevel:icgemDate2Year:badDate', sprintf('%.4f', v));
+end
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)
