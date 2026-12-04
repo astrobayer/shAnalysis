@@ -5425,6 +5425,37 @@ verifyLessThanOrEqual(testCase, sum([L.bytes]), 5e6, ...
     'the excerpts exceed 5 MB (D4)');
 end
 
+% ---- WP17 (numerics review 9.3.1) ----
+function testMcPropagateSeedRestoresTheCallersRng(testCase)
+%TESTMCPROPAGATESEEDRESTORESTHECALLERSRNG L-009, numerics review 9.3.1:
+%   Seed= makes the draws reproducible, but must not leave the global
+%   generator reseeded behind the caller's back. Oracle: the next draw
+%   after the call equals the next draw without it, on the normal path
+%   and when FUN throws mid-loop.
+g = shCoefficients(zeros(4), zeros(4), SigmaC = 1e-10 * tril(ones(4)), ...
+    SigmaS = 1e-10 * tril(ones(4), -1));
+sCaller = rng;
+cleanup = onCleanup(@() rng(sCaller));
+rng(42, 'twister'); s0 = rng; x0 = rand;
+rng(s0);
+shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 5, Seed = 1);
+verifyEqual(testCase, rand, x0, 'the caller''s rng state was not restored');
+rng(s0);
+verifyError(testCase, @() shLowLevel.mcPropagate(@mcPropagateThrows, ...
+    g, N = 5, Seed = 1), 'test:mcPropagate:boom');
+verifyEqual(testCase, rand, x0, 'not restored after FUN threw');
+o1 = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 5, Seed = 1);
+o2 = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 5, Seed = 1);
+verifyTrue(testCase, isequal(o1, o2), 'the same Seed must give the same draws');
+clear cleanup
+end
+
+function y = mcPropagateThrows(~)
+% a functional that fails, for testMcPropagateSeedRestoresTheCallersRng
+y = [];
+error('test:mcPropagate:boom', 'the functional failed');
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)

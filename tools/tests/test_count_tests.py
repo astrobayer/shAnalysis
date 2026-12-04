@@ -109,7 +109,7 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 516          # WP17: 515 + testSynthesisPointsClenshawHighDegree
+EXPECTED_RUNS = 518          # WP17: 516 + testMcPropagateSigmaOfALargeMean, testMcPropagateSeedRestoresTheCallersRng
                              #   (1 robustness), offline on a temporary pool
                              # v9.2.0: 510 + GravIS, Love numbers, mascons,
                              #   "all" (4 robustness), offline on local mirrors

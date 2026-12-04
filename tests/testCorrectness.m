@@ -8137,6 +8137,25 @@ for q = ["potential", "disturbance"]
 end
 end
 
+function testMcPropagateSigmaOfALargeMean(testCase)
+%TESTMCPROPAGATESIGMAOFALARGEMEAN N-004, numerics review 9.3.1: the
+%   functional is C20 itself (mean -4.84e-4), so its true 1-sigma is the
+%   input sigma, 1e-11. The one-pass acc2/N - mu^2 cancelled and returned
+%   3.04x the truth; accumulating y - fun(G) returns 0.998. Oracle: the
+%   exact sigma of a linear functional. Tolerance 0.05 on the ratio: the
+%   Monte Carlo error of sigma is 1/sqrt(2N) = 1.6 % at N = 2000, so 0.05
+%   is 3 sampling sd. The mean is checked to 5 sd of the sample mean.
+%   (Replaces probes_g4/mcPropagateSigmaLostToCancellation.)
+n1 = 5; C = zeros(n1); S = zeros(n1);
+C(1, 1) = 1; C(3, 1) = -4.84165e-4;
+sC = 1e-11 * tril(ones(n1)); sS = sC; sS(:, 1) = 0;
+g = shCoefficients(C, S, SigmaC = sC, SigmaS = sS);
+N = 2000;
+out = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = N, Seed = 3);
+verifyEqual(testCase, out.sigma / 1e-11, 1, 'AbsTol', 0.05);
+verifyEqual(testCase, out.mean, C(3, 1), 'AbsTol', 5 * 1e-11 / sqrt(N));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
