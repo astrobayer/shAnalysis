@@ -1302,6 +1302,7 @@ methods
 
     function out = gaussian(obj, radiusKm)
         %GAUSSIAN Jekeli smoothing per epoch (vectorized over the stack).
+        %   The sphere radius of the weights is the series' R (in km).
         %
         %   Inputs
         %     radiusKm  (1,1) double  Gaussian filter half-response radius [km]
@@ -1318,7 +1319,7 @@ methods
             radiusKm (1,1) double {mustBePositive}
         end
         obj.assertClean('gaussian');
-        Wn = shLowLevel.shGaussianWeights(obj.nmax, radiusKm);
+        Wn = shLowLevel.shGaussianWeights(obj.nmax, radiusKm, R = obj.R / 1e3);
         out = obj;
         out.Cs = obj.Cs .* Wn(:);
         out.Ss = obj.Ss .* Wn(:);

@@ -552,6 +552,7 @@ methods
 
     function out = gaussian(obj, radiusKm)
         %GAUSSIAN Jekeli (1981) isotropic smoothing; sigmas scaled by Wn.
+        %   The sphere radius of the weights is the object's R (in km).
         %
         %   Inputs
         %     radiusKm  (1,1) double  Gaussian filter half-response radius [km]
@@ -563,7 +564,8 @@ methods
             radiusKm (1,1) double {mustBePositive}
         end
         out = obj;
-        [out.C, out.S, Wn] = shLowLevel.shGaussianFilter(obj.C, obj.S, radiusKm);
+        [out.C, out.S, Wn] = shLowLevel.shGaussianFilter(obj.C, obj.S, radiusKm, ...
+            R = obj.R / 1e3);
         if ~isempty(obj.sigmaC)
             out.sigmaC = obj.sigmaC .* Wn(:);
         end

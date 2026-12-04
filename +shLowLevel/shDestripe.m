@@ -29,6 +29,12 @@ function [Cf, Sf] = shDestripe(C, S, opts)
 %                    It must be a positive integer. WindowLength=6 with
 %                    PolyOrder=3 is the commonly used "P3M6" filter.
 %
+%   Each polynomial is fitted in the centred and scaled degree
+%   (polyfit's [p, S, mu] form), so high PolyOrder stays well
+%   conditioned: against a least-squares fit with a centred, scaled
+%   Vandermonde and backslash, 1.4e-13 absolute at PolyOrder 8, n 180,
+%   on unit-variance coefficients (0.06 to 0.18 with the raw degree).
+%
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Outputs
 %     Cf         (nmax+1 x nmax+1) double   destriped cosine coefficients
@@ -76,8 +82,7 @@ end
 y = Mat(nIdx+1, m+1);
 
 if isempty(windowLength)
-    coeff = polyfit(nIdx, y, polyOrder);
-    trend = polyval(coeff, nIdx);
+    trend = fitTrend(nIdx, y, polyOrder, nIdx);
 else
     trend = localMovingPolyfit(nIdx, y, polyOrder, windowLength);
 end
@@ -99,7 +104,21 @@ for k = 1:N
         if lo > 1, lo = lo - 1; end
         if hi < N, hi = hi + 1; end
     end
-    coeff = polyfit(x(lo:hi), y(lo:hi), polyOrder);
-    trend(k) = polyval(coeff, x(k));
+    trend(k) = fitTrend(x(lo:hi), y(lo:hi), polyOrder, x(k));
 end
+end
+
+% ------------------------------------------------------------------
+function t = fitTrend(x, y, polyOrder, xe)
+%FITTREND Least-squares polynomial of degree POLYORDER through (X, Y),
+%   evaluated at XE, in the centred and scaled abscissa (x - mu1)/mu2:
+%   on the raw degree the Vandermonde is ill-conditioned for PolyOrder
+%   >= 6 (N-028, numerics review 9.3.1). A single point (only PolyOrder
+%   0 allows one) has mu2 = 0 and is its own fit.
+if numel(x) == 1
+    t = y * ones(size(xe));
+    return
+end
+[coeff, ~, mu] = polyfit(x, y, polyOrder);
+t = polyval(coeff, xe, [], mu);
 end

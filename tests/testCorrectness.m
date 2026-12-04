@@ -8361,9 +8361,10 @@ function testShDestripeAgainstAnIndependentLeastSquaresFit(testCase)
 %     2*floor(7/2)+1 = 7 same-parity neighbours, shrunk at the ends of
 %     the range and widened to at least PolyOrder+1 points, as the help
 %     states, and evaluated at that degree.
-%   Tolerance 1.5e-10 absolute on N(0,1) coefficients, about 3.5x the
-%   measured 2.1e-11 (MinOrder) and 4.2e-11 (windowed): polyfit's
-%   uncentred Vandermonde against the centred one.
+%   Tolerance 1e-14 absolute on N(0,1) coefficients, about 3x the
+%   measured 3.1e-15 (MinOrder) and 2.5e-15 (windowed), both fits
+%   centred and scaled since WP21 (N-028; 1.5e-10 before, for the raw
+%   degree's 2.1e-11 and 4.2e-11).
 rng(1605, 'twister');
 L = 60;
 C = tril(randn(L+1)); S = tril(randn(L+1), -1);
@@ -8372,15 +8373,15 @@ C = tril(randn(L+1)); S = tril(randn(L+1), -1);
 [Cr, Sr] = destripeOracle(C, S, 10, 3, []);
 verifyEqual(testCase, Cf(:, 1:10), C(:, 1:10));
 verifyEqual(testCase, Sf(:, 1:10), S(:, 1:10));
-verifyLessThan(testCase, max(abs(Cf - Cr), [], 'all'), 1.5e-10);
-verifyLessThan(testCase, max(abs(Sf - Sr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Cf - Cr), [], 'all'), 1e-14);
+verifyLessThan(testCase, max(abs(Sf - Sr), [], 'all'), 1e-14);
 verifyGreaterThan(testCase, max(abs(Cf(:, 11) - C(:, 11))), 0.1, ...
     'the column m = MinOrder must be filtered');
 % the windowed P3/W7 variant
 [Cw, Sw] = shLowLevel.shDestripe(C, S, PolyOrder = 3, WindowLength = 7);
 [Cr, Sr] = destripeOracle(C, S, 6, 3, 7);
-verifyLessThan(testCase, max(abs(Cw - Cr), [], 'all'), 1.5e-10);
-verifyLessThan(testCase, max(abs(Sw - Sr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Cw - Cr), [], 'all'), 1e-14);
+verifyLessThan(testCase, max(abs(Sw - Sr), [], 'all'), 1e-14);
 end
 
 function [Cr, Sr] = destripeOracle(C, S, minOrder, polyOrder, window)
@@ -9412,6 +9413,142 @@ verifyEqual(testCase, out.oceanArea, area, 'RelTol', 1e-12, ...
     'oceanChain: the ocean area must use the EWH radius');
 verifyEqual(testCase, out.trendGt, out.trend / 1e3 * area * 1000 / 1e12, ...
     'RelTol', 1e-12, 'oceanChain: trendGt');
+end
+
+function testGaussianWeightsHighDegreesAgainstMpmath(testCase)
+%TESTGAUSSIANWEIGHTSHIGHDEGREESAGAINSTMPMATH N-027, numerics review
+%   9.3.1: the forward recursion lost all relative accuracy before its
+%   guard fired, which then zeroed weights of about 1e-8 (relative error
+%   1 from n = 85 at 300 km). Oracle: 60-digit mpmath values of the
+%   Bessel ratio I_{n+1/2}(b)/I_{1/2}(b), R = 6378.1363 km, from the
+%   review's table (tools/dev/numerics_review/gauss_oracle.csv), copied
+%   here. Tolerance 3e-12 relative, about 3x the measured 1e-12 worst
+%   over 50..2000 km, n <= 240. Below the switch degree (76 at 300 km)
+%   the weights are the recursion's, bitwise: the n <= 60 values equal a
+%   recursion run here.
+ref = [50 240 0.277473171091588453167529
+    300 80 0.005703280803861157952253554
+    300 120 0.000009561881601302452519602112
+    300 200 1.500907290787411782142203e-14
+    300 240 1.515588526807472239576855e-20
+    500 100 2.598107399773100650118141e-10
+    500 240 2.057690525236152896443269e-52
+    2000 20 0.000001551191677206174033715732
+    2000 60 7.467992464124123871233608e-37
+    2000 120 5.591470881816515438400218e-103];
+for k = 1:size(ref, 1)
+    W = shLowLevel.shGaussianWeights(240, ref(k, 1));
+    verifyEqual(testCase, W(ref(k, 2) + 1), ref(k, 3), 'RelTol', 3e-12, ...
+        sprintf('%g km, n = %d', ref(k, 1), ref(k, 2)));
+    verifyTrue(testCase, all(diff(W) <= 0) && all(W >= 0), ...
+        sprintf('%g km: not monotone non-increasing', ref(k, 1)));
+end
+b = log(2) / (1 - cos(300 / 6378.1363));
+Wr = zeros(61, 1); Wr(1) = 1;
+Wr(2) = (1 + exp(-2*b)) / (1 - exp(-2*b)) - 1/b;
+for n = 1:59
+    Wr(n+2) = -(2*n + 1) / b * Wr(n+1) + Wr(n);
+end
+W = shLowLevel.shGaussianWeights(60, 300);
+verifyTrue(testCase, isequal(W, Wr), 'below the switch, not the recursion bitwise');
+end
+
+function testGaussianUsesTheObjectRadius(testCase)
+%TESTGAUSSIANUSESTHEOBJECTRADIUS numerics review 9.3.1 (Low N): g.gaussian
+%   and ts.gaussian used the default 6378.1363 km whatever the object's R.
+%   Oracle: shGaussianWeights with R = obj.R/1e3, bitwise; on the default
+%   R the result is the former one, bitwise (6378136.3/1e3 is the
+%   literal 6378.1363).
+rng(214);
+L = 20; C = tril(randn(L+1)) * 1e-9; S = tril(randn(L+1), -1) * 1e-9;
+W6 = shLowLevel.shGaussianWeights(L, 500, R = 6371);
+g = shCoefficients(C, S, R = 6371000);
+gf = g.gaussian(500);
+verifyTrue(testCase, isequal(gf.C, C .* W6) && isequal(gf.S, S .* W6), 'g.gaussian');
+ts = shSeries(cat(3, C, 2 * C), Ss = cat(3, S, 2 * S), Epochs = [2010.04; 2010.12], ...
+    R = 6371000);
+tf = ts.gaussian(500);
+verifyTrue(testCase, isequal(tf.Cs(:, :, 2), 2 * C .* W6), 'ts.gaussian');
+g0 = shCoefficients(C, S).gaussian(500);
+W0 = shLowLevel.shGaussianWeights(L, 500);
+verifyTrue(testCase, isequal(g0.C, C .* W0), 'default R, not bitwise the former');
+verifyNotEqual(testCase, W6, W0);
+end
+
+function testShDestripeHighPolyOrderIsWellConditioned(testCase)
+%TESTSHDESTRIPEHIGHPOLYORDERISWELLCONDITIONED N-028, numerics review
+%   9.3.1: polyfit on the raw degree is ill-conditioned for PolyOrder
+%   >= 6 (0.18 absolute at P8, n180, with polyfit's badly-conditioned
+%   warning). Oracle: destripeOracle, the centred, scaled Vandermonde
+%   with backslash (testShDestripeAgainstAnIndependentLeastSquaresFit).
+%   Tolerance 6e-13 absolute on N(0,1) coefficients, about 3x the
+%   measured 1.4e-13 (whole range) and 1.8e-13 (windowed P8/W21); the
+%   former raw-degree fit was 6.1e-2 off on the same data.
+rng(215, 'twister');
+L = 180;
+C = tril(randn(L+1)); S = tril(randn(L+1), -1);
+lastwarn('');
+[Cf, Sf] = shLowLevel.shDestripe(C, S, PolyOrder = 8);
+[~, wid] = lastwarn;
+verifyEmpty(testCase, wid, 'polyfit warned');
+[Cr, Sr] = destripeOracle(C, S, 6, 8, []);
+verifyLessThan(testCase, max(abs([Cf - Cr, Sf - Sr]), [], 'all'), 6e-13);
+[Cw, Sw] = shLowLevel.shDestripe(C(1:61, 1:61), S(1:61, 1:61), PolyOrder = 8, ...
+    WindowLength = 21);
+[Cr, Sr] = destripeOracle(C(1:61, 1:61), S(1:61, 1:61), 6, 8, 21);
+verifyLessThan(testCase, max(abs([Cw - Cr, Sw - Sr]), [], 'all'), 6e-13);
+end
+
+function testDesignFilterGainRangeIsTheEigenvalues(testCase)
+%TESTDESIGNFILTERGAINRANGEISTHEEIGENVALUES numerics review 9.3.1 (Low
+%   N): info.gainRange, documented as the min and max eigenvalue over the
+%   blocks, came from the symmetric part (M + M')/2, 7.3 % off in
+%   "fullcov", where M is not symmetric. Oracle: the generalised
+%   symmetric eigenvalues of (N, N + Alpha*inv(S)) per block, which are
+%   those of M = (N + Alpha*inv(S)) \ N; built here from the same
+%   full noise covariance and the Kaula signal. Tolerance 1e-10 relative
+%   (the probe's). "diagonal" is bitwise the former (M is diagonal).
+rng(216);
+L = 8; idx = shLowLevel.shIndex(L, Nmin = 2);
+A = randn(idx.P); Nc = 1e-22 * (A * A' + idx.P * eye(idx.P));
+sig = 1e-11 * ones(L+1);
+alpha = 1; K = 1e-9;
+[W, info] = shLowLevel.designFilter(sig, sig, Noise = Nc, Idx = idx, Kaula = K, ...
+    Alpha = alpha);
+ev = [];
+for k = 1:numel(W.blocks)
+    b = W.blocks(k);
+    sel = find(idx.m == b.m & idx.cs == b.cs & ismember(idx.n, b.n));
+    [~, o] = sort(idx.n(sel)); sel = sel(o);
+    Nb = inv(Nc(sel, sel));
+    Sinv = diag(1 ./ (K ./ idx.n(sel).^2).^2);
+    ev = [ev; eig((Nb + Nb') / 2, (Nb + Nb') / 2 + alpha * Sinv)]; %#ok<AGROW>
+end
+verifyEqual(testCase, info.gainRange, [min(ev), max(ev)], 'RelTol', 1e-10);
+end
+
+function testErodeMaskUsesTheEvalMaskRadius(testCase)
+%TESTERODEMASKUSESTHEEVALMASKRADIUS numerics review 9.3.1 (Low N):
+%   erodeMask measured distances on 6371 km while evalMask, the other
+%   buffer of the toolbox, uses R = 6378136.3 m. Oracle: the haversine
+%   distance on R to the nearest outside neighbour pixel, looped here,
+%   for a 10-deg ocean mask; tolerance 1e-9 km (acos against haversine
+%   near 0). R = is honoured.
+lat = (-85:10:85)'; lon = (5:10:355)';
+[LO, LA] = meshgrid(lon, lat);
+mk = LA < 0 & ~(LO > 100 & LO < 160 & LA > -40);
+[~, d] = shLowLevel.erodeMask(mk, lat, lon, 500);
+[~, d6] = shLowLevel.erodeMask(mk, lat, lon, 500, R = 6371000);
+out = ~mk;
+nb = circshift(mk, [0, 1]) | circshift(mk, [0, -1]) | ...
+    [mk(2:end, :); false(1, numel(lon))] | [false(1, numel(lon)); mk(1:end-1, :)];
+ci = find(out & nb);
+hav = @(R, i, j) 2 * R * asin(sqrt(sind((LA(i) - LA(j)) / 2).^2 + ...
+    cosd(LA(i)) .* cosd(LA(j)) .* sind((LO(i) - LO(j)) / 2).^2));
+for j = find(mk)'
+    verifyEqual(testCase, d(j), min(hav(6378.1363, ci, j)), 'AbsTol', 1e-9);
+    verifyEqual(testCase, d6(j), min(hav(6371, ci, j)), 'AbsTol', 1e-9);
+end
 end
 
 function [th, sg] = climVectors(clim, idx)
