@@ -8082,6 +8082,38 @@ verifyError(testCase, @() shLowLevel.neqAddCoefficients(neq, idx, part), ...
     'shLowLevel:neqAddCoefficients:unobserved');
 end
 
+% ---- WP17 (numerics review 9.3.1) ----
+function testSynthesisPointsClenshawHighDegree(testCase)
+%TESTSYNTHESISPOINTSCLENSHAWHIGHDEGREE N-001, numerics review 9.3.1: the
+%   default ("clenshaw") path at nmax 2190 near the poles. Before the fix
+%   its degree sums ran unscaled while only Pbar_mm carried 1e-280, so
+%   they overflowed to Inf, Pbar_mm underflowed to 0, and the result was
+%   NaN without an error at |lat| >= 60 deg. Oracle: Method = "direct",
+%   whose Pbar comes from the scaled legendreALF (itself checked against
+%   mpmath). Tolerance 1e-13 relative to the field RMS (WP17 table);
+%   measured 4.5e-15 (potential) and 6.6e-14 (disturbance).
+%   (Replaces probes_g1/N_synthesisPointsClenshawHighDegree.)
+GM = 3.986004415e14; R = 6378136.3;
+L = 2190;
+s0 = rng; rng(1, 'twister');
+C = zeros(L+1); S = zeros(L+1);
+for n = 2:L                                    % Kaula-rule field, 1e-5/n^2
+    C(n+1, 1:n+1) = randn(1, n+1) * 1e-5 / n^2;
+    S(n+1, 2:n+1) = randn(1, n) * 1e-5 / n^2;
+end
+rng(s0);
+lat = [60; 70; 89; 60; 70; 89]; lon = [10; 200; 33; 10; 200; 33];
+r = R + [0; 0; 0; 450e3; 450e3; 450e3];
+for q = ["potential", "disturbance"]
+    va = shLowLevel.synthesisPoints(C, S, GM, R, lat, lon, r, Quantity = q);
+    vd = shLowLevel.synthesisPoints(C, S, GM, R, lat, lon, r, Quantity = q, ...
+        Method = "direct");
+    verifyTrue(testCase, all(isfinite(va)), "clenshaw non-finite for " + q);
+    verifyEqual(testCase, va, vd, 'AbsTol', 1e-13 * rms(vd), ...
+        "clenshaw vs direct at nmax 2190 for " + q);
+end
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
