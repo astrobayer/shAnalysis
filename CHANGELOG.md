@@ -1,5 +1,22 @@
 # Changelog
 
+## [9.3.1] - 2026-12-04 - the data-pool convention amended: ACX2, gracefoReading's download functions
+
+A PATCH release: documentation only, no function changes.
+
+### Documentation
+- `docs/DATA_POOL.md` sections 3 and 4 follow the convention as amended on
+  2026-12-04 (Matthias; gracefoReading HANDOVER O-20), sections 1-5
+  copied verbatim: the GRACE-FO Level-1B row names the sets
+  `<noLRI|LRI|ACX|ACX2>`, the Level-1A row `<noLRI|LRI|ACX2>`; section 4
+  says four toolboxes have a download function and names
+  `gracefoReading.downloadL1b` / `gracefoReading.downloadL1a`. Section 6
+  is unchanged; no shAnalysis product is affected.
+
+### Verdict
+- Tier B: no MATLAB here; no MATLAB file changed except `Contents.m`'s
+  version line. The gates and their self-tests pass.
+
 ## [9.3.0] - 2026-12-01 - the data pool as downloaded: series archives read in place
 
 A MINOR release (the data-pool convention revised 2026-12-01, Matthias:
