@@ -345,17 +345,26 @@ L = 10; C = tril(randn(L+1)); S = tril(randn(L+1), -1);
 lat = 10; lon0 = 17.5; lon = lon0 + (0:359);
 gD = shLowLevel.shSynthesis(C, S, 1, 1, lat, lon, 'Method', 'direct');
 gF = shLowLevel.shSynthesis(C, S, 1, 1, lat, lon, 'Method', 'fft');
-verifyEqual(testCase, gF, gD, 'AbsTol', 1e-10 * max(abs(gD(:))));
+% L-002, numerics review 9.3.1: measured 1.7e-15 relative (claim 3e-13);
+% the tolerance is about 3x the measured value (was 1e-10)
+verifyEqual(testCase, gF, gD, 'AbsTol', 5e-15 * max(abs(gD(:))));
 end
 
 function testScaledLegendreSumRule(testCase)
 % addition theorem sum_m Pbar_nm^2 = 2n+1: the sharpest cheap check of the
-% scaled recursion; holds to 3e-11 at n=2190 even at lat=89.99 deg
-for latDeg = [0 45 89 89.99]
+% scaled recursion. L-002, numerics review 9.3.1: the tolerance is about
+% 3x the value measured at each latitude (max over n = 60, 600, 2190):
+% 2.7e-15 at 0, 1.8e-13 at 45 and 5.0e-12 at 89 deg. At 89.99 deg the
+% measured 2.57e-10 refutes the help's 3e-11 claim (N-010, WP21), so that
+% latitude keeps the old 1e-9 until WP21 settles the claim.
+latDegs = [0 45 89 89.99];
+tols = [1e-14 6e-13 1.5e-11 1e-9];
+for i = 1:numel(latDegs)
+    latDeg = latDegs(i);
     P = shLowLevel.legendreALF(2190, deg2rad(latDeg));
     for n = [60 600 2190]
         s = sum(P(n+1, 1:n+1).^2);
-        verifyEqual(testCase, s / (2*n+1), 1, 'RelTol', 1e-9, ...
+        verifyEqual(testCase, s / (2*n+1), 1, 'RelTol', tols(i), ...
             sprintf('sum rule failed at n=%d, lat=%g', n, latDeg));
     end
 end
@@ -370,10 +379,12 @@ C0 = tril(randn(L+1)); S0 = tril(randn(L+1), -1); S0(:,1) = 0;
 lat = linspace(-84, 84, 2*L+4); lon = (0:2*L+3) * 360/(2*L+4);
 g = shLowLevel.shSynthesis(C0, S0, 1, 1, lat, lon, 'Method', 'direct');
 [C, S, info] = shLowLevel.shAnalysisGrid(g, lat, lon, L, GM = 1, R = 1);
-verifyEqual(testCase, C, C0, 'AbsTol', 1e-10);
-verifyEqual(testCase, S, S0, 'AbsTol', 1e-10);
+% L-002, numerics review 9.3.1: measured 3.7e-15 on C and S (|C0| <= 2.8)
+% and residRMS 1.0e-14; the tolerances are about 3x those (were 1e-10)
+verifyEqual(testCase, C, C0, 'AbsTol', 1.2e-14);
+verifyEqual(testCase, S, S0, 'AbsTol', 1.2e-14);
 verifyEqual(testCase, info.method, 'rings');
-verifyLessThan(testCase, info.residRMS, 1e-10);
+verifyLessThan(testCase, info.residRMS, 3.2e-14);
 end
 
 function testAnalysisScatteredRoundTrip(testCase)
@@ -433,9 +444,12 @@ t = 2002 + (0:T-1)'/12;
 X = randn(idx.P, T) * 1e-9;
 [XfF, ~, infoF] = shLowLevel.tvANSFilter(X, t, idx, Blocks = 'off');
 [XfB, opB, infoB] = shLowLevel.tvANSFilter(X, t, idx, Blocks = 'on');
-verifyEqual(testCase, XfB, XfF, 'AbsTol', 1e-12 * max(abs(XfF(:))));
+% L-008, numerics review 9.3.1: measured 6.9e-17 (X) and 2.1e-15 (sigma)
+% relative to the maximum (claims 1.8e-15 and 3.5e-16 in the help); the
+% tolerances are about 3x the measured values (were 1e-12 and 1e-10)
+verifyEqual(testCase, XfB, XfF, 'AbsTol', 2.1e-16 * max(abs(XfF(:))));
 verifyEqual(testCase, infoB.sigmaXfres, infoF.sigmaXfres, ...
-    'AbsTol', 1e-10 * max(infoF.sigmaXfres(:)));
+    'AbsTol', 6.5e-15 * max(infoF.sigmaXfres(:)));
 verifyEqual(testCase, opB.layout, 'blocks');
 end
 
@@ -2011,7 +2025,10 @@ verifyLessThan(testCase, max(obs(:)), 0.9, ...
     Gain = 2, MaxIter = 400, Quiet = true);
 verifyTrue(testCase, info.converged, ...
     'the reference problem must converge within 400 iterations');
-verifyEqual(testCase, mean(m(mask)), 1, 'AbsTol', 0.02);
+% L-007, numerics review 9.3.1: the help claims the disc back to 1e-3;
+% the mean is measured at -2.4e-4 (pointwise 5.2e-3), so the claim is
+% the tolerance (was 0.02)
+verifyEqual(testCase, mean(m(mask)), 1, 'AbsTol', 1e-3);
 verifyEqual(testCase, max(abs(m(~mask))), 0, 'AbsTol', 1e-12);
 
 % the correction must be a large improvement, not a small one
@@ -2793,7 +2810,10 @@ sig = 3.0 * double(idx.n).^(-1.8);
 x = randn(P, 1);
 % alpha = 0: identity
 x0 = shLowLevel.vdkApply(x, N, idx.n, sig, Alpha = 0);
-verifyEqual(testCase, x0, x, AbsTol = 1e-8);
+% L-008, numerics review 9.3.1: the three tolerances below are about 3x
+% the measured values (|x| <= 2.1): 2.7e-15 here (was 1e-8), 2.2e-16 for
+% the closed form (was 1e-10) and 4.0e-15 for the Wiener form (was 1e-9)
+verifyEqual(testCase, x0, x, AbsTol = 8e-15);
 % M = c*N closed form - on a DIAGONAL N, where the diagonal-M API
 % represents c*N exactly (with full N it cannot, caught in CI: the
 % first version pressed c*diag(N) through the API and failed by 0.1)
@@ -2802,12 +2822,12 @@ dN = 1 + rand(P, 1);
 Nd = diag(dN);
 sigC = 1 ./ sqrt(c * dN);
 xc = shLowLevel.vdkApply(x, Nd, idx.n, sigC, Alpha = al);
-verifyEqual(testCase, xc, x / (1 + al*c), AbsTol = 1e-10);
+verifyEqual(testCase, xc, x / (1 + al*c), AbsTol = 7e-16);
 % form equivalence vs Wiener S(S + a N^-1)^-1
 xf = shLowLevel.vdkApply(x, N, idx.n, sig, Alpha = al);
 S = diag(sig.^2);
 xw = S * ((S + al * inv(N)) \ x); %#ok<MINV>
-verifyEqual(testCase, xf, xw, AbsTol = 1e-9);
+verifyEqual(testCase, xf, xw, AbsTol = 1.2e-14);
 % [a, b] row input evaluates a*l^b
 xab = shLowLevel.vdkApply(x, N, idx.n, [3.0, -1.8], Alpha = al);
 verifyEqual(testCase, xab, xf, AbsTol = 1e-12);
@@ -3020,9 +3040,15 @@ for t = 1:T
 end
 filt = shLowLevel.kalmanFilter(model, obs);
 smo = shLowLevel.rtsSmoother(filt);
-xb = localBatchLSA(model.Phi{1}, model.Q, model.Sigma0, obs);
+[xb, sb] = localBatchLSA(model.Phi{1}, model.Q, model.Sigma0, obs);
+% L-010, numerics review 9.3.1: the claim is machine precision for the
+% states AND the sigmas. Measured 5.4e-16 (states) and 3.7e-16 (sigmas)
+% relative to the maximum; tolerance 1e-12 for both (was 1e-9, states
+% only)
 verifyEqual(testCase, smo.xs, xb, ...
-    AbsTol = 1e-9 * max(abs(xb(:))));
+    AbsTol = 1e-12 * max(abs(xb(:))));
+verifyEqual(testCase, smo.sig, sb, ...
+    AbsTol = 1e-12 * max(sb(:)));
 end
 
 function testNeqModeEqualsSolutionMode(testCase)
@@ -3141,9 +3167,10 @@ end
 Sst = (Sst + Sst.') / 2;
 end
 
-function xb = localBatchLSA(B, Q, S0, obs)
+function [xb, sb] = localBatchLSA(B, Q, S0, obs)
 %LOCALBATCHLSA joint least squares over all epochs (Kvas Sec. 2.3):
 %   pseudo-obs x_1 ~ N(0,S0), x_t - B x_{t-1} ~ N(0,Q), plus the data.
+%   SB is the posterior 1-sigma, sqrt(diag(inv(N))), as P x T.
 P = size(B, 1); T = numel(obs);
 N = zeros(T * P); rhs = zeros(T * P, 1);
 iS0 = inv(S0); iQ = inv(Q);
@@ -3163,6 +3190,7 @@ for t = 1:T
     rhs(i0+1:i0+P) = rhs(i0+1:i0+P) + iR * obs(t).l;
 end
 xb = reshape(N \ rhs, P, T);
+sb = reshape(sqrt(diag(inv(N))), P, T);
 end
 
 % ------------------------------------------------ buildCondFun (v3.18)
@@ -3176,7 +3204,9 @@ kn = -0.3 * ones(idx.Lmax + 1, 1);            % synthetic Love numbers
 cf = shLowLevel.buildCondFun(idx, kn = kn);
 A = randn(idx.P, 2 * idx.P);
 C = A * A.' / (2 * idx.P);
-verifyEqual(testCase, cf(C), (C + C.') / 2, AbsTol = 1e-10 * max(abs(C(:))));
+% L-008, numerics review 9.3.1: measured 4.6e-15 relative to max|C|
+% (claim: machine precision); the tolerance is about 3x that (was 1e-10)
+verifyEqual(testCase, cf(C), (C + C.') / 2, AbsTol = 1.4e-14 * max(abs(C(:))));
 end
 
 function testCondFunKeepsPSDAndZeroesCrossRegion(testCase)
