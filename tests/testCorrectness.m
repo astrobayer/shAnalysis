@@ -49,6 +49,14 @@ verifyEqual(testCase, d.sigmaC, sqrt(gA.sigmaC.^2 + gB.sigmaC.^2), 'RelTol', 1e-
 verifyEqual(testCase, d.productType, "difference");
 s = gA + gB;
 verifyEqual(testCase, s.C, gA.C + gB.C, 'AbsTol', 0);
+% L-004, numerics review 9.3.1: S and sigmaS of plus and minus, which no
+% test checked (a sign or RSS fault on them passed the suite)
+verifyEqual(testCase, d.S, gB.S - gA.S, 'AbsTol', 0);
+verifyEqual(testCase, s.S, gA.S + gB.S, 'AbsTol', 0);
+rssS = sqrt(gA.sigmaS.^2 + gB.sigmaS.^2);
+verifyEqual(testCase, d.sigmaS, rssS, 'RelTol', 1e-14);
+verifyEqual(testCase, s.sigmaS, rssS, 'RelTol', 1e-14);
+verifyEqual(testCase, s.sigmaC, sqrt(gA.sigmaC.^2 + gB.sigmaC.^2), 'RelTol', 1e-14);
 g2 = 2.5 * gA;
 verifyEqual(testCase, g2.C, 2.5 * gA.C, 'AbsTol', 0);
 verifyEqual(testCase, g2.sigmaC, 2.5 * gA.sigmaC, 'RelTol', 1e-14);
@@ -8158,6 +8166,141 @@ verifyEqual(testCase, k(st), kk(st), 'AbsTol', 1e-10 * max(abs(kk(st))));
 verifyEqual(testCase, info.kMedian, median(kk(on)), 'RelTol', 1e-10);
 verifyEqual(testCase, info.onSignal, nnz(on));
 verifyEqual(testCase, info.epochs, T);
+end
+
+function testClimatologyWhiteNoiseSigmasMonteCarlo(testCase)
+%TESTCLIMATOLOGYWHITENOISESIGMASMONTECARLO L-004, numerics review 9.3.1.
+%   3969 white-noise series in ONE climatology call (every C and S of an
+%   nmax-62 stack), all six coefficients. Oracle: the true covariance of
+%   the OLS estimate, sigma^2 * inv(A'A), with A written here. Two checks
+%   per coefficient, each at +-3 sampling sd:
+%   - the scatter of the estimates, mean(est^2) / v = 1 +- sqrt(2/N);
+%   - the claimed variances, mean(sigma^2) / v = 1 +- sqrt(2/(dof*N)),
+%     since resVar*dof/sigma^2 is chi^2(dof). This one detects a dof
+%     off by one (54/53 = 1.019 against a band of +-0.0092).
+%   Measured: scatter within -0.011..+0.020 of 1 (band 0.067), claimed
+%   variance -0.0018 (band 0.0092).
+rng(1601, 'twister');
+nmax = 62; n1 = nmax + 1; T = 60; sigN = 1e-9;
+t = 2004 + (0:T-1)' / 12 + 1/24;
+selC = tril(true(n1)); selS = tril(true(n1), -1);
+Cs = sigN * randn(n1, n1, T) .* selC;
+Ss = sigN * randn(n1, n1, T) .* selS;
+clim = shSeries(Cs, Ss = Ss, Epochs = t).climatology();
+tc = t - mean(t);
+A = [ones(T, 1), tc, cos(2*pi*tc), sin(2*pi*tc), cos(4*pi*tc), sin(4*pi*tc)];
+q = diag(inv(A.' * A));                                    %#ok<MINV>
+dof = T - 6;
+N = nnz(selC) + nnz(selS);
+gs = {clim.bias, clim.trend, clim.cosAnnual, clim.sinAnnual, ...
+    clim.cosSemiannual, clim.sinSemiannual};
+for k = 1:6
+    v = sigN^2 * q(k);
+    est = [gs{k}.C(selC); gs{k}.S(selS)];
+    sg = [gs{k}.sigmaC(selC); gs{k}.sigmaS(selS)];
+    verifyEqual(testCase, mean(est.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / N), ...
+        sprintf('scatter of coefficient %d', k));
+    verifyEqual(testCase, mean(sg.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / (dof * N)), ...
+        sprintf('claimed sigma of coefficient %d', k));
+end
+end
+
+function testFitDeterministicModelARCorrectTrendMonteCarlo(testCase)
+%TESTFITDETERMINISTICMODELARCORRECTTRENDMONTECARLO L-004, numerics
+%   review 9.3.1. 4000 AR(1) series (phi 0.6, T 120) in ONE call with
+%   ARCorrect. Oracles:
+%   - the trend: scatter / rms(claimed sigma) against the 1.028 the code
+%     documents for this case (Kendall corrected; 1.065 without), at
+%     +-3 sampling sd of a standard deviation, 3/sqrt(2N) = 0.034
+%     (measured 1.006 with this seed);
+%   - ar1: the Kendall/Marriott-Pope corrected lag-1 autocorrelation of
+%     each residual series, r + (1 + 3r)/T clamped to [0, 0.99], to
+%     1e-12 (a few flops on the same residuals; measured 1.0e-15). This
+%     check, not the Monte Carlo one, is what sees a dropped correction.
+%   The seasonal sigmas are not tested here: N-005 (WP18) refutes them.
+rng(1602, 'twister');
+phi = 0.6; T = 120; N = 4000;
+t = 2002 + (0:T-1)' / 12;
+E = randn(N, T);
+X = zeros(N, T);
+X(:, 1) = E(:, 1) / sqrt(1 - phi^2);
+for k = 2:T
+    X(:, k) = phi * X(:, k-1) + E(:, k);
+end
+[~, Xres, coef, ~, cs, ~, ar1] = shLowLevel.fitDeterministicModel(X, t, ...
+    ARCorrect = true);
+ratio = std(coef(2, :)) / sqrt(mean(cs(2, :).^2));
+verifyEqual(testCase, ratio, 1.028, 'AbsTol', 3 / sqrt(2 * N));
+r1 = sum(Xres(:, 1:end-1) .* Xres(:, 2:end), 2) ./ sum(Xres.^2, 2);
+r1 = min(max(r1, 0), 0.99);
+rK = min(max(r1 + (1 + 3 * r1) / T, 0), 0.99);
+verifyEqual(testCase, ar1(:), rK, 'AbsTol', 1e-12);
+end
+
+function testSeriesMeanModelSigmaMonteCarlo(testCase)
+%TESTSERIESMEANMODELSIGMAMONTECARLO L-004, numerics review 9.3.1.
+%   shSeries.mean(Estimator="model") over a window that is not a whole
+%   number of years, 3969 white-noise series in one call. Oracle: the
+%   window mean of the fitted model is u*coef with u = [1 0 sinc(D) 0
+%   sinc(2D) 0] (the analytic window integral of each column about the
+%   window centre), so its variance is sigma^2 * u inv(A'A) u'. Checks
+%   as in testClimatologyWhiteNoiseSigmasMonteCarlo: the scatter at
+%   +-3 sqrt(2/N), the claimed variance at +-3 sqrt(2/(dof*N)).
+%   Measured: scatter -0.044 (band 0.067), claimed +0.0051 (band 0.0080).
+rng(1603, 'twister');
+nmax = 62; n1 = nmax + 1; T = 120; sigN = 1e-9;
+t = 2004 + (0:T-1)' / 12 + 1/24;
+selC = tril(true(n1)); selS = tril(true(n1), -1);
+Cs = sigN * randn(n1, n1, T) .* selC;
+Ss = sigN * randn(n1, n1, T) .* selS;
+ts = shSeries(Cs, Ss = Ss, Epochs = t);
+rg = [2005.13 2011.61];
+g = ts.mean(Range = rg, Estimator = "model");
+tw = t(t >= rg(1) & t <= rg(2));
+tc = tw - mean(rg);
+D = diff(rg);
+A = [ones(numel(tw), 1), tc, cos(2*pi*tc), sin(2*pi*tc), cos(4*pi*tc), sin(4*pi*tc)];
+sincD = @(x) sin(pi * x) ./ (pi * x);
+u = [1, 0, sincD(D), 0, sincD(2 * D), 0];
+v = sigN^2 * (u / (A.' * A) * u.');
+dof = numel(tw) - 6;
+N = nnz(selC) + nnz(selS);
+est = [g.C(selC); g.S(selS)];
+sg = [g.sigmaC(selC); g.sigmaS(selS)];
+verifyEqual(testCase, mean(est.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / N));
+verifyEqual(testCase, mean(sg.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / (dof * N)));
+end
+
+function testClimatologyEvalWithExtraPeriods(testCase)
+%TESTCLIMATOLOGYEVALWITHEXTRAPERIODS L-004, numerics review 9.3.1.
+%   A noise-free series built from known coefficients with two extra
+%   periods (S2 alias 161 d and 3.66 yr); clim.eval between the epochs
+%   must give the generating model there. Oracle: the design row at the
+%   epoch times the generating coefficients, written here. Tolerance:
+%   10 * cond(A) * eps * max|coef|, the least-squares perturbation bound
+%   with margin (2.2e-24; measured 3.6e-25).
+rng(1604, 'twister');
+n = 4; n1 = n + 1; T = 90; Nc = n1^2;
+t = 2004 + (0:T-1)' / 12 + 0.04;
+t0 = 2007.3;
+P = [161/365.25, 3.66];
+design = @(tt) [ones(numel(tt), 1), tt(:) - t0, cos(2*pi*(tt(:) - t0)), ...
+    sin(2*pi*(tt(:) - t0)), cos(4*pi*(tt(:) - t0)), sin(4*pi*(tt(:) - t0)), ...
+    cos(2*pi*(tt(:) - t0) / P(1)), sin(2*pi*(tt(:) - t0) / P(1)), ...
+    cos(2*pi*(tt(:) - t0) / P(2)), sin(2*pi*(tt(:) - t0) / P(2))];
+coef = randn(10, 2 * Nc) * 1e-10;
+coef(:, Nc + (1:n1)) = 0;                        % S(:, 1) carries nothing
+X = (design(t) * coef).';
+ts = shSeries(reshape(X(1:Nc, :), n1, n1, T), ...
+    Ss = reshape(X(Nc+1:end, :), n1, n1, T), Epochs = t);
+clim = ts.climatology(Periods = P, T0 = t0);
+tol = 10 * cond(design(t)) * eps * max(abs(coef(:)));
+for te = [2005.517, 2007.3, 2009.912]
+    g = clim.eval(te);
+    ref = design(te) * coef;
+    verifyEqual(testCase, [g.C(:); g.S(:)], ref(:), 'AbsTol', tol, ...
+        sprintf('eval at %.3f', te));
+end
 end
 
 function [th, sg] = climVectors(clim, idx)
