@@ -5,16 +5,22 @@ function [ab, info] = signalVarianceKaula(Cs, Ss, epochs, opts)
 %   estimates the degree-dependent signal-variance approximation
 %   sigma_M(l) = a * l^b (Horvath et al. 2018, Eq. 2) per CALENDAR
 %   month from a coefficient series - the cyclostationary signal model
-%   of the VDK/VADER decorrelation filter. Feed a PRE-FILTERED series
+%   of the VDK/VADER decorrelation filter. sigma_M(l) is the average
+%   sigma PER COEFFICIENT of degree l (the Kaula rule), i.e. the degree
+%   RMS divided by sqrt(2l+1) - the sigma vdkApply takes per parameter.
+%   Feed a PRE-FILTERED series
 %   (e.g. DDK4, as in the paper): the estimator reads signal, so the
 %   input must not be stripe-dominated.
 %
 %   Method, Python-prevalidated: per epoch, the degree variance
-%   sigma_l^2 = sum_m (C_lm^2 + S_lm^2) is formed, the log of its
-%   square root is corrected for the exact log-chi-square bias
-%   c_l = 0.5 * (psi(k/2) - log(k/2)) with k = 2l + 1 (without it the
-%   intercept a biases 6% low), and a, b come from a log-log
-%   least-squares fit over LRange. The per-calendar-month result is
+%   sigma_l^2 = sum_m (C_lm^2 + S_lm^2) is formed and divided by its
+%   k = 2l + 1 coefficients, the log of its square root is corrected
+%   for the exact log-chi-square bias c_l = 0.5 * (psi(k/2) - log(k/2))
+%   (without it the intercept a biases 6% low), and a, b come from a
+%   log-log least-squares fit over LRange. Against a fit of the degree
+%   RMS itself, b is lower by about 0.5 and a by about 1/sqrt(2) (the
+%   log-log fit of 1/sqrt(2l+1) over the default LRange [10, 60]:
+%   b - 0.490, a x 0.677). The per-calendar-month result is
 %   the median over all years (a bias-free to 3%, single-month scatter
 %   up to ~10% - absorbed by the filter-strength alpha; VDK trend
 %   results are robust against alpha, Horvath et al. 2018 Fig. 7).
@@ -31,7 +37,8 @@ function [ab, info] = signalVarianceKaula(Cs, Ss, epochs, opts)
 %
 %   Outputs
 %     ab   (12 x 2) double  [a, b] per calendar month (Jan..Dec);
-%          evaluate as sigmaM = ab(mo, 1) * l.^ab(mo, 2)
+%          evaluate as sigmaM = ab(mo, 1) * l.^ab(mo, 2), the sigma per
+%          coefficient of degree l (the degree RMS is sigmaM*sqrt(2l+1))
 %     info (1 x 1) struct  nPerMonth (12 x 1 epochs used), LRange,
 %          abAll (T x 2 per-epoch fits, for inspection)
 %
@@ -82,7 +89,7 @@ for t = 1:T
         l = ls(i);
         dv(i) = sum(Cs(l+1, 1:l+1, t).^2) + sum(Ss(l+1, 2:l+1, t).^2);
     end
-    y = log(sqrt(dv)) - cl;
+    y = log(sqrt(dv ./ k)) - cl;           % per coefficient (N-024)
     co = A \ y;
     abAll(t, :) = [exp(co(1)), co(2)];
 end

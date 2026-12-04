@@ -2868,7 +2868,10 @@ function testSignalVarianceKaula(testCase)
 %TESTSIGNALVARIANCEKAULA v3.13.0: cyclostationary a*l^b recovery with
 %   the exact log-chi2 bias correction, against the Python-frozen
 %   criteria: mean bias of a within 3%, per-month scatter <= 15%
-%   (10 years per calendar month), b within 3%.
+%   (10 years per calendar month), b within 3%. Since WP21 (N-024, Q2)
+%   a*l^b is the sigma per coefficient, so the simulation draws each
+%   coefficient with sigma a*l^b (it drew a*l^b/sqrt(2l+1), the degree-
+%   RMS model, before).
 rng(11, 'twister');
 L = 60; nYr = 10;
 aTrue = 2.0 + 1.5*sin(2*pi*(0:11)/12);
@@ -2882,7 +2885,7 @@ for yr = 1:nYr
         t = t + 1;
         ep(t) = 2000 + yr + (mo - 0.5) / 12;
         for l = 2:L
-            s = aTrue(mo) * l^bTrue(mo) / sqrt(2*l + 1);
+            s = aTrue(mo) * l^bTrue(mo);
             Cs(l+1, 1:l+1, t) = randn(1, l+1) * s;
             Ss(l+1, 2:l+1, t) = randn(1, l) * s;
         end
@@ -9288,6 +9291,32 @@ for method = ["rings", "ls"]
     verifyTrue(testCase, isequal(gc.C, Cm) && isequal(gc.S, Sm), ...
         sprintf('%s: shCoefficients.analysis does not pass NoiseSigma', method));
 end
+end
+
+function testSignalVarianceKaulaIsPerCoefficient(testCase)
+%TESTSIGNALVARIANCEKAULAISPERCOEFFICIENT N-024, numerics review 9.3.1
+%   (Q2, decided: [a, b] is the average sigma per coefficient of a
+%   degree, the Kaula rule): signalVarianceKaula fitted the degree RMS,
+%   while vdkApply takes a*l^b per parameter, a prior too weak by up to
+%   (2l+1). Oracle: simulate the per-parameter model vdkApply assumes
+%   (a = 2e-9, b = -1.8, 120 months); the fit must return a and b to the
+%   3% of testSignalVarianceKaula. And the degree RMS of the same data
+%   evaluated from AB, a*l^b*sqrt(2l+1), matches the simulated
+%   a*l^b*sqrt(2l+1) at l = 30 to the same 3%. Replaces probes_g1/
+%   N_signalVarianceKaulaIsDegreeRMSNotPerParameter.
+a = 2e-9; b = -1.8; L = 60; T = 120;
+rng(16, 'twister');
+Cs = zeros(L+1, L+1, T); Ss = Cs;
+for l = 2:L
+    Cs(l+1, 1:l+1, :) = a * l^b * randn(1, l+1, T);
+    Ss(l+1, 2:l+1, :) = a * l^b * randn(1, l, T);
+end
+ep = 2003 + ((0:T-1)' + 0.5) / 12;
+ab = shLowLevel.signalVarianceKaula(Cs, Ss, ep);
+verifyLessThan(testCase, abs(median(ab(:, 2)) - b) / abs(b), 0.03, 'b');
+verifyLessThan(testCase, abs(median(ab(:, 1)) / a - 1), 0.03, 'a');
+rmsFit = median(ab(:, 1)) * 30^median(ab(:, 2)) * sqrt(61);
+verifyLessThan(testCase, abs(rmsFit / (a * 30^b * sqrt(61)) - 1), 0.03, 'degree RMS');
 end
 
 function [th, sg] = climVectors(clim, idx)
