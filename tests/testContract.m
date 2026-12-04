@@ -5425,6 +5425,33 @@ verifyLessThanOrEqual(testCase, sum([L.bytes]), 5e6, ...
     'the excerpts exceed 5 MB (D4)');
 end
 
+% ---- WP19 (numerics review 9.3.1) ----
+function testShReadGFCLayoutAndNormIDs(testCase)
+%TESTSHREADGFCLAYOUTANDNORMIDS R-007 / N-007, numerics review 9.3.1:
+%   a header norm other than fully_normalized is refused, not read as
+%   fully normalised (the probe's C20 came back sqrt(5) too large), and
+%   a time-variable record shorter than the header's errors layout is
+%   refused - on the line parser and on the bulk path.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+hdr = 'product_type gravity_field\nmax_degree 2\n';
+f = fullfile(d, 'unn.gfc');
+drvAWriteText(f, sprintf([hdr 'norm unnormalized\nerrors no\nend_of_head ===\n' ...
+    'gfc 0 0 1.0 0.0\ngfc 2 0 -1.0826e-03 0.0\n']));
+verifyError(testCase, @() shLowLevel.shReadGFC(f), ...
+    'shLowLevel:shReadGFC:notFullyNormalized');
+% icgem2.0 gfct without t1 (2-sigma layout: 8 parameters needed)
+f = fullfile(d, 'v2short.gfc');
+drvAWriteText(f, sprintf([hdr 'format icgem2.0\nerrors formal\nend_of_head ===\n' ...
+    'gfct 2 0 -4.0e-04 0.0 1e-12 0.0 20050101.0000\n']));
+verifyError(testCase, @() shLowLevel.shReadGFC(f), 'shLowLevel:shReadGFC:badLayout');
+% icgem1.0 "errors no" acos without its period
+f = fullfile(d, 'v1short.gfc');
+drvAWriteText(f, sprintf([hdr 'errors no\nend_of_head ===\n' ...
+    'gfct 2 0 -4.0e-04 0.0 20050101\nacos 2 0 2.0e-11 0.0\n']));
+verifyError(testCase, @() shLowLevel.shReadGFC(f), 'shLowLevel:shReadGFC:badLayout');
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)

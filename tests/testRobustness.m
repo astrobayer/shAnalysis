@@ -2127,6 +2127,46 @@ FLx.name = "missing" + (1:2)' + ".gfc";
 verifyNumElements(tc, i3.failed, 1);
 end
 
+% ---- WP19 (numerics review 9.3.1) ----
+function testShReadGFCClosesFileOnEveryPath(tc)
+%TESTSHREADGFCCLOSESFILEONEVERYPATH R-007, numerics review 9.3.1: no
+%   exit path of shReadGFC leaves its file open - a record refused for
+%   its layout, a file without data, a refused norm and a good read -
+%   and a .gz read leaves no gunzip folder behind. Oracle: fopen('all')
+%   names no file of this test afterwards. Before, every error after
+%   fopen leaked the handle.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+hdr = 'product_type gravity_field\nmax_degree 2\n';
+bodies = {[hdr 'format icgem2.0\nend_of_head ===\n' ...
+              'gfct 2 0 -4.0e-04 0.0 20050101.0000 20100101.0000\n'], ...
+          [hdr 'end_of_head ===\nnothing here\n'], ...
+          [hdr 'norm unnormalized\nend_of_head ===\ngfc 2 0 -1e-3 0.0\n'], ...
+          [hdr 'end_of_head ===\ngfc 2 0 -4.8e-04 0.0 1e-11 0.0\n']};
+for k = 1:numel(bodies)
+    f = fullfile(d, sprintf('f%d.gfc', k));
+    fid = fopen(f, 'w'); fprintf(fid, '%s', sprintf(bodies{k})); fclose(fid);
+    try
+        shLowLevel.shReadGFC(f);
+    catch
+    end
+    try
+        ids = openedFiles();                   % R2024a+
+    catch
+        ids = fopen('all');
+    end
+    names = arrayfun(@fopen, ids, 'UniformOutput', false);
+    verifyFalse(tc, any(contains(names, d)), sprintf('file %d left open', k));
+end
+gzip(fullfile(d, 'f4.gfc'));
+before = dir(tempdir);
+m = shLowLevel.shReadGFC(fullfile(d, 'f4.gfc.gz'));
+verifyEqual(tc, m.C(3, 1), -4.8e-04);
+after = dir(tempdir);
+verifyEmpty(tc, setdiff({after([after.isdir]).name}, {before([before.isdir]).name}), ...
+    'a gunzip folder was left behind');
+end
+
 function testRegionalClosedLoopAtFullSize(testCase)
 %TESTREGIONALCLOSEDLOOPATFULLSIZE Does the 8f closed loop fit this machine?
 %   WP9 row 9d, opt-in: a MEASUREMENT, not a check of numbers. WP8 row 8f
