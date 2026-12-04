@@ -59,7 +59,15 @@ def fit(t, X, t0=2000.0):
         r = res[p]
         ar1[p] = min(max((r[:-1] * r[1:]).sum() / (r ** 2).sum(), 0), 0.99)
     ar1 = np.clip(ar1 + (1 + 3 * ar1) / T, 0, 0.99)
-    sig = sig * np.sqrt((1 + ar1) / (1 - ar1))
+    # AR(1) sandwich (WP18, N-005): Cov = s2 Ni A'RA Ni, s2 = rss / tr(M R)
+    Ni = np.linalg.inv(A.T @ A)
+    M = np.eye(T) - A @ Ni @ A.T
+    L = np.abs(np.subtract.outer(np.arange(T), np.arange(T)))
+    for p in range(X.shape[0]):
+        R = ar1[p] ** L
+        G = Ni @ A.T @ R @ A @ Ni
+        s2 = (res[p] ** 2).sum() / np.trace(M @ R)
+        sig[:, p] = np.sqrt(s2 * np.diag(G))
     return coef, sig
 
 

@@ -195,6 +195,7 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    scaled by QScale / EstimateQScale, see above
 %     StartCov ([])  (P,P) double  SH covariance in B.idx order that
 %                    replaces Sigma0, the filter's start: Proj C Proj'
+%                    (at Order > 1 the start is kron(I_p, Proj C Proj'))
 %     Background ([]) (1,1) shSeries  global background, nmax =
 %                    B.idx.Lmax, with an epoch within Tolerance of every
 %                    observation and every output epoch: removed from the
@@ -446,6 +447,10 @@ if ~plain
 end
 if hasStart                                     % 9g: a prior as the start
     model.Sigma0 = basisCov(opts.StartCov, B, P);
+    % a start prior has no lag covariances: at Order > 1 the filter then
+    % starts from kron(I_p, Sigma0), not from the model series' companion
+    % covariance
+    model = rmfield(model, 'SigmaCompanion');
 end
 
 % ---- 2. observation records

@@ -784,7 +784,7 @@ verifyTrue(tc, any(contains(ts2.history, "zero-padded")));
 end
 
 function testARCorrectInflatesSigmas(tc)
-% AR(1)-correlated residuals: corrected sigmas grow by ~sqrt((1+r1)/(1-r1))
+% AR(1)-correlated residuals: the trend sigma grows by about sqrt((1+r1)/(1-r1))
 rng(43);
 nmax = 4; T = 120;
 t = 2005 + (0:T-1)'/12;

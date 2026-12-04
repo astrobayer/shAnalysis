@@ -943,7 +943,9 @@ methods
         %     rOrdKm  (1,1) double  fan filter order-direction radius [km]
         %     rDegKm  (1,1) double  fan filter degree-direction radius [km]
         %   Outputs
-        %     out        (1 x 1) shCoefficients   fan-filtered
+        %     out        (1 x 1) shCoefficients   fan-filtered; sigmas
+        %                scaled by the same weights Wn(n)*Wm(m), as
+        %                shSeries.fan does
         %
         arguments
             obj
@@ -953,6 +955,13 @@ methods
         out = obj;
         [out.C, out.S] = shLowLevel.shFanFilter(obj.C, obj.S, rDegKm, ...
             rOrdKm, R = obj.R);
+        if ~isempty(obj.sigmaC) || ~isempty(obj.sigmaS)
+            Wn = shLowLevel.shGaussianWeights(obj.nmax, rDegKm, R = obj.R/1e3);
+            Wm = shLowLevel.shGaussianWeights(obj.nmax, rOrdKm, R = obj.R/1e3);
+            Wmat = Wn(:) .* Wm(:)';
+            if ~isempty(obj.sigmaC), out.sigmaC = obj.sigmaC .* Wmat; end
+            if ~isempty(obj.sigmaS), out.sigmaS = obj.sigmaS .* Wmat; end
+        end
         out.history(end+1) = sprintf( ...
             "fan filtered (deg %g km, ord %g km)", rDegKm, rOrdKm);
     end

@@ -84,7 +84,8 @@ methods
         %   Options
         %     Ss ([])  sine stack of the raw-stack form, same size as Cs
         %     Epochs ([])  (T x 1) decimal years of the raw-stack form, one
-        %         per layer
+        %         per layer; the stacks, sigma stacks and Names are sorted
+        %         into ascending epoch order with them
         %     GM (3.986004415e14)  gravitational constant times mass
         %         [m^3/s^2] of the series (overridable default)
         %     R (6378136.3)  reference radius [m] of the series
@@ -196,12 +197,28 @@ methods
             if numel(opts.Epochs) ~= T
                 error('shSeries:shSeries:badInput', 'numel(Epochs) must equal size(Cs,3).');
             end
-            obj.epochs = opts.Epochs;
             obj.GM = opts.GM; obj.R = opts.R;
             obj.productType = opts.ProductType;
             obj.tideSystem = opts.TideSystem;
             obj.names = opts.Names;
             obj.sigmaCs = opts.SigmaCs; obj.sigmaSs = opts.SigmaSs;
+            % epoch-sorted, as the object-array form: every stack with one
+            % layer per epoch and the names follow the same permutation
+            % (left untouched when the epochs are already in order)
+            [ep, ord] = sortWithNaN(opts.Epochs);
+            obj.epochs = ep;
+            if ~isequal(ord(:), (1:T)')
+                obj.Cs = obj.Cs(:,:,ord); obj.Ss = obj.Ss(:,:,ord);
+                if size(obj.sigmaCs, 3) == T && ~isempty(obj.sigmaCs)
+                    obj.sigmaCs = obj.sigmaCs(:,:,ord);
+                end
+                if size(obj.sigmaSs, 3) == T && ~isempty(obj.sigmaSs)
+                    obj.sigmaSs = obj.sigmaSs(:,:,ord);
+                end
+                if numel(obj.names) == T
+                    obj.names = obj.names(ord);
+                end
+            end
             if isempty(opts.History)
                 obj.history = sprintf("series from raw stacks (T=%d)", T);
             else
@@ -522,19 +539,31 @@ methods
                 nPar, nPar, obj.nEpochs);
         end
         t0 = opts.T0;
-        if isnan(t0), t0 = mean(obj.epochs); end
+        if isnan(t0), t0 = mean(sort(obj.epochs)); end
         X = obj.flatten();                             % (2*Nc) x T
+        % the fit sees the epochs in time order (a select can leave them
+        % in any order): ARCorrect's lag-1 product runs in sample order
+        [tFit, ord] = sort(obj.epochs);
+        sorted = isequal(ord(:), (1:obj.nEpochs)');
+        w = opts.Weights;
+        if ~sorted
+            X = X(:, ord);
+            if numel(w) == obj.nEpochs, w = w(ord); end
+        end
         [~, XresX, coef, ~, coefSigma] = shLowLevel.fitDeterministicModel( ...
-            X, obj.epochs, Robust = opts.Robust, T0 = t0, ...
-            Periods = opts.Periods, Weights = opts.Weights, ...
+            X, tFit, Robust = opts.Robust, T0 = t0, ...
+            Periods = opts.Periods, Weights = w, ...
             ARCorrect = opts.ARCorrect);
+        if ~sorted
+            XresX(:, ord) = XresX;                     % back to storage order
+        end
         clim = shClimatology.fromCoef(coef, t0, obj, ...
             Periods = opts.Periods, CoefSigma = coefSigma);
         resid = obj;
         [resid.Cs, resid.Ss] = obj.unflatten(XresX);
         if opts.ARCorrect
             clim = clim.withNote( ...
-                "coefficient sigmas AR(1)-corrected (sqrt((1+r1)/(1-r1)))");
+                "coefficient sigmas AR(1)-corrected (sandwich covariance)");
         end
         if isempty(opts.Periods)
             resid.history(end+1) = "climatology removed (bias/trend/annual/semi-annual)";
@@ -602,14 +631,17 @@ methods
         assert(~isempty(opts.Breaks), 'shSeries:trendBreaks:noBreaks', ...
             'trendBreaks needs at least one break epoch.');
         t0 = opts.T0;
-        if isnan(t0), t0 = mean(obj.epochs); end
+        if isnan(t0), t0 = mean(sort(obj.epochs)); end
         n1 = obj.nmax + 1; Nc = n1^2; T = obj.nEpochs;
         X = [reshape(obj.Cs, Nc, T); reshape(obj.Ss, Nc, T)];
+        % time order for ARCorrect's lag-1 product (see climatology)
+        [tFit, ord] = sort(obj.epochs);
+        if ~isequal(ord(:), (1:T)'), X = X(:, ord); end
         K = numel(opts.Breaks);
         nP = numel(opts.Periods);
-        [~, Xr1, c1, ~, cs1] = shLowLevel.fitDeterministicModel(X, obj.epochs, ...
+        [~, Xr1, c1, ~, cs1] = shLowLevel.fitDeterministicModel(X, tFit, ...
             T0 = t0, Periods = opts.Periods, ARCorrect = opts.ARCorrect);
-        [~, XrB, cB, ~, csB] = shLowLevel.fitDeterministicModel(X, obj.epochs, ...
+        [~, XrB, cB, ~, csB] = shLowLevel.fitDeterministicModel(X, tFit, ...
             T0 = t0, Periods = opts.Periods, Breaks = opts.Breaks, ...
             ARCorrect = opts.ARCorrect);
         ss0 = sum(Xr1.^2, 2); ss1 = sum(XrB.^2, 2);
@@ -1096,7 +1128,13 @@ methods
         %   Inputs
         %     b  (1,1) shSeries or shCoefficients  subtrahend (epoch-wise for series)
         %   Outputs
-        %     out        (1 x 1) shSeries   per-month difference (series or single field)
+        %     out        (1 x 1) shSeries   per-month difference (series or single field).
+        %                Series minus series: an operand without sigmas
+        %                is taken as exact, so the sigmas are the RSS of
+        %                both operands' sigmas when both carry them, the
+        %                one side's when only one does, and [] when
+        %                neither does. Minus a field keeps the series'
+        %                sigmas (a field's own sigmas are not combined)
         %
         %   Error identifiers
         %     shSeries:minus:badInput
@@ -1141,6 +1179,11 @@ methods
             end
             out = a;
             out.Cs = a.Cs - b.Cs; out.Ss = a.Ss - b.Ss;
+            % independent errors of a difference add in quadrature, as in
+            % shCoefficients.minus; an operand without sigmas is exact,
+            % so the other's carry through unchanged
+            out.sigmaCs = differenceSigma(a.sigmaCs, b.sigmaCs);
+            out.sigmaSs = differenceSigma(a.sigmaSs, b.sigmaSs);
             out.history(end+1) = "subtracted series (" + b.productType + ")";
         else
             error('shSeries:minus:badInput', 'Unsupported operand for minus.');
@@ -3158,6 +3201,17 @@ function msg = tideMismatchText(ta, tb, what)
 msg = sprintf(['The tide systems differ: "%s" here, "%s" in %s. Their C20 ' ...
     'differ by the permanent tide (IERS 2010 eq. 6.13); nothing is ' ...
     'converted silently.'], ta, tb, what);
+end
+
+function s = differenceSigma(sa, sb)
+% sigma of a difference of independent operands; [] means exact
+if isempty(sa)
+    s = sb;
+elseif isempty(sb)
+    s = sa;
+else
+    s = sqrt(sa.^2 + sb.^2);
+end
 end
 
 function [ep, ord] = sortWithNaN(ep)
