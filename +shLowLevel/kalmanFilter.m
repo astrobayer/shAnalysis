@@ -60,8 +60,8 @@ function filt = kalmanFilter(model, obs, opts)
 %            through all later epochs. Off by default: rank(N) costs
 %            an SVD per neq epoch
 %     QCAlpha (1e-3)  false-alarm level; threshold from
-%            shLowLevel.chi2Quantile(1-QCAlpha, dof) (Wilson-Hilferty,
-%            essentially exact at dof = P; see its accuracy note)
+%            shLowLevel.chi2Quantile(1-QCAlpha, dof), the exact
+%            quantile 2*gammaincinv(1-QCAlpha, dof/2)
 %     Likelihood (false)  record the -2 log likelihood of every epoch's
 %            observation given the past (the innovation likelihood), the
 %            quantity whose sum is maximised to estimate process-noise

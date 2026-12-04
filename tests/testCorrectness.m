@@ -3427,15 +3427,15 @@ end
 
 % -------------------------------------------------- kalman QC (v3.21)
 function testChi2QuantilePinnedValues(testCase)
-%TESTCHI2QUANTILEPINNEDVALUES Wilson-Hilferty against scipy chi2.ppf
-%   reference values (computed once, tools/dev/validate_kalman_qc.py):
-%   the tolerances ARE the measured accuracy map, not hopes.
+%TESTCHI2QUANTILEPINNEDVALUES chi2Quantile against scipy chi2.ppf
+%   reference values (computed once, tools/dev/validate_kalman_qc.py),
+%   to half their last printed decimal: the quantile is exact.
 verifyEqual(testCase, shLowLevel.chi2Quantile(0.999, 1677), ...
-    1861.68, RelTol = 1e-4);          % scipy: 1861.6807
+    1861.6807, AbsTol = 5e-5);        % scipy: 1861.6807
 verifyEqual(testCase, shLowLevel.chi2Quantile(0.999, 50), ...
-    86.661, RelTol = 2e-3);           % scipy: 86.6608
+    86.6608, AbsTol = 5e-5);          % scipy: 86.6608
 verifyEqual(testCase, shLowLevel.chi2Quantile(0.99, 10), ...
-    23.209, RelTol = 5e-2);           % scipy: 23.2093
+    23.2093, AbsTol = 5e-5);          % scipy: 23.2093
 end
 
 function testKalmanQCStatisticNeqEqualsSolution(testCase)
@@ -8649,6 +8649,27 @@ v = squeeze(sum(sum(tsComb.sigmaCs.^2 + tsComb.sigmaSs.^2, 1), 2));
 P = n1^2;
 verifyEqual(testCase, v(7) / (P * info.s2(1, 7)), 1, 'RelTol', 1e-3);
 verifyGreaterThan(testCase, sqrt(v(7)), median(sqrt(v(other))));
+end
+
+function testChi2QuantileExact(testCase)
+%TESTCHI2QUANTILEEXACT N-011, numerics review 9.3.1. Oracles:
+%   - published table values (Abramowitz & Stegun Table 26.8 / NIST): the
+%     0.95 quantiles 3.841, 5.991, 18.307 for k = 1, 2, 10, and 10.828
+%     (0.999, 1), 76.154 (0.99, 50), to half their last decimal, 5e-4;
+%   - the closed forms 2*erfinv(p)^2 (k = 1) and -2*log1p(-p) (k = 2)
+%     at the probes' extremes, alpha 1e-4 and 1e-6 in the upper tail and
+%     p = 0.01 in the lower one, to 1e-13 relative (measured 8.9e-15).
+%   The Wilson-Hilferty approximation was off by 7.1 % (k 1, alpha
+%   1e-4), 14.9 % (alpha 1e-6) and -85 % (p 0.01, k 2).
+%   (Replaces probes_g4/chi2QuantileAccuracyClaims, chi2QuantileLowerTail.)
+q = @(p, k) shLowLevel.chi2Quantile(p, k);
+verifyEqual(testCase, [q(0.95, 1), q(0.95, 2), q(0.95, 10)], ...
+    [3.841, 5.991, 18.307], 'AbsTol', 5e-4);
+verifyEqual(testCase, [q(0.999, 1), q(0.99, 50)], [10.828, 76.154], ...
+    'AbsTol', 5e-4);
+p = [0.01, 0.05, 0.5, 0.95, 0.99, 1 - 1e-4, 1 - 1e-6];
+verifyEqual(testCase, q(p, 1), 2 * erfinv(p).^2, 'RelTol', 1e-13);
+verifyEqual(testCase, q(p, 2), -2 * log1p(-p), 'RelTol', 1e-13);
 end
 
 function [th, sg] = climVectors(clim, idx)
