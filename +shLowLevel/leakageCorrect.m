@@ -31,8 +31,8 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %   mask and integrate the corrected field over the target afterwards.
 %   Measured against the published GravIS Greenland series (COST-G RL02,
 %   -231.1 Gt/yr over the matching span): a Greenland-only mask gives
-%   -259.8 Gt/yr (+12%), while a mask that also admits the Canadian
-%   Arctic, Iceland and Svalbard gives -242.5 Gt/yr (+5%) - with the
+%   -260.4 Gt/yr (+13%), while a mask that also admits the Canadian
+%   Arctic, Iceland and Svalbard gives -243.0 Gt/yr (+5%) - with the
 %   neighbours absorbing -112 Gt/yr that the first mask had nowhere to
 %   put. The union mask also converges faster.
 %

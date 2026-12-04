@@ -2060,7 +2060,7 @@ story += [para("40. References", "h2"),
           para("Data providers to cite alongside the methods: ITSG (TU "
                "Graz), COST-G, GFZ/GravIS, CSR and JPL (mascons), ICGEM "
                "as the archive. The shipped acceptance numbers "
-               "(&minus;224.6 Gt/yr Greenland vs the published "
+               "(&minus;225.1 Gt/yr Greenland vs the published "
                "&minus;231.1; +1.41 mm/yr barystatic) are reproduced "
                "against these products with the exact recipes of this "
                "guide.")]
@@ -2645,8 +2645,8 @@ story += [para("V4. Results, and what each step is worth", "h2")]
 story += tbl(["Method", "Gt/yr", "vs published"], [
     ["naive kernel average", "&minus;196.4", "&minus;15%"],
     ["naive grid integral", "&minus;170.3", "&minus;26%"],
-    ["forward modelling, <b>Greenland-only</b> mask", "&minus;259.8", "+12%"],
-    ["forward modelling, <b>union</b> mask", "&minus;240.2", "+4%"],
+    ["forward modelling, <b>Greenland-only</b> mask", "&minus;260.4", "+13%"],
+    ["forward modelling, <b>union</b> mask", "&minus;240.7", "+4%"],
     ["union mask + S2 alias removed", "&minus;240.0", "+4%"],
     ["<b>GravIS COST-G RL02, matching span</b>", "<b>&minus;231.1</b>", "&mdash;"],
 ], [7.2*cm, 3.2*cm, 3.2*cm])
@@ -2715,8 +2715,8 @@ story += bullets([
     "<b>The noise level must match the quantity being inverted.</b> "
     "The open-ocean RMS of a TREND field is 0.0024 m/yr &mdash; but "
     "most of that is real barystatic sea-level rise, not error. Using "
-    "it stops the iteration after 4 steps and gives &minus;201.0 Gt/yr, "
-    "13% low. The trend&rsquo;s actual noise is the monthly noise "
+    "it stops the iteration at its 4th residual and gives &minus;203.0 "
+    "Gt/yr, 12% low. The trend&rsquo;s actual noise is the monthly noise "
     "propagated through the fit, sigma_monthly / sqrt(Sxx) = 0.0115 / "
     "sqrt(8353) = 0.000125 m/yr &mdash; nineteen times smaller.",
 ])
@@ -2731,7 +2731,7 @@ unionMask = gisMask ...                          % basin polygon pixels
     | box(63, 67,  -25, -13) ...                 % Iceland
     | box(76, 81,   10,  34);                    % Svalbard
 % Greenland mass rate from the corrected trend grid m [m/yr EWH]:
-A  = (6371e3)^2 .* cosd(LA) * deg2rad(1)^2;      % cell areas [m^2]
+A  = R^2 .* cosd(LA) * deg2rad(1)^2;             % cell areas [m^2], EWH R
 Gt = sum(m(gisMask) .* A(gisMask), 'omitnan') * 1000 / 1e12;
 """)
 story += code("""
@@ -2745,14 +2745,14 @@ info.stoppedBy      % "discrepancy", after 82 iterations
 """)
 story += tbl(["Stopping rule", "Gt/yr", "vs published"], [
     ["fixed 300 iterations (no criterion)", "&minus;227.4", "&minus;1.6%"],
-    ["discrepancy, trend-field oceanRMS (wrong noise)", "&minus;201.0",
-     "&minus;13%"],
-    ["<b>discrepancy, propagated trend noise</b>", "<b>&minus;224.6</b>",
-     "<b>&minus;2.8%</b>"],
+    ["discrepancy, trend-field oceanRMS (wrong noise)", "&minus;203.0",
+     "&minus;12%"],
+    ["<b>discrepancy, propagated trend noise</b>", "<b>&minus;225.1</b>",
+     "<b>&minus;2.6%</b>"],
     ["<b>GravIS COST-G RL02, matching span</b>", "<b>&minus;231.1</b>",
      "&mdash;"],
 ], [7.2*cm, 3.2*cm, 3.2*cm])
-story += [para("The regularised answer is 2.8% from the published one, "
+story += [para("The regularised answer is 2.6% from the published one, "
                "slightly further than the 1.6% obtained by stopping at "
                "an arbitrary iteration count. That is the honest "
                "outcome: the closer number was a coincidence of where "
@@ -2766,7 +2766,7 @@ story += [para("<b>The mask must cover every region that can hold mass, "
                "not only the one you are measuring.</b> A Greenland-only "
                "mask tells the inversion that mass exists nowhere else, "
                "so Canadian Arctic, Iceland and Svalbard signal is "
-               "forced into Greenland: +12% instead of +4%. In the union "
+               "forced into Greenland: +13% instead of +4%. In the union "
                "solution the neighbours absorb &minus;112 Gt/yr &mdash; "
                "mass the first mask had nowhere to put. The union mask "
                "also converges faster. This is a usage rule, not a bug: "
@@ -2795,7 +2795,7 @@ story += bullets([
     "area, and the neighbour outlines are rectangles.",
     "The iteration has not converged: step 3.2e-4 against Tol 1e-4 after "
     "900 iterations, and the estimate was still drifting "
-    "(&minus;240.2 at 300, &minus;242.5 at 900). Call it &plusmn;5 Gt/yr.",
+    "(&minus;240.7 at 300, &minus;243.0 at 900). Call it &plusmn;5 Gt/yr.",
     "Nothing here was tuned to close the gap. A 4% agreement with an "
     "independently produced product, reached by matching its documented "
     "processing step for step, is the result; making it smaller by "
