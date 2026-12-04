@@ -109,7 +109,7 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 591          # WP22: 588 + 3 testCorrectness (22a 2, 22b 1)
+EXPECTED_RUNS = 593          # WP22: 588 + 5 testCorrectness (22a 2, 22b 1, item 2 2)
                              # WP21: 577 + 11 testCorrectness (21a-21e 1 each,
                              #   21f 1, Low N 5)
                              # WP20: 553 + 24 (16 testContract: 20a 9, 20b 5,

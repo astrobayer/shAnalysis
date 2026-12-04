@@ -54,8 +54,10 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %   Give NOISELEVEL and the run stops on the discrepancy principle
 %   (Morozov): as soon as the residual reaches the noise level of the
 %   data, because fitting the data more closely than its own noise is
-%   fitting noise. On the reference problem that lands within 2% of the
-%   best attainable solution. Without NoiseLevel the iteration is
+%   fitting noise. The field returned is the iterate whose residual met
+%   the criterion, not the one after it. On the reference problem that
+%   lands within 2% of the best attainable solution. Without NoiseLevel
+%   the iteration is
 %   UNREGULARISED, the answer depends on MaxIter, and a warning says so.
 %
 %   Options
@@ -128,10 +130,17 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %     mCorr      (nLat x nLon) double   leakage-corrected field, same
 %                units and grid as GRID
 %     info  (1,1) struct  fields
-%           iterations   (1,1) double  iterations actually run
+%           iterations   (1,1) double  iterations actually run, i.e.
+%                        residuals evaluated. A "discrepancy" stop returns
+%                        the iterate that met the criterion, after
+%                        iterations - 1 updates (the masked GRID itself
+%                        when it is 1); the other stops return the field
+%                        after the last update
 %           residual     (1,1) double  history(end): max|r| / max|GRID|
-%                        of the residual r of the iterate BEFORE the last
-%                        update (residualRMS is on the returned field);
+%                        of the residual r of the last iterate tested -
+%                        the returned field on a "discrepancy" stop, the
+%                        one before the last update otherwise
+%                        (residualRMS is on the returned field);
 %                        with a mask this floors above Tol, and that is
 %                        correct
 %           history      (1,K) double  that relative max-abs residual per
@@ -336,7 +345,11 @@ for k = 1:opts.MaxIter
     % DISCREPANCY PRINCIPLE (Morozov): once the residual has reached the
     % noise level of the data, further iterations fit noise. This is the
     % regularisation; see the note on semiconvergence in the help.
+    % The iterate that met the criterion is the one r belongs to, prev:
+    % returning the updated m would be one Landweber step past it (a Low
+    % N finding of the numerics review of 9.3.1, probe N_g5_2).
     if opts.NoiseLevel > 0 && rmsR <= opts.Tau * opts.NoiseLevel
+        m = prev;
         stoppedBy = "discrepancy";
         converged = true;
         break

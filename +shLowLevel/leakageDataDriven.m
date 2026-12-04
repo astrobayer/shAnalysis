@@ -124,7 +124,13 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %                         chain, so it cancels
 %     R         (6378136.3)  as GM
 %     Algorithm ("auto")  how the chain is applied, 3 T + 1 times per
-%                         call: "auto" | "operator" | "chain". "chain"
+%                         call (5 T + 1 for a W struct: it is not
+%                         self-adjoint, so dF_c filters the deviation
+%                         field itself rather than weighting by the
+%                         filtered catchment Rbar, which is 2.5e-3
+%                         relative off for DDK): "auto" | "operator" |
+%                         "chain".
+%                         "chain"
 %                         runs shAnalysisGrid -> filter -> shSynthesis
 %                         every time. "operator" builds that map once,
 %                         per order, as shLowLevel.leakageCorrect does,
@@ -258,7 +264,7 @@ area = sum(mask .* cellW, 'all');
 assert(area > 0, 'shLowLevel:leakageDataDriven:emptyMask', ...
     'Mask has zero area - there is no catchment to average over.');
 
-% the chain the data saw, built once for all 3 T + 1 applications (the
+% the chain the data saw, built once for all its applications (the
 % private leakageChain, shared with leakageCorrect and gridScaling)
 [chain, algorithm, method] = leakageChain(opts.Algorithm, [nLat, nLon], ...
     latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
@@ -273,10 +279,15 @@ avg = @(f) sum(f .* mask .* cellW, 'all') / area;
 
 % Rbar: the filtered catchment function. Thesis eq. (3.19) writes the
 % deviation integral weighted by it, which is the same quantity as
-% filtering the deviation field and weighting by R - the filter is
-% self-adjoint. Doing it this way filters ONCE per catchment instead of
-% once per epoch.
+% filtering the deviation field and weighting by R only when the filter
+% is self-adjoint. An isotropic (degree) filter is, so for it the
+% deviation integral takes this Rbar form and filters ONCE per catchment
+% instead of once per epoch. A W struct (DDK, designFilter) is not: the
+% Rbar form is 2.5e-3 relative off for DDK (probe
+% C_g5_leakageDataDrivenDeviationRbarForm), so for it the deviation
+% field itself is filtered, avg(F(g R - f_c)), twice per epoch.
 Rbar = chain(mask);
+selfAdjoint = ~isstruct(wFilt);
 
 gbarC = zeros(T, 1); gbarbarC = zeros(T, 1);
 lbar = zeros(T, 1);  lbarbar = zeros(T, 1);
@@ -292,10 +303,17 @@ for k = 1:T
     lbar(k) = avg(chain(gbar .* (1 - mask)));
     lbarbar(k) = avg(chain(gbarbar .* (1 - mask)));
 
-    % deviation integral, eq. (3.19), in the Rbar form
-    dFbar(k) = sum((gbar .* mask - gbarC(k)) .* Rbar .* cellW, 'all') / area;
-    dFbarbar(k) = sum((gbarbar .* mask - gbarbarC(k)) .* Rbar .* cellW, ...
-        'all') / area;
+    % deviation integral, eq. (3.19): the Rbar form for a self-adjoint
+    % filter, the direct form otherwise
+    if selfAdjoint
+        dFbar(k) = sum((gbar .* mask - gbarC(k)) .* Rbar .* cellW, ...
+            'all') / area;
+        dFbarbar(k) = sum((gbarbar .* mask - gbarbarC(k)) .* Rbar ...
+            .* cellW, 'all') / area;
+    else
+        dFbar(k) = avg(chain(gbar .* mask - gbarC(k)));
+        dFbarbar(k) = avg(chain(gbarbar .* mask - gbarbarC(k)));
+    end
 end
 
 % Leakage: align in phase, then in amplitude. Both regressions are over

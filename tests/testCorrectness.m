@@ -5330,8 +5330,12 @@ function testLeakageCorrectChainIsItsCapturedSelf(testCase)
 %TESTLEAKAGECORRECTCHAINISITSCAPTUREDSELF Algorithm = "chain" is pre-6.2.0.
 %   capturedLeakageCorrect is the function as it was in v6.1.2; the
 %   "chain" path must reproduce it BITWISE - field and every info field
-%   but the new 'algorithm' - on the step, the discrepancy and the
-%   identity-filter stops.
+%   but the new 'algorithm' - on the step and the identity-filter stops.
+%   The discrepancy stop returns the iterate that met the criterion since
+%   WP22 (the captured code returned the one after it): there the field
+%   is held BITWISE to the captured code run for iterations - 1 updates,
+%   and the info to the captured stop, but for the residual of the
+%   returned field.
 ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
 wc = warning('off', 'test:capturedLC:unregularised');
 cw = onCleanup(@() warning([ws wc])); %#ok<NASGU>
@@ -5350,6 +5354,18 @@ for c = 1:numel(cases)
     [mO, iO] = capturedLeakageCorrect(a{1}, lat, lon, a{2:end}, ...
         'Nmax', nmax, 'Quiet', true);
     verifyEqual(testCase, iN.algorithm, "chain");
+    if c == 2
+        verifyEqual(testCase, iO.stoppedBy, "discrepancy");
+        mP = capturedLeakageCorrect(obsN, lat, lon, 'Filter', "gauss500", ...
+            'Mask', mask, 'Gain', 2, 'MaxIter', iO.iterations - 1, ...
+            'Tol', 1e-300, 'Nmax', nmax, 'Quiet', true);
+        verifyTrue(testCase, isequal(mN, mP), 'case 2: field');
+        rr = {'residualRMS', 'residualRMSGlobal'};
+        verifyTrue(testCase, isequaln(rmfield(iN, [{'algorithm'}, rr]), ...
+            rmfield(iO, rr)), 'case 2: info');
+        verifyLessThanOrEqual(testCase, iN.residualRMS, 1.2 * noise);
+        continue
+    end
     verifyTrue(testCase, isequal(mN, mO), sprintf('case %d: field', c));
     verifyTrue(testCase, isequaln(rmfield(iN, 'algorithm'), iO), ...
         sprintf('case %d: info', c));
@@ -10197,4 +10213,104 @@ for k = 1:numel(op.blocks)
     end
 end
 sig = sqrt(max(sig, 0));
+end
+
+function testLeakageCorrectDiscrepancyReturnsTheTestedIterate(testCase)
+%TESTLEAKAGECORRECTDISCREPANCYRETURNSTHETESTEDITERATE Low N finding of
+%   the numerics review 9.3.1 (probe N_g5_2_discrepancyReturnsTheStopping-
+%   Iterate, deferred from WP21 to WP22). Morozov's discrepancy principle
+%   returns the first iterate whose residual is <= Tau * NoiseLevel;
+%   leakageCorrect tested the residual of m_k and returned m_(k+1).
+%   Oracles, both exact (no tolerance): with a noise level above the
+%   residual of m_0 the answer is m_0, the masked observation; on a 2 %
+%   noise case it is the field after iterations - 1 updates, which the
+%   unregularised run with MaxIter = iterations - 1 returns.
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU>
+[lat, lon, ~, obs, mask, nmax] = leakageFixture();
+[m, info] = shLowLevel.leakageCorrect(obs, lat, lon, Filter = "gauss500", ...
+    Mask = mask, Nmax = nmax, NoiseLevel = 1e3, Quiet = true);
+m0 = obs; m0(~mask) = 0;
+verifyEqual(testCase, info.stoppedBy, "discrepancy");
+verifyEqual(testCase, info.iterations, 1);
+verifyTrue(testCase, isequal(m, m0), ...
+    'the discrepancy principle must return the iterate it tested');
+rng(3, 'twister');
+noise = 0.02 * max(abs(obs(:)));
+obsN = obs + noise * randn(size(obs));
+for alg = ["chain", "operator"]
+    [mD, iD] = shLowLevel.leakageCorrect(obsN, lat, lon, Filter = "gauss500", ...
+        Mask = mask, Nmax = nmax, Gain = 2, NoiseLevel = noise, MaxIter = 400, ...
+        Quiet = true, Algorithm = alg);
+    verifyEqual(testCase, iD.stoppedBy, "discrepancy");
+    verifyGreaterThan(testCase, iD.iterations, 1);
+    mPrev = shLowLevel.leakageCorrect(obsN, lat, lon, Filter = "gauss500", ...
+        Mask = mask, Nmax = nmax, Gain = 2, MaxIter = iD.iterations - 1, ...
+        Tol = 1e-300, Quiet = true, Algorithm = alg);
+    verifyTrue(testCase, isequal(mD, mPrev), alg + ": one step past the stop");
+    verifyLessThanOrEqual(testCase, iD.residualRMS, 1.2 * noise, ...
+        alg + ": the returned field must meet the criterion it was stopped on");
+end
+end
+
+function testLeakageDataDrivenDeviationIsDirectForAWStruct(testCase)
+%TESTLEAKAGEDATADRIVENDEVIATIONISDIRECTFORAWSTRUCT Low N finding of the
+%   numerics review 9.3.1 (probe C_g5_leakageDataDrivenDeviationRbarForm,
+%   deferred from WP21 to WP22). The deviation integral avg(F(g R - f_c))
+%   was taken as <g R - f_c, F(R)>, which needs a self-adjoint F; a DDK W
+%   struct is not one (2.5e-3 relative in the probe). Oracle: the direct
+%   form, built here from shAnalysisGrid -> applyDDK -> shSynthesis on the
+%   committed DDK3 excerpt, at 1e-12 relative (the same operations in the
+%   same order; measured 0). The isotropic Gaussian keeps the Rbar form,
+%   bitwise the code before (measured isequal against the pre-fix file,
+%   not here); it agrees with the direct form only to the quadrature of
+%   this coarse 49 x 50 grid (measured 9.4e-4, bound 2e-3; 1.4e-6 on the
+%   probe's 2-degree grid, where its oracle is 1e-4).
+[lat, lon, truth, ~, mask, nmax] = leakageFixture();
+R = double(mask);
+T = 12; t = (0:T-1)' / 12;
+ring = circshift(truth, [4 6]);
+g = zeros(numel(lat), numel(lon), T);
+for k = 1:T
+    g(:, :, k) = (0.1 * sin(2 * pi * t(k)) + 0.02 * t(k)) * truth ...
+        + 0.05 * cos(2 * pi * t(k)) * ring;
+end
+W = shLowLevel.readDDK(fullfile(testCase.TestData.dataDir, ...
+    'Wbd_2-120.a_1d12p_4'), Nmax = nmax);
+GM = 3.986004415e14; Rref = 6378136.3;
+cellW = repmat(cosd(lat(:)), 1, numel(lon));
+area = sum(R .* cellW, 'all');
+avg = @(f) sum(f .* R .* cellW, 'all') / area;
+F = {@(f) ddkChain(f, lat, lon, nmax, W, GM, Rref), ...
+    @(f) gaussChain(f, lat, lon, nmax, GM, Rref)};
+spec = {W, "gauss500"};
+for i = 1:2
+    [~, info] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = R, ...
+        Filter = spec{i}, Nmax = nmax);
+    dD = zeros(T, 1);
+    for k = 1:T
+        gb = g(:, :, k);
+        dD(k) = avg(F{i}(gb .* R - avg(gb)));
+    end
+    rel = norm(info.deviationOnce - dD) / norm(dD);
+    log(testCase, matlab.unittest.Verbosity.Concise, sprintf(['deviation ' ...
+        'integral against the direct form, filter %d: %.3e relative'], i, rel));
+    if i == 1
+        verifyLessThanOrEqual(testCase, rel, 1e-12, 'DDK: the direct form');
+    else
+        verifyLessThanOrEqual(testCase, rel, 2e-3, 'Gaussian: the Rbar form');
+    end
+end
+end
+
+function out = ddkChain(f, lat, lon, nmax, W, GM, R)
+[C, S] = shLowLevel.shAnalysisGrid(f, lat, lon, nmax, GM = GM, R = R);
+[C, S] = shLowLevel.applyDDK(C, S, W);
+out = shLowLevel.shSynthesis(C, S, GM, R, lat, lon);
+end
+
+function out = gaussChain(f, lat, lon, nmax, GM, R)
+[C, S] = shLowLevel.shAnalysisGrid(f, lat, lon, nmax, GM = GM, R = R);
+w = shLowLevel.shGaussianWeights(nmax, 500);
+out = shLowLevel.shSynthesis(C .* w(:), S .* w(:), GM, R, lat, lon);
 end
