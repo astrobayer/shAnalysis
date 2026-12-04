@@ -8232,15 +8232,16 @@ function testFitDeterministicModelARCorrectTrendMonteCarlo(testCase)
 %TESTFITDETERMINISTICMODELARCORRECTTRENDMONTECARLO L-004, numerics
 %   review 9.3.1. 4000 AR(1) series (phi 0.6, T 120) in ONE call with
 %   ARCorrect. Oracles:
-%   - the trend: scatter / rms(claimed sigma) against the 1.028 the code
-%     documents for this case (Kendall corrected; 1.065 without), at
-%     +-3 sampling sd of a standard deviation, 3/sqrt(2N) = 0.034
-%     (measured 1.006 with this seed);
+%   - the trend: scatter / rms(claimed sigma) against the 1.01 the code
+%     documents for this case (AR(1) sandwich with the Kendall corrected
+%     r, measured over 40000 series; it was 1.028 with the zero-frequency
+%     factor before N-005, WP18), at +-3 sampling sd of a standard
+%     deviation, 3/sqrt(2N) = 0.034 (measured 0.996 with this seed);
 %   - ar1: the Kendall/Marriott-Pope corrected lag-1 autocorrelation of
 %     each residual series, r + (1 + 3r)/T clamped to [0, 0.99], to
 %     1e-12 (a few flops on the same residuals; measured 1.0e-15). This
 %     check, not the Monte Carlo one, is what sees a dropped correction.
-%   The seasonal sigmas are not tested here: N-005 (WP18) refutes them.
+%   The seasonal sigmas: testFitDeterministicModelARCorrectSeasonalMonteCarlo.
 rng(1602, 'twister');
 phi = 0.6; T = 120; N = 4000;
 t = 2002 + (0:T-1)' / 12;
@@ -8253,7 +8254,7 @@ end
 [~, Xres, coef, ~, cs, ~, ar1] = shLowLevel.fitDeterministicModel(X, t, ...
     ARCorrect = true);
 ratio = std(coef(2, :)) / sqrt(mean(cs(2, :).^2));
-verifyEqual(testCase, ratio, 1.028, 'AbsTol', 3 / sqrt(2 * N));
+verifyEqual(testCase, ratio, 1.01, 'AbsTol', 3 / sqrt(2 * N));
 r1 = sum(Xres(:, 1:end-1) .* Xres(:, 2:end), 2) ./ sum(Xres.^2, 2);
 r1 = min(max(r1, 0), 0.99);
 rK = min(max(r1 + (1 + 3 * r1) / T, 0), 0.99);
@@ -8552,6 +8553,56 @@ N = 2000;
 out = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = N, Seed = 3);
 verifyEqual(testCase, out.sigma / 1e-11, 1, 'AbsTol', 0.05);
 verifyEqual(testCase, out.mean, C(3, 1), 'AbsTol', 5 * 1e-11 / sqrt(N));
+end
+
+% ---- WP18 (numerics review 9.3.1) ----
+function testFitDeterministicModelARCorrectSeasonalMonteCarlo(testCase)
+%TESTFITDETERMINISTICMODELARCORRECTSEASONALMONTECARLO N-005 (and L-004),
+%   numerics review 9.3.1. 4000 AR(1) series (phi 0.6, unit innovations,
+%   monthly, T 120) in ONE call with ARCorrect, all six coefficients.
+%   Oracle: the sample scatter of each estimated coefficient over the
+%   4000 series; the claimed sigma (rms over the series) must match it,
+%   ratio 1 +- 3 sampling sd of a standard deviation, 3/sqrt(2N) = 0.034.
+%   The zero-frequency factor sqrt((1+r)/(1-r)) applied to every column
+%   gave 1.01 1.02 0.73 0.74 0.48 0.49 with this seed; the AR(1)
+%   sandwich gives 0.987 1.01 1.01 1.01 0.996 1.000 (40000 series:
+%   1.01 1.01 1.02 1.02 0.985 0.984, the help's table).
+%   (Replaces probes_g4/fitDetARCorrectionOverinflatesSeasonalSigmas.)
+rng(1801, 'twister');
+phi = 0.6; T = 120; N = 4000;
+t = 2005 + ((1:T)' - 0.5) / 12;
+E = randn(N, T);
+X = zeros(N, T);
+X(:, 1) = E(:, 1) / sqrt(1 - phi^2);
+for k = 2:T
+    X(:, k) = phi * X(:, k-1) + E(:, k);
+end
+[~, ~, coef, ~, cs] = shLowLevel.fitDeterministicModel(X, t, ARCorrect = true);
+ratio = std(coef, 0, 2) ./ sqrt(mean(cs.^2, 2));
+verifyEqual(testCase, ratio, ones(6, 1), 'AbsTol', 3 / sqrt(2 * N));
+end
+
+function testFitDeterministicModelZeroWeightsAreTheSubsetFit(testCase)
+%TESTFITDETERMINISTICMODELZEROWEIGHTSARETHESUBSETFIT N-006, numerics
+%   review 9.3.1. A zero-weight epoch carries no information, so a fit
+%   with w = 0 on 20 of 40 epochs must equal the plain fit to the other
+%   20 (same T0): coefficients, resVar and coefSigma. Oracle: the subset
+%   fit. Tolerance 1e-12 relative (the same normal equations reached by
+%   two row sets; measured 2.5e-16). dof = T - ncol counted the
+%   zero-weight epochs and gave resVar 14/34 of the subset's, sigmas
+%   0.64x.
+%   (Replaces probes_g4/fitDetZeroWeightsCountInDof.)
+rng(1802, 'twister');
+t = 2005 + (1:40)' / 12;
+Y = randn(3, 40);
+w = ones(40, 1); w(1:2:end) = 0;
+[~, ~, c1, ~, s1, v1] = shLowLevel.fitDeterministicModel(Y, t, ...
+    Weights = w, T0 = 2007);
+[~, ~, c2, ~, s2, v2] = shLowLevel.fitDeterministicModel(Y(:, w > 0), ...
+    t(w > 0), T0 = 2007);
+verifyEqual(testCase, c1, c2, 'AbsTol', 1e-12 * max(abs(c2(:))));
+verifyEqual(testCase, v1, v2, 'RelTol', 1e-12);
+verifyEqual(testCase, s1, s2, 'RelTol', 1e-12);
 end
 
 function [th, sg] = climVectors(clim, idx)

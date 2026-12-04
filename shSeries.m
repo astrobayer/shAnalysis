@@ -534,7 +534,7 @@ methods
         [resid.Cs, resid.Ss] = obj.unflatten(XresX);
         if opts.ARCorrect
             clim = clim.withNote( ...
-                "coefficient sigmas AR(1)-corrected (sqrt((1+r1)/(1-r1)))");
+                "coefficient sigmas AR(1)-corrected (sandwich covariance)");
         end
         if isempty(opts.Periods)
             resid.history(end+1) = "climatology removed (bias/trend/annual/semi-annual)";
