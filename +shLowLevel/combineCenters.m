@@ -46,6 +46,12 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %                      month, NaN where that centre has no solution
 %           weights    (C x T) double   normalized 1/s2
 %           redundancy (C x T) double   partial redundancy per centre
+%           noRedundancy (C x T) logical  true where that centre had no
+%                      redundancy in that month (it was the only centre,
+%                      redundancy <= sqrt(eps)*P): its s2 there is not
+%                      estimated but taken as its median s2 over the
+%                      months with redundancy, so the month's sigma is at
+%                      the neighbouring months' scale, not 0
 %           interCenterCorr  (C x C) double  empirical residual
 %                      correlation - the honesty diagnostic: VCE assumes
 %                      independence, and GRACE centres share data and
@@ -126,7 +132,7 @@ idx = shLowLevel.shIndex(nmax, Nmin = 0);
 n1 = nmax + 1;
 
 % ---- per-center noise shapes from own climatology residuals (static)
-Ni = cell(C, 1); rows = []; nb = 0;
+Ni = cell(C, 1); rows = []; nb = 0; s2own = zeros(C, 1);
 for c = 1:C
     ts = tsCell{c};
     X = zeros(idx.P, ts.nEpochs);
@@ -156,6 +162,7 @@ for c = 1:C
     for b = 1:nb
         Ni{c}{b} = inv(Nc.mats{b} * scl);
     end
+    s2own(c) = 1 / scl;                     % its mean residual variance
 end
 
 % ---- epoch matching against the reference (center 1)
@@ -196,6 +203,11 @@ s2 = ones(C, T); s2(~have) = NaN;
 xh = zeros(idx.P, T);
 Hd = zeros(idx.P, T);                                % posterior diag
 red = nan(C, T);
+% a centre alone in its month has no redundancy (r = 0, v = 0): its s2
+% is not estimable there, and q/max(r,1) = 0 would collapse its sigma.
+% It takes that centre's median s2 over its months WITH redundancy
+% instead (its own climatology-residual variance if it has none).
+noRed = false(C, T);
 for it = 1:opts.MaxIter
     s2old = s2;
     for t = 1:T
@@ -238,6 +250,17 @@ for it = 1:opts.MaxIter
             % test + Python reproduction, v2.4.1)
             s2(c, t) = max(s2(c, t), 1e-300);
             red(c, t) = rAll(c);
+            noRed(c, t) = rAll(c) <= sqrt(eps) * idx.P;
+        end
+    end
+    for c = 1:C
+        if any(noRed(c, :))
+            est = have(c, :) & ~noRed(c, :);
+            if any(est)
+                s2(c, noRed(c, :)) = median(s2(c, est));
+            else
+                s2(c, noRed(c, :)) = s2own(c);
+            end
         end
     end
     dmax = max(abs(s2(:) ./ s2old(:) - 1), [], 'omitnan');
@@ -279,7 +302,7 @@ tsComb = shSeries(Cs, Ss = Ss, Epochs = epochs, ProductType = pt, ...
     C, opts.Robust, it));
 w = 1 ./ s2; w = w ./ sum(w, 1, 'omitnan');
 info = struct('s2', s2, 'weights', w, 'redundancy', red, ...
-    'interCenterCorr', icc, 'nIter', it, 'epochs', epochs, ...
+    'noRedundancy', noRed, 'interCenterCorr', icc, 'nIter', it, 'epochs', epochs, ...
     'centers', names, 'note', ...
     ['common-mode errors (shared K-band, AOD1B, tides) are invisible ' ...
      'to inter-center VCE: posterior sigmas are a lower bound']);

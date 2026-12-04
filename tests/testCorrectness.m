@@ -8605,6 +8605,52 @@ verifyEqual(testCase, v1, v2, 'RelTol', 1e-12);
 verifyEqual(testCase, s1, s2, 'RelTol', 1e-12);
 end
 
+function testCombineCentersSingleCentreMonthSigma(testCase)
+%TESTCOMBINECENTERSSINGLECENTREMONTHSIGMA N-008, numerics review 9.3.1.
+%   Three centres of 14 months with the same noise model in every month;
+%   month 7 is seen by centre 1 alone. There its redundancy is 0, and
+%   q/max(r,1) = 0 set s2 to 1e-300: the month's RSS sigma was 1.4e-23
+%   against about 1e-9 in its neighbours. Oracles:
+%   - s2 of centre 1 in month 7 is its median over its other months
+%     (the neighbouring months' scale), exactly;
+%   - the month's posterior variance is s2 times the trace-normalised
+%     shape, whose trace is P, so its RSS sigma^2 = P*s2, to the VCE
+%     convergence (Tol 1e-3: the sigma uses the previous iteration's s2);
+%   - info.noRedundancy flags (centre 1, month 7) and nothing else;
+%   - the month's RSS sigma is not below the covered months' median (a
+%     single centre cannot beat a combination of three).
+%   Measured: month 7 RSS sigma 1.80e-9 against the covered months'
+%   median 1.17e-9; before the fix 2.4e-23.
+%   (Replaces probes_g3/L_combineCentersSingleCentreMonthSigma.)
+rng(1803, 'twister');
+L = 8; n1 = L + 1; T = 14;
+base = tril(randn(n1)) * 1e-9;
+ep = 2010 + ((0:T-1) + 0.5) / 12;
+tsC = cell(1, 3); s2true = [1; 4; 2.25];
+for c = 1:3
+    Cs = zeros(n1, n1, T); Ss = Cs;
+    for t = 1:T
+        Cs(:, :, t) = base * (1 + 0.1 * sin(t / 2)) + ...
+            tril(randn(n1)) * 2e-10 * sqrt(s2true(c));
+        Ns = tril(randn(n1), -1) * 2e-10 * sqrt(s2true(c));
+        Ss(:, :, t) = Ns;
+    end
+    keep = true(1, T);
+    if c > 1, keep(7) = false; end
+    tsC{c} = shSeries(Cs(:, :, keep), Ss = Ss(:, :, keep), ...
+        Epochs = ep(keep), ProductType = "GSM");
+end
+[tsComb, info] = shLowLevel.combineCenters(tsC, MaxIter = 20);
+other = [1:6, 8:T];
+verifyEqual(testCase, info.s2(1, 7), median(info.s2(1, other)));
+flag = false(3, T); flag(1, 7) = true;
+verifyEqual(testCase, info.noRedundancy, flag);
+v = squeeze(sum(sum(tsComb.sigmaCs.^2 + tsComb.sigmaSs.^2, 1), 2));
+P = n1^2;
+verifyEqual(testCase, v(7) / (P * info.s2(1, 7)), 1, 'RelTol', 1e-3);
+verifyGreaterThan(testCase, sqrt(v(7)), median(sqrt(v(other))));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
