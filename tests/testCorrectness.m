@@ -8909,6 +8909,181 @@ assertLessThan(testCase, abs(c10 / c10(3) - 1), 0.15);
 verifyEqual(testCase, sg(:, 1:2), repmat(sg(:, 3), 1, 2), 'RelTol', 0.05);
 end
 
+% ---- WP19 (numerics review 9.3.1) ----
+function testShReadGFCLayoutFromErrorsKeyword(testCase)
+%TESTSHREADGFCLAYOUTFROMERRORSKEYWORD N-007, numerics review 9.3.1: the
+%   header's errors keyword sets the sigma columns of every record (no 0,
+%   formal 2, calibrated_and_formal 4), and t0 and the period follow
+%   them - in icgem1.0 and icgem2.0 files, on the bulk path ("trnd"
+%   lines) and on the line parser (a "dot" line sends a file there).
+%   Oracle: ICGEM format 2023 pp. 3-5, G(t) = G(t0) + trnd (t - t0)
+%   + acos cos(2 pi (t - t0)/p) + asin sin(2 pi (t - t0)/p), t0 2005.0,
+%   t 2006.25. Before: "errors no" gave NaN, "calibrated_and_formal"
+%   2e-8 off, icgem2.0 "errors no" a crash. Tolerance 1e-18: the same
+%   few flops on |C| 4e-4 (eps 5.4e-20).
+hdr = ['product_type gravity_field\nmodelname X\n' ...
+    'earth_gravity_constant 3.986004415E+14\nradius 6378136.3\nmax_degree 2\n'];
+dt = 1.25;
+want2 = -4e-4 + 1e-11*dt + 2e-11*cos(2*pi*dt/0.5);
+cases = {
+    % icgem1.0 "no": gfct n m C S time; trnd n m C S; acos/asin ... period
+    [hdr 'errors no\nend_of_head ===\ngfc 0 0 1.0 0.0\n' ...
+     'gfct 2 0 -4.0e-04 0.0 20050101\nTREND 2 0 1.0e-11 0.0\n' ...
+     'acos 2 0 2.0e-11 0.0 0.5\nasin 2 0 3.0e-11 0.0 0.5\n'], ...
+     want2 + 3e-11*sin(2*pi*dt/0.5), NaN
+    % icgem1.0 "calibrated_and_formal": four sigmas before time and period
+    [hdr 'errors calibrated_and_formal\nend_of_head ===\n' ...
+     'gfc 0 0 1.0 0.0 0 0 0 0\n' ...
+     'gfct 2 0 -4.0e-04 0.0 2e-12 0 1e-12 0 20050101\n' ...
+     'TREND 2 0 1.0e-11 0.0 2e-13 0 1e-13 0\n' ...
+     'acos 2 0 2.0e-11 0.0 2e-13 0 1e-13 0 0.5\n'], want2, 2e-12
+    % icgem2.0 "no": gfct n m C S t0 t1; acos n m C S t0 t1 period
+    [hdr 'format icgem2.0\nerrors no\nend_of_head ===\n' ...
+     'gfct 2 0 -4.0e-04 0.0 20050101.0000 20100101.0000\n' ...
+     'TREND 2 0 1.0e-11 0.0 20050101.0000 20100101.0000\n' ...
+     'acos 2 0 2.0e-11 0.0 20050101.0000 20100101.0000 0.5\n'], want2, NaN};
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+for k = 1:size(cases, 1)
+    for key = ["trnd", "dot"]
+        f = fullfile(d, sprintf('c%d_%s.gfc', k, key));
+        fid = fopen(f, 'w');
+        fprintf(fid, '%s', sprintf(strrep(cases{k, 1}, 'TREND', char(key))));
+        fclose(fid);
+        m = shLowLevel.shReadGFC(f);
+        [Ct, ~] = shLowLevel.shEvalGFCT(m, 2005 + dt);
+        verifyEqual(testCase, Ct(3, 1), cases{k, 2}, ...
+            sprintf('case %d, %s lines', k, key), AbsTol = 1e-18);
+        if k < 3                                   % icgem1.0: gfct sigma
+            verifyEqual(testCase, m.sigmaC(3, 1), cases{k, 3}, ...
+                sprintf('case %d, %s lines: sigmaC', k, key));
+        end
+    end
+end
+end
+
+function testIcgemDate2YearEveryHhmmCode(testCase)
+%TESTICGEMDATE2YEAREVERYHHMMCODE N-020, numerics review 9.3.1: every one
+%   of the 1440 yyyymmdd.hhmm codes of six dates (a leap day, a year end,
+%   a centurial non-leap 2100) against datetime arithmetic. Before, a
+%   code .hh00 stored just below its decimal value read as hh - 1 and 100
+%   minutes: 66 of 8640 codes 2400 s late. Tolerance 1e-12 yr (31 us):
+%   4 ulp of a decimal year near 2100; the measured difference is 0.
+dates = [2002 8 15; 2004 2 29; 2016 12 31; 2019 1 1; 2100 3 1; 2023 7 31];
+[hh, mi] = ndgrid(0:23, 0:59);
+hh = hh(:); mi = mi(:);
+for k = 1:size(dates, 1)
+    y0 = dates(k, 1); mo = dates(k, 2); dd = dates(k, 3);
+    v = str2double(compose('%04d%02d%02d.%02d%02d', y0, mo, dd, hh, mi));
+    ny = days(datetime(y0 + 1, 1, 1) - datetime(y0, 1, 1));
+    want = y0 + (days(datetime(y0, mo, dd) - datetime(y0, 1, 1)) + ...
+        (hh + mi / 60) / 24) / ny;
+    verifyEqual(testCase, shLowLevel.icgemDate2Year(v), want, ...
+        sprintf('%04d-%02d-%02d', y0, mo, dd), AbsTol = 1e-12);
+end
+% minute 60 is the next full hour (EIGEN-6S4 (v2), GRGS: 20041226.0060)
+verifyEqual(testCase, shLowLevel.icgemDate2Year(20041226.0060), ...
+    shLowLevel.icgemDate2Year(20041226.0100));
+end
+
+function testHydroExtremeIndexCalendarMonth(testCase)
+%TESTHYDROEXTREMEINDEXCALENDARMONTH N-021, numerics review 9.3.1: the
+%   monthly climatology bins by CALENDAR month. Oracle: exact month
+%   counts. Ten years of epochs at 12:00 on the 1st of each month give
+%   10 per month (before, 12 equal bins of 30.4 d put 1 March into
+%   February from March on). Real epochs near a month boundary are
+%   accepted and binned into their own month: the GSM file-name epoch
+%   of 2011289-2011319 (31 October 12:00, 0.5 d before November) and
+%   the TN-13 epoch closest to a boundary in the data pool, 2011.999944
+%   (31 December 23:30, 0.0205 d before January).
+ep = zeros(120, 1);
+for k = 1:120
+    y = 2003 + floor((k - 1) / 12); mo = mod(k - 1, 12) + 1;
+    d0 = datetime(y, mo, 1, 12, 0, 0);
+    ep(k) = y + days(d0 - datetime(y, 1, 1)) / ...
+        days(datetime(y + 1, 1, 1) - datetime(y, 1, 1));
+end
+[~, info] = shLowLevel.hydroExtremeIndex(sin(2 * pi * ep), ep);
+verifyEqual(testCase, info.nPerMonth', 10 * ones(1, 12));
+ep2 = 2005 + ((0:119)' + 0.5) / 12;
+gsm = shLowLevel.parseGraceFilename('GSM-2_2011289-2011319_GRAC_GFZOP_BA01_0600.gfc');
+ep2(ep2 > 2011.75 & ep2 < 2011.84) = gsm.epoch;          % October 2011
+ep2(ep2 > 2011.92 & ep2 < 2012) = 2011.999944;           % December 2011
+[~, info2] = shLowLevel.hydroExtremeIndex(sin(2 * pi * ep2), ep2);
+verifyEqual(testCase, info2.nPerMonth', 10 * ones(1, 12));
+end
+
+function testReadTN14EpochsFromMJD(testCase)
+%TESTREADTN14EPOCHSFROMMJD numerics review 9.3.1 (Low, 19d): the TN-14
+%   epochs come from the file's MJD columns, not from its 4-decimal year
+%   columns (rounded to 5e-5 yr, 0.44 h). Oracle: the MJD columns of the
+%   fixture through datetime, year + days since 1 January / days in the
+%   year. Tolerance 1e-12 yr (31 us): 4 ulp of a decimal year; before,
+%   the epochs were up to 4.7e-5 yr (0.41 h) off.
+f = fullfile(shxTestDataDir(), 'TN-14_C30_C20_SLR_GSFC.txt');
+tn = shLowLevel.readTN14(f);
+raw = readlines(f);
+mjd = zeros(0, 2);
+for k = 1:numel(raw)
+    v = sscanf(strrep(raw(k), 'NaN', 'nan'), '%f');
+    if numel(v) == 10, mjd(end + 1, :) = v([1 9])'; end %#ok<AGROW>
+end
+t = datetime(1858, 11, 17) + days(mjd);
+j0 = datetime(year(t), 1, 1);
+yy = year(t) + days(t - j0) ./ days(datetime(year(t) + 1, 1, 1) - j0);
+verifyEqual(testCase, tn.epochStart, yy(:, 1), AbsTol = 1e-12);
+verifyEqual(testCase, tn.epochStop, yy(:, 2), AbsTol = 1e-12);
+verifyEqual(testCase, tn.epoch, (yy(:, 1) + yy(:, 2)) / 2, AbsTol = 1e-12);
+end
+
+function testReadSINEXFourDigitYearEpoch(testCase)
+%TESTREADSINEXFOURDIGITYEAREPOCH numerics review 9.3.1 (Low, 19d): a
+%   SINEX 2.02 epoch with a 4-digit year (2008:107:00000) gives the same
+%   epoch as its 2-digit form; before, it was not recognised and the
+%   epoch was NaN. Oracle: 2008 + 106/366 (day 107 of a leap year).
+%   Tolerance 1e-12 yr: 4 ulp of a decimal year.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+for ep = ["2008:107:00000", "08:107:00000"]
+    f = fullfile(d, 'e.snx');
+    fid = fopen(f, 'w');
+    fprintf(fid, ['+SOLUTION/ESTIMATE\n' ...
+        ' 1 CN 2 -- 0 %s ---- 2 -4.8e-04 1e-11\n' ...
+        ' 2 CN 2 -- 1 %s ---- 2 1e-10 2e-11\n' ...
+        '-SOLUTION/ESTIMATE\n'], ep, ep);
+    fclose(fid);
+    s = shLowLevel.readSINEX(f);
+    verifyEqual(testCase, s.epoch, 2008 + 106/366, char(ep), AbsTol = 1e-12);
+end
+end
+
+function testWriteGFCRoundTripIsBitwise(testCase)
+%TESTWRITEGFCROUNDTRIPISBITWISE numerics review 9.3.1 (Low, 19d):
+%   writeGFC writes every number with %.16e (17 significant digits), so
+%   shReadGFC gives back the same doubles. Oracle: isequal on C, S, the
+%   sigmas of the triangle, GM and R. Before, %22.14e lost up to 4.7e-15
+%   relative on C, and GM and R were written with 11 digits.
+rng(5, 'twister');
+L = 30;
+C = tril(randn(L + 1)) * 1e-9; C(1, 1) = 1;
+S = tril(randn(L + 1), -1) * 1e-9;
+sC = tril(abs(randn(L + 1))) * 1e-11;
+sS = tril(abs(randn(L + 1)), -1) * 1e-11;
+GM = 3.986004415e14 * (1 + pi * 1e-15);
+R = 6378136.3 + pi * 1e-9;
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+f = fullfile(d, 'rt.gfc');
+shLowLevel.writeGFC(f, C, S, GM, R, SigmaC = sC, SigmaS = sS, Sidecar = false);
+m = shLowLevel.shReadGFC(f);
+low = logical(tril(ones(L + 1)));
+verifyTrue(testCase, isequal(m.C, C), 'C');
+verifyTrue(testCase, isequal(m.S, S), 'S');
+verifyTrue(testCase, isequal(m.sigmaC(low), sC(low)), 'sigmaC');
+verifyTrue(testCase, isequal(m.sigmaS(low), sS(low)), 'sigmaS');
+verifyTrue(testCase, m.GM == GM && m.R == R, 'GM, R');
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

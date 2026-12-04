@@ -3,9 +3,9 @@ function writeGFC(filename, C, S, GM, R, opts)
 %
 %   shLowLevel.writeGFC(FILENAME, C, S, GM, R) writes a static ICGEM-format
 %   gravity field file readable by shLowLevel.shReadGFC (round-trip
-%   tested). Coefficients are written with %22.14e, 15 significant
-%   digits - one or two short of full double precision - and sigmas with
-%   %12.4e, 5 significant digits.
+%   tested). Every number - coefficients, sigmas, GM and R - is written
+%   with %.16e, 17 significant digits, so reading the file back gives
+%   the same doubles bit for bit (NaN sigmas are written as 0).
 %
 %   Inputs
 %     filename   char/string
@@ -65,8 +65,8 @@ fprintf(fid, '# written by shAnalysis (Claude, Fable 5), %s\n', ...
     char(datetime('now', Format = 'yyyy-MM-dd HH:mm')));
 fprintf(fid, 'product_type            gravity_field\n');
 fprintf(fid, 'modelname               %s\n', char(opts.ModelName));
-fprintf(fid, 'earth_gravity_constant  %.10e\n', GM);
-fprintf(fid, 'radius                  %.10e\n', R);
+fprintf(fid, 'earth_gravity_constant  %.16e\n', GM);
+fprintf(fid, 'radius                  %.16e\n', R);
 fprintf(fid, 'max_degree              %d\n', nmax);
 fprintf(fid, 'errors                  %s\n', char(string(ternary(hasSigma, "formal", "no"))));
 fprintf(fid, 'norm                    fully_normalized\n');
@@ -75,7 +75,7 @@ fprintf(fid, 'end_of_head =========================================\n');
 
 for n = 0:nmax
     for m = 0:n
-        fprintf(fid, 'gfc %5d %5d %22.14e %22.14e %12.4e %12.4e\n', ...
+        fprintf(fid, 'gfc %5d %5d %24.16e %24.16e %24.16e %24.16e\n', ...
             n, m, C(n+1,m+1), S(n+1,m+1), sC(n+1,m+1), sS(n+1,m+1));
     end
 end

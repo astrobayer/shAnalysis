@@ -32,11 +32,33 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %   StorageDeficit the Reager original uses NO detrending (the
 %   capacity notion is physical); default "none" there, overridable.
 %
+%   EPOCHS. The monthly climatology of DSI and WSDI bins by calendar
+%   month, taken from the decimal year under the toolbox convention
+%   (year + days since 1 January / days in the year). Monthly epochs
+%   must be mid-month decimal years: in a monthly series (median spacing
+%   >= 20 days) an epoch within 0.01 d (14.4 min) of a month boundary -
+%   a month start such as 1 March 00:00 - is refused (notMidMonth), as
+%   it does not say which month it stands for. The rule is no tighter
+%   because real monthly epochs are not: the 309 distinct GRACE/GRACE-FO
+%   GSM file-name epochs of the data pool (parseGraceFilename) lie up to
+%   15.0 d from their calendar mid-month and 0.5 d from a month
+%   boundary, the 768 TN-13 epochs up to 15.48 d and 0.0205 d (29.5 min).
+%   All of them are accepted, the closest with a margin of 2.05x.
+%   Daily data on Climatology = "monthly" are binned the same way and
+%   not refused; StorageDeficit does not bin by month.
+%
+%   GAPS. A NaN or Inf value is a gap, and Z is NaN there. A cell with
+%   gaps is detrended on its finite epochs (a cell with fewer than 2
+%   stays NaN), and its climatology and sigma use its finite epochs:
+%   per calendar month, where fewer than MinYears finite epochs make
+%   that month NaN for the cell, or per DOY. One gap epoch blanks only
+%   itself. Cells without gaps take the plain path.
+%
 %   Inputs
 %     X       (nLat x nLon x T | K x T | T x 1) double  TWS anomalies
 %             [any unit]; grids as from twsChain, basins from
 %             shSeries.basinAverage
-%     epochs  (T x 1) double  decimal years
+%     epochs  (T x 1) double  decimal years, mid-month for monthly data
 %
 %   Options
 %     Mode ("DSI")        "DSI" | "WSDI" | "StorageDeficit"
@@ -91,6 +113,8 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %     shLowLevel:hydroExtremeIndex:badPrecip   PrecipGrid shape/mode
 %     shLowLevel:hydroExtremeIndex:shortMonths warning: a calendar month
 %                                              has too few epochs
+%     shLowLevel:hydroExtremeIndex:notMidMonth a monthly epoch lies on a
+%                                              month boundary
 %
 %   References: Zhao, A, Velicogna, Kimball (2017) J Hydrometeorol 18;
 %   Reager & Famiglietti (2009) GRL 36, L23402; Reager, Thomas,
@@ -126,6 +150,11 @@ if opts.Detrend == "default"
     if opts.Mode == "StorageDeficit", opts.Detrend = "none";
     else, opts.Detrend = "linear"; end
 end
+% gaps: a non-finite value is a gap (NaN); cells holding one take the
+% gap-aware path below, all other cells the plain one
+fin = isfinite(Xm);
+gapRow = ~all(fin, 2);
+Xm(~fin) = NaN;
 % ---- detrend
 trendPerYr = zeros(Q, 1);
 Xa = Xm;
@@ -134,10 +163,30 @@ if opts.Detrend == "linear"
     co = A \ Xm';                            % 2 x Q
     Xa = Xm - (A * co)';
     trendPerYr = co(2, :)';
+    % a cell with gaps is fitted on its finite epochs (>= 2), one solve
+    % per gap pattern; with fewer it stays NaN
+    gr = find(gapRow & sum(fin, 2) >= 2);
+    if ~isempty(gr)
+        [pat, ~, gid] = unique(fin(gr, :), 'rows');
+        for k = 1:size(pat, 1)
+            rk = gr(gid == k); f = pat(k, :)';
+            ck = A(f, :) \ Xm(rk, f)';
+            Xa(rk, :) = Xm(rk, :) - (A * ck)';
+            trendPerYr(rk) = ck(2, :)';
+        end
+    end
 end
-mo = max(1, min(12, 1 + floor(mod(epochs, 1) * 12)));
 useDoy = opts.Climatology == "doy" || (opts.Climatology == "auto" ...
     && median(diff(sort(epochs))) < 20 / 365.25);
+[mo, dBound] = calendarMonth(epochs);
+if opts.Mode ~= "StorageDeficit" && ~useDoy && ...
+        median(diff(sort(epochs))) >= 20 / 365.25 && any(dBound < 0.01)
+    kb = find(dBound < 0.01, 1);
+    error('shLowLevel:hydroExtremeIndex:notMidMonth', ...
+        ['Epoch %.6f lies %.3g d from a month boundary: monthly epochs ' ...
+         'must be mid-month decimal years, not month starts.'], ...
+        epochs(kb), dBound(kb));
+end
 switch opts.Mode
     case {"DSI", "WSDI"}
         if useDoy
@@ -148,7 +197,10 @@ switch opts.Mode
             for d = 1:365
                 sD = doy == d;
                 nPerMonth(d) = nnz(sD);
-                if any(sD), clim(:, d) = mean(Xa(:, sD), 2); end
+                if any(sD)
+                    clim(:, d) = mean(Xa(:, sD), 2);
+                    clim(gapRow, d) = mean(Xa(gapRow, sD), 2, 'omitnan');
+                end
             end
             resid = Xa - clim(:, doy);
             half = floor(opts.WindowDays / 2);
@@ -164,6 +216,9 @@ switch opts.Mode
                         median(abs(V - median(V, 2)), 2);
                 else
                     sig(:, d) = corr * std(V, 0, 2);
+                end
+                if any(gapRow)
+                    sig(gapRow, d) = corr * gapSigma(V(gapRow, :), opts.Sigma);
                 end
             end
             Za = resid ./ sig(:, doy);
@@ -181,6 +236,16 @@ switch opts.Mode
                     sig(:, j) = 1.4826 * median(abs(V - median(V, 2)), 2);
                 else
                     sig(:, j) = std(V, 0, 2);
+                end
+                if any(gapRow)
+                    % gap cells: statistics over their finite epochs,
+                    % NaN where fewer than MinYears remain
+                    Vg = V(gapRow, :);
+                    cg = mean(Vg, 2, 'omitnan');
+                    sg = gapSigma(Vg, opts.Sigma);
+                    few = sum(~isnan(Vg), 2) < opts.MinYears;
+                    cg(few) = NaN; sg(few) = NaN;
+                    clim(gapRow, j) = cg; sig(gapRow, j) = sg;
                 end
                 Za(:, s) = (V - clim(:, j)) ./ sig(:, j);
             end
@@ -230,5 +295,31 @@ switch opts.Mode
         info = struct('mode', what, 'detrended', opts.Detrend, ...
             'trendPerYr', trendPerYr, 'note', ...
             "Sdef is causal (past-only), >= 0, exactly 0 at a running maximum");
+end
+end
+
+function [mo, dBound] = calendarMonth(ep)
+%CALENDARMONTH Calendar month of decimal-year epochs, and the distance [d]
+%   to the nearest month boundary. Toolbox convention: year + days since
+%   1 January 00:00 / days in the year.
+Y = floor(ep);
+leap = (mod(Y, 4) == 0 & mod(Y, 100) ~= 0) | mod(Y, 400) == 0;
+D = (ep - Y) .* (365 + leap);                  % days since 1 January
+cum = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
+mo = ones(size(ep));
+for m = 2:12
+    mo = mo + (D >= cum(m) + (m > 2) * leap);
+end
+st = reshape(cum(mo), size(ep)) + (mo > 2) .* leap;
+en = reshape(cum(mo + 1), size(ep)) + (mo >= 2) .* leap;
+dBound = min(D - st, en - D);
+end
+
+function sg = gapSigma(V, how)
+%GAPSIGMA Per-row sigma over the finite entries (std or 1.4826 * MAD).
+if how == "robust"
+    sg = 1.4826 * median(abs(V - median(V, 2, 'omitnan')), 2, 'omitnan');
+else
+    sg = std(V, 0, 2, 'omitnan');
 end
 end

@@ -14,6 +14,11 @@ function tn = readTN14(filename)
 %   headers of any length are tolerated; verify tn.epoch range against
 %   the file's own documentation after reading unfamiliar versions.
 %
+%   The epochs come from the MJD columns (1 and 9), converted to decimal
+%   years with the toolbox convention year + (days since 1 January) /
+%   (days in the year); the file's own 4-decimal year columns (2, 10)
+%   are rounded to 5e-5 yr (0.44 h) and are not used.
+%
 %   Inputs
 %     filename  char/string
 %   Outputs
@@ -54,11 +59,18 @@ end
 assert(~isempty(rows), 'shLowLevel:readTN14:noData', ...
     'No 10-column numeric data lines found in %s.', char(filename));
 
-tn.epochStart = rows(:, 2);
-tn.epochStop  = rows(:, 10);
+tn.epochStart = mjd2year(rows(:, 1));
+tn.epochStop  = mjd2year(rows(:, 9));
 tn.epoch      = (tn.epochStart + tn.epochStop) / 2;
 tn.C20        = rows(:, 3);
 tn.sigmaC20   = rows(:, 5)  * 1e-10;
 tn.C30        = rows(:, 6);
 tn.sigmaC30   = rows(:, 8)  * 1e-10;
+end
+
+function y = mjd2year(mjd)
+%MJD2YEAR Modified Julian Date -> decimal year (leap-year exact).
+t = datetime(1858, 11, 17) + days(mjd);
+j0 = datetime(year(t), 1, 1);
+y = year(t) + days(t - j0) ./ days(datetime(year(t) + 1, 1, 1) - j0);
 end
