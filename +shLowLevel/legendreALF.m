@@ -10,9 +10,17 @@ function P = legendreALF(nmax, lat)
 %   2190 (EGM2008/XGM2019e) at all latitudes including near the poles.
 %   For nmax <= a few hundred the results agree with the plain unscaled
 %   recursion to machine precision (cross-validated in Python: max
-%   difference 8.4e-15 at nmax=120; addition-theorem sum rule
-%   sum_m Pbar_nm^2 = 2n+1 satisfied to 3e-11 relative at n=2190,
-%   lat=89.99 deg).
+%   difference 8.4e-15 at nmax=120).
+%   Accuracy, measured on R2026a over n = 0..2190 with the addition
+%   theorem sum_m Pbar_nm^2 = 2n+1 (relative error of the sum):
+%   2.9e-13 at |lat| <= 60 deg, 5.2e-12 up to 89 deg, and 2.6e-10 near
+%   the poles (worst at 89.99 deg on a sweep of 89..90 deg). Against
+%   60-digit mpmath, Pbar_{2190,1} at 89.99 deg is off by 7.8e-11
+%   relative. The near-pole loss is the recursion's own rounding: as
+%   t = sin(lat) -> 1 its two solutions coalesce, so an error made at
+%   one degree grows linearly with the degrees after it, about
+%   n^2*eps/4 in all (measured n^2 growth: 5.3e-12 at n 300,
+%   7.8e-11 at 1200, 2.6e-10 at 2190).
 %
 %   Inputs
 %     nmax  (1,1) double   maximum degree/order

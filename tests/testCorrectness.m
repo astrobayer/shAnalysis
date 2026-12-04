@@ -363,10 +363,10 @@ function testScaledLegendreSumRule(testCase)
 % scaled recursion. L-002, numerics review 9.3.1: the tolerance is about
 % 3x the value measured at each latitude (max over n = 60, 600, 2190):
 % 2.7e-15 at 0, 1.8e-13 at 45 and 5.0e-12 at 89 deg. At 89.99 deg the
-% measured 2.57e-10 refutes the help's 3e-11 claim (N-010, WP21), so that
-% latitude keeps the old 1e-9 until WP21 settles the claim.
+% measured 2.57e-10 refuted the old 3e-11 claim (N-010); WP21 states the
+% measured value in the help, and the tolerance there is about 3x it.
 latDegs = [0 45 89 89.99];
-tols = [1e-14 6e-13 1.5e-11 1e-9];
+tols = [1e-14 6e-13 1.5e-11 8e-10];
 for i = 1:numel(latDegs)
     latDeg = latDegs(i);
     P = shLowLevel.legendreALF(2190, deg2rad(latDeg));
@@ -9210,6 +9210,38 @@ for k = 1:numel(cases)
     verifyEqual(testCase, info.residRMS, trueRMS, 'RelTol', 1e-12, ...
         sprintf('case %d: residRMS is not the RMS of grid minus synthesis', k));
 end
+end
+
+function testLegendreALFNearPoleClaimIsTheMeasuredValue(testCase)
+%TESTLEGENDREALFNEARPOLECLAIMISTHEMEASUREDVALUE N-010, numerics review
+%   9.3.1: the help claimed the sum rule to 3e-11 at n 2190, 89.99 deg;
+%   2.57e-10 was measured. The loss is the column recursion's own
+%   rounding near t = 1 (n^2 growth), not fixed; the help states the
+%   measured value. Oracles: the addition theorem sum_m Pbar_nm^2 = 2n+1
+%   over n = 0..2190 at five near-pole latitudes, and Pbar_{2190,1}(89.99)
+%   = 17.5684376295224817... from 60-digit mpmath (the review's
+%   ref_alf.csv). The test reads the near-pole number from the help and
+%   requires measured <= stated <= 3x measured; the mpmath point is held
+%   to 2.4e-10, about 3x its measured 7.8e-11. Replaces probes_g1/
+%   N_legendreSumRuleNearPolesClaim and N_legendreALFvsMpmathNearPole.
+txt = help('shLowLevel.legendreALF');
+tok = regexp(txt, '([\d.]+e-\d+)\s+near\s+the\s+poles', 'tokens', 'once');
+verifyNotEmpty(testCase, tok, 'the help states no near-pole accuracy');
+n = (0:2190)';
+worst = 0;
+for la = [89.9 89.99 89.999 89.9999 -89.99]
+    P = shLowLevel.legendreALF(2190, deg2rad(la));
+    worst = max(worst, max(abs(sum(P .^ 2, 2) ./ (2*n + 1) - 1)));
+end
+if ~isempty(tok)
+    stated = str2double(tok{1});
+    verifyLessThanOrEqual(testCase, worst, stated * (1 + 0.05), ...
+        'the measured near-pole error exceeds the stated value (rounded to 2 digits)');
+    verifyLessThanOrEqual(testCase, stated, 3 * worst, ...
+        'the stated near-pole error is more than 3x the measured one');
+end
+P = shLowLevel.legendreALF(2190, deg2rad(89.99));
+verifyEqual(testCase, P(2191, 2), 17.5684376295224817099134968647, 'RelTol', 2.4e-10);
 end
 
 function [th, sg] = climVectors(clim, idx)
