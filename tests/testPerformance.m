@@ -430,6 +430,42 @@ function benchAnalysisRings(tc)
             [Ce, Se] = shLowLevel.shAnalysisGrid(g, lat, lon, L); %#ok<NASGU>
         end
     end
+
+% ---- WP19 (numerics review 9.3.1) ----
+    function benchEvalGFCTPieceSearch(tc)
+% P-001, numerics review 9.3.1: shEvalGFCT finds the gfct piece of every
+% (n,m) key in one pass over the pieces, not by a search over all of
+% them per key (O(K*P)). An ICGEM 2.0 model of the EIGEN-6S4 (v2) shape
+% truncated to N 60: 1891 keys x 30 yearly pieces = 56730 pieces, in
+% file order by interval, plus one late piece for (2,0) spanning every
+% interval, which the first-in-file-order rule must not take. Oracle:
+% the piece of the year holding the epoch, exactly. Budget 2 s: on
+% MATTHIASPC (2026-12-04) the per-key search took 32.5 s on this model,
+% the one-pass search 0.11 s.
+N = 60; J = 30;
+[nn, mm] = ndgrid(0:N, 0:N); keep = mm <= nn;
+n = nn(keep); m = mm(keep); K = numel(n);
+jj = repelem((0:J-1)', K); nP = repmat(n, J, 1); mP = repmat(m, J, 1);
+val = @(n, m, j) 1e-6 * n + 1e-8 * m + 1e-9 * (j + 1);
+cP = val(nP, mP, jj);
+nP(end+1) = 2; mP(end+1) = 0; jj(end+1) = 0; cP(end+1) = 1;
+t1 = 2000 + jj + 1; t1(end) = 2000 + J;
+vt = struct('type', 'gfct', 'n', num2cell(nP)', 'm', num2cell(mP)', ...
+    'C', num2cell(cP)', 'S', num2cell(-cP)', 't0', num2cell(2000 + jj)', ...
+    't1', num2cell(t1)', 'period', NaN);
+model = struct('C', zeros(N+1), 'S', zeros(N+1), 'variableTerms', vt);
+ep = 2015.5;
+t = tic; [Ct, St] = shLowLevel.shEvalGFCT(model, ep); dt = toc(t);
+fprintf('  benchEvalGFCTPieceSearch: %d pieces, %d keys in %.3f s\n', ...
+    numel(vt), K, dt);
+want = zeros(N+1);
+want(sub2ind([N+1, N+1], n + 1, m + 1)) = val(n, m, 15);
+verifyEqual(tc, Ct, want);
+verifyEqual(tc, St, -want);
+verifyLessThan(tc, dt, 2);                     % 32.5 s per-key, 0.11 s one pass
+verifyError(tc, @() shLowLevel.shEvalGFCT(model, 1999), ...
+    'shLowLevel:shEvalGFCT:epochOutside');
+    end
 end
 
 methods
