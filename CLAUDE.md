@@ -759,7 +759,7 @@ repeated work, each change held to the captured old code on A8.
 
 **Shared rules.**
 - Proposed from the review in 4.5; the finding IDs are the report's.
-- Each row is its own branch, draft PR and release.
+- Each WP is its own branch, PR and release (§3); each row is one commit.
 - The row's probe from `tools/dev/numerics_review/` moves into `tests/` in the same PR. It fails before the change and passes after.
 - **Order: WP16 first.** It makes the defects visible to the suite, so every later fix is held by a test that failed without it.
 - Rows marked **decision** needed Matthias' choice; all five were decided on 2026-12-04, as stated in each row.
@@ -772,8 +772,8 @@ repeated work, each change held to the captured old code on A8.
 |---|---|---|
 | 16a | `gridScaling` against an independent per-pixel regression (L-001; the probe detected 6/6 of the mutants the suite missed) | the regression formula, looped independently |
 | 16b | Tighten the tolerances to about 3× the measured value (L-002, L-007, L-008). Cases: the sum rule (1e-9 → 1e-12 at ≤ 89°), ring round trip, FFT start longitude, tvANS blocks, VDK core, condFun, leakage disc (0.02 → 1e-3 on the mean) | the measured values in report §6 |
-| 16c | Pole tide re-pinned from IERS 2010 eqs. 6.22/6.24 written from the text, not from `validate_poletide.py` (L-003). This test FAILS until 17b, so 16c and 17b land together. | IERS text |
-| 16d | Sigma paths. Monte Carlo with 4000 series in one call, ±3 sd, over all six climatology coefficients with and without ARCorrect (L-004). Plus S and sigmaS in the plus/minus tests, the mean-model sigma, and the eval extra periods. | Monte Carlo scatter |
+| 16c | **Moved to WP17 (17b)** (2026-12-04): the pole tide re-pinned from IERS 2010 eqs. 6.22/6.24 written from the text, not from `validate_poletide.py` (L-003). It fails until 17b, so the two land together. | IERS text |
+| 16d | Sigma paths. Monte Carlo with 4000 series in one call, ±3 sd, over all six climatology coefficients (L-004). The ARCorrect seasonal case fails until 18a, so it lands with 18a. A test that fails on a known defect lands with that defect's fix, never here. Plus S and sigmaS in the plus/minus tests, the mean-model sigma, and the eval extra periods. | Monte Carlo scatter |
 | 16e | Gaussian weights against the Bessel ratio I_{n+½}(b)/I_{½}(b). A destripe case at m = MinOrder and a windowed P3/W7 case. The shEvalGFCT asin-S, minute and semi-annual cases. estimateDegree1 noise-free at 1e-6 (L-005, L-006). | mpmath CSV; independent LS; the spec formula |
 
 **WP17 — Silent wrong results (the four Critical findings)** `[ ] approved 2026-12-04`
