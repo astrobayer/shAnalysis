@@ -5330,8 +5330,12 @@ function testLeakageCorrectChainIsItsCapturedSelf(testCase)
 %TESTLEAKAGECORRECTCHAINISITSCAPTUREDSELF Algorithm = "chain" is pre-6.2.0.
 %   capturedLeakageCorrect is the function as it was in v6.1.2; the
 %   "chain" path must reproduce it BITWISE - field and every info field
-%   but the new 'algorithm' - on the step, the discrepancy and the
-%   identity-filter stops.
+%   but the new 'algorithm' - on the step and the identity-filter stops.
+%   The discrepancy stop returns the iterate that met the criterion since
+%   WP22 (the captured code returned the one after it): there the field
+%   is held BITWISE to the captured code run for iterations - 1 updates,
+%   and the info to the captured stop, but for the residual of the
+%   returned field.
 ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
 wc = warning('off', 'test:capturedLC:unregularised');
 cw = onCleanup(@() warning([ws wc])); %#ok<NASGU>
@@ -5350,6 +5354,18 @@ for c = 1:numel(cases)
     [mO, iO] = capturedLeakageCorrect(a{1}, lat, lon, a{2:end}, ...
         'Nmax', nmax, 'Quiet', true);
     verifyEqual(testCase, iN.algorithm, "chain");
+    if c == 2
+        verifyEqual(testCase, iO.stoppedBy, "discrepancy");
+        mP = capturedLeakageCorrect(obsN, lat, lon, 'Filter', "gauss500", ...
+            'Mask', mask, 'Gain', 2, 'MaxIter', iO.iterations - 1, ...
+            'Tol', 1e-300, 'Nmax', nmax, 'Quiet', true);
+        verifyTrue(testCase, isequal(mN, mP), 'case 2: field');
+        rr = {'residualRMS', 'residualRMSGlobal'};
+        verifyTrue(testCase, isequaln(rmfield(iN, [{'algorithm'}, rr]), ...
+            rmfield(iO, rr)), 'case 2: info');
+        verifyLessThanOrEqual(testCase, iN.residualRMS, 1.2 * noise);
+        continue
+    end
     verifyTrue(testCase, isequal(mN, mO), sprintf('case %d: field', c));
     verifyTrue(testCase, isequaln(rmfield(iN, 'algorithm'), iO), ...
         sprintf('case %d: info', c));
@@ -10046,4 +10062,294 @@ switch spec.kind
     otherwise
         w = shLowLevel.readDDK(char(spec.name), Nmax = nmax);
 end
+end
+
+% ---- WP22 (numerics review 9.3.1) ----
+function testGridScalingOperatorIsTheChain(testCase)
+%TESTGRIDSCALINGOPERATORISTHECHAIN P-002, numerics review 9.3.1.
+%   gridScaling builds the chain once, as leakageCorrect's per-order
+%   operator, instead of an analysis and a synthesis per epoch. Oracle:
+%   Algorithm = "chain", the per-epoch path, which is the function before
+%   WP22 unchanged (measured isequaln against it). Tolerance 1e-12 on
+%   k relative to max |k|: the WP10 precedent for the same operator
+%   (testLeakageCorrectOperatorIsTheChain; measured 2.2e-15 on a
+%   1-degree grid). The NaN pattern must be the same. A W struct
+%   (designFilter; DDK reads into one too) couples coefficients, so
+%   "auto" falls back to the chain and "operator" refuses. The wall
+%   times are logged, not asserted: the budgets live in testPerformance.
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU>
+[lat, lon, truth, ~, ~, nmax] = leakageFixture();
+amp = 1 + 0.4 * sin(2 * pi * (0:23) / 12);
+model = truth .* reshape(amp, 1, 1, []) ...
+    + 0.3 * circshift(truth, [3 5]) .* reshape(cos(2 * pi * (0:23) / 12), 1, 1, []);
+for filt = ["gauss500", "none"]
+    tic;
+    [kC, iC] = shLowLevel.gridScaling(model, lat, lon, Filter = filt, ...
+        Nmax = nmax, Quiet = true, Algorithm = "chain");
+    tC = toc; tic;
+    [kA, iA] = shLowLevel.gridScaling(model, lat, lon, Filter = filt, ...
+        Nmax = nmax, Quiet = true);
+    tA = toc;
+    log(testCase, matlab.unittest.Verbosity.Concise, sprintf(['P-002 ' ...
+        'gridScaling %s, T 24, nmax %d: chain %.3f s, operator %.3f s'], ...
+        filt, nmax, tC, tA));
+    verifyEqual(testCase, iC.algorithm, "chain");
+    verifyEqual(testCase, iA.algorithm, "operator", ...
+        sprintf('%s: auto must take the operator on a ring grid', filt));
+    verifyEqual(testCase, isnan(kA), isnan(kC), ...
+        sprintf('%s: the NaN pattern moved', filt));
+    fin = isfinite(kC);
+    verifyLessThanOrEqual(testCase, ...
+        max(abs(kA(fin) - kC(fin))) / max(abs(kC(fin))), 1e-12, ...
+        sprintf('%s: operator against chain', filt));
+    verifyEqual(testCase, rmfield(iA, {'algorithm', 'kMedian', 'kMin', ...
+        'kMax'}), rmfield(iC, {'algorithm', 'kMedian', 'kMin', 'kMax'}));
+end
+% the fallback: a W struct keeps the chain, "operator" refuses it
+sc = 3e-11 * ones(nmax + 1);
+W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+[kW, iW] = shLowLevel.gridScaling(model(:, :, 1:3), lat, lon, Filter = W, ...
+    Nmax = nmax, Quiet = true);
+verifyEqual(testCase, iW.algorithm, "chain");
+kWC = shLowLevel.gridScaling(model(:, :, 1:3), lat, lon, Filter = W, ...
+    Nmax = nmax, Quiet = true, Algorithm = "chain");
+verifyTrue(testCase, isequaln(kW, kWC), 'the fallback must BE the chain');
+verifyError(testCase, @() shLowLevel.gridScaling(model(:, :, 1:3), lat, ...
+    lon, Filter = W, Nmax = nmax, Quiet = true, Algorithm = "operator"), ...
+    'shLowLevel:gridScaling:noOperator');
+end
+
+function testLeakageDataDrivenOperatorIsTheChain(testCase)
+%TESTLEAKAGEDATADRIVENOPERATORISTHECHAIN P-002, numerics review 9.3.1.
+%   leakageDataDriven applies the chain 3 T + 1 times; it now builds it
+%   once, as leakageCorrect's per-order operator. Oracle: Algorithm =
+%   "chain", the function before WP22 unchanged (measured isequal
+%   against it). Tolerance 1e-12 relative to each series' maximum, the
+%   WP10 precedent (measured 1.1e-15 on leakageOnce, 1-degree grid).
+%   A W struct falls back to the chain; "operator" refuses it. Wall
+%   times logged, not asserted.
+[lat, lon, truth, ~, mask, nmax] = leakageFixture();
+T = 24; t = (0:T-1)' / 12;
+g = zeros(numel(lat), numel(lon), T);
+ring = circshift(truth, [4 6]);
+for k = 1:T
+    g(:, :, k) = (0.1 * sin(2 * pi * t(k)) + 0.02 * t(k)) * truth ...
+        + 0.05 * cos(2 * pi * t(k)) * ring;
+end
+tic;
+[fC, iC] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = double(mask), ...
+    Filter = "gauss500", Nmax = nmax, Algorithm = "chain");
+tC = toc; tic;
+[fA, iA] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = double(mask), ...
+    Filter = "gauss500", Nmax = nmax);
+tA = toc;
+log(testCase, matlab.unittest.Verbosity.Concise, sprintf(['P-002 ' ...
+    'leakageDataDriven gauss500, T %d, nmax %d: chain %.3f s, operator ' ...
+    '%.3f s'], T, nmax, tC, tA));
+verifyEqual(testCase, iC.algorithm, "chain");
+verifyEqual(testCase, iA.algorithm, "operator");
+rel = @(a, b) max(abs(a(:) - b(:))) / max(abs(b(:)));
+verifyLessThanOrEqual(testCase, rel(fA, fC), 1e-12, 'fHat');
+for f = ["filtered", "leakage", "deviation", "leakageOnce", ...
+        "leakageTwice", "deviationOnce", "deviationTwice", "scale"]
+    verifyLessThanOrEqual(testCase, rel(iA.(f), iC.(f)), 1e-12, f);
+end
+sc = 3e-11 * ones(nmax + 1);
+W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+[~, iW] = shLowLevel.leakageDataDriven(g(:, :, 1:12), lat, lon, ...
+    Mask = double(mask), Filter = W, Nmax = nmax);
+verifyEqual(testCase, iW.algorithm, "chain");
+verifyError(testCase, @() shLowLevel.leakageDataDriven(g(:, :, 1:12), lat, ...
+    lon, Mask = double(mask), Filter = W, Nmax = nmax, ...
+    Algorithm = "operator"), 'shLowLevel:leakageDataDriven:noOperator');
+end
+
+function testTvANSBatchedIsThePerMonthLoop(testCase)
+%TESTTVANSBATCHEDISTHEPERMONTHLOOP P-003, numerics review 9.3.1.
+%   On the block path tvANSFilter applies W_t and forms the posterior
+%   sigma for all months of a block in one product. Oracle: the per-month
+%   loops it replaced (opApply per month, the sigma per block and month),
+%   kept below as tvANSPerMonthReference and run on the returned operator.
+%   Tolerance 1e-14 relative to the maximum: the batching reorders the
+%   rounding of the matrix products only (measured 3.7e-16 on X and
+%   4.3e-16 on sigma at Lmax 96, T 200). Both the single VCE factor and
+%   VCEBands (a different factor per block) are covered.
+rng(1, 'twister');
+Lmax = 20; T = 40;
+idx = shLowLevel.shIndex(Lmax, Nmin = 2);
+t = 2003 + (0:T-1)' / 12;
+X = 1e-10 * randn(idx.P, T) .* (1 + idx.n / 10).^2 ...
+    + 3e-10 * cos(2 * pi * t') .* randn(idx.P, 1) ./ (1 + idx.n);
+for bands = {[], [0 7 14 Lmax + 1]}
+    [Xf, op, info] = shLowLevel.tvANSFilter(X, t, idx, VCEBands = bands{1});
+    verifyEqual(testCase, op.layout, 'blocks');
+    [XfresR, sigR] = tvANSPerMonthReference(op);
+    verifyLessThanOrEqual(testCase, max(abs(op.Xfres(:) - XfresR(:))) ...
+        / max(abs(XfresR(:))), 1e-14, 'filtered residuals');
+    verifyLessThanOrEqual(testCase, max(abs(Xf(:) - (XfresR(:) ...
+        + op.model(:)))) / max(abs(Xf(:))), 1e-14, 'filtered series');
+    verifyLessThanOrEqual(testCase, max(abs(info.sigmaXfres(:) - sigR(:))) ...
+        / max(sigR(:)), 1e-14, 'posterior sigma');
+end
+end
+
+function [Xfres, sig] = tvANSPerMonthReference(op)
+%TVANSPERMONTHREFERENCE tvANSFilter's step 7 on the block path before WP22.
+%   The per-month loops, verbatim but for the names: opApply per month,
+%   and the posterior sigma per block and month.
+[P, T] = size(op.Xres);
+Xfres = zeros(P, T);
+for t = 1:T
+    Xfres(:, t) = shLowLevel.opApply(op, op.Xres(:, t), t);
+end
+sig = zeros(P, T);
+for k = 1:numel(op.blocks)
+    V2 = op.blocks(k).V.^2;
+    lb = op.blocks(k).lam;
+    for t = 1:T
+        skt = op.sBlocks(k, t);
+        sig(op.blocks(k).rows, t) = V2 * (skt * lb ./ (lb + skt));
+    end
+end
+sig = sqrt(max(sig, 0));
+end
+
+function testLeakageCorrectDiscrepancyReturnsTheTestedIterate(testCase)
+%TESTLEAKAGECORRECTDISCREPANCYRETURNSTHETESTEDITERATE Low N finding of
+%   the numerics review 9.3.1 (probe N_g5_2_discrepancyReturnsTheStopping-
+%   Iterate, deferred from WP21 to WP22). Morozov's discrepancy principle
+%   returns the first iterate whose residual is <= Tau * NoiseLevel;
+%   leakageCorrect tested the residual of m_k and returned m_(k+1).
+%   Oracles, both exact (no tolerance): with a noise level above the
+%   residual of m_0 the answer is m_0, the masked observation; on a 2 %
+%   noise case it is the field after iterations - 1 updates, which the
+%   unregularised run with MaxIter = iterations - 1 returns.
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU>
+[lat, lon, ~, obs, mask, nmax] = leakageFixture();
+[m, info] = shLowLevel.leakageCorrect(obs, lat, lon, Filter = "gauss500", ...
+    Mask = mask, Nmax = nmax, NoiseLevel = 1e3, Quiet = true);
+m0 = obs; m0(~mask) = 0;
+verifyEqual(testCase, info.stoppedBy, "discrepancy");
+verifyEqual(testCase, info.iterations, 1);
+verifyTrue(testCase, isequal(m, m0), ...
+    'the discrepancy principle must return the iterate it tested');
+rng(3, 'twister');
+noise = 0.02 * max(abs(obs(:)));
+obsN = obs + noise * randn(size(obs));
+for alg = ["chain", "operator"]
+    [mD, iD] = shLowLevel.leakageCorrect(obsN, lat, lon, Filter = "gauss500", ...
+        Mask = mask, Nmax = nmax, Gain = 2, NoiseLevel = noise, MaxIter = 400, ...
+        Quiet = true, Algorithm = alg);
+    verifyEqual(testCase, iD.stoppedBy, "discrepancy");
+    verifyGreaterThan(testCase, iD.iterations, 1);
+    mPrev = shLowLevel.leakageCorrect(obsN, lat, lon, Filter = "gauss500", ...
+        Mask = mask, Nmax = nmax, Gain = 2, MaxIter = iD.iterations - 1, ...
+        Tol = 1e-300, Quiet = true, Algorithm = alg);
+    verifyTrue(testCase, isequal(mD, mPrev), alg + ": one step past the stop");
+    verifyLessThanOrEqual(testCase, iD.residualRMS, 1.2 * noise, ...
+        alg + ": the returned field must meet the criterion it was stopped on");
+end
+end
+
+function testLeakageDataDrivenDeviationIsDirectForAWStruct(testCase)
+%TESTLEAKAGEDATADRIVENDEVIATIONISDIRECTFORAWSTRUCT Low N finding of the
+%   numerics review 9.3.1 (probe C_g5_leakageDataDrivenDeviationRbarForm,
+%   deferred from WP21 to WP22). The deviation integral avg(F(g R - f_c))
+%   was taken as <g R - f_c, F(R)>, which needs a self-adjoint F; a DDK W
+%   struct is not one (2.5e-3 relative in the probe). Oracle: the direct
+%   form, built here from shAnalysisGrid -> applyDDK -> shSynthesis on the
+%   committed DDK3 excerpt, at 1e-12 relative (the same operations in the
+%   same order; measured 0). The isotropic Gaussian keeps the Rbar form,
+%   bitwise the code before (measured isequal against the pre-fix file,
+%   not here); it agrees with the direct form only to the quadrature of
+%   this coarse 49 x 50 grid (measured 9.4e-4, bound 2e-3; 1.4e-6 on the
+%   probe's 2-degree grid, where its oracle is 1e-4).
+[lat, lon, truth, ~, mask, nmax] = leakageFixture();
+R = double(mask);
+T = 12; t = (0:T-1)' / 12;
+ring = circshift(truth, [4 6]);
+g = zeros(numel(lat), numel(lon), T);
+for k = 1:T
+    g(:, :, k) = (0.1 * sin(2 * pi * t(k)) + 0.02 * t(k)) * truth ...
+        + 0.05 * cos(2 * pi * t(k)) * ring;
+end
+W = shLowLevel.readDDK(fullfile(testCase.TestData.dataDir, ...
+    'Wbd_2-120.a_1d12p_4'), Nmax = nmax);
+GM = 3.986004415e14; Rref = 6378136.3;
+cellW = repmat(cosd(lat(:)), 1, numel(lon));
+area = sum(R .* cellW, 'all');
+avg = @(f) sum(f .* R .* cellW, 'all') / area;
+F = {@(f) ddkChain(f, lat, lon, nmax, W, GM, Rref), ...
+    @(f) gaussChain(f, lat, lon, nmax, GM, Rref)};
+spec = {W, "gauss500"};
+for i = 1:2
+    [~, info] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = R, ...
+        Filter = spec{i}, Nmax = nmax);
+    dD = zeros(T, 1);
+    for k = 1:T
+        gb = g(:, :, k);
+        dD(k) = avg(F{i}(gb .* R - avg(gb)));
+    end
+    rel = norm(info.deviationOnce - dD) / norm(dD);
+    log(testCase, matlab.unittest.Verbosity.Concise, sprintf(['deviation ' ...
+        'integral against the direct form, filter %d: %.3e relative'], i, rel));
+    if i == 1
+        verifyLessThanOrEqual(testCase, rel, 1e-12, 'DDK: the direct form');
+    else
+        verifyLessThanOrEqual(testCase, rel, 2e-3, 'Gaussian: the Rbar form');
+    end
+end
+end
+
+function out = ddkChain(f, lat, lon, nmax, W, GM, R)
+[C, S] = shLowLevel.shAnalysisGrid(f, lat, lon, nmax, GM = GM, R = R);
+[C, S] = shLowLevel.applyDDK(C, S, W);
+out = shLowLevel.shSynthesis(C, S, GM, R, lat, lon);
+end
+
+function out = gaussChain(f, lat, lon, nmax, GM, R)
+[C, S] = shLowLevel.shAnalysisGrid(f, lat, lon, nmax, GM = GM, R = R);
+w = shLowLevel.shGaussianWeights(nmax, 500);
+out = shLowLevel.shSynthesis(C .* w(:), S .* w(:), GM, R, lat, lon);
+end
+
+function testOceanRMSAndBprCompareUseTheEvalMaskRadius(testCase)
+%TESTOCEANRMSANDBPRCOMPAREUSETHEEVALMASKRADIUS numerics review 9.3.1
+%   (Low N, the 6371 km constant WP21 removed from erodeMask; deferred to
+%   WP22 for these two). oceanRMS eroded its ocean, and bprCompare
+%   measured distanceKm, on 6371 km where evalMask and erodeMask use
+%   R = 6378136.3 m: distances 0.112 % short. Oracles: the haversine
+%   distance on R, looped here - for oceanRMS the eroded mask (exact,
+%   with MinDistanceKm placed 0.05 % below one point's distance, inside
+%   the 0.112 % the radius moves it), for bprCompare distanceKm at 1e-9
+%   km (acos against haversine). oceanRMS honours R =; bprCompare has no
+%   R option, since R would be a prefix of its RhoWater.
+lat = (-85:10:85)'; lon = (5:10:355)';
+[LO, LA] = meshgrid(lon, lat);
+oc = LA < 0 & ~(LO > 100 & LO < 160 & LA > -40);
+hav = @(R, la1, lo1, la2, lo2) 2 * R * asin(sqrt(sind((la1 - la2) / 2).^2 + ...
+    cosd(la1) .* cosd(la2) .* sind((lo1 - lo2) / 2).^2));
+dR = inf(size(oc)); d6 = inf(size(oc));
+for j = find(oc)'
+    dR(j) = min(hav(6378.1363, LA(~oc), LO(~oc), LA(j), LO(j)));
+    d6(j) = min(hav(6371, LA(~oc), LO(~oc), LA(j), LO(j)));
+end
+dk = median(dR(oc)) * (1 - 5e-4);
+[~, info] = shLowLevel.oceanRMS(ones(size(LA)), lat, lon, oc, MinDistanceKm = dk);
+verifyEqual(testCase, info.mask, oc & dR > dk, 'oceanRMS on R');
+verifyNotEqual(testCase, oc & dR > dk, oc & d6 > dk, ...
+    'the threshold must separate the two radii, or the test proves nothing');
+[~, i6] = shLowLevel.oceanRMS(ones(size(LA)), lat, lon, oc, MinDistanceKm = dk, ...
+    R = 6371000);
+verifyEqual(testCase, i6.mask, oc & d6 > dk, 'oceanRMS R = 6371 km');
+t = 2003 + ((1:30)' - 0.5) / 12;
+rng(5);
+obp = struct('grid', randn(numel(lat), numel(lon), 30), 'lat', lat, ...
+    'lon', lon, 'epochs', t);
+st = struct('lat', 7, 'lon', 33, 'epochs', t, 'value', randn(30, 1));
+rep = shLowLevel.bprCompare(obp, st, Units = "cm");
+verifyEqual(testCase, rep.distanceKm, hav(6378.1363, 7, 33, rep.pixel(1), ...
+    rep.pixel(2)), 'AbsTol', 1e-9, 'bprCompare on R');
 end
