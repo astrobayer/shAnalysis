@@ -398,24 +398,27 @@ function testRealTN14GSFC(tc)
 % 2026-08-07): 258 solution windows, starts 2002.2548 .. 2026.4137,
 % last window stop 2026.4959; C30 valid from 2012.16 (GRACE-FO era
 % backfilled by SLR). Head values are immutable history and pinned
-% exactly (independent Python parse of the 10-column layout, column 2
-% = window START year fraction, column 10 = window STOP - the v2.5
-% pin confused the two). Tail checks are lower bounds so a refreshed
-% upstream file with additional months still passes.
+% exactly (independent Python parse of the 10-column layout). The
+% epochs come from the MJD columns 1 (START) and 9 (STOP), as decimal
+% years (numerics review 9.3.1, 19d): MJD 52368 = 4 April 2002, 52395
+% = 1 May 2002, 55987 = 1 March 2012, 61192 = 1 June 2026, 61222 =
+% 1 July 2026; tolerance 1e-12 yr, 4 ulp of a decimal year. Tail
+% checks are lower bounds so a refreshed upstream file with additional
+% months still passes.
 f = fullfile(tc.TestData.dataDir, 'TN-14_C30_C20_SLR_GSFC.txt');
 verifyTrue(tc, isfile(f), 'real TN-14 file not present');
 tn = shLowLevel.readTN14(f);
 verifyGreaterThanOrEqual(tc, numel(tn.epoch), 258);
 verifyEqual(tc, tn.C20(1), -4.8416934147454e-04, 'AbsTol', 0);
 verifyEqual(tc, tn.sigmaC20(1), 0.1628e-10, 'AbsTol', 1e-16);
-verifyEqual(tc, tn.epochStart(1), 2002.2548, 'AbsTol', 0);
-verifyEqual(tc, tn.epochStop(1), 2002.3288, 'AbsTol', 0);
-verifyGreaterThanOrEqual(tc, tn.epochStart(end), 2026.4137);
-verifyGreaterThanOrEqual(tc, tn.epochStop(end), 2026.4959);
+verifyEqual(tc, tn.epochStart(1), 2002 + 93/365, 'AbsTol', 1e-12);
+verifyEqual(tc, tn.epochStop(1), 2002 + 120/365, 'AbsTol', 1e-12);
+verifyGreaterThanOrEqual(tc, tn.epochStart(end), 2026 + 151/365 - 1e-12);
+verifyGreaterThanOrEqual(tc, tn.epochStop(end), 2026 + 181/365 - 1e-12);
 verifyGreaterThan(tc, tn.epochStop(end), tn.epochStart(end));
 verifyTrue(tc, all(isfinite(tn.C20)));
 firstC30 = find(isfinite(tn.C30), 1);
-verifyEqual(tc, tn.epochStart(firstC30), 2012.1639, 'AbsTol', 0);
+verifyEqual(tc, tn.epochStart(firstC30), 2012 + 60/366, 'AbsTol', 1e-12);
 verifyTrue(tc, all(diff(tn.epochStart) > 0));
 end
 

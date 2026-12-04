@@ -8186,6 +8186,77 @@ ep2(ep2 > 2011.92 & ep2 < 2012) = 2011.999944;           % December 2011
 verifyEqual(testCase, info2.nPerMonth', 10 * ones(1, 12));
 end
 
+function testReadTN14EpochsFromMJD(testCase)
+%TESTREADTN14EPOCHSFROMMJD numerics review 9.3.1 (Low, 19d): the TN-14
+%   epochs come from the file's MJD columns, not from its 4-decimal year
+%   columns (rounded to 5e-5 yr, 0.44 h). Oracle: the MJD columns of the
+%   fixture through datetime, year + days since 1 January / days in the
+%   year. Tolerance 1e-12 yr (31 us): 4 ulp of a decimal year; before,
+%   the epochs were up to 4.7e-5 yr (0.41 h) off.
+f = fullfile(shxTestDataDir(), 'TN-14_C30_C20_SLR_GSFC.txt');
+tn = shLowLevel.readTN14(f);
+raw = readlines(f);
+mjd = zeros(0, 2);
+for k = 1:numel(raw)
+    v = sscanf(strrep(raw(k), 'NaN', 'nan'), '%f');
+    if numel(v) == 10, mjd(end + 1, :) = v([1 9])'; end %#ok<AGROW>
+end
+t = datetime(1858, 11, 17) + days(mjd);
+j0 = datetime(year(t), 1, 1);
+yy = year(t) + days(t - j0) ./ days(datetime(year(t) + 1, 1, 1) - j0);
+verifyEqual(testCase, tn.epochStart, yy(:, 1), AbsTol = 1e-12);
+verifyEqual(testCase, tn.epochStop, yy(:, 2), AbsTol = 1e-12);
+verifyEqual(testCase, tn.epoch, (yy(:, 1) + yy(:, 2)) / 2, AbsTol = 1e-12);
+end
+
+function testReadSINEXFourDigitYearEpoch(testCase)
+%TESTREADSINEXFOURDIGITYEAREPOCH numerics review 9.3.1 (Low, 19d): a
+%   SINEX 2.02 epoch with a 4-digit year (2008:107:00000) gives the same
+%   epoch as its 2-digit form; before, it was not recognised and the
+%   epoch was NaN. Oracle: 2008 + 106/366 (day 107 of a leap year).
+%   Tolerance 1e-12 yr: 4 ulp of a decimal year.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+for ep = ["2008:107:00000", "08:107:00000"]
+    f = fullfile(d, 'e.snx');
+    fid = fopen(f, 'w');
+    fprintf(fid, ['+SOLUTION/ESTIMATE\n' ...
+        ' 1 CN 2 -- 0 %s ---- 2 -4.8e-04 1e-11\n' ...
+        ' 2 CN 2 -- 1 %s ---- 2 1e-10 2e-11\n' ...
+        '-SOLUTION/ESTIMATE\n'], ep, ep);
+    fclose(fid);
+    s = shLowLevel.readSINEX(f);
+    verifyEqual(testCase, s.epoch, 2008 + 106/366, char(ep), AbsTol = 1e-12);
+end
+end
+
+function testWriteGFCRoundTripIsBitwise(testCase)
+%TESTWRITEGFCROUNDTRIPISBITWISE numerics review 9.3.1 (Low, 19d):
+%   writeGFC writes every number with %.16e (17 significant digits), so
+%   shReadGFC gives back the same doubles. Oracle: isequal on C, S, the
+%   sigmas of the triangle, GM and R. Before, %22.14e lost up to 4.7e-15
+%   relative on C, and GM and R were written with 11 digits.
+rng(5, 'twister');
+L = 30;
+C = tril(randn(L + 1)) * 1e-9; C(1, 1) = 1;
+S = tril(randn(L + 1), -1) * 1e-9;
+sC = tril(abs(randn(L + 1))) * 1e-11;
+sS = tril(abs(randn(L + 1)), -1) * 1e-11;
+GM = 3.986004415e14 * (1 + pi * 1e-15);
+R = 6378136.3 + pi * 1e-9;
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+f = fullfile(d, 'rt.gfc');
+shLowLevel.writeGFC(f, C, S, GM, R, SigmaC = sC, SigmaS = sS, Sidecar = false);
+m = shLowLevel.shReadGFC(f);
+low = logical(tril(ones(L + 1)));
+verifyTrue(testCase, isequal(m.C, C), 'C');
+verifyTrue(testCase, isequal(m.S, S), 'S');
+verifyTrue(testCase, isequal(m.sigmaC(low), sC(low)), 'sigmaC');
+verifyTrue(testCase, isequal(m.sigmaS(low), sS(low)), 'sigmaS');
+verifyTrue(testCase, m.GM == GM && m.R == R, 'GM, R');
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

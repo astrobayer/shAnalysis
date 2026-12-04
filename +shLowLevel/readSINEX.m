@@ -194,7 +194,7 @@ for k = 1:numel(lines)
                 'Unparseable SOLUTION/ESTIMATE line: %s', L);
         end
         et = tok(~cellfun('isempty', regexp(cellstr(tok), ...
-            '^\d{2}:\d{3}:\d{5}$', 'once')));
+            '^(\d{2}|\d{4}):\d{3}:\d{5}$', 'once')));
         if ~isempty(et) && isnan(refEpoch)
             refEpoch = sinexEpoch2Year(et(1));
         end
@@ -306,10 +306,16 @@ end
 end
 
 function y = sinexEpoch2Year(tok)
-%SINEXEPOCH2YEAR yy:doy:sssss -> decimal year (leap-year exact).
+%SINEXEPOCH2YEAR yy:doy:sssss or yyyy:doy:sssss -> decimal year (leap-year exact).
 p = double(split(string(tok), ":"));
 yy = p(1); doy = p(2); sec = p(3);
-if yy < 80, yr = 2000 + yy; else, yr = 1900 + yy; end
+if strlength(extractBefore(string(tok), ":")) == 4
+    yr = yy;                                    % SINEX 2.02 4-digit year
+elseif yy < 80
+    yr = 2000 + yy;
+else
+    yr = 1900 + yy;
+end
 nd = 365 + double(mod(yr, 4) == 0 && (mod(yr, 100) ~= 0 || mod(yr, 400) == 0));
 y = yr + (doy - 1 + sec / 86400) / nd;
 end
