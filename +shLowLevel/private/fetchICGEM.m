@@ -16,11 +16,11 @@ arguments
     model
     opts.Dest (1,1) string = ""
     opts.Timeout (1,1) double = 300
-    opts.List table = table()
+    opts.Catalogue table = table()
     opts.Proxy (1,1) string = ""
     opts.Update (1,1) logical = false
     opts.Quiet (1,1) logical = false
-    opts.Pause (1,1) double {mustBeNonnegative} = 3
+    opts.PauseSec (1,1) double {mustBeNonnegative} = 3
     opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
     opts.Type (1,1) string {mustBeMember(opts.Type, ...
         ["static", "temporal"])} = "static"
@@ -35,7 +35,7 @@ end
 % list of names fetch multiple models in one call
 if isnumeric(model) || ...
         (isstring(model) && (numel(model) > 1 || model == "all"))
-    if isempty(opts.List), T = listICGEM(Type = opts.Type); else, T = opts.List; end
+    if isempty(opts.Catalogue), T = listICGEM(Type = opts.Type); else, T = opts.Catalogue; end
     if isnumeric(model)
         sel = model(:)';
         assert(all(sel >= 1 & sel <= height(T) & sel == round(sel)), ...
@@ -76,10 +76,10 @@ if isnumeric(model) || ...
                 Proxy = opts.Proxy, Update = opts.Update, ...
                 Quiet = opts.Quiet, Retries = opts.Retries, ...
                 Type = opts.Type, Files = opts.Files, ...
-                Mode = opts.Mode, List = T);
+                Mode = opts.Mode, Catalogue = T);
             fileC{k} = reshape(fk, 1, []);      % series return many files
             if k < K && ~infos{k}.skipped
-                pause(opts.Pause);              % ICGEM rate limit
+                pause(opts.PauseSec);              % ICGEM rate limit
             end
         catch err
             if ismember('name', rows.Properties.VariableNames)
@@ -117,10 +117,10 @@ if istable(model)
     end
 else
     name = string(model);
-    if isempty(opts.List)
+    if isempty(opts.Catalogue)
         T = listICGEM(Type = opts.Type);
     else
-        T = opts.List;
+        T = opts.Catalogue;
     end
     if ismember('name', T.Properties.VariableNames)
         hit = find(strcmpi(T.name, name));
@@ -216,7 +216,8 @@ backoff = [30, 60, 120];
 attempt = 0;
 while true
     try
-        r = webFetch(url, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+        r = webFetch(url, tmpf, hopt{:}, ...
+            Timeout = opts.Timeout, Proxy = opts.Proxy);
         name = r.filename;
         break
     catch errDl
@@ -364,7 +365,7 @@ for j = 1:height(F)
         continue
     end
     if requested
-        pause(opts.Pause);                      % ICGEM rate limit, after a failure too
+        pause(opts.PauseSec);                      % ICGEM rate limit, after a failure too
     end
     requested = true;
     if ~opts.Quiet

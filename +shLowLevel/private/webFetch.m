@@ -1,11 +1,20 @@
-function info = webFetch(url, dest, timeoutSec, proxy, varargin)
+function info = webFetch(url, dest, opts)
 %WEBFETCH Download URL to DEST, through a per-call proxy when one is given.
 %
 %   Package-private: called only through shLowLevel.downloadData, which
 %   documents the behaviour, the options and the error identifiers.
 %
-%   No proxy: httpFetch (further name-value pairs forwarded). A proxy:
-%   matlab.net.http with an explicit ProxyURI, one attempt.
+%   Options (each forwarded to httpFetch only when given, so httpFetch's
+%   defaults are the only ones)
+%     Timeout    (1,1) double [s]  connect and response timeout
+%     Proxy      ("")  string      proxy URI; "" means none
+%     MaxTries   (1,1) double      attempts, httpFetch's MaxTries
+%     BaseDelay  (1,1) double [s]  first backoff, httpFetch's BaseDelay
+%     Stream     (1,1) logical     httpFetch's Stream
+%
+%   No proxy: httpFetch with the options above. A proxy: matlab.net.http
+%   with an explicit ProxyURI and one attempt; there only Timeout is used,
+%   MaxTries, BaseDelay and Stream are not.
 %   info.filename: the name the server gives the file, "" if none
 %   (v9.3.0).
 %
@@ -13,18 +22,28 @@ function info = webFetch(url, dest, timeoutSec, proxy, varargin)
 %   2026-08-10 (v2.7.0).
 %   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
 %   (Opus 5.5), 2026-11-30 (v9.1.0).
-if strlength(proxy) == 0
+arguments
+    url
+    dest
+    opts.Timeout (1,1) double
+    opts.Proxy (1,1) string = ""
+    opts.MaxTries
+    opts.BaseDelay
+    opts.Stream
+end
+if strlength(opts.Proxy) == 0
     % Retry-After-aware path (v3.8.9): matlab.net.http exposes the
     % response headers websave discards, so 429/5xx bursts (the GravIS
     % portal case, guide V7/V8) back off politely instead of failing.
-    info = httpFetch(url, dest, varargin{:}, Timeout = timeoutSec);
+    fwd = namedargs2cell(rmfield(opts, ["Timeout", "Proxy"]));
+    info = httpFetch(url, dest, fwd{:}, Timeout = opts.Timeout);
     return
 end
 httpOpts = matlab.net.http.HTTPOptions( ...
     'UseProxy', true, ...
-    'ProxyURI', matlab.net.URI(proxy), ...
-    'ConnectTimeout', timeoutSec, ...
-    'ResponseTimeout', timeoutSec);
+    'ProxyURI', matlab.net.URI(opts.Proxy), ...
+    'ConnectTimeout', opts.Timeout, ...
+    'ResponseTimeout', opts.Timeout);
 req = matlab.net.http.RequestMessage('GET');
 consumer = matlab.net.http.io.FileConsumer(char(dest));
 resp = req.send(matlab.net.URI(url), httpOpts, consumer);

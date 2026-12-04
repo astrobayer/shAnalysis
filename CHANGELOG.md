@@ -1,5 +1,42 @@
 # Changelog
 
+## [10.4.3] - 2026-12-04 - WP25: internal renames
+
+A PATCH release: WP25 of the readability review of 10.4.0
+(`tools/dev/readability_review/REPORT_10.4.0.md`, CLAUDE.md 4.6). It
+renames positional arguments, local variables and options of private
+functions. No name a caller passes changes, and no numerical result
+changes.
+
+### Changed
+- Latitudes and longitudes in degrees are `latDeg`/`lonDeg` in
+  `shCoefficients.synthesis`, `shCoefficients.analysis`,
+  `shClimatology.amplitudeMap`, `shLowLevel.shSynthesis` and
+  `shLowLevel.shAnalysisGrid` (they were `latVec`/`lonVec`); the help
+  gains Inputs rows with [deg] and the outputs `lat`/`lon` carry [deg]
+  (A-013).
+- `buildNoiseCov`, `buildSignalCov` and `vceRescale` call the noise
+  covariance `noiseCov`; `N` is the normal matrix everywhere else in the
+  estimation lane (A-021).
+- `legendreALF`'s argument is `latRad`, the only latitude in radians
+  (A-023). `eofSeparate`'s residual stack is `resid`; `R` is the
+  toolbox's radius (A-024).
+- `oceanRMS`'s local helper is `openOceanPoints`; it no longer shares
+  its name with the public `shLowLevel.erodeMask` (A-026).
+- `shReadGFC`'s bulk parser uses readable names (`recordKeys`,
+  `groupValues`, `groupWidths`, `iKey`, `nCols`, `groupText`,
+  `lineWidths`, `uniqueWidths`, `firstEpochCol`, `nRec`), and the fast
+  and the line parser test ICGEM 2.0 through one local function,
+  `isIcgem2Format` (A-030).
+- The private `webFetch` takes declared options (`Timeout`, `Proxy`,
+  `MaxTries`, `BaseDelay`, `Stream`) instead of a positional timeout and
+  proxy followed by `varargin`; its help says that a proxied download
+  makes one attempt and uses only `Timeout` (D-019).
+- Private download options: `fetchICGEM` `Pause` -> `PauseSec`, `List`
+  -> `Catalogue`; `fetchGAX` `Listing` -> `FileList`. `downloadData`'s
+  own options are unchanged; they follow in WP27/WP28 (A-019, the
+  private part).
+
 ## [10.4.2] - 2026-12-04 - WP24: help that was incomplete
 
 A PATCH release: WP24 of the readability review of 10.4.0

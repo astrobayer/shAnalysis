@@ -263,9 +263,9 @@ methods
             lbl + " sin", 6 + 2*k);
     end
 
-    function [A, lat, lon, phase] = amplitudeMap(obj, which, latVec, lonVec, opts)
+    function [A, lat, lon, phase] = amplitudeMap(obj, which, latDeg, lonDeg, opts)
         %AMPLITUDEMAP Pointwise seasonal amplitude (and phase) map.
-        %   [A, LAT, LON, PHASE] = clim.amplitudeMap(WHICH, LATVEC, LONVEC)
+        %   [A, LAT, LON, PHASE] = clim.amplitudeMap(WHICH, LATDEG, LONDEG)
         %   [A, LAT, LON, PHASE] = clim.amplitudeMap(..., Quantity = Q, kn = KN)
         %   synthesizes the cos and sin component fields of the harmonic
         %   WHICH and combines them pointwise:
@@ -277,12 +277,12 @@ methods
         %   Inputs
         %     which   (1,1) string | double  "annual" | "semiannual" | k, an
         %             index into clim.periods (the extra periods only)
-        %     latVec  (1 x nlat) double  geocentric latitudes [deg]
-        %     lonVec  (1 x nlon) double  longitudes [deg]
+        %     latDeg  (1 x nlat) double  geocentric latitudes [deg]
+        %     lonDeg  (1 x nlon) double  longitudes [deg]
         %   Outputs
         %     A          (nlat x nlon) double   amplitude of the harmonic in the requested quantity
-        %     lat        (1 x nlat) double   latitudes
-        %     lon        (1 x nlon) double   longitudes
+        %     lat        (1 x nlat) double   latitudes [deg], geocentric
+        %     lon        (1 x nlon) double   longitudes [deg]
         %     phase      (nlat x nlon) double   phase [rad] of the harmonic
         %
         %   Options
@@ -298,8 +298,8 @@ methods
         arguments
             obj
             which (1,1)   % "annual" | "semiannual" | integer k (extra period)
-            latVec (1,:) double
-            lonVec (1,:) double
+            latDeg (1,:) double
+            lonDeg (1,:) double
             opts.Quantity (1,1) string = "geoid"
             opts.kn double = []
         end
@@ -313,7 +313,7 @@ methods
             error('shClimatology:amplitudeMap:badInput', ...
                 'which must be "annual", "semiannual" or an extra-period index.');
         end
-        args = {latVec, lonVec, 'Quantity', opts.Quantity};
+        args = {latDeg, lonDeg, 'Quantity', opts.Quantity};
         if ~isempty(opts.kn), args = [args, {'kn', opts.kn}]; end
         [fc, lat, lon] = gc.synthesis(args{:});
         fs = gs.synthesis(args{:});

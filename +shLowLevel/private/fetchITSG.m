@@ -155,7 +155,8 @@ for m = mm
             if localBase
                 copyfile(char(url), char(tmpf));
             else
-                webFetch(url, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+                webFetch(url, tmpf, hopt{:}, ...
+                    Timeout = opts.Timeout, Proxy = opts.Proxy);
             end
             shLowLevel.shReadGFC(tmpf);                % verify BEFORE swap
             shLowLevel.safeMove(tmpf, fp);

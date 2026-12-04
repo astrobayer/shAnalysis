@@ -1,8 +1,8 @@
-function P = legendreALF(nmax, lat)
+function P = legendreALF(nmax, latRad)
 %LEGENDREALF Fully normalized (4-pi) associated Legendre functions Pbar_nm.
 %
-%   P = LEGENDREALF(NMAX, LAT) computes fully normalized associated
-%   Legendre functions up to degree/order NMAX for each latitude in LAT
+%   P = LEGENDREALF(NMAX, LATRAD) computes fully normalized associated
+%   Legendre functions up to degree/order NMAX for each latitude in LATRAD
 %   (radians, geocentric, scalar or vector), using the scaled forward
 %   column recursion of Holmes & Featherstone (2002): the u^m factor of
 %   each column is carried separately with a 1e-280 scale factor, which
@@ -13,23 +13,23 @@ function P = legendreALF(nmax, lat)
 %   difference 8.4e-15 at nmax=120).
 %   Accuracy, measured on R2026a over n = 0..2190 with the addition
 %   theorem sum_m Pbar_nm^2 = 2n+1 (relative error of the sum):
-%   2.9e-13 at |lat| <= 60 deg, 5.2e-12 up to 89 deg, and 2.6e-10 near
+%   2.9e-13 at |latitude| <= 60 deg, 5.2e-12 up to 89 deg, and 2.6e-10 near
 %   the poles (worst at 89.99 deg on a sweep of 89..90 deg). Against
 %   60-digit mpmath, Pbar_{2190,1} at 89.99 deg is off by 7.8e-11
 %   relative. The near-pole loss is the recursion's own rounding: as
-%   t = sin(lat) -> 1 its two solutions coalesce, so an error made at
+%   t = sin(latRad) -> 1 its two solutions coalesce, so an error made at
 %   one degree grows linearly with the degrees after it, about
 %   n^2*eps/4 in all (measured n^2 growth: 5.3e-12 at n 300,
 %   7.8e-11 at 1200, 2.6e-10 at 2190).
 %
 %   Inputs
 %     nmax  (1,1) double   maximum degree/order
-%     lat   (1,:)/(:,1) numeric  geocentric latitudes [rad]; computed in
+%     latRad (1,:)/(:,1) numeric  geocentric latitudes [rad]; computed in
 %           double whatever the input class (a single latitude would
 %           overflow the 1e280 scale)
 %   Outputs
 %     P     (NMAX+1)x(NMAX+1)xnumel(LAT) double
-%           P(n+1,m+1,k) = Pbar_{n,m}(sin(lat(k))), upper triangle 0
+%           P(n+1,m+1,k) = Pbar_{n,m}(sin(latRad(k))), upper triangle 0
 %
 %   Normalization: integral over the unit sphere of (Pbar_nm cos(m*lon))^2
 %   equals 4*pi, matching the ICGEM / GRACE gfc coefficient convention.
@@ -38,10 +38,10 @@ function P = legendreALF(nmax, lat)
 %   scaled rewrite: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
-lat = double(lat(:)');
-nlat = numel(lat);
-t = sin(lat);
-u = cos(lat);
+latRad = double(latRad(:)');
+nlat = numel(latRad);
+t = sin(latRad);
+u = cos(latRad);
 
 P = zeros(nmax+1, nmax+1, nlat);
 

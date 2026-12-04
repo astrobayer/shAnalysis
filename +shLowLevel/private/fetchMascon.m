@@ -77,7 +77,8 @@ for nm = unique(names, 'stable')
             end
             copyfile(src, tmpf);
         else
-            webFetch(base + "/" + nm, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+            webFetch(base + "/" + nm, tmpf, hopt{:}, ...
+                Timeout = opts.Timeout, Proxy = opts.Proxy);
         end
         checkProductFile(tmpf, nm);                      % verify BEFORE swap
     catch err

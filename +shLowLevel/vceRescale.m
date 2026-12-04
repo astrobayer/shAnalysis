@@ -1,7 +1,8 @@
-function s = vceRescale(N, Xres, idx, opts)
+function s = vceRescale(noiseCov, Xres, idx, opts)
 %VCERESCALE Per-month variance factors for the noise covariance shape.
-%   s = shLowLevel.vceRescale(N, Xres, idx) estimates one variance factor per
-%   month such that N_t = s(t) * N. The factor is the robust (median-based,
+%   s = shLowLevel.vceRescale(noiseCov, Xres, idx) estimates one variance
+%   factor per month such that the month's noise covariance is
+%   s(t) * noiseCov. The factor is the robust (median-based,
 %   chi-square(1) corrected) ratio between the observed squared residuals
 %   and the formal variances, evaluated over noise-dominated coefficients
 %   (n >= Nmin, default round(2/3 * idx.Lmax)). This is the single-component
@@ -10,7 +11,7 @@ function s = vceRescale(N, Xres, idx, opts)
 %   stationary filter ignores.
 %
 %   Inputs
-%     N     (P x P) double, or (1,1) struct  the formal noise covariance
+%     noiseCov  (P x P) double, or (1,1) struct  the formal noise covariance
 %           of one month in idx ordering, or the block container of
 %           shLowLevel.buildNoiseCov(Assemble = "blocks"); only its
 %           diagonal is read
@@ -42,7 +43,7 @@ function s = vceRescale(N, Xres, idx, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 arguments
-    N   % (P,P) double, or block struct from buildNoiseCov(Assemble='blocks')
+    noiseCov   % (P,P) double, or block struct from buildNoiseCov(Assemble='blocks')
     Xres double
     idx (1,1) struct
     opts.Nmin (1,1) double = round(2/3 * idx.Lmax)
@@ -60,7 +61,7 @@ if ~isempty(opts.Rows)
     hi = hi & opts.Rows(:);
 end
 assert(any(hi), 'No coefficients above Nmin - lower it.');
-if isstruct(N), d = N.diagN; else, d = diag(N); end
+if isstruct(noiseCov), d = noiseCov.diagN; else, d = diag(noiseCov); end
 T  = size(Xres, 2);
 s  = zeros(T, 1);
 chi2med = 0.454936423119573;                 % median of chi-square(1)

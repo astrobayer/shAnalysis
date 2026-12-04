@@ -14,7 +14,7 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>P = shLowLevel.legendreCached(nmax, latRad)</code></div>
 <h2>Description</h2>
-<p>P = shLowLevel.legendreCached(NMAX, LATRAD) returns <a href="shLowLevel_legendreALF.html"><code>shLowLevel.legendreALF</code></a>(NMAX, LATRAD), serving repeated requests for the same (NMAX, LATRAD) from a process-wide cache. Cache hits are verified with an EXACT isequal comparison of the stored latitude vector -- a mismatched latVec can never silently return the wrong P (this removes the documented footgun of shSynthesis&#x27; raw &#x27;P&#x27; passthrough).</p>
+<p>P = shLowLevel.legendreCached(NMAX, LATRAD) returns <a href="shLowLevel_legendreALF.html"><code>shLowLevel.legendreALF</code></a>(NMAX, LATRAD), serving repeated requests for the same (NMAX, LATRAD) from a process-wide cache. Cache hits are verified with an EXACT isequal comparison of the stored latitude vector -- a mismatched latDeg can never silently return the wrong P (this removes the documented footgun of shSynthesis&#x27; raw &#x27;P&#x27; passthrough).</p>
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>shLowLevel.legendreCached(&quot;clear&quot;)           % drop the synthesis cache</code></pre></div></details>
 <h2>Input Arguments</h2>
@@ -29,7 +29,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_legendreALF.html"><code>shLowLevel.legendreALF</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.2 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.3 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

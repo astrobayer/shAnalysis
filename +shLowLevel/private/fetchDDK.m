@@ -61,7 +61,8 @@ for k = unique(which(:)')
             end
             copyfile(src, tmpf);
         else
-            webFetch(base + "/" + fn, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+            webFetch(base + "/" + fn, tmpf, hopt{:}, ...
+                Timeout = opts.Timeout, Proxy = opts.Proxy);
         end
         shLowLevel.readDDK(tmpf);                      % verify BEFORE swap
     catch err

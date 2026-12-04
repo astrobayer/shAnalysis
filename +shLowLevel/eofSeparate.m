@@ -1,7 +1,7 @@
-function [circ, noiseR, info] = eofSeparate(R, w, opts)
+function [circ, noiseR, info] = eofSeparate(resid, w, opts)
 %EOFSEPARATE Separate coherent modes from noise in a residual stack.
 %
-%   [CIRC, NOISER, INFO] = shLowLevel.eofSeparate(R, W) splits a
+%   [CIRC, NOISER, INFO] = shLowLevel.eofSeparate(RESID, W) splits a
 %   time-centred residual stack into a coherent low-mode part (for
 %   ocean applications: residual circulation - interannual dynamics
 %   left after the trend + seasonal fit) and a noise remainder, using
@@ -23,7 +23,7 @@ function [circ, noiseR, info] = eofSeparate(R, w, opts)
 %   detectable here", not "no circulation exists".
 %
 %   Inputs
-%     R  (Q x T) double  residual stack, one row per (masked) pixel -
+%     resid (Q x T) double  residual stack, one row per (masked) pixel -
 %        e.g. the per-pixel residuals after oceanChain's trend +
 %        seasonal fit
 %     w  (Q x 1) double  positive area weights of the pixels
@@ -49,14 +49,14 @@ function [circ, noiseR, info] = eofSeparate(R, w, opts)
 %
 %   Example
 %     % after [out, rep] = oceanChain(...): rebuild the pixel residuals
-%     % R (Q x T), weights wA, then
-%     [circ, nz, inf1] = shLowLevel.eofSeparate(R, wA);
+%     % resid (Q x T), weights wA, then
+%     [circ, nz, inf1] = shLowLevel.eofSeparate(resid, wA);
 %     inf1.nKeep              % modes the North rule accepts
 %     inf1.rmsNoise           % the de-circulated noise level
 %
 %   Error identifiers
-%     shLowLevel:eofSeparate:badSize  R and w are inconsistent
-%     shLowLevel:eofSeparate:notFinite  R holds a NaN or Inf; gap epochs
+%     shLowLevel:eofSeparate:badSize  resid and w are inconsistent
+%     shLowLevel:eofSeparate:notFinite  resid holds a NaN or Inf; gap epochs
 %         and masked pixels are not handled here, drop them first
 %
 %   Validated against a Python (numpy) reference: two planted modes
@@ -66,23 +66,23 @@ function [circ, noiseR, info] = eofSeparate(R, w, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.11.0).
 arguments
-    R (:,:) double
+    resid (:,:) double
     w (:,1) double {mustBePositive, mustBeFinite}
     opts.NKeep double {mustBeScalarOrEmpty} = []
     opts.MaxModes (1,1) double {mustBePositive, mustBeInteger} = 10
 end
-[Q, T] = size(R);
+[Q, T] = size(resid);
 if numel(w) ~= Q
     error('shLowLevel:eofSeparate:badSize', ...
-        'R has %d rows but w has %d entries.', Q, numel(w));
+        'resid has %d rows but w has %d entries.', Q, numel(w));
 end
-if ~all(isfinite(R), 'all')
+if ~all(isfinite(resid), 'all')
     error('shLowLevel:eofSeparate:notFinite', ...
-        'R holds NaN or Inf - drop gap epochs and masked pixels first.');
+        'resid holds NaN or Inf - drop gap epochs and masked pixels first.');
 end
-Rc = R - mean(R, 2);
+residC = resid - mean(resid, 2);
 W = sqrt(w);
-[U, S, V] = svd(W .* Rc, 'econ');
+[U, S, V] = svd(W .* residC, 'econ');
 s = diag(S);
 lam = s.^2 / T;
 % North et al. (1982) with the multiplet extension North himself
@@ -131,7 +131,7 @@ if n > 0
 else
     circ = zeros(Q, T);
 end
-noiseR = Rc - circ;
+noiseR = residC - circ;
 wRep = repmat(w, 1, T);
 rmsNoise = sqrt(sum(wRep .* noiseR.^2, 'all') / sum(wRep, 'all'));
 info = struct('lam', lam, 'nKeep', n, 'bulkEdge', edge, ...
