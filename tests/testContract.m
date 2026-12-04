@@ -5463,6 +5463,31 @@ for v = [20040230, 20050229, 20041301, 20040132, 20040101.2400, 20040101.0061]
 end
 end
 
+function testHydroExtremeIndexNotMidMonthID(testCase)
+%TESTHYDROEXTREMEINDEXNOTMIDMONTHID N-021, numerics review 9.3.1 (Q3:
+%   mid-month epochs are required): a monthly series whose epochs are
+%   month starts (1st, 00:00) is refused by DSI and WSDI; StorageDeficit,
+%   which does not bin by month, takes it, and so does daily data under
+%   Climatology = "monthly".
+ep = zeros(120, 1);
+for k = 1:120
+    y = 2003 + floor((k - 1) / 12); mo = mod(k - 1, 12) + 1;
+    ep(k) = y + days(datetime(y, mo, 1) - datetime(y, 1, 1)) / ...
+        days(datetime(y + 1, 1, 1) - datetime(y, 1, 1));
+end
+x = sin(2 * pi * ep);
+verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep), ...
+    'shLowLevel:hydroExtremeIndex:notMidMonth');
+verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Mode = "WSDI"), ...
+    'shLowLevel:hydroExtremeIndex:notMidMonth');
+Sd = shLowLevel.hydroExtremeIndex(x, ep, Mode = "StorageDeficit");
+verifyNumElements(testCase, Sd, numel(x));
+epd = 2015 + (0:3*365-1)' / 365;               % daily, 00:00
+[~, info] = shLowLevel.hydroExtremeIndex(sin(2 * pi * epd), epd, ...
+    Climatology = "monthly", Detrend = "none");
+verifyEqual(testCase, sum(info.nPerMonth), numel(epd));
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)

@@ -8159,6 +8159,33 @@ verifyEqual(testCase, shLowLevel.icgemDate2Year(20041226.0060), ...
     shLowLevel.icgemDate2Year(20041226.0100));
 end
 
+function testHydroExtremeIndexCalendarMonth(testCase)
+%TESTHYDROEXTREMEINDEXCALENDARMONTH N-021, numerics review 9.3.1: the
+%   monthly climatology bins by CALENDAR month. Oracle: exact month
+%   counts. Ten years of epochs at 12:00 on the 1st of each month give
+%   10 per month (before, 12 equal bins of 30.4 d put 1 March into
+%   February from March on). Real epochs near a month boundary are
+%   accepted and binned into their own month: the GSM file-name epoch
+%   of 2011289-2011319 (31 October 12:00, 0.5 d before November) and
+%   the TN-13 epoch closest to a boundary in the data pool, 2011.999944
+%   (31 December 23:30, 0.0205 d before January).
+ep = zeros(120, 1);
+for k = 1:120
+    y = 2003 + floor((k - 1) / 12); mo = mod(k - 1, 12) + 1;
+    d0 = datetime(y, mo, 1, 12, 0, 0);
+    ep(k) = y + days(d0 - datetime(y, 1, 1)) / ...
+        days(datetime(y + 1, 1, 1) - datetime(y, 1, 1));
+end
+[~, info] = shLowLevel.hydroExtremeIndex(sin(2 * pi * ep), ep);
+verifyEqual(testCase, info.nPerMonth', 10 * ones(1, 12));
+ep2 = 2005 + ((0:119)' + 0.5) / 12;
+gsm = shLowLevel.parseGraceFilename('GSM-2_2011289-2011319_GRAC_GFZOP_BA01_0600.gfc');
+ep2(ep2 > 2011.75 & ep2 < 2011.84) = gsm.epoch;          % October 2011
+ep2(ep2 > 2011.92 & ep2 < 2012) = 2011.999944;           % December 2011
+[~, info2] = shLowLevel.hydroExtremeIndex(sin(2 * pi * ep2), ep2);
+verifyEqual(testCase, info2.nPerMonth', 10 * ones(1, 12));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

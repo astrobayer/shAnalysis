@@ -2167,6 +2167,36 @@ verifyEmpty(tc, setdiff({after([after.isdir]).name}, {before([before.isdir]).nam
     'a gunzip folder was left behind');
 end
 
+function testHydroExtremeIndexOneGapBlanksOnlyItself(tc)
+%TESTHYDROEXTREMEINDEXONEGAPBLANKSONLYITSELF R-003, numerics review
+%   9.3.1: one NaN (or Inf) epoch is a gap. The cell is detrended on
+%   its finite epochs and its climatology and sigma use them, so Z is
+%   NaN at the gap only; before, the detrend turned the whole series
+%   NaN. Oracles: the least-squares slope of the finite epochs
+%   (lscov, tolerance 1e-12 relative: two solvers of a 2-column
+%   problem on O(1) data); the cell without gaps next to it is bitwise
+%   the same as when the first cell has no gap.
+rng(23, 'twister');
+T = 120; ep = 2003 + ((0:T-1)' + 0.5) / 12;
+x = sin(2 * pi * ep) + 0.02 * (ep - 2003) + 0.1 * randn(T, 1);
+y = cos(2 * pi * ep) + 0.1 * randn(T, 1);
+for bad = [NaN, Inf]
+    xg = x; xg(50) = bad;
+    [Z, info] = shLowLevel.hydroExtremeIndex([xg'; y'], ep);
+    verifyEqual(tc, find(~isfinite(Z(1, :))), 50, 'only the gap epoch is NaN');
+    verifyTrue(tc, all(isfinite(Z(2, :))), 'the cell without a gap');
+    fin = (1:T)' ~= 50;
+    b = lscov([ones(nnz(fin), 1), ep(fin)], x(fin));
+    verifyEqual(tc, info.trendPerYr(1), b(2), RelTol = 1e-12);
+    [Z0, info0] = shLowLevel.hydroExtremeIndex([x'; y'], ep);
+    verifyTrue(tc, isequal(Z(2, :), Z0(2, :)), 'gap-free cell changed');
+    verifyTrue(tc, isequal(info.trendPerYr(2), info0.trendPerYr(2)));
+end
+% a cell with fewer than two finite epochs stays NaN, without an error
+Z1 = shLowLevel.hydroExtremeIndex([nan(1, T); y'], ep);
+verifyTrue(tc, all(isnan(Z1(1, :))));
+end
+
 function testRegionalClosedLoopAtFullSize(testCase)
 %TESTREGIONALCLOSEDLOOPATFULLSIZE Does the 8f closed loop fit this machine?
 %   WP9 row 9d, opt-in: a MEASUREMENT, not a check of numbers. WP8 row 8f
