@@ -8303,6 +8303,183 @@ for te = [2005.517, 2007.3, 2009.912]
 end
 end
 
+function testGaussianWeightsAgainstTheBesselRatio(testCase)
+%TESTGAUSSIANWEIGHTSAGAINSTTHEBESSELRATIO L-005, numerics review 9.3.1
+%   (probe probes_g2/claimGaussianWeights300kmTo60). Oracle: the closed
+%   form of the Jekeli weights, W_n = I_{n+1/2}(b) / I_{1/2}(b) with
+%   b = ln 2 / (1 - cos(r/R)), from base MATLAB's scaled besseli. That
+%   oracle agrees with the review's 60-digit mpmath table
+%   (tools/dev/numerics_review/gauss_oracle.csv) to 8.6e-15 over
+%   n <= 60 at 300 km. Tolerance: the help's claim, 2.4e-14 (measured
+%   3.1e-15 against the Bessel ratio).
+n = (0:60)';
+R = 6378.1363;
+b = log(2) / (1 - cos(300 / R));
+ref = besseli(n + 0.5, b, 1) ./ besseli(0.5, b, 1);
+W = shLowLevel.shGaussianWeights(60, 300);
+verifyLessThanOrEqual(testCase, max(abs(W - ref)), 2.4e-14);
+end
+
+function testShDestripeAgainstAnIndependentLeastSquaresFit(testCase)
+%TESTSHDESTRIPEAGAINSTANINDEPENDENTLEASTSQUARESFIT L-005, numerics
+%   review 9.3.1 (probe probes_g2/destripeEqualsIndependentLeastSquares).
+%   Oracle: the Swenson & Wahr removal per (order, parity) rebuilt with a
+%   centred, scaled Vandermonde and backslash, independent of polyfit:
+%   - MinOrder 10: the column m = MinOrder is fitted, the ones below are
+%     returned bitwise;
+%   - the windowed P3/W7 variant: each degree's cubic is fitted over the
+%     2*floor(7/2)+1 = 7 same-parity neighbours, shrunk at the ends of
+%     the range and widened to at least PolyOrder+1 points, as the help
+%     states, and evaluated at that degree.
+%   Tolerance 1.5e-10 absolute on N(0,1) coefficients, about 3.5x the
+%   measured 2.1e-11 (MinOrder) and 4.2e-11 (windowed): polyfit's
+%   uncentred Vandermonde against the centred one.
+rng(1605, 'twister');
+L = 60;
+C = tril(randn(L+1)); S = tril(randn(L+1), -1);
+% MinOrder at a non-default value
+[Cf, Sf] = shLowLevel.shDestripe(C, S, MinOrder = 10);
+[Cr, Sr] = destripeOracle(C, S, 10, 3, []);
+verifyEqual(testCase, Cf(:, 1:10), C(:, 1:10));
+verifyEqual(testCase, Sf(:, 1:10), S(:, 1:10));
+verifyLessThan(testCase, max(abs(Cf - Cr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Sf - Sr), [], 'all'), 1.5e-10);
+verifyGreaterThan(testCase, max(abs(Cf(:, 11) - C(:, 11))), 0.1, ...
+    'the column m = MinOrder must be filtered');
+% the windowed P3/W7 variant
+[Cw, Sw] = shLowLevel.shDestripe(C, S, PolyOrder = 3, WindowLength = 7);
+[Cr, Sr] = destripeOracle(C, S, 6, 3, 7);
+verifyLessThan(testCase, max(abs(Cw - Cr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Sw - Sr), [], 'all'), 1.5e-10);
+end
+
+function [Cr, Sr] = destripeOracle(C, S, minOrder, polyOrder, window)
+%DESTRIPEORACLE Swenson & Wahr removal with a centred, scaled Vandermonde.
+L = size(C, 1) - 1;
+Cr = C; Sr = S;
+for m = minOrder:L
+    for par = 0:1
+        n = (m:L)'; n = n(mod(n, 2) == par);
+        if numel(n) <= polyOrder + 1, continue, end
+        Cr(n+1, m+1) = C(n+1, m+1) - lsTrend(n, C(n+1, m+1), polyOrder, window);
+        if m > 0
+            Sr(n+1, m+1) = S(n+1, m+1) - lsTrend(n, S(n+1, m+1), polyOrder, window);
+        end
+    end
+end
+end
+
+function tr = lsTrend(n, y, p, window)
+%LSTREND least-squares polynomial of degree p, whole range or windowed.
+N = numel(n);
+if isempty(window)
+    lo = ones(N, 1); hi = N * ones(N, 1);
+else
+    h = floor(window / 2);
+    lo = max(1, (1:N)' - h); hi = min(N, (1:N)' + h);
+    for k = 1:N
+        while hi(k) - lo(k) + 1 < p + 1 && (lo(k) > 1 || hi(k) < N)
+            lo(k) = max(1, lo(k) - 1); hi(k) = min(N, hi(k) + 1);
+        end
+    end
+end
+tr = zeros(N, 1);
+for k = 1:N
+    j = lo(k):hi(k);
+    mu = mean(n(j)); sc = max(1, std(n(j)));
+    V = ((n(j) - mu) / sc) .^ (0:p);
+    c = V \ y(j);
+    tr(k) = (((n(k) - mu) / sc) .^ (0:p)) * c;
+end
+end
+
+function testShEvalGFCTAsinSineAndSemiannual(testCase)
+%TESTSHEVALGFCTASINSINEANDSEMIANNUAL L-006, numerics review 9.3.1
+%   (probe probes_g3/C_shEvalGFCTMatchesSpecFormulaV1Formal, moved to an
+%   order-1 coefficient so S is nonzero). Oracle: the ICGEM formula
+%   written here, C(t) = C0 + trnd dt + sum_k acos_k cos(2 pi dt/p_k) +
+%   asin_k sin(2 pi dt/p_k), with annual (p = 1) and semi-annual
+%   (p = 0.5) terms, distinct values in C and S, at two epochs.
+%   Tolerance 1e-21 absolute on values of about 4e-7 (a few ulp).
+f = [tempname, '.gfc'];
+fid = fopen(f, 'w');
+fprintf(fid, ['product_type gravity_field\nmodelname asinfix\n' ...
+    'earth_gravity_constant 3.986004415E+14\nradius 6378136.3\n' ...
+    'max_degree 2\nerrors formal\nend_of_head ===\n' ...
+    'gfc 0 0 1.0 0.0 0 0\n' ...
+    'gfct 2 1 -4.0e-07 2.0e-07 1e-12 1e-12 20050101\n' ...
+    'trnd 2 1 1.0e-11 -2.0e-11 1e-13 1e-13\n' ...
+    'acos 2 1 2.0e-11 6.0e-11 1e-13 1e-13 1.0\n' ...
+    'asin 2 1 3.0e-11 -7.0e-11 1e-13 1e-13 1.0\n' ...
+    'acos 2 1 4.0e-11 8.0e-11 1e-13 1e-13 0.5\n' ...
+    'asin 2 1 5.0e-11 -9.0e-11 1e-13 1e-13 0.5\n']);
+fclose(fid);
+c = onCleanup(@() delete(f));
+m = shLowLevel.shReadGFC(f);
+for t = [2006.3, 2009.71]
+    dt = t - 2005;
+    a = 2 * pi * dt;
+    wantC = -4e-7 + 1e-11*dt + 2e-11*cos(a) + 3e-11*sin(a) ...
+        + 4e-11*cos(2*a) + 5e-11*sin(2*a);
+    wantS = 2e-7 - 2e-11*dt + 6e-11*cos(a) - 7e-11*sin(a) ...
+        + 8e-11*cos(2*a) - 9e-11*sin(2*a);
+    [Ct, St] = shLowLevel.shEvalGFCT(m, t);
+    verifyEqual(testCase, Ct(3, 2), wantC, 'AbsTol', 1e-21);
+    verifyEqual(testCase, St(3, 2), wantS, 'AbsTol', 1e-21);
+end
+end
+
+function testIcgemDate2YearMinutesWithinAnHour(testCase)
+%TESTICGEMDATE2YEARMINUTESWITHINANHOUR L-006, numerics review 9.3.1.
+%   yyyymmdd.hhmm codes with minutes ~= 0 (the existing test has .1200
+%   only, which a minutes fault cannot see). Full-hour codes (.hh00) are
+%   left out: N-020 (WP19) breaks some of them. Oracle: datetime
+%   arithmetic, independent of the function's day table. Tolerance
+%   1e-12 yr (30 microseconds).
+codes = [20240101.1230, 20230815.0745, 20020815.2359, 20241231.0001];
+for v = codes
+    s = sprintf('%.4f', v);
+    y0 = str2double(s(1:4)); mo = str2double(s(5:6)); dd = str2double(s(7:8));
+    hh = str2double(s(10:11)); mi = str2double(s(12:13));
+    ny = days(datetime(y0 + 1, 1, 1) - datetime(y0, 1, 1));
+    want = y0 + (days(datetime(y0, mo, dd) - datetime(y0, 1, 1)) ...
+        + (hh + mi / 60) / 24) / ny;
+    verifyEqual(testCase, shLowLevel.icgemDate2Year(v), want, ...
+        'AbsTol', 1e-12, s);
+end
+end
+
+function testEstimateDegree1NoiseFreeIsExact(testCase)
+%TESTESTIMATEDEGREE1NOISEFREEISEXACT L-006, numerics review 9.3.1.
+%   Swenson et al. (2008) is exact when its assumptions hold exactly: the
+%   truth is band-limited, the series holds it without degree 1, and the
+%   OceanModel IS the truth over the ocean. Then the ocean residual is
+%   the degree-1 field alone and the fit returns it. Oracle: the
+%   degree-1 coefficients of the truth, synthesised through
+%   shCoefficients/synthesis (kernelFactors), not estimateDegree1's own
+%   basis. Tolerance 1e-12 relative (measured 1.2e-15), so it sees a
+%   1e-6 change in the density constant and a dropped 1/(1+k1); the
+%   older testEstimateDegree1RecoversAKnownGeocentre (RelTol 0.05) did
+%   not.
+lat = -89:2:89; lon = 0:2:358;
+[LO, LA] = meshgrid(lon, lat);
+ocean = ~(((LA > 10) & (LA < 70) & (LO > 250) & (LO < 350)) | ...
+          ((LA > -40) & (LA < 30) & (LO > 10) & (LO < 60)));
+nmax = 12; n1 = nmax + 1;
+kn = [0; 0.021; -0.3054; -0.1960; -0.1336; zeros(nmax - 4, 1)];
+rng(1606, 'twister');
+C = tril(randn(n1)) * 1e-9; S = tril(randn(n1), -1) * 1e-9;
+C(1, 1) = 0;
+C(2, 1:2) = [2e-10, -3e-10]; S(2, 2) = 1.5e-10;
+truth = shCoefficients(C, S).synthesis(lat, lon, Quantity = "ewh", kn = kn);
+Cobs = C; Sobs = S; Cobs(2, :) = 0; Sobs(2, :) = 0;
+ts = shSeries(Cobs, Ss = Sobs, Epochs = 2008.0);
+d1 = shLowLevel.estimateDegree1(ts, ocean, kn = kn, OceanModel = truth, ...
+    LatDeg = lat, LonDeg = lon, Nmax = nmax);
+verifyEqual(testCase, [d1.C10, d1.C11, d1.S11], [C(2, 1), C(2, 2), S(2, 2)], ...
+    'RelTol', 1e-12);
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
