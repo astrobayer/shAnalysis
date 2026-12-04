@@ -8768,6 +8768,107 @@ b2 = ts.select(p).trendBreaks(Breaks = 2007, ARCorrect = true);
 verifyEqual(testCase, b2, b1);
 end
 
+function testEstimateVARCompanionIsStationary(testCase)
+%TESTESTIMATEVARCOMPANIONISSTATIONARY N-019, numerics review 9.3.1.
+%   SigmaCompanion is the block-Toeplitz [Sigma(j-i)] of the Yule-Walker
+%   solve. Oracle: the discrete Lyapunov equation of the fitted
+%   companion model, S = Bc S Bc' + Qc, which a Yule-Walker fit
+%   satisfies exactly; residual to 1e-12 of |S| (measured 1.0e-16 full,
+%   1.1e-16 diagonal), for Structure "full" and "diagonal", on a VAR(2)
+%   realisation. At Order 1 the field is Sigma0, bitwise.
+rng(1808, 'twister');
+[A1, A2, Q] = wp18Var2Truth();
+P = 3; T = 3000;
+L = chol(Q, 'lower');
+X = zeros(P, T + 100);
+for t = 3:T + 100
+    X(:, t) = A1 * X(:, t-1) + A2 * X(:, t-2) + L * randn(P, 1);
+end
+X = X(:, 101:end);
+for st = ["full", "diagonal"]
+    m = shLowLevel.estimateVAR(X, Order = 2, Structure = st);
+    [Bc, Qc] = wp18Companion(m);
+    S = m.SigmaCompanion;
+    verifyEqual(testCase, Bc * S * Bc.' + Qc, S, 'AbsTol', 1e-12 * norm(S), ...
+        sprintf('Lyapunov residual, Structure %s', st));
+end
+m1 = shLowLevel.estimateVAR(X, Order = 1);
+verifyEqual(testCase, m1.SigmaCompanion, m1.Sigma0);
+end
+
+function testKalmanVAR2EqualsJointAdjustment(testCase)
+%TESTKALMANVAR2EQUALSJOINTADJUSTMENT N-019, numerics review 9.3.1. For
+%   VAR order 2 the filter started from kron(I, Sigma0), which is not
+%   the stationary prior (kron(I, Sigma0) - Gamma has eigenvalue -2.0
+%   here), and filter + RTS missed the joint adjustment by 0.011 sigma
+%   in this case (0.041 in the review's probe).
+%   Oracle: the dense joint posterior of x_1..x_T under the true prior,
+%   z_0 ~ N(0, Gamma) with Gamma from the Lyapunov equation iterated
+%   here (independent of estimateVAR), conditioned on all data. The
+%   model is the probe's VAR(2) truth with SigmaCompanion = Gamma, as
+%   estimateVAR supplies it. Tolerance 1e-10 of the posterior sigma
+%   (measured 7.2e-15 states, 1.9e-14 sigmas); a gap at epoch 4.
+%   (Replaces probes_g4/kalmanVAR2StartIsNotTheStationaryPrior.)
+rng(1809, 'twister');
+[A1, A2, Q] = wp18Var2Truth();
+P = 3; T = 8;
+model = struct('Phi', {{A1, A2}}, 'Q', Q, 'Sigma0', [], ...
+    'SigmaCompanion', [], 'order', 2, 'P', P, 'specRadius', NaN);
+[Bc, Qc] = wp18Companion(model);
+G = Qc;
+for k = 1:5000
+    G = Bc * G * Bc.' + Qc;
+end
+G = (G + G.') / 2;
+model.Sigma0 = G(1:P, 1:P);
+model.SigmaCompanion = G;
+obs = repmat(struct('l', [], 'R', [], 'N', [], 'b', []), 1, T);
+for t = [1:3, 5:T]
+    obs(t).l = randn(P, 1); obs(t).R = 0.05 * eye(P);
+end
+smo = shLowLevel.rtsSmoother(shLowLevel.kalmanFilter(model, obs));
+% dense joint posterior; z_t = Bc z_(t-1) + w_t, x_t = z_t(1:P)
+Pc = 2 * P;
+V = cell(1, T); Vp = G;
+for t = 1:T
+    V{t} = Bc * Vp * Bc.' + Qc; Vp = V{t};
+end
+Cz = zeros(Pc * T);
+for s = 1:T
+    M = V{s};
+    for t = s:T
+        Cz((t-1)*Pc + (1:Pc), (s-1)*Pc + (1:Pc)) = M;
+        Cz((s-1)*Pc + (1:Pc), (t-1)*Pc + (1:Pc)) = M.';
+        M = Bc * M;
+    end
+end
+sel = reshape((0:T-1) * Pc + (1:P)', 1, []);
+Cx = Cz(sel, sel);
+on = ~cellfun(@isempty, {obs.l});
+H = kron(eye(T), eye(P));
+H = H(reshape((find(on) - 1) * P + (1:P)', 1, []), :);
+l = vertcat(obs(on).l);
+K = Cx * H.' / (H * Cx * H.' + 0.05 * eye(numel(l)));
+xb = reshape(K * l, P, T);
+sb = reshape(sqrt(diag(Cx - K * H * Cx)), P, T);
+verifyEqual(testCase, smo.xs, xb, 'AbsTol', 1e-10 * min(sb(:)));
+verifyEqual(testCase, smo.sig, sb, 'AbsTol', 1e-10 * min(sb(:)));
+end
+
+function [A1, A2, Q] = wp18Var2Truth()
+%WP18VAR2TRUTH the VAR(2) of probes_g4/kalmanVAR2StartIsNotTheStationaryPrior.
+A1 = [0.5 0.2 0; -0.1 0.4 0.1; 0 0.2 0.3];
+A2 = [0.3 0 -0.2; 0.1 -0.2 0; 0.1 0 0.25];
+Q = [1 0.3 0; 0.3 1 0.2; 0 0.2 1];
+end
+
+function [Bc, Qc] = wp18Companion(model)
+%WP18COMPANION companion matrix and process noise of a VAR(2) model.
+P = model.P;
+Bc = [model.Phi{1}, model.Phi{2}; eye(P), zeros(P)];
+Qc = blkdiag(model.Q, zeros(P));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
