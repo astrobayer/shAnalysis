@@ -51,6 +51,7 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %                   inversion stops early (verified: -221.2 instead of
 %                   -226.1 Gt/yr, scaled as above). Guide V4c ships a crude
 %                   continent-box mask that reproduces the headline
+%                   number.
 %     MaxIter       (400)
 %     TrendGrid     ([])          precomputed struct from a previous
 %                   REP (fields trendGrid, lat, lon, sigTrend) - skips
@@ -69,8 +70,9 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %   Example
 %     kn = readmatrix("loadLoveNumbers_Gegout97.txt", FileType="text", ...
 %         NumHeaderLines=2);
+%     oc = @(la,lo) abs(la) <= 66 & ~yourLandFcn(la,lo);   % FALSE over land
 %     [gt, rep] = shLowLevel.greenlandChain("E:/series/COSTG", ...
-%         "E:/GravIS", kn = kn, OceanMask = @(la,lo) abs(la) < 60);
+%         "E:/GravIS", kn = kn, OceanMask = oc);
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.8.8).

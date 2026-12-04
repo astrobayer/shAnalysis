@@ -47,8 +47,11 @@ function [gt, rep] = antarcticaChain(folder, gravisFolder, opts)
 %          of name and gt integrated per GravIS polygon
 %
 %   Example
+%     kn = readmatrix("loadLoveNumbers_Gegout97.txt", FileType="text", ...
+%         NumHeaderLines=2);
+%     oc = @(la,lo) abs(la) <= 66 & ~yourLandFcn(la,lo);   % FALSE over land
 %     [gt, rep] = shLowLevel.antarcticaChain("E:/series/COSTG", ...
-%         "E:/GravIS", kn = kn, OceanMask = @(la,lo) abs(la) < 60);
+%         "E:/GravIS", kn = kn, OceanMask = oc);
 %     rep.basins
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),

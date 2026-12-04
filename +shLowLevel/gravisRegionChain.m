@@ -21,7 +21,7 @@ function [gt, rep] = gravisRegionChain(region, folder, gravisFolder, opts)
 %   Outputs
 %     gt   (1,1) double  basin-mask mass trend [Gt/yr]
 %     rep  (1,1) struct  fields
-%          trendGrid   (nlat x nlon) double  the trend field [cm/yr EWH]
+%          trendGrid   (nlat x nlon) double  the trend field [m/yr EWH]
 %          lat, lon    (1,:) double  the grid it is on [deg]
 %          sigTrend    (1,1) double  1-sigma of the trend [m/yr]:
 %                      sigma_monthly / sqrt(Sxx), sigma_monthly the

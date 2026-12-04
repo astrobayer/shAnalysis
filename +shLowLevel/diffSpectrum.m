@@ -22,10 +22,15 @@ function spec = diffSpectrum(C1, S1, C2, S2)
 %                  .diffAmp   (nmax+1 x 1) double  degree amplitude of (1)-(2)
 %                  .amp1      (nmax+1 x 1) double  signal degree amplitude of (1)
 %                  .amp2      (nmax+1 x 1) double  signal degree amplitude of (2)
+%                             All three are the DIMENSIONLESS degree RMS
+%                             sqrt(sum_m C^2 + S^2): shLowLevel.shDegreeRMS's
+%                             degRMS, NOT its degAmplitude (no factor R)
 %                  .degCorr   (nmax+1 x 1) double  per-degree correlation (NaN
 %                                                  where a degree is all-zero)
-%                  .ncross    (1,1) double  first degree where diffAmp exceeds
-%                                           amp1 (NaN if never; agreement to nmax)
+%                  .ncross    (1,1) double  first degree n >= 2 where diffAmp
+%                                           exceeds amp1 (degrees 0 and 1 are
+%                                           not searched; NaN if never:
+%                                           agreement to nmax)
 %
 %   Example
 %     gF = g.gaussian(350);

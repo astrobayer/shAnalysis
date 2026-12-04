@@ -16,8 +16,11 @@
 <h2>Description</h2>
 <p>[GT, REP] = shLowLevel.antarcticaChain(FOLDER, GRAVISFOLDER, kn=KN) runs the same chain as greenlandChain with the 25 GravIS AIS drainage-basin polygons as the mask (guide chapter V7). With the tested defaults and COST-G RL02.1 this returns -126.0 Gt/yr against the AWI joint-inversion -146.9 (derived, not re-run: -125.7 measured with a 6371 km area radius, times (R/6371 km)^2 = 1.00224 for the EWH radius R the mass integral uses) - read V7 before interpreting the 14%: it is the documented distance between map-based estimators and the Sasgen forward-modelling class (the official TU Dresden kernel grid shows the same per-basin damping, correlation 0.905), and the GIA correction (+52.3 Gt/yr over the AIS, scaled alike) is not optional here. REP.basins reports the per-basin masses over the 25 polygons.</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    [gt, rep] = shLowLevel.antarcticaChain(&quot;E:/series/COSTG&quot;, ...
-        &quot;E:/GravIS&quot;, kn = kn, OceanMask = @(la,lo) abs(la) &lt; 60);
+<details class="example"><summary>From the help block</summary><div><pre><code>    kn = readmatrix(&quot;loadLoveNumbers_Gegout97.txt&quot;, FileType=&quot;text&quot;, ...
+        NumHeaderLines=2);
+    oc = @(la,lo) abs(la) &lt;= 66 &amp; ~yourLandFcn(la,lo);   % FALSE over land
+    [gt, rep] = shLowLevel.antarcticaChain(&quot;E:/series/COSTG&quot;, ...
+        &quot;E:/GravIS&quot;, kn = kn, OceanMask = oc);
     rep.basins</code></pre></div></details><details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>[gt, rep] = shLowLevel.antarcticaChain(&quot;E:/series/COSTG&quot;, kn = kn, OceanMask = oc);
 disp(rep.basins)                                       % 25 GravIS basins [Gt/yr]</code></pre></div></details>
 <h2>Input Arguments</h2>
@@ -32,7 +35,7 @@ disp(rep.basins)                                       % 25 GravIS basins [Gt/yr
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <p class="none">No other entity is named in this help block.</p>
-<p class="prov">shAnalysis v10.4.0 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

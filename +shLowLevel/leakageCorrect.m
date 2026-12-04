@@ -119,8 +119,8 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %             the same map, its rounding reordered (4.7e-15 relative per
 %             step, 1.3e-15 after 160 iterations,
 %             tools/dev/validate_leakage_operator.py); it needs a ring
-%             grid and a degree filter ("none", "gauss<radiusKm>" or a
-%             weight vector). "auto" takes the operator where it applies
+%             grid and a degree filter ("none" or "gauss<radiusKm>").
+%             "auto" takes the operator where it applies
 %             and its factors fit 2 GB (about nmax 500 on 1001 rings), and
 %             the chain otherwise - a DDK or designed W struct always
 %             keeps the chain. The default changed in v6.2.0; "chain"
@@ -323,10 +323,9 @@ end
 if isempty(F)
     error('shLowLevel:leakageCorrect:noOperator', ...
         ['Algorithm = "operator" needs a ring grid (shAnalysisGrid ' ...
-         'chose "%s") and a degree filter ("none", "gauss<radiusKm>" ' ...
-         'or a weight vector of nmax+1 = %d values); a DDK or designed ' ...
-         'W struct couples coefficients and keeps the chain.'], ...
-        method, nmax + 1);
+         'chose "%s") and a degree filter ("none" or "gauss<radiusKm>"); ' ...
+         'a DDK or designed W struct couples coefficients and keeps the ' ...
+         'chain.'], method);
 end
 
 m = grid;

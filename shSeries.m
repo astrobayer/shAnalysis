@@ -699,11 +699,11 @@ methods
 
     function out = fan(obj, rDegKm, rOrdKm)
         %FAN Han fan filter on every epoch (degree x order Gaussian).
-        %   OUT = ts.fan(RDEG, RORD)  - see shLowLevel.shFanFilter.
+        %   OUT = ts.fan(RDEGKM, RORDKM)  - see shLowLevel.shFanFilter.
         %
         %   Inputs
-        %     rOrdKm  (1,1) double  fan filter order-direction radius [km]
         %     rDegKm  (1,1) double  fan filter degree-direction radius [km]
+        %     rOrdKm  (1,1) double  fan filter order-direction radius [km]
         %   Outputs
         %     out        (1 x 1) shSeries   fan-filtered per month
         %
@@ -1638,9 +1638,14 @@ methods
         %   stored operator from ts.filter (see shLowLevel.basinDeconvolve).
         %   OUT.sigma (K x T) is the 1-sigma noise uncertainty of AVG
         %   propagated through the deconvolution (v2.1).
+        %   On the deconvolution path the averages come from the filtered
+        %   data stored in OP, not from this object's coefficients: call it
+        %   on the series ts.filter returned together with OP. Another
+        %   series with the same OP gets the basins of the filtered one.
+        %
         %   Inputs
-        %     Deconvolve (false)  apply shLowLevel.basinDeconvolve to the
-        %          basin series (undo kernel attenuation)
+        %     B   (P x K) double  basin kernels, one column per basin, in
+        %         shLowLevel.shIndex(ts.nmax) ordering
         %
         %   Outputs
         %     avg        (K x T) double   basin averages (deconvolved when Deconvolve=true)
@@ -1650,11 +1655,15 @@ methods
         %                a 1 x 1 struct with no fields
         %
         %   Options
+        %     Deconvolve (false)  apply shLowLevel.basinDeconvolve to the
+        %         basin series (undo kernel attenuation and leakage)
         %     Op (struct())  the filter operator from ts.filter("tvANS",
         %         ...), required by Deconvolve = true
-        %     Ridge (0)  Tikhonov ridge added to the deconvolution normal
-        %         matrix; raise it when the kernel matrix is ill-conditioned
-        %         (out.condA reports the condition number)
+        %     Ridge (0)  RELATIVE Tikhonov parameter: lam = Ridge*norm(A,2)
+        %         is added as lam^2 to the deconvolution normal matrix (see
+        %         shLowLevel.basinDeconvolve); raise it when the kernel
+        %         matrix is ill-conditioned (out.condA reports the
+        %         condition number)
         %
         %   Error identifiers
         %     shSeries:basinAverage:badBasis
@@ -1708,8 +1717,14 @@ methods
         %   not change), so the cost is one recursion plus nEpochs
         %   coefficient sums, not nEpochs recursions.
         %
+        %   LATTYPE DEFAULTS TO "geodetic" HERE, as in shCoefficients.toGrid
+        %   and unlike g.synthesis, ts.gradient and the leakage methods,
+        %   which take geocentric latitudes: coastlines are geodetic, so a
+        %   map wants geodetic. The convention travels in B.LatType.
+        %
         %   Inputs
-        %     latDeg  (1,:) double  latitudes [deg], convention per LatType
+        %     latDeg  (1,:) double  latitudes [deg], GEODETIC unless
+        %             LatType = "geocentric"
         %     lonDeg  (1,:) double  longitudes [deg]
         %   Outputs
         %     b          (1,1) struct   as built by

@@ -9,8 +9,10 @@ function h = plotBasinSeries(tYears, c, sigma, opts)
 %
 %   Inputs
 %     tYears (T,1) double   epochs [decimal years]
-%     c      (T,1) double   basin averages (e.g. out.c from
-%                           shLowLevel.basinDeconvolve)
+%     c      (T,1) double   basin averages of one basin, e.g.
+%                           avgHat(k,:).' from shLowLevel.basinDeconvolve
+%                           (its out.c holds span coefficients, not
+%                           averages)
 %     sigma  (T,1) double   1-sigma; [] for no band
 %   Options
 %     Label ("basin average"), Units (""), GapThreshold (0.3) [yr],

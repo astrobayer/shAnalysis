@@ -29,7 +29,8 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 %                  the mean from 1.12 to 1.01 cm; above ~15 it degrades
 %                  again. Underestimated process variance suppresses
 %                  signal, overestimated variance is nearly harmless.
-%     GroundNoise  an isotropic, temporally uncorrelated variance added
+%     GroundNoise  the STANDARD DEVIATION [m EWH] of an isotropic,
+%                  temporally uncorrelated noise whose variance is added
 %                  to Sigma(0) - his 2 cm EWH for the real-data series
 %                  (Sec. 5.2), "in the form of a diagonal matrix". Read
 %                  here as the white EWH field band-limited to the index
@@ -64,7 +65,8 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 %     Climatology (true) (1,1) logical  remove TS's climatology first;
 %                        false when TS is already reduced
 %     QScale (1)         (1,1) double  Kurtenbach's alpha
-%     GroundNoise (0)    (1,1) double  isotropic ground noise [m EWH]
+%     GroundNoise (0)    (1,1) double  pointwise standard deviation of
+%                        the isotropic ground noise [m EWH]
 %     kn ([])            (>=Lmax+1,1) double  load Love numbers, required
 %                        by GroundNoise > 0 (never invented)
 %
@@ -131,8 +133,9 @@ if ts.nmax < idx.Lmax
 end
 if opts.GroundNoise > 0 && isempty(opts.kn)
     error('shLowLevel:regionalProcessModel:missingLoveNumbers', ...
-        ['GroundNoise is an EWH variance and needs the load Love numbers ' ...
-         'kn to become a Stokes variance; the toolbox never invents them.']);
+        ['GroundNoise is an EWH standard deviation [m] and needs the load ' ...
+         'Love numbers kn to become a Stokes variance; the toolbox never ' ...
+         'invents them.']);
 end
 
 % ---- 1./2. climatology removed, then every epoch in the basis

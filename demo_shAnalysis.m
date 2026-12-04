@@ -68,8 +68,9 @@ function reg = demo_shAnalysis(cases, opts)
 %   Error identifiers
 %     shAnalysis:demo:casesFailed
 %         warning - one or more cases failed and the run continued. Raised
-%         only when nargout == 0; ask for the report struct, or set
-%         StopOnError=true, to handle failures yourself
+%         only when nargout == 0. With an output requested, failures
+%         are only printed: the returned registry carries no status. Set
+%         StopOnError=true to catch the first failure as an error
 %     shAnalysis:demo:unknownCase
 %         the requested case id is not in the registry; demo_shAnalysis("list")
 %         names them

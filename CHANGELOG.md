@@ -1,5 +1,67 @@
 # Changelog
 
+## [10.4.1] - 2026-12-04 - WP23: help that was wrong for the user
+
+A PATCH release: WP23 of the readability review of 10.4.0
+(`tools/dev/readability_review/REPORT_10.4.0.md`, CLAUDE.md 4.6). It
+changes help text, comments and error messages. The one executable
+change is in `setup_shAnalysis`, whose help promised a behaviour the code
+did not have. No numerical result changes.
+
+### Fixed
+- README and Contents quick starts (E-001): they failed as typed. They
+  now download with `shLowLevel.downloadData` and read with
+  `shSeries.fromFolder` from where the downloads land. `B` is defined
+  before `basinAverage`, and the model series is marked "by hand".
+- `setup_shAnalysis` (E-007): a given `DataPool` now answers the
+  summary's pool probes, as the dry run already did. An environment
+  variable `DATAPOOL` no longer overrides the pool passed to the call.
+  The help says that later calls still resolve the pool themselves.
+- Wrong units or meanings in the help:
+  - `gravisRegionChain` `rep.trendGrid` is in m/yr, not cm/yr (E-021).
+  - `GroundNoise` is a standard deviation, not a variance, in the help
+    and in the `missingLoveNumbers` message of `regionalProcessModel`
+    (E-009).
+  - `basinAverage` `Ridge` is relative (E-003).
+  - `diffSpectrum`'s amplitudes are the dimensionless degree RMS, and
+    `ncross` starts at degree 2 (E-020).
+  - `tvANSFilter` fills `op.Xfres` itself (E-019).
+  - `plotBasinSeries` takes `avgHat`, not `out.c` (E-025).
+- Silent wrong use made visible:
+  - the `fan` radii and six other Inputs lists are now in signature
+    order (E-002);
+  - `basinAverage` with `Deconvolve` uses the data stored in `Op`, not
+    the object's own (E-004);
+  - `toGrid` and `map` default to geodetic latitudes, unlike `synthesis`
+    (E-005).
+- Examples that did not run:
+  - `buildCondFun`: `kn` is a field of the Love-number struct (E-010).
+  - `regionalBasis`: `vecFromCS` (E-011).
+  - `greenlandChain` and `antarcticaChain`: the latitude-band ocean mask
+    their own help warns against, and an undefined `kn` (E-023).
+- Stale or false statements:
+  - `downloadData("gravis")` does not feed the chains on its own (E-014).
+  - `info.missing` also holds failed months (E-015).
+  - `safeMove` is the swap step of every download lane (E-018).
+  - `writeGrid` reads back with `readGrid` (E-017).
+  - GAD and GAA land in `series/GAX/<product>` (E-022).
+  - `leakageCorrect` takes no weight vector (E-026).
+  - `demo_shAnalysis` returns no failure report (E-006).
+  - `regionalBasis` `missingRegion` (E-012).
+  - README layout: setup downloads nothing (E-008).
+- `shReadGFC` has one Outputs list instead of two that disagreed, plus
+  Inputs and See also (E-016).
+- `rtsSmoother`: the `filt` requirement is back under Inputs (E-013).
+  `greenlandChain`: a broken sentence (E-024).
+- `kalmanChain` and `bridgeGaps` say that their scale, offset and sigma
+  fields map in opposite directions (A-014).
+
+### Tests
+- Unchanged (594 runs; fast tier 553).
+
+### Verdict
+- Tier A on MATTHIASPC (R2026a); the board row is in CLAUDE.md 6.2.
+
 ## [10.4.0] - 2026-12-04 - dLOD on the IERS nominal day; Q1 and Q5 of the numerics review answered
 
 A MINOR release: a new option `DayLength` on

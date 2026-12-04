@@ -325,6 +325,25 @@ Fault detection is 122 of 143 mutations. None of the sigma defects above is caug
 - Q4: what should happen to DDK degrees above the filter's Lmax (R-005)? **Decided 2026-12-04: zero them**, as filterSH does (20d).
 - Q5: the LOD scale, 86164 s or 86400 s. **Decided 2026-12-04 from the IERS Conventions (2010) v1.3.0, supplied by Matthias:** 86400 s (Glossary: the length of day against 86400 SI s; eq. 7.21: m3 the fractional rate variation). Built in 10.4.0.
 
+### 4.6 Readability review of 10.4.0 (2026-12-04)
+
+The full report is `tools/dev/readability_review/REPORT_10.4.0.md`; the IDs below are the report's.
+
+**How it was run.**
+- Tier A on MATTHIASPC (R2026a), full mode, at `main` `6e0ad629`. Read-only.
+- Pre-pass: `checkcode` on 162 files, plus the repo's ten documentation and API gates on a clean clone (0 findings each).
+- Six parallel reviewers, merged and de-duplicated by the coordinator; every High was re-read at its cited line.
+- Help examples were traced through the code, not run.
+
+**Result.** 40 High and 90 Medium findings; Low counted per category. Every proposal is bit-identical, or marked "needs a numerical change, not proposed here".
+- **One name, two meanings or units** (A-001 … A-012): `R` in km in the Gaussian weights against m everywhere else; `Kaula`, `Shrink`, `Covariance`, `Mask`; two spellings for water density and the ellipsoid.
+- **Help wrong for the user** (E-001 … E-026, A-013, A-014): the README quick start fails as typed; six examples do not run; wrong units or meanings for `trendGrid`, `GroundNoise`, `negLogLik`, `plotBasinSeries`' input; `fan` lists its radii in reverse.
+- **Structure** (C-001 … C-021): 64 functions above McCabe 15; about a dozen helpers in 3–9 copies.
+
+**Open decisions** (needed before WP27/WP28):
+- R1: toolbox-wide spelling for shared physical options — PascalCase (`RhoWater`, `SemiMajorAxis`) or the existing snake_case (`rho_water`, `rho_ave`).
+- R2: the variant-option vocabulary — the report proposes `Algorithm`/`Method` = compute path, `Mode` = output shape (A-016).
+
 ---
 
 ## 5. Work packages (proposals — tick to approve)
@@ -851,6 +870,31 @@ repeated work, each change held to the captured old code on A8.
 - P-001 is in WP19 because it is bit-identical.
 - P-004 to P-006 (1.0–1.8×) are not proposed.
 
+### WP23–WP28 — From the readability review of 10.4.0 (4.6)   (proposed 2026-12-04; Matthias: "Yes and start working on the work package")
+
+**Shared rules.**
+- Proposed from the review in 4.6; the finding IDs are the report's.
+- Each WP is its own branch, PR and release (§3).
+- Numerical invariance: no row changes a result. A row that would is moved out and named.
+- **Order:** WP23 → WP24 → WP25 → WP26 → WP27 → WP28. Text before renames, renames before splits (the splits then use the new names), interface last.
+- WP27 and WP28 need decisions R1 and R2 (4.6) first.
+
+| WP | Content | Findings | Fix class | Version | Size |
+|---|---|---|---|---|---|
+| **WP23 — Help that is wrong for the user** `[~] BUILT in v10.4.1` | Every High help and comment finding: the README and Contents quick starts, examples that do not run, wrong units and meanings, stale statements | E-001 … E-026, A-014 | T | PATCH | M |
+| **WP24 — Help that is incomplete** | Missing Inputs and units, epoch units, house sections, internal labels in help, references, benchmark history out of help | E-027 … E-048, B-001 … B-006, A-022, A-025, D-006, D-012, D-015, D-016 | T | PATCH | M |
+| **WP25 — Internal renames** | `latVec`→`latDeg`, `N`→`noiseCov`, `lat`→`latRad`, eofSeparate `R`→`resid`, oceanRMS local `erodeMask`, shReadGFC locals, webFetch options, private option names | A-013, A-021, A-023, A-024, A-026, A-030, D-019, R part of A-019 | R | PATCH | S |
+| **WP26 — Shared helpers and splits** | Private helpers for the copied blocks first, then the McCabe > 15 splits named in the report | C-001 … C-021 | S | PATCH | L |
+| **WP27 — One name per quantity** | The High interface renames, each with a one-release deprecation alias | A-001 … A-012 | I | MINOR | M |
+| **WP28 — Interface consistency** | The Medium interface items: Tolerance, noise and variant vocabulary, retry options, chain outputs, arguments blocks, missing ids | A-015 … A-020, A-027 … A-034, D-001 … D-005, D-007 … D-011, D-013, D-014, D-017, D-018, D-020, D-021 | I | MINOR | L |
+
+**Acceptance (every WP).**
+- 0 findings from the gates of §3 on a clean clone.
+- The fast tier runs the predicted count and passes.
+- WP23 and WP24 change no executable line, except E-007, whose help promises a behaviour the code does not have: setup passes `DataPool` to its probes, as DryRun already does.
+- WP25 and WP26 are bit-identical; the existing tests hold them.
+- WP27 and WP28 add a `verifyWarning` test per deprecated name.
+
 ### Deliberately not proposed
 - MAGIC/GRACE-C/NGGM readiness — no product format exists to read; revisit
   when simulated L2 products are public.
@@ -867,6 +911,11 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-04 — **Readability review of 10.4.0; WP23–WP28 proposed; WP23 built as 10.4.1.**
+  - Matthias asked for the review, then: "Yes and start working on the work package". The findings are in 4.6, the WPs in 5.
+  - WP23 fixes the 26 High help findings and A-014, help and comments only. The exception is E-007: setup's help promised that a given `DataPool` answers the call, and the code let `DATAPOOL` override it; the code now does what the help said (the dry run already did).
+  - R1 and R2 (4.6) are open; they gate WP27 and WP28.
+  - PATCH.
 - 2026-12-04 — **Q1 and Q5 answered; 10.4.0.**
   - Q1 (Matthias): "Accuracy depends on the input data and therefore a required accuracy is not useful. The important thing is that the calculations have a bounded, ideally no, contribution to the error budget." Recorded as a §2 convention.
   - Q5: Matthias supplied the IERS Conventions (2010) v1.3.0 (TN36). Chapter 8 has no explicit ΔLOD-from-χ3 formula, but the Glossary defines the LOD against 86400 SI s, and eq. 7.21 makes m3 = −χ3 the fractional rate variation. So dLOD = L0 χ3 with L0 = 86400 s, not the sidereal 2π/Ω of ESMGFZ's eq. 2.8: +0.274 % on every dLOD.
@@ -1722,6 +1771,7 @@ The last releases only; the full board, in version order, is
 | v10.2.0 (WP21: residRMS over every order, legendreALF claim measured, NoiseSigma, per-coefficient Kaula fit, slepianBasis error stated, mass on the EWH radius, Low N items; MINOR) | ☑ 18 gates + mlint + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked | ◑ **Tier A on MATTHIASPC**: fast tier predicted 547, ran 547 - 547 passed, 0 failed | ☑ A8 run 47341921552 on `456fe06c`: 547 tests (fast tier), all passed; gates green | ☑ #192 → `ddd2984f`, released |
 | v10.3.0 (WP22: gridScaling/leakageDataDriven through the once-built operator, tvANS batched per block, Morozov iterate, direct deviation for W structs, oceanRMS/bprCompare on evalMask's R; MINOR) | ☑ 18 gates + mlint + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked | ◑ **Tier A on MATTHIASPC**: fast tier predicted 553, ran 553 - 553 passed, 0 failed; `Algorithm = "chain"` isequaln to 10.2.0 | ☑ A8 run 47347438142 on `792bcb00`: 553 tests (fast tier), all passed; gates green | ☑ #193 → `31bf9ce4`, released |
 | v10.4.0 (dLOD on the IERS nominal day L0 = 86400 s, `DayLength`, `Omega` deprecated; Q1 and Q5 answered; MINOR) | ☑ 18 gates + mlint + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked; validate_excitation CLAIMs 0-5 OK | ◑ **Tier A on MATTHIASPC**: fast tier predicted 553, ran 553 - 553 passed, 0 failed | ☑ A8 run 47351868727 on `e6d4c1c3`: 553 tests (fast tier), all passed; gates green | ☑ #195 → `dc4ebb85`, released |
+| v10.4.1 (WP23: the 26 High help findings of the readability review, A-014, setup's DataPool probe; PATCH) | ◐ pending | ◐ pending | ◐ pending | ◐ pending |
 | v9.3.0 (the data pool as downloaded: `seriesFiles`, the ICGEM series `.zip` kept and read in place, DATA_POOL.md sections 1-5 revised) | ☑ 18 gates + mlint (14 files) + make_demos + 15 self-test suites (290 passed, 1 skipped), 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 515 runs (Robustness 66); CI pending | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |

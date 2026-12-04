@@ -26,13 +26,19 @@ function smo = rtsSmoother(filt, opts)
 %   tools/dev/validate_kalman_qc.py L1/L2).
 %
 %   Inputs
-%     filt  (1 x 1) struct  from shLowLevel.kalmanFilter with
+%     filt  (1 x 1) struct  from shLowLevel.kalmanFilter run with
+%           StoreCov = "full" (covariances in RAM) or "matfile"
+%           (covariances read epoch-by-epoch from FILT.covFile: RAM
+%           stays flat, results identical to the last bit,
+%           unit-tested; the file is only READ - deleting it stays
+%           the caller's responsibility). "diag" errors loudly: the
+%           backward gain needs the full predicted covariances.
 %
 %   Options
 %     Lag (Inf)  (1 x 1) double  smoothing window in epochs: the
 %           estimate at t uses data up to t+Lag; 0 returns the pure
 %           filter estimates, Inf the full RTS pass. The filt
-%           requirement below applies to both.
+%           requirement of Inputs applies to both.
 %     Functionals ([])  (m x P) double  linear functionals F of the
 %           physical state: their 1-sigma, sqrt(diag(F Ps F')), is
 %           returned per epoch in SMO.sigF, formed from the full smoothed
@@ -41,13 +47,6 @@ function smo = rtsSmoother(filt, opts)
 %           This is how the regional chain carries a basis covariance to
 %           SH coefficients, grid values and basin means
 %           (shLowLevel.regionalKalman); F may be sparse.
-%
-%           StoreCov = "full" (covariances in RAM) or "matfile"
-%           (covariances read epoch-by-epoch from FILT.covFile: RAM
-%           stays flat, results identical to the last bit,
-%           unit-tested; the file is only READ - deleting it stays
-%           the caller's responsibility). "diag" errors loudly: the
-%           backward gain needs the full predicted covariances.
 %
 %   Outputs
 %     smo  (1,1) struct  smoothed results, PHYSICAL block only. Fields

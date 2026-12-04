@@ -60,6 +60,9 @@ function [out, info] = bridgeGaps(ref, bridge, opts)
 %           sigma      (nmax+1,1) double  the fill's sigma per degree
 %           offsetC    (nmax+1 x nmax+1) double  B0 - R0, cosine terms
 %           offsetS    (nmax+1 x nmax+1) double  B0 - R0, sine terms
+%                      (scale, offset and sigma map BRIDGE to REF; the
+%                      rep.second fields of shLowLevel.kalmanChain map
+%                      the other way and mean different things there)
 %           radiusKm   (1,1) double  the Gaussian radius used
 %
 %   Options
