@@ -322,7 +322,9 @@ methods
         %   Outputs
         %     g          (1 x 1) shCoefficients   mean field over the window,
         %         with sigmas (scatter-based for "arithmetic", propagated
-        %         through the fit for "model")
+        %         through the fit for "model"; NaN for "model" when the
+        %         window holds exactly as many epochs as the model has
+        %         parameters, so no residual variance exists)
         %     info       (1,1) struct   fields
         %         estimator       (1,1) string   which estimator ran
         %         range           (1,2) double   the window requested
@@ -352,8 +354,8 @@ methods
         %     shSeries:mean:emptyRange
         %         no epoch falls inside Range=
         %     shSeries:stack:nanInSeries
-        %         Estimator="model" on stacks that carry NaN - fill or drop the gap
-        %         epochs first. The `stack` segment marks a check shared by
+        %         Estimator="model" on stacks that carry NaN or Inf - fill or
+        %         drop the gap epochs first. The `stack` segment marks a check shared by
 %         several methods, so it stays stable if the private helper
 %         behind it is renamed
         %     shSeries:mean:noEpoch
@@ -450,7 +452,9 @@ methods
             u(3:2:end) = sFac;                          % cosine terms
             Xm = u * coef;                              % 1 x (2*Nc)
             q = u / (A.' * A) * u.';                    % cofactor of the mean
-            Xs = sqrt(max(resVar, 0) * max(q, 0));
+            rv = resVar;
+            rv(rv < 0) = 0;                     % NaN (no dof) stays NaN
+            Xs = sqrt(rv * max(q, 0));
             Nc = (sub.nmax + 1)^2; n1 = sub.nmax + 1;
             Cm = reshape(Xm(1:Nc), n1, n1);
             Sm = reshape(Xm(Nc+1:end), n1, n1);
@@ -512,7 +516,7 @@ methods
         %
         %   Error identifiers
         %     shSeries:stack:nanInSeries
-        %         the stacks carry NaN - fill or drop the gap epochs first (raised
+        %         the stacks carry NaN or Inf - fill or drop the gap epochs first (raised
         %         by the shared stack check)
         %     shSeries:climatology:noEpoch
         %         climatology needs a finite epoch on every entry
@@ -618,8 +622,17 @@ methods
         %                              sine coefficients
         %
         %   Error identifiers
+        %     shSeries:stack:nanInSeries
+        %         the stacks carry NaN or Inf - fill or drop the gap epochs
+        %         first (raised by the shared stack check)
         %     shSeries:trendBreaks:noBreaks
         %         Breaks= is empty; trendBreaks needs at least one break epoch
+        %     shSeries:trendBreaks:noEpoch
+        %         an epoch is NaN or Inf
+        %     shSeries:trendBreaks:tooFewEpochs
+        %         the break model leaves no residual degree of freedom
+        %         (nEpochs <= 6 + 2*numel(Periods) + numel(Breaks)), so the
+        %         F-test is undefined
         %
         arguments
             obj
@@ -630,6 +643,18 @@ methods
         end
         assert(~isempty(opts.Breaks), 'shSeries:trendBreaks:noBreaks', ...
             'trendBreaks needs at least one break epoch.');
+        obj.assertClean('trendBreaks');
+        if ~all(isfinite(obj.epochs))
+            error('shSeries:trendBreaks:noEpoch', ...
+                'trendBreaks requires a finite epoch for every entry.');
+        end
+        nParB = 6 + 2 * numel(opts.Periods) + numel(opts.Breaks);
+        if obj.nEpochs <= nParB
+            error('shSeries:trendBreaks:tooFewEpochs', ...
+                ['The break model has %d parameters and the series %d ' ...
+                 'epochs: no residual degree of freedom is left for the ' ...
+                 'F-test.'], nParB, obj.nEpochs);
+        end
         t0 = opts.T0;
         if isnan(t0), t0 = mean(sort(obj.epochs)); end
         n1 = obj.nmax + 1; Nc = n1^2; T = obj.nEpochs;
@@ -809,7 +834,7 @@ methods
         %
         %   Error identifiers
         %     shSeries:stack:nanInSeries
-        %         the stacks carry NaN - fill or drop the gap epochs first (raised
+        %         the stacks carry NaN or Inf - fill or drop the gap epochs first (raised
         %         by the shared stack check)
         %     shSeries:removeAlias:noEpoch
         %         removeAlias needs a finite epoch on every entry
@@ -937,12 +962,20 @@ methods
         %   Error identifiers
         %     shSeries:removeGIA:badSigma
         %         Sigma is not square or does not match gia in size
+        %     shSeries:removeGIA:noEpoch
+        %         an epoch is NaN or Inf; the model is a rate times
+        %         (t - T0), which needs every t
         %
         arguments
             obj
             gia (1,1) shCoefficients
             opts.T0 (1,1) double = NaN
             opts.Sigma = []
+        end
+        if ~all(isfinite(obj.epochs))
+            error('shSeries:removeGIA:noEpoch', ...
+                ['removeGIA requires a finite epoch for every entry - ' ...
+                 'drop the epochs without one first.']);
         end
         t0 = opts.T0;
         if isnan(t0), t0 = mean(obj.epochs); end
@@ -1211,7 +1244,7 @@ methods
         %
         %   Error identifiers
         %     shSeries:stack:nanInSeries
-        %         the stacks carry NaN - fill or drop the gap epochs first (raised
+        %         the stacks carry NaN or Inf - fill or drop the gap epochs first (raised
         %         by the shared stack check)
         %
         arguments
@@ -1241,7 +1274,7 @@ methods
         %
         %   Error identifiers
         %     shSeries:stack:nanInSeries
-        %         the stacks carry NaN - fill or drop the gap epochs first (raised
+        %         the stacks carry NaN or Inf - fill or drop the gap epochs first (raised
         %         by the shared stack check)
         %
         arguments
@@ -1467,7 +1500,7 @@ methods
         %
         %   Error identifiers
         %     shSeries:stack:nanInSeries
-        %         the stacks carry NaN - fill or drop the gap epochs first (raised
+        %         the stacks carry NaN or Inf - fill or drop the gap epochs first (raised
         %         by the shared stack check)
         %     shSeries:filter:noEpoch
         %         filter needs a finite epoch on every entry
@@ -3114,10 +3147,10 @@ end
 
 methods (Access = private)
     function assertClean(obj, opname)
-        if any(isnan(obj.Cs(:))) || any(isnan(obj.Ss(:)))
+        if ~all(isfinite(obj.Cs), 'all') || ~all(isfinite(obj.Ss), 'all')
             error('shSeries:stack:nanInSeries', ...
-                '%s requires NaN-free stacks - fill or drop gap epochs first.', ...
-                opname);
+                ['%s requires finite stacks (no NaN or Inf) - fill or drop ' ...
+                 'gap epochs first.'], opname);
         end
     end
 

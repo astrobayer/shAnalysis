@@ -9084,6 +9084,40 @@ verifyTrue(testCase, isequal(m.sigmaS(low), sS(low)), 'sigmaS');
 verifyTrue(testCase, m.GM == GM && m.R == R, 'GM, R');
 end
 
+% ---- WP20 (numerics review 9.3.1) ----
+function testMcPropagateNonFiniteEntryGivesNaNSigma(testCase)
+%TESTMCPROPAGATENONFINITEENTRYGIVESNANSIGMA R-003, numerics review
+%   9.3.1: a functional entry returning NaN had sigma 0 (max(NaN, 0) =
+%   0). Oracle: an undefined moment is NaN; the finite entry of the same
+%   run is unaffected - bitwise equal to the run without the NaN entry,
+%   because the draws do not depend on the functional.
+g = shCoefficients(zeros(5), zeros(5), SigmaC = 1e-10 * tril(ones(5)), ...
+    SigmaS = 1e-10 * tril(ones(5), -1));
+out = shLowLevel.mcPropagate(@(gs) NaN, g, N = 3, Seed = 1);
+verifyTrue(testCase, isnan(out.sigma), 'NaN functional, sigma');
+one = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 200, Seed = 2);
+two = shLowLevel.mcPropagate(@(gs) [gs.C(3, 1); NaN], g, N = 200, Seed = 2);
+verifyTrue(testCase, isnan(two.sigma(2)), 'NaN entry, sigma');
+verifyTrue(testCase, isequal(two.sigma(1), one.sigma) && ...
+    isequal(two.mean(1), one.mean), 'the finite entry changed');
+end
+
+function testMeanModelSigmaIsNaNWithoutDof(testCase)
+%TESTMEANMODELSIGMAISNANWITHOUTDOF N-017, numerics review 9.3.1:
+%   mean(Estimator="model") with as many epochs as parameters (6) has no
+%   residual variance - fitDeterministicModel returns resVar = NaN - and
+%   max(NaN, 0) reported sigma 0 exactly. Oracle: undefined -> NaN. One
+%   epoch more gives a finite sigma.
+rng(26);
+ws = warning('off', 'shLowLevel:fitDeterministicModel:fewEpochs');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU> 6 epochs, 6 parameters
+ts = randomSeries(3, 6);
+g = ts.mean(Estimator = "model");
+verifyTrue(testCase, all(isnan(g.sigmaC(:))) && all(isnan(g.sigmaS(:))));
+g7 = randomSeries(3, 7).mean(Estimator = "model");
+verifyTrue(testCase, all(isfinite(g7.sigmaC(:))));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

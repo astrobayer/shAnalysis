@@ -52,6 +52,12 @@ function [N, info] = buildNoiseCov(Xres, idx, opts)
 %         block-diagonal in the (order, C/S, parity) partition the fast
 %         path assumes (the message names tvANSFilter's NoiseCov and
 %         Blocks="off"; here, use Assemble = 'full')
+%     shLowLevel:buildNoiseCov:notFinite
+%         Mode = 'empirical' and XRES holds a NaN or Inf; gap months are
+%         not handled here, drop them first
+%     shLowLevel:buildNoiseCov:tooFewEpochs
+%         Mode = 'empirical' with fewer than 2 epochs: one epoch has no
+%         covariance across time
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
@@ -118,6 +124,15 @@ end
 
 T = size(Xres, 2);
 assert(size(Xres,1) == idx.P, 'Xres must be P x T.');
+if ~all(isfinite(Xres), 'all')
+    error('shLowLevel:buildNoiseCov:notFinite', ...
+        'Xres holds NaN or Inf in month(s) %s - drop gap months first.', ...
+        mat2str(find(any(~isfinite(Xres), 1))));
+end
+if T < 2
+    error('shLowLevel:buildNoiseCov:tooFewEpochs', ...
+        'Mode = ''empirical'' needs at least 2 epochs (got %d).', T);
+end
 
 rowsC = {}; matsC = {};
 for m = 0:idx.Lmax

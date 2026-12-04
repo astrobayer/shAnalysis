@@ -40,6 +40,10 @@ function out = mcPropagate(fun, g, opts)
 %
 %   MC error of sigma itself ~ sigma/sqrt(2N) (~3 percent at N=500).
 %
+%   An entry the functional returns as NaN or Inf - at fun(G) or in any
+%   draw - has a NaN or Inf mean and a NaN sigma, never sigma 0. The
+%   other entries are unaffected.
+%
 %   Error identifiers
 %     shLowLevel:mcPropagate:badCov
 %         Cov is not P x P for the supplied Idx
@@ -115,7 +119,9 @@ for k = 1:opts.N
 end
 dm = acc / opts.N;                         % mean of y - y0
 mu = y0 + dm;
-sg = sqrt(max(acc2 / opts.N - dm.^2, 0) * opts.N / max(opts.N - 1, 1));
+v = acc2 / opts.N - dm.^2;
+v(v < 0) = 0;                              % rounding; NaN stays NaN
+sg = sqrt(v * opts.N / max(opts.N - 1, 1));
 out = struct('mean', reshape(mu, size(fun(g))), ...
     'sigma', reshape(sg, size(fun(g))), 'N', opts.N);
 if opts.KeepSamples, out.samples = smp; end

@@ -5608,6 +5608,164 @@ epd = 2015 + (0:3*365-1)' / 365;               % daily, 00:00
 verifyEqual(testCase, sum(info.nPerMonth), numel(epd));
 end
 
+% ---- WP20 (numerics review 9.3.1) ----
+function testSignalVarianceKaulaNotFiniteID(testCase)
+%TESTSIGNALVARIANCEKAULANOTFINITEID R-003, numerics review 9.3.1: one
+%   NaN epoch made its calendar month's [a, b] NaN and, through the
+%   fallback median, every absent month's too; a NaN epoch was binned as
+%   January. Both are refused (the probe's case: one gap month, May).
+rng(13);
+L = 30; T = 36;
+Cs = zeros(L+1, L+1, T); Ss = Cs;
+for l = 2:L
+    sc = 2e-9 * l^-1.2 / sqrt(2*l + 1);
+    Cs(l+1, 1:l+1, :) = sc * randn(1, l+1, T);
+    Ss(l+1, 2:l+1, :) = sc * randn(1, l, T);
+end
+ep = 2003 + ((0:T-1)' + 0.5) / 12;
+ab = shLowLevel.signalVarianceKaula(Cs, Ss, ep, LRange = [5 30]);
+verifyTrue(testCase, all(isfinite(ab(:))));
+CsN = Cs; CsN(:, :, 5) = NaN;
+verifyError(testCase, @() shLowLevel.signalVarianceKaula(CsN, Ss, ep, ...
+    LRange = [5 30]), 'shLowLevel:signalVarianceKaula:notFinite');
+SsI = Ss; SsI(3, 2, 7) = Inf;
+verifyError(testCase, @() shLowLevel.signalVarianceKaula(Cs, SsI, ep, ...
+    LRange = [5 30]), 'shLowLevel:signalVarianceKaula:notFinite');
+epN = ep; epN(4) = NaN;
+verifyError(testCase, @() shLowLevel.signalVarianceKaula(Cs, Ss, epN, ...
+    LRange = [5 30]), 'shLowLevel:signalVarianceKaula:notFinite');
+end
+
+function testVceRescaleNotFiniteID(testCase)
+%TESTVCERESCALENOTFINITEID R-003, numerics review 9.3.1: a month with a
+%   NaN residual in the noise band got s = eps (median NaN, floored),
+%   i.e. near-infinite weight downstream. It is refused.
+rng(21);
+idx = shLowLevel.shIndex(10);
+X = randn(idx.P, 3);
+s = shLowLevel.vceRescale(eye(idx.P), X, idx);
+verifyTrue(testCase, all(isfinite(s)));
+X(end, 2) = NaN;                                  % a degree-10 row
+verifyError(testCase, @() shLowLevel.vceRescale(eye(idx.P), X, idx), ...
+    'shLowLevel:vceRescale:notFinite');
+end
+
+function testThreeCorneredHatNotFiniteID(testCase)
+%TESTTHREECORNEREDHATNOTFINITEID R-003, numerics review 9.3.1: an
+%   all-NaN series made every LS variance NaN, reported as sigma 0
+%   (max(NaN, 0) = 0) with clipped = false. Non-finite input is refused.
+rng(22);
+verifyError(testCase, @() shLowLevel.threeCorneredHat([randn(20, 2), ...
+    NaN(20, 1)]), 'shLowLevel:threeCorneredHat:notFinite');
+X = randn(20, 3); X(4, 1) = Inf;
+verifyError(testCase, @() shLowLevel.threeCorneredHat(X), ...
+    'shLowLevel:threeCorneredHat:notFinite');
+end
+
+function testEstimateVARNotFiniteAndZeroVarianceIDs(testCase)
+%TESTESTIMATEVARNOTFINITEANDZEROVARIANCEIDS R-011, numerics review
+%   9.3.1: a NaN in X, or an all-zero state row, gave a NaN model with
+%   only MATLAB's singular-matrix warning. Both are refused; Shrink > 0
+%   regularises the zero row and the call then runs (finite model).
+rng(23);
+X = randn(4, 200);
+Xn = X; Xn(2, 7) = NaN;
+verifyError(testCase, @() shLowLevel.estimateVAR(Xn), ...
+    'shLowLevel:estimateVAR:notFinite');
+Xz = X; Xz(2, :) = 0;
+for st = ["full", "diagonal"]
+    verifyError(testCase, @() shLowLevel.estimateVAR(Xz, Structure = st), ...
+        'shLowLevel:estimateVAR:zeroVariance', char(st));
+end
+m = shLowLevel.estimateVAR(Xz, Shrink = 0.1);
+verifyTrue(testCase, all(isfinite(m.Phi{1}(:))) && all(isfinite(m.Q(:))));
+end
+
+function testBuildNoiseCovNotFiniteAndTooFewEpochsIDs(testCase)
+%TESTBUILDNOISECOVNOTFINITEANDTOOFEWEPOCHSIDS R-003, numerics review
+%   9.3.1: one NaN residual gave a NaN block silently, an all-NaN Xres
+%   the misleading allZeroVariance ("exactly constant"), and T = 1 a
+%   block filled with the variance across coefficients. All refused.
+rng(24);
+idx = shLowLevel.shIndex(6);
+Xr = randn(idx.P, 20);
+Xn = Xr; Xn(5, 3) = NaN;
+verifyError(testCase, @() shLowLevel.buildNoiseCov(Xn, idx), ...
+    'shLowLevel:buildNoiseCov:notFinite');
+verifyError(testCase, @() shLowLevel.buildNoiseCov(NaN(idx.P, 20), idx), ...
+    'shLowLevel:buildNoiseCov:notFinite');
+verifyError(testCase, @() shLowLevel.buildNoiseCov(Xr(:, 1), idx), ...
+    'shLowLevel:buildNoiseCov:tooFewEpochs');
+N = shLowLevel.buildNoiseCov(Xr(:, 1:2), idx);   % two epochs suffice
+verifyTrue(testCase, all(isfinite(N(:))));
+end
+
+function testEofSeparateNotFiniteID(testCase)
+%TESTEOFSEPARATENOTFINITEID R-003, numerics review 9.3.1: a NaN in the
+%   residual stack ran through, kept no mode and reported rmsNoise NaN
+%   without an error. It is refused, as is a non-finite weight.
+rng(25);
+R = randn(50, 30);
+Rn = R; Rn(3, 4) = NaN;
+verifyError(testCase, @() shLowLevel.eofSeparate(Rn, ones(50, 1)), ...
+    'shLowLevel:eofSeparate:notFinite');
+w = ones(50, 1); w(2) = Inf;
+verifyError(testCase, @() shLowLevel.eofSeparate(R, w), ...
+    'MATLAB:validators:mustBeFinite');
+end
+
+function testTrendBreaksNonFiniteAndNoDofIDs(testCase)
+%TESTTRENDBREAKSNONFINITEANDNODOFIDS N-017, numerics review 9.3.1: a NaN
+%   coefficient gave F = 0, p = 1 ("no break"), and T equal to the
+%   parameter count (d2 = 0) gave p = 0 ("break") everywhere. A NaN or
+%   Inf stack, a NaN epoch and d2 < 1 are refused; d2 = 1 runs.
+ts = randomSeries(2, 40);
+Cs = ts.Cs; Cs(2, 1, 9) = NaN;
+tN = shSeries(Cs, Ss = ts.Ss, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() tN.trendBreaks(Breaks = 2021), ...
+    'shSeries:stack:nanInSeries');
+Cs(2, 1, 9) = Inf;
+tI = shSeries(Cs, Ss = ts.Ss, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() tI.trendBreaks(Breaks = 2021), ...
+    'shSeries:stack:nanInSeries');
+ep = ts.epochs; ep(40) = NaN;
+tE = shSeries(ts.Cs, Ss = ts.Ss, Epochs = ep, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() tE.trendBreaks(Breaks = 2021), ...
+    'shSeries:trendBreaks:noEpoch');
+t7 = randomSeries(2, 7);                          % 7 parameters, d2 = 0
+verifyError(testCase, @() t7.trendBreaks(Breaks = 2020.2), ...
+    'shSeries:trendBreaks:tooFewEpochs');
+t8 = randomSeries(2, 8);                          % d2 = 1
+out = t8.trendBreaks(Breaks = 2020.2);
+verifyTrue(testCase, all(isfinite(out.pValue(:))));
+end
+
+function testRemoveGIANoEpochID(testCase)
+%TESTREMOVEGIANOEPOCHID N-018, numerics review 9.3.1: T0 = mean(epochs)
+%   was NaN when one epoch was NaN (a state the constructor keeps), so
+%   all 24 epochs came out NaN. A non-finite epoch is refused.
+ts = randomSeries(3, 24);
+ep = ts.epochs; ep(24) = NaN;
+t2 = shSeries(ts.Cs, Ss = ts.Ss, Epochs = ep, GM = ts.GM, R = ts.R);
+gia = randomField(3, 2020);
+verifyError(testCase, @() t2.removeGIA(gia), 'shSeries:removeGIA:noEpoch');
+verifyError(testCase, @() t2.removeGIA(gia, T0 = 2020), ...
+    'shSeries:removeGIA:noEpoch');
+end
+
+function testStackCheckRefusesInf(testCase)
+%TESTSTACKCHECKREFUSESINF R-010, numerics review 9.3.1: the shared stack
+%   check tested isnan only, so an Inf coefficient passed climatology and
+%   came back as NaN components without an error. Inf is refused like
+%   NaN by every method behind the check.
+ts = randomSeries(2, 36);
+Cs = ts.Cs; Cs(2, 1, 10) = Inf;
+t2 = shSeries(Cs, Ss = ts.Ss, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() t2.climatology(), 'shSeries:stack:nanInSeries');
+verifyError(testCase, @() t2.destripe(), 'shSeries:stack:nanInSeries');
+verifyError(testCase, @() t2.gaussian(300), 'shSeries:stack:nanInSeries');
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)
