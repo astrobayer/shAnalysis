@@ -1591,7 +1591,8 @@ methods
         %     To (lane default)  the convention to move to
         %     Mode (lane default)  the solid tide, the ocean tide, or both
         %     SolidCoef (lane default)  the solid-tide coefficient
-        %     OceanCoef (lane default)  the ocean-tide coefficient
+        %     OceanCoefC (lane default)  the ocean-tide coefficient of C21
+        %     OceanCoefS (lane default)  the ocean-tide coefficient of S21
         %
         %   Example
         %     g18 = g.poleTideConvert(From = "IERS2010", To = "IERS2018");
@@ -1601,7 +1602,8 @@ methods
             opts.To
             opts.Mode
             opts.SolidCoef
-            opts.OceanCoef
+            opts.OceanCoefC
+            opts.OceanCoefS
         end
         args = namedargs2cell(opts);
         out = shLowLevel.poleTideConvert(obj, args{:});
