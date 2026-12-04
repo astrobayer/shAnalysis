@@ -29,7 +29,7 @@ WHERE THE EQUATION COMES FROM
   dynamical flattening H, from which M, C and A follow by definition.
   The ESMGFZ EAM Product Description Document (Dobslaw & Dill, rev. 1.1,
   2019) gives dLOD in eq. (2.8), with eqs. (2.3) and (2.13): the axial
-  excitation times 2 pi / Omega (printed 2 pi Omega). Since v10.3.1 the
+  excitation times 2 pi / Omega (printed 2 pi Omega). Since v10.4.0 the
   scale is the IERS Conventions (2010) one instead: the length of day is
   the excess of a UT1 day over 86400 SI s (Glossary) and m3 = -chi3 the
   fractional variation of the rotation rate (eq. 7.21), so

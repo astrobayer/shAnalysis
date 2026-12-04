@@ -110,9 +110,9 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %     AxialFactor (0.753)  the factor in the third line of eq. (1)
 %     DayLength   (86400)  L0, the nominal length of day [s] that dLOD
 %                 scales with (IERS Conventions 2010, Glossary)
-%     Omega       ([])  DEPRECATED since 10.3.1: the Earth's mean angular
+%     Omega       ([])  DEPRECATED since 10.4.0: the Earth's mean angular
 %                 velocity [rad/s]. Given, it sets L0 = 2 pi / Omega, the
-%                 scale before 10.3.1, and warns; use DayLength
+%                 scale before 10.4.0, and warns; use DayLength
 %
 %   Example
 %     chi = shLowLevel.rotationExcitation(squeeze(ts.Cs(3, 2, :)), ...
@@ -235,7 +235,7 @@ axialScale = -opts.AxialFactor * r2m * 2 * sqrt(5) / ((1 + k2) * 3 * E.C);
 L0 = opts.DayLength;
 if ~isempty(opts.Omega)
     warning('shLowLevel:rotationExcitation:omegaDeprecated', ...
-        ['Omega is deprecated since 10.3.1: dLOD now scales with the ' ...
+        ['Omega is deprecated since 10.4.0: dLOD now scales with the ' ...
         'nominal length of day L0 = 86400 s (IERS Conventions 2010). ' ...
         'This call uses L0 = 2 pi / Omega = %.6g s; pass DayLength ' ...
         'instead.'], 2 * pi / opts.Omega);

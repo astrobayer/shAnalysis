@@ -3035,7 +3035,7 @@ methods
         %     AxialFactor (lane default)  the 0.753 of eq. (1)
         %     DayLength (lane default)  L0 [s], the nominal length of day
         %         dLOD scales with (86400)
-        %     Omega  DEPRECATED since 10.3.1; see the lane
+        %     Omega ([])  DEPRECATED since 10.4.0; see the lane
         %
         %   Example
         %     tbl = ts.excitation(kn = kn, TN14 = tnFile);

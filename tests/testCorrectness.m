@@ -5008,7 +5008,7 @@ function testRotationExcitationIERS2010AndLengthOfDay(testCase)
 %   IERS Conventions (2010) Table 1.1 values turned into M, C and A by the
 %   definitions of J2 and H, and dLOD is chi3 times the nominal length of
 %   day L0 = 86400 s (IERS Conventions 2010, Glossary and eq. 7.21; since
-%   10.3.1, before which it was 2 pi / Omega = 86164.1 s, Q5 of the
+%   10.4.0, before which it was 2 pi / Omega = 86164.1 s, Q5 of the
 %   numerics review of 9.3.1).
 %   Every number is pinned from tools/dev/validate_excitation.py CLAIMs 4
 %   and 5, which also checks C and A against ESMGFZ's own Table 2.1.
@@ -5033,7 +5033,7 @@ verifyGreaterThan(testCase, d.dLOD, 0);
 % dLOD scales with DayLength
 [~, i2] = shLowLevel.rotationExcitation(0, 0, kn = kn, DayLength = 43200);
 verifyEqual(testCase, i2.lodScale, info.lodScale / 2);
-% the deprecated Omega still sets L0 = 2 pi / Omega, the pre-10.3.1 scale,
+% the deprecated Omega still sets L0 = 2 pi / Omega, the pre-10.4.0 scale,
 % and says so
 [~, i3] = verifyWarning(testCase, @() shLowLevel.rotationExcitation(0, 0, ...
     kn = kn, Omega = 7.292115e-5), ...
