@@ -109,7 +109,7 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 515          # v9.3.0: 514 + testSeriesFilesReadsArchivesAsDownloaded
+EXPECTED_RUNS = 516          # WP16: 515 + testGridScalingIsThePerPixelRegression
                              #   (1 robustness), offline on a temporary pool
                              # v9.2.0: 510 + GravIS, Love numbers, mascons,
                              #   "all" (4 robustness), offline on local mirrors

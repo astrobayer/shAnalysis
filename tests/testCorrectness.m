@@ -8082,6 +8082,54 @@ verifyError(testCase, @() shLowLevel.neqAddCoefficients(neq, idx, part), ...
     'shLowLevel:neqAddCoefficients:unobserved');
 end
 
+% ---- WP16 (numerics review 9.3.1) ----
+function testGridScalingIsThePerPixelRegression(testCase)
+%TESTGRIDSCALINGISTHEPERPIXELREGRESSION L-001, numerics review 9.3.1
+%   (probe probes_g5/L_g5_gridScalingIsThePerPixelRegression).
+%   Oracle: k = sum_t true.*filt / sum_t filt.^2 per pixel, with filt
+%   from an analysis -> Gaussian -> synthesis loop written here (same
+%   primitives, own loop), on a model whose two patterns have DIFFERENT
+%   time behaviour, so every epoch matters. info.kMedian and
+%   info.onSignal against the median and count over the pixels whose
+%   model power passes MinSignal. Tolerance 1e-10 relative: identical
+%   primitives, only the summation order differs (measured 0 here).
+%   The review's fault injection found that testGridScalingFactors misses
+%   a 1e-6 scale on k, a dropped last epoch, a non-accumulated
+%   denominator and a x100 summary threshold; this test detects all four.
+lat = (-89:2:89)'; lon = (1:2:359)'; nmax = 44;
+GM = 3.986004415e14; R = 6378136.3;
+[LO, LA] = meshgrid(lon, lat);
+p1 = double((sind(LA) * sind(10) + cosd(LA) * cosd(10) .* cosd(LO - 300)) ...
+    >= cosd(15));
+p2 = exp(-((LA - 15).^2 + (LO - 330).^2) / 40);
+T = 7;
+model = zeros(numel(lat), numel(lon), T);
+for t = 1:T
+    model(:, :, t) = p1 * sin(2 * pi * t / 7) + p2 * (0.3 + t / T);
+end
+[k, info] = shLowLevel.gridScaling(model, lat, lon, Filter = "gauss400", ...
+    Nmax = nmax, Quiet = true);
+w = shLowLevel.shGaussianWeights(nmax, 400);
+num = 0; den = 0; sig = 0;
+for t = 1:T
+    [C, S] = shLowLevel.shAnalysisGrid(model(:, :, t), lat, lon, nmax, ...
+        GM = GM, R = R);
+    f = shLowLevel.shSynthesis(C .* w(:), S .* w(:), GM, R, lat, lon);
+    num = num + model(:, :, t) .* f;
+    den = den + f.^2;
+    sig = sig + model(:, :, t).^2;
+end
+kk = nan(size(den));
+st = den >= 1e-3 * max(den(:));
+kk(st) = num(st) ./ den(st);
+on = isfinite(kk) & sig >= 1e-3 * max(sig(:));
+verifyEqual(testCase, isfinite(k), isfinite(kk));
+verifyEqual(testCase, k(st), kk(st), 'AbsTol', 1e-10 * max(abs(kk(st))));
+verifyEqual(testCase, info.kMedian, median(kk(on)), 'RelTol', 1e-10);
+verifyEqual(testCase, info.onSignal, nnz(on));
+verifyEqual(testCase, info.epochs, T);
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
