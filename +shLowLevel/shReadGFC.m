@@ -6,31 +6,6 @@ function model = shReadGFC(filename)
 %   monthly solutions, static models, GOCE, EGM2008, etc.). Gzip-
 %   compressed files (.gfc.gz) are transparently decompressed.
 %
-%   MODEL fields:
-%     .GM, .R          gravitational parameter [m^3/s^2], reference radius [m]
-%     .nmax            maximum degree found in the file
-%     .C, .S           (nmax+1)x(nmax+1) coefficient matrices, C(n+1,m+1)
-%                       (ICGEM 1.0 gfct files: the constant/reference
-%                       part; ICGEM 2.0: the gfct piece with the latest
-%                       t0 for each n, m)
-%     .sigmaC, .sigmaS same layout, the first sigma pair of each record
-%                       (formal or calibrated; the calibrated pair under
-%                       "errors calibrated_and_formal"); NaN if not given
-%     .header          struct of all raw header key:value pairs
-%     .variableTerms   struct array of time-variable terms from gfct-style
-%                       files (gfct pieces of ICGEM 2.0, trnd/acos/asin
-%                       lines), fields:
-%                       .type ('gfct'/'trnd'/'acos'/'asin'), .n, .m, .C,
-%                       .S, ('dot' lines are read as 'trnd' - ICGEM
-%                       synonym), .t0, .t1 (validity/reference epochs,
-%                       converted to decimal years by
-%                       shLowLevel.icgemDate2Year; NaN when absent),
-%                       .period ([yr] for acos/asin; NaN when the file
-%                       gives none, 1 for the ICGEM 1.0 >= 9-column
-%                       layout of the 2-sigma files).
-%                       Empty struct array if the file is a plain (static)
-%                       gfc model.
-%
 %   COLUMN LAYOUT: the header's "errors" keyword sets the number of sigma
 %   columns in every record (ICGEM format 2023, pp. 3-4): "no" 0,
 %   "formal" or "calibrated" 2, "calibrated_and_formal" 4. The epochs
@@ -45,19 +20,27 @@ function model = shReadGFC(filename)
 %   Only fully normalised coefficients are read: a header "norm" other
 %   than fully_normalized (the spec's default) is refused.
 %
-%   See SHEVALGFCT to evaluate C(t), S(t) at a specific epoch from a
-%   gfct-type MODEL, assuming the common annual-trend + annual-periodic
+%   shLowLevel.shEvalGFCT evaluates C(t), S(t) of a gfct-type MODEL at
+%   an epoch, assuming the common annual-trend + annual-periodic
 %   convention (verify against your specific model's documentation --
 %   ICGEM time-variable formats are not perfectly uniform across models).
 %
-%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
+%   Inputs
+%     filename  (1,1) string | char  path of the .gfc or .gfc.gz file
+%
 %   Outputs
 %     model  (1,1) struct  fields
-%            C, S, sigmaC, sigmaS  (nmax+1 x nmax+1) double  coefficients
-%                    and their formal errors
-%            GM, R   (1,1) double  the file's reference constants;
-%                    without them in the header, silently 3.986004415e14
-%                    and 6378136.3
+%            C, S    (nmax+1 x nmax+1) double  coefficients, C(n+1,m+1)
+%                    (ICGEM 1.0 gfct files: the constant/reference part;
+%                    ICGEM 2.0: the gfct piece with the latest t0 for
+%                    each n, m)
+%            sigmaC, sigmaS  (nmax+1 x nmax+1) double  the first sigma
+%                    pair of each record: formal or calibrated (the
+%                    calibrated pair under "errors calibrated_and_formal");
+%                    NaN where the file gives none
+%            GM, R   (1,1) double  the file's reference constants
+%                    [m^3/s^2, m]; without them in the header, silently
+%                    3.986004415e14 and 6378136.3
 %            nmax    (1,1) double  maximum degree read
 %            modelname  the header's modelname as parsed (char, or a
 %                    number when the value is numeric); '' when absent
@@ -66,8 +49,15 @@ function model = shReadGFC(filename)
 %                    header.tide_system when the file declares one.
 %                    There is no model.tide field; shCoefficients.read
 %                    lifts it out of the header
-%            variableTerms  (1,:) struct array  trend/annual/semiannual
-%                    terms; empty when the file carries none
+%            variableTerms  (1,:) struct array  the time-variable terms
+%                    (gfct pieces of ICGEM 2.0, trnd/acos/asin lines; 'dot'
+%                    lines are read as 'trnd', an ICGEM synonym), fields
+%                    type ('gfct'/'trnd'/'acos'/'asin'), n, m, C, S,
+%                    t0, t1 (validity/reference epochs in decimal years,
+%                    shLowLevel.icgemDate2Year; NaN when absent) and
+%                    period ([yr] for acos/asin; NaN when the file gives
+%                    none, 1 for the ICGEM 1.0 >= 9-column layout of the
+%                    2-sigma files); empty for a plain (static) gfc model
 %
 %   Error identifiers
 %     shLowLevel:shReadGFC:fileNotFound
@@ -84,6 +74,10 @@ function model = shReadGFC(filename)
 %         range implies
 %     shLowLevel:shReadGFC:badRecord
 %         warning: unparseable C/S values, stored as NaN
+%
+%   See also shLowLevel.shEvalGFCT, shCoefficients.read
+%
+%   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 readFilename = filename;

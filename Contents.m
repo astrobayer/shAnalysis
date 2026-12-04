@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 10.4.0 (R2026a-compatible) 04-Dec-2026
+% Version 10.4.1 (R2026a-compatible) 04-Dec-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
@@ -30,12 +30,16 @@
 %                     significance, amplitude/phase maps.
 %
 % Quick start
-%   ts  = shSeries.read("GSM-2_*.gfc");
-%   ts  = ts.restore(shSeries.read("GAD-2_*.gfc"));   % add background
+%   shLowLevel.downloadData("itsg", 2004:2010);       % into the data pool
+%   shLowLevel.downloadData("gax");
+%   ts  = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));
+%   ts  = ts.restore(shSeries.fromFolder(fullfile( ...
+%       shLowLevel.dataFolder(), "series", "GAX", "GAD")));   % add background
 %   dts = ts - ts.mean;                               % anomalies
 %   [clim, resid] = dts.climatology;                  % seasonal model
 %   tsA = dts.destripe(MinOrder=6).gaussian(300);     % classic chain
 %   [tsF, op] = dts.filter("tvANS");                  % optimal chain
+%   B   = dts.basinKernel(shLowLevel.readBasin("Elbe"));   % a GravIS basin
 %   avg = tsF.basinAverage(B, Deconvolve=true, Op=op);
 %
 % Setup

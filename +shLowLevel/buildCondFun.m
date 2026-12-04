@@ -80,7 +80,8 @@ function [f, info] = buildCondFun(idx, opts)
 %           memGB   (1,1) double   storage of the precomputed operators
 %
 %   Example
-%     kn  = shLowLevel.readLoveNumbers(lovePath);
+%     LN  = shLowLevel.readLoveNumbers(lovePath);
+%     kn  = LN.kn;
 %     idx = shLowLevel.shIndex(40);
 %     land = @(la, lo) double(landMaskFun(la, lo));   % your land/ocean rule
 %     cf  = shLowLevel.buildCondFun(idx, kn=kn, Psi0Km=1100, Regions=land);

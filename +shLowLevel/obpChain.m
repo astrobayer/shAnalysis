@@ -31,7 +31,9 @@ function [out, rep] = obpChain(folder, opts)
 %     OceanMask ([])     (fn handle | nLat x nLon logical) REQUIRED
 %                        ocean decision, false over land
 %     GADFolder ("")     (1 x 1) string  REQUIRED folder of GAD-2_*.gfc
-%                        (<dataFolder>/series/GAX) - OBP without GAD is
+%                        (<dataFolder>/series/GAX/GAD, where
+%                        shLowLevel.downloadData("gax") puts it; the
+%                        folder is not searched recursively) - OBP without GAD is
 %                        not OBP, so the empty default errors
 %     GravisFolder ("")  GravIS aux folder; "" = shipped data/gravis
 %     GIAFile ("GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz")
@@ -109,7 +111,8 @@ end
 if strlength(opts.GADFolder) == 0
     error('shLowLevel:obpChain:missingGAD', ...
         ['OBP is GSM plus GAD by definition - pass GADFolder= ' ...
-         '(place the GAD/GAA files in <dataFolder>/series/GAX; setup_shAnalysis says where to download them).']);
+         '(shLowLevel.downloadData("gax") puts GAD in <dataFolder>/series/GAX/GAD ' ...
+         'and GAA in <dataFolder>/series/GAX/GAA).']);
 end
 if isempty(opts.OceanMask)
     % documented as REQUIRED, and until v5.7.1 not refused: an empty mask

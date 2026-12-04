@@ -74,8 +74,8 @@ methods
         %SHCOEFFICIENTS Construct from coefficient matrices.
         %
         %   Inputs
-        %     S  (nmax+1 x nmax+1) double  sine coefficients, same layout (S(:,1) = 0)
         %     C  (nmax+1 x nmax+1) double  cosine coefficients, C(n+1, m+1) layout
+        %     S  (nmax+1 x nmax+1) double  sine coefficients, same layout (S(:,1) = 0)
         %   Outputs
         %     obj        (1 x 1) shCoefficients   immutable coefficient set with GM, R, epoch, sigmas, history
         %
@@ -155,8 +155,8 @@ methods
         %PLUS Coefficient addition (e.g. GSM + GAD background restore).
         %
         %   Inputs
-        %     b  (1,1) shCoefficients  right operand (same nmax and GM/R)
         %     a  (1,1) shCoefficients  left operand
+        %     b  (1,1) shCoefficients  right operand (same nmax and GM/R)
         %   Outputs
         %     out        (1 x 1) shCoefficients   sum; epochs must match;
         %                sigmas RSS when BOTH operands carry them, [] when
@@ -195,8 +195,8 @@ methods
         %MINUS Coefficient difference (e.g. monthly change gB - gA).
         %
         %   Inputs
-        %     b  (1,1) shCoefficients  right operand (same nmax and GM/R)
         %     a  (1,1) shCoefficients  left operand
+        %     b  (1,1) shCoefficients  right operand (same nmax and GM/R)
         %   Outputs
         %     out        (1 x 1) shCoefficients   difference; sigmas RSS
         %                when BOTH operands carry them, [] when either
@@ -358,8 +358,10 @@ methods
         %SETCOEFFICIENT Replace a single (n,m) coefficient pair.
         %
         %   Inputs
-        %     Sval  (1,1) double  new S(n+1, m+1) value (NaN keeps the current one)
+        %     n     (1,1) double  degree
+        %     m     (1,1) double  order
         %     Cval  (1,1) double  new C(n+1, m+1) value
+        %     Sval  (1,1) double  new S(n+1, m+1) value (NaN keeps the current one)
         %   Outputs
         %     out        (1 x 1) shCoefficients   copy with C/S(n+1, m+1) replaced
         %
@@ -681,7 +683,8 @@ methods
         %         measurements in shLowLevel.shSynthesis's Method row
         %     LatType ("geocentric")  "geocentric" | "geodetic": how the
         %         latitude inputs are interpreted; geodetic values are
-        %         converted with Flattening before evaluation
+        %         converted with Flattening before evaluation. g.toGrid
+        %         and g.map default to "geodetic" instead
         %     Flattening (1/298.257223563)  flattening of the reference
         %         ellipsoid for the geodetic/geocentric conversion and,
         %         with Surface = "ellipsoid", of the evaluation surface
@@ -944,8 +947,8 @@ methods
         %FAN Han fan filter (degree x order Gaussian) - shLowLevel.shFanFilter.
         %
         %   Inputs
-        %     rOrdKm  (1,1) double  fan filter order-direction radius [km]
         %     rDegKm  (1,1) double  fan filter degree-direction radius [km]
+        %     rOrdKm  (1,1) double  fan filter order-direction radius [km]
         %   Outputs
         %     out        (1 x 1) shCoefficients   fan-filtered; sigmas
         %                scaled by the same weights Wn(n)*Wm(m), as
@@ -979,9 +982,9 @@ methods
         %   shLowLevel.shSynthesisDeformation for formulas and validation.
         %
         %   Inputs
-        %     lonDeg  (1,:) double  longitudes [deg]
         %     latDeg  (1,:) double  latitudes [deg], in the convention
         %             LatType names
+        %     lonDeg  (1,:) double  longitudes [deg]
         %   Outputs
         %     up         (nlat x nlon | npts) double   vertical deformation [m]
         %     north      same size   north component [m]
@@ -1128,7 +1131,8 @@ methods
         %TOGRID Synthesized field plus the metadata a map needs to draw it.
         %   B = g.toGrid(LAT, LON, Quantity=..., kn=...,
         %       LatType=...) synthesizes exactly as
-        %   g.synthesis does and returns the values TOGETHER WITH what
+        %   g.synthesis does (except that LatType defaults to "geodetic",
+        %   see below) and returns the values TOGETHER WITH what
         %   they are: units, latitude convention, product type, epoch,
         %   provenance, and whether the field is a full field or an
         %   anomaly.
@@ -2121,10 +2125,11 @@ methods (Static)
         %   regularization needed for under-determined sampling, and the
         %   exactness guarantees. GM/R/Epoch/Name flow into the object.
         %
-        %   Inputs   grid (nlat,nlon) or (Np,1) double, lat/lon [deg]
-        %     lonVec  (P,1) double  observation longitudes [deg]
-        %     latVec  (P,1) double  observation latitudes [deg, geocentric]
-        %            Nmax (1,1) double
+        %   Inputs
+        %     grid    (nlat x nlon) or (P,1) double  the values to analyse
+        %     latVec  (1,nlat) or (P,1) double  latitudes [deg, geocentric]
+        %     lonVec  (1,nlon) or (P,1) double  longitudes [deg]
+        %     nmax    (1,1) double  maximum degree of the result
         %   Options
         %     Quantity ("geoid")  physical quantity of the grid values;
         %         its kernel is divided out, see shLowLevel.kernelFactors

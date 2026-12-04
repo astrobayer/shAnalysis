@@ -203,7 +203,11 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %                     only: scale (nmax+1 x 1) s_n, sigma (nmax+1 x 1)
 %                     sigma_n (both 0 at degrees the index does not hold),
 %                     offsetC, offsetS (nmax+1 x nmax+1) the offset o,
-%                     overlap (1,1) the matched months
+%                     overlap (1,1) the matched months. This maps OBSIN
+%                     to TSB (B = s R + o) and sigma is TSB's own noise;
+%                     shLowLevel.bridgeGaps' info.scale maps the other
+%                     way (R = s B), its offset is the plain mean
+%                     difference and its sigma the fill's error
 %
 %   Example  % daily-type smoothing of a noisy series with a GAX prior
 %     tsm = shSeries.fromFolder(gaxFolder).truncate(40);

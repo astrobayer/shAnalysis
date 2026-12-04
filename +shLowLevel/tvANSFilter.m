@@ -73,8 +73,7 @@ function [Xf, op, info] = tvANSFilter(X, tYears, idx, opts)
 %         tYears   (T x 1) double  the epochs
 %         model    (P x T) double  the deterministic part removed
 %         Xres     (P x T) double  the residuals filtered
-%         Xfres    (P x T) double  the filtered residuals, filled by
-%                  the caller
+%         Xfres    (P x T) double  the filtered residuals, Xf - model
 %         detLeverage, detResVar  double  the deterministic fit's
 %                  leverage and residual variance, carried so
 %                  shLowLevel.basinDeconvolve can form the exact basin

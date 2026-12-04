@@ -140,7 +140,8 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    coefficient; [] is one block
 %     EstimateQScale (false)  (1,1) logical  estimate the alphas by
 %                    maximum likelihood of the innovations, see above
-%     GroundNoise (0)  (1,1) double  isotropic ground noise [m EWH],
+%     GroundNoise (0)  (1,1) double  pointwise standard deviation of
+%                    the isotropic ground noise [m EWH]; its variance is
 %                    added to Sigma(0) (see regionalProcessModel)
 %     kn ([])        (>=Lmax+1,1) double  load Love numbers: needed by
 %                    GroundNoise and by the EWH outputs

@@ -4,8 +4,10 @@ function writeGrid(filename, grid, latDeg, lonDeg, opts)
 %   shLowLevel.writeGrid('ewh.nc', GRID, LAT, LON, Name="lwe_thickness",
 %       Units="m") writes a 2-D field or a 3-D stack (nlat x nlon x T
 %   with Epochs=) using nccreate/ncwrite - a stack is directly readable
-%   back by shLowLevel.readMascon (roundtrip-tested), by GMT, panoply,
-%   xarray, etc. Time is stored as "days since 2002-01-01" like the
+%   back by shLowLevel.readGrid (any Name), by shLowLevel.readMascon when
+%   Name is "lwe_thickness" (roundtrip-tested; with the default
+%   Name="field" readMascon refuses it as an unknown layout), and by
+%   GMT, panoply, xarray, etc. Time is stored as "days since 2002-01-01" like the
 %   mascon products. A 2-D field gets a time axis of length 1 when one
 %   epoch is given (Epochs = 2010.29), and none without (before v5.23.4
 %   its epoch was dropped silently).

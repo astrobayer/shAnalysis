@@ -14,9 +14,10 @@ function [files, info] = downloadData(product, selection, opts)
 %   of years (each expands to twelve months), a string array "YYYY-MM",
 %   or "all" - every month the release folders list at Nmax. Months
 %   before 2017-07 come from ITSG-Grace2018, later ones from
-%   ITSG-Grace_operational, unless Release names one. Months the server
-%   does not offer (the 2017-07..2018-05 gap, dropouts) are reported in
-%   info.missing, not raised. Daily = true takes the daily Kalman
+%   ITSG-Grace_operational, unless Release names one. Months not
+%   obtained are reported in info.missing, not raised: those the server
+%   does not offer (the 2017-07..2018-05 gap, dropouts) and those whose
+%   download or check failed alike. Daily = true takes the daily Kalman
 %   solutions (n40) into series/itsg/daily instead.
 %   FILES = shLowLevel.downloadData("icgem", SERIES) downloads a whole
 %   ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...)
@@ -41,8 +42,12 @@ function [files, info] = downloadData(product, selection, opts)
 %   monthly means (default ["GAD", "GAA"], any of GAA/GAB/GAC/GAD) from
 %   the GFZ series pages at ICGEM into series/GAX/<product>.
 %   FILES = shLowLevel.downloadData("gravis", ITEMS) downloads GravIS
-%   products of COST-G from GFZ into GravIS (where twsChain, gravisL2B,
-%   greenlandChain and antarcticaChain look): ITEMS any of "aux" (the four
+%   products of COST-G from GFZ into GravIS, the folder
+%   shLowLevel.dataLocation("GravisFolder") names. The chains do not
+%   look there on their own: pass that folder as GRAVISFOLDER to
+%   gravisL2B, twsChain, greenlandChain and antarcticaChain (the
+%   GravisFolder option of obpChain and oceanChain); without it they use
+%   the frozen copies of shLowLevel.gravisDataFolder. ITEMS any of "aux" (the four
 %   Level-2B correction tables, the ICE-6G_D GIA rate among them),
 %   "basins" (the GIS, AIS and rivbas GeoJSON, as basins_<name>.json),
 %   "tws" (the Level-3 TWS grid, ~0.5 GB), "obp" (the OBP grid, ~0.9 GB),
@@ -195,8 +200,10 @@ function [files, info] = downloadData(product, selection, opts)
 %            skipped  (1,:) string  files left as they were (present, or
 %                     kept after a failed refresh)
 %            failed   (1,:) string  what did not arrive, with the reason
-%            missing  (1,:) string  "itsg": months (days) the server did
-%                     not offer
+%            missing  (1,:) string  "itsg": months (days) not obtained,
+%                     whether not offered or failed to download or parse;
+%                     "itsg" reports nothing in failed and warns no
+%                     updateFailed
 %            modes    (1,:) string  "icgem": per selected series, the path
 %                     taken - "archive" | "files" | "present" | "model"
 %            source   (1,1) string  the server or mirror read

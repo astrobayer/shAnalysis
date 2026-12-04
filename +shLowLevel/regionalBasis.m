@@ -248,12 +248,12 @@ function B = regionalBasis(idx, region, opts)
 %     S = shLowLevel.regionalBasis(idx, "Elbe", Type = "slepian", ...
 %                                  Threshold = 0.5);
 %     M = shLowLevel.regionalBasis(idx, "Elbe", Type = "mascon", kn = kn);
-%     ewh = M.Proj * [C; S];      % cap EWH [m] of a field (C, S stacked
-%                                 % in idx order, as regionalProject does)
+%     ewh = M.Proj * shLowLevel.vecFromCS(g.C, g.S, idx);   % cap EWH [m]
+%                                 % of a field g, an nmax-60 shCoefficients
 %
 %   Error identifiers
 %     shLowLevel:regionalBasis:missingRegion
-%         Type "rbf" or "slepian" without a region
+%         a Type other than "sh" without a region
 %     shLowLevel:regionalBasis:emptyRegion
 %         the buffered region has no area, no rbf node falls into it, or
 %         no taper reaches Threshold

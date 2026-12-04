@@ -145,7 +145,8 @@ shAnalysis/
   shSeries.m         time series of coefficient sets
   shClimatology.m    bias/trend/annual/semi-annual model
   +shLowLevel/       numerical internals (stable, package-qualified)
-  setup_shAnalysis.m path, downloads, data locations, doc search index
+  setup_shAnalysis.m path, saved path, data catalogue (downloads nothing),
+                     data locations, doc search index
   runAllTests.m      full validation suite
   demo_shAnalysis.m  16 selectable demonstration cases
   Contents.m         product line and version (help shAnalysis)
@@ -177,13 +178,20 @@ setup_shAnalysis(DataPool = "E:/DATAPOOL")
 % or just the path, for this session:
 %   setup_shAnalysis(Save = false, Docs = false)
 shLowLevel.makeTutorials(Cases = "core");   % Live Scripts to open and run
-ts  = shSeries.read("GSM-2_*.gfc");     % monthly solutions, epoch-sorted
-gad = shSeries.read("GAD-2_*.gfc");
+
+% the data go to the pool, never into the toolbox folder
+shLowLevel.downloadData("itsg", 2004:2010);  % ITSG monthly solutions
+shLowLevel.downloadData("gax");              % AOD1B GAD and GAA monthly means
+shLowLevel.downloadData("loveNumbers");      % load Love numbers (GROOPS set)
+
+ts  = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));
+gad = shSeries.fromFolder(fullfile(shLowLevel.dataFolder(), ...
+    "series", "GAX", "GAD"));           % where downloadData("gax") puts GAD
 ts  = ts.restore(gad);                  % GSM+GAD, epoch-matched
 dts = ts - ts.mean;                     % anomalies about the mean field
 
 LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
-    "loveNumbers", "loadLoveNumbers_Gegout97.txt"));   % never built in
+    "loveNumbers", "loadLoveNumbers_Gegout97.txt"));   % user-supplied, never built in
 kn = LN.kn(1:ts.nmax + 1);                        % degrees 0..nmax
 
 [clim, resid] = dts.climatology(Robust=true);   % shClimatology + residuals
@@ -194,7 +202,9 @@ tsA = dts.destripe(MinOrder=6).gaussian(300);   % classic chain
 B   = dts.basinKernel(shLowLevel.readBasin("Elbe"));     % a GravIS basin
 avg = tsF.basinAverage(B, Deconvolve=true, Op=op);   % unbiased basin series
 
-tsm = shSeries.read("ESM_*.gfc");               % a model series: the process
+% a model series for the process model, e.g. the ESA ESM, which has no
+% download lane: place it by hand under <pool>/ESAESM (docs/DATA_POOL.md)
+tsm = shSeries.fromFolder(esmFolder);           % a model series: the process
 [tsK, rep] = dts.kalman(ModelSeries = tsm - tsm.mean);   % Kalman filter + smoother
 ```
 

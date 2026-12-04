@@ -5,8 +5,8 @@ function n = safeMove(src, dst, opts)
 %   with exponential backoff while the move fails. It is the last step
 %   of a download-verify-swap: a caller writes "<target>.part", verifies
 %   the fresh file by parsing it, and only then swaps it into place - this
-%   function is that swap. (The shLowLevel.fetch* functions that used it
-%   until v8.0.0 are gone; shAnalysis downloads nothing.)
+%   function is that swap, the last step of every
+%   shLowLevel.downloadData lane.
 %
 %   The retry exists because the swap can fail for a reason that has
 %   nothing to do with the toolbox: on Windows an antivirus or a cloud

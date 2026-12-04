@@ -69,7 +69,10 @@ function summary = setup_shAnalysis(opts)
 %     DataPool ("")       the pool root; given, it is used for this call
 %                         AND stored as the preference astrobayer/dataPool,
 %                         which every toolbox reads. Empty: DATAPOOL, then
-%                         the stored preference (shLowLevel.dataPool)
+%                         the stored preference (shLowLevel.dataPool).
+%                         Later calls resolve the pool themselves, so an
+%                         environment variable DATAPOOL still wins over
+%                         the stored preference there
 %     DryRun (false)      report the plan and the catalogue only - zero
 %                         side effects
 %     SeriesFolder ("")   folder of monthly .gfc files, exported as the
@@ -288,8 +291,12 @@ end
 if strlength(opts.DataPool) > 0
     setpref('astrobayer', 'dataPool', char(opts.DataPool));
 end
-summary.dataPool = shLowLevel.dataPool(Probe = true);
-summary.dataFolder = shLowLevel.dataFolder(Probe = true);
+% the given pool answers this call, as in the dry run; an empty
+% DataPool leaves the usual order (DATAPOOL, then the preference)
+summary.dataPool = shLowLevel.dataPool(DataPool = opts.DataPool, ...
+    Probe = true);
+summary.dataFolder = shLowLevel.dataFolder(DataPool = opts.DataPool, ...
+    Probe = true);
 if ~opts.Quiet
     fprintf('setup_shAnalysis - planned actions:\n');
     fprintf('  %s\n', plan);

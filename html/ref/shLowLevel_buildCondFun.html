@@ -16,7 +16,8 @@
 <h2>Description</h2>
 <p>[F, INFO] = shLowLevel.buildCondFun(IDX, kn=KN) builds the CondFun handle for <a href="shLowLevel_estimateVAR.html"><code>shLowLevel.estimateVAR</code></a> that implements the covariance conditioning of Kvas (2019), Sec. 2.4: the spectral covariance is propagated to equivalent-water-height values on an exact Gauss-Legendre grid, conditioned there, and propagated back: Sigma~ = Fq * ( Z .* T .* (G Sigma G&#x27;) ) * Fq&#x27; with G  = Y * D          spectral -&gt; EWH grid (D the per-degree EWH kernel from <a href="shLowLevel_kernelFactors.html"><code>shLowLevel.kernelFactors</code></a>) Fq = D^-1 * A       the EXACT inverse quadrature (A*Y = I is the synthesisMatrix contract), so Fq*G = I and with Z = 1, T = 1 the conditioner is the identity to machine precision (unit-tested) Z  = region-block indicator, Z_ij = 1 iff points i, j share a region (his eq. 2.117: e.g. land/ocean - ocean-model errors are not correlated with continental hydrology) T  = exp(-psi/psi0) distance-dependent correlation taper (his eq. 2.120), psi the spherical distance Both Z (a Gram matrix of indicators) and T (an exponential kernel, positive definite on the sphere) are PSD, so by the Schur product theorem the conditioned covariance stays PSD; a singular empirical Sigma(0) from a short series even becomes strictly positive definite (the Hadamard product with a PD kernel is PD when the diagonal is positive) - this is exactly why Kvas conditions: the Yule-Walker solve stabilizes by orders of magnitude (his Fig. 2.5).</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    kn  = shLowLevel.readLoveNumbers(lovePath);
+<details class="example"><summary>From the help block</summary><div><pre><code>    LN  = shLowLevel.readLoveNumbers(lovePath);
+    kn  = LN.kn;
     idx = shLowLevel.shIndex(40);
     land = @(la, lo) double(landMaskFun(la, lo));   % your land/ocean rule
     cf  = shLowLevel.buildCondFun(idx, kn=kn, Psi0Km=1100, Regions=land);
@@ -41,7 +42,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_estimateVAR.html"><code>shLowLevel.estimateVAR</code></a></li><li><a href="shLowLevel_kernelFactors.html"><code>shLowLevel.kernelFactors</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.0 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.4.1 (04-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>
