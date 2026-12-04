@@ -26,10 +26,10 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **9.3.0**, 01-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **9.3.2**, 04-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 134 `+shLowLevel` functions (+20 private), 3 root functions. 99 of the 134 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule); v9.2.0 added the GravIS, Love-number and CSR mascon lanes and `"all"`; v9.3.0 added `seriesFiles` (series folders read as downloaded, archives included) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
-| Tests | 5 classes, **501 methods / 515 runs**: Correctness 245, Contract 168, Robustness 66, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 476** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
+| Tests | 5 classes, **511 methods / 525 runs**: Correctness 255, Contract 168, Robustness 66, Science 9, Performance 13 methods (27 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 486** (every PR; committed excerpts only), realdata 9, speed 30 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
 | Python oracles | 42 `tools/dev/validate_*.py` (+ `regional_oracle_lib.py`, shared by the WP8 oracles) + `tools/audit/*` | listing |
 | Docs | **25** hand-written `html/*.html` (24 per-entity duplicates retired in v5.0.1, WP6 stage 3; `regionalBasis.html` added in v5.14.0; `fetchITSG.html` and `icgemSeries.html` retired in v8.0.0) + **247 generated `html/ref/*.html`** (one per entity + index, `make_refpages.py`), one shared `html/shAnalysis.css`, `helptoc.xml`, `info.xml`, guide PDF (built by CI and attached to each GitHub release since v5.24.1, not committed - `doc_sync_audit` refuses a tracked copy), generated `html/apiReference.html`. `docs/` holds `apiExamples.json` and, where it was built, the PDF - no HTML page lives outside `html/` (gated). | listing |
 | CI | `gates` job on ubuntu (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, network_call_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + the fast tier on A8/R2026a (`timeout-minutes` 8); no fixture checkout since v8.0.0 - the excerpts are committed in `tests/data/excerpts`; realdata and speed on `workflow_dispatch` (input `tier`) | `.github/workflows/ci.yml` |
@@ -86,6 +86,9 @@ CF-1.8 export, provenance sidecars, geoMap bridge (`toGrid`, `gridHandover`).
 ## 2. Non-negotiable conventions (unchanged, carried from the handover)
 
 - `C(n+1,m+1)` indexing; geocentric latitudes; `legendreALF` takes **radians**.
+- Monthly epochs are **mid-month decimal years** (decided 2026-12-04, Q3 of
+  4.5). A function that bins by calendar month refuses epochs that are not
+  mid-month instead of guessing.
 - No hardcoded physical constants or version strings. `Contents.m` line 2 is
   the only version; `shLowLevel.version` reads it. Defaults
   `GM=3.986004415e14`, `R=6378136.3`, `f=1/298.257223563`, overridable.
@@ -308,11 +311,11 @@ The full report is `tools/dev/numerics_review/REPORT_9.3.1.md`. The probes besid
 Fault detection is 122 of 143 mutations. None of the sigma defects above is caught by a test.
 
 **Open questions** (report §15):
-- Q1: no output has a required accuracy.
-- Q2: does Horvath 2018 eq. 2 mean a degree RMS or a per-coefficient sigma? This decides N-024, the Kaula fit feeding VDK, which is too weak by up to (2l+1) if read one way.
-- Q3: are mid-month epochs required toolbox-wide (N-021)?
-- Q4: what should happen to DDK degrees above the filter's Lmax (R-005)?
-- Q5: the LOD scale, 86164 s or 86400 s.
+- Q1: no output has a required accuracy. **Open.**
+- Q2: does Horvath 2018 eq. 2 mean a degree RMS or a per-coefficient sigma? This decides N-024, the Kaula fit feeding VDK, which is too weak by up to (2l+1) if read one way. **Decided 2026-12-04:** [a, b] is the average sigma per coefficient of a degree, the Kaula rule. vdkApply reads it right; signalVarianceKaula must fit that, not the degree RMS (21d).
+- Q3: are mid-month epochs required toolbox-wide (N-021)? **Decided 2026-12-04: yes** (§2; 19c).
+- Q4: what should happen to DDK degrees above the filter's Lmax (R-005)? **Decided 2026-12-04: zero them**, as filterSH does (20d).
+- Q5: the LOD scale, 86164 s or 86400 s. **Open** (needs the IERS 2010 ch. 8 text).
 
 ---
 
@@ -752,38 +755,38 @@ repeated work, each change held to the captured old code on A8.
   profile run against 0.050 s in 6.1.2's, on unchanged code - one run's
   spread until a second `profile` run says otherwise.
 
-### WP16–WP22 — From the numerics review of 9.3.1 (4.5)   `[ ] PROPOSED 2026-12-04, none approved`
+### WP16–WP22 — From the numerics review of 9.3.1 (4.5)   `[~] ALL APPROVED 2026-12-04` (Matthias: "All work packages are approved")
 
 **Shared rules.**
 - Proposed from the review in 4.5; the finding IDs are the report's.
-- Each row is its own branch, draft PR and release.
+- Each WP is its own branch, PR and release (§3); each row is one commit.
 - The row's probe from `tools/dev/numerics_review/` moves into `tests/` in the same PR. It fails before the change and passes after.
 - **Order: WP16 first.** It makes the defects visible to the suite, so every later fix is held by a test that failed without it.
-- Rows marked **decision** need Matthias' choice before they are built.
+- Rows marked **decision** needed Matthias' choice; all five were decided on 2026-12-04, as stated in each row.
 
-**WP16 — Tests that can see the defects** `[ ]`
+**WP16 — Tests that can see the defects** `[x] DONE in v9.3.2` (approved 2026-12-04)
 - Version: PATCH. Size: M. Fix class T.
 - Product code: none. It flips nothing.
 
 | Row | Content | Oracle |
 |---|---|---|
 | 16a | `gridScaling` against an independent per-pixel regression (L-001; the probe detected 6/6 of the mutants the suite missed) | the regression formula, looped independently |
-| 16b | Tighten the tolerances to about 3× the measured value (L-002, L-007, L-008). Cases: the sum rule (1e-9 → 1e-12 at ≤ 89°), ring round trip, FFT start longitude, tvANS blocks, VDK core, condFun, leakage disc (0.02 → 1e-3 on the mean) | the measured values in report §6 |
-| 16c | Pole tide re-pinned from IERS 2010 eqs. 6.22/6.24 written from the text, not from `validate_poletide.py` (L-003). This test FAILS until 17b, so 16c and 17b land together. | IERS text |
-| 16d | Sigma paths. Monte Carlo with 4000 series in one call, ±3 sd, over all six climatology coefficients with and without ARCorrect (L-004). Plus S and sigmaS in the plus/minus tests, the mean-model sigma, and the eval extra periods. | Monte Carlo scatter |
-| 16e | Gaussian weights against the Bessel ratio I_{n+½}(b)/I_{½}(b). A destripe case at m = MinOrder and a windowed P3/W7 case. The shEvalGFCT asin-S, minute and semi-annual cases. estimateDegree1 noise-free at 1e-6 (L-005, L-006). | mpmath CSV; independent LS; the spec formula |
+| 16b | Tighten the tolerances to about 3× the measured value (L-002, L-007, L-008). Cases: the sum rule (1e-9 → 1e-14 / 6e-13 / 1.5e-11 at 0 / 45 / 89°, measured 5.0e-12 at 89°, so 1e-12 there is not reachable; 89.99° stays 1e-9 until 21b), ring round trip, FFT start longitude, tvANS blocks, VDK core, condFun, leakage disc (0.02 → 1e-3 on the mean) | the measured values in report §6 |
+| 16c | **Moved to WP17 (17b)** (2026-12-04): the pole tide re-pinned from IERS 2010 eqs. 6.22/6.24 written from the text, not from `validate_poletide.py` (L-003). It fails until 17b, so the two land together. | IERS text |
+| 16d | Sigma paths. Monte Carlo with 4000 series in one call, ±3 sd, over all six climatology coefficients (L-004). The ARCorrect seasonal case fails until 18a, so it lands with 18a. A test that fails on a known defect lands with that defect's fix, never here. Plus S and sigmaS in the plus/minus tests, the mean-model sigma, and the eval extra periods. | Monte Carlo scatter |
+| 16e | Gaussian weights against the Bessel ratio I_{n+½}(b)/I_{½}(b). A destripe case at m = MinOrder and a windowed P3/W7 case. The shEvalGFCT asin-S, minute and semi-annual cases. estimateDegree1 noise-free at 1e-12, measured 1.2e-15 (L-005, L-006). | mpmath CSV; independent LS; the spec formula |
 
-**WP17 — Silent wrong results (the four Critical findings)** `[ ]`
+**WP17 — Silent wrong results (the four Critical findings)** `[ ] approved 2026-12-04`
 - Version: PATCH per row, except 17c.
 
 | Row | Content | Oracle | Fix |
 |---|---|---|---|
 | 17a | `synthesisPoints` Clenshaw on pre-scaled coefficients, so the sum and P̄mm are both carried at 1e-280 (N-001) | `direct` at nmax 2190, lat 60/70/89°, r = R and R + 450 km, 1e-13 | N |
 | 17b | `poleTideConvert` S21: separate C/S ocean constants, −1.7232e-10·(m2 − 0.03365 m1) (N-002) | IERS 2010 eq. 6.24 | N |
-| 17c | **decision**: refuse a tide-system mismatch in plus/minus (`shCoefficients:operands:tideMismatch`), and carry `tideSystem` on shSeries (N-003). It makes a call that ran before stop working: MAJOR by §2's rule, unless Matthias rules it a fix | IERS eq. 6.13 offset in a test | G/I |
+| 17c | **decided** ("D17c approved"): refuse a tide-system mismatch in plus/minus (`shCoefficients:operands:tideMismatch`), and carry `tideSystem` on shSeries (N-003). It makes a call that ran before stop working: MAJOR by §2's rule, unless Matthias rules it a fix | IERS eq. 6.13 offset in a test | G/I |
 | 17d | `mcPropagate` accumulates `y − y0` (N-004). Also restore the caller's RNG after `Seed=` (L-009) | true sigma of a C20 functional, Monte Carlo | B |
 
-**WP18 — Uncertainty outputs** `[ ]`
+**WP18 — Uncertainty outputs** `[ ] approved 2026-12-04`
 - Version: PATCH, or MINOR where an option is added. Size: M.
 
 | Row | Content | Oracle |
@@ -793,20 +796,20 @@ repeated work, each change held to the captured old code on A8.
 | 18c | `chi2Quantile = 2*gammaincinv(p, k/2)` (N-011) | exact |
 | 18d | Series minus series takes the RSS of the sigmas (N-014). `g.fan` scales its sigmas (N-016). Epochs are sorted in the raw constructor and before the AR fit (N-015). | `shCoefficients.minus`; `ts.fan`; permutation invariance |
 | 18e | `kalmanFilter` for VAR order > 1 starts from the stationary companion covariance, i.e. estimateVAR's block-Toeplitz S (N-019) | joint least squares with the true prior |
-| 18f | **decision**: estimateDegree1's formal sigmas, area-normalised or documented as grid-dependent (N-022) | the 1° / 2° / 4° ratio |
+| 18f | **decided** ("area-normalized"): estimateDegree1's formal sigmas are area-normalised (N-022) | the 1° / 2° / 4° ratio |
 
-**WP19 — Readers and time** `[ ]`
+**WP19 — Readers and time** `[ ] approved 2026-12-04`
 - Version: PATCH. Size: S–M.
 
 | Row | Content | Oracle |
 |---|---|---|
 | 19a | `shReadGFC`: the column layout comes from `header.errors` (0, 2 or 4 sigma columns). Refuse `norm unnormalized`. Close the file with `onCleanup` on every path (N-007, R-007). | ICGEM format 2023, pp. 2–4 |
 | 19b | `icgemDate2Year`: `hm = round(frac*1e4)`, with day, hour and minute validated (N-020) | all 1440 hhmm codes on 6 dates |
-| 19c | **decision (Q3)**: `hydroExtremeIndex` either derives the calendar month from a datetime or refuses non-mid-month epochs (N-021). The same row adds the NaN-aware detrend (R-003). | month counts on month-start epochs |
+| 19c | **decided (Q3: "yes")**: mid-month epochs are required, so `hydroExtremeIndex` refuses epochs that are not mid-month (N-021). The same row adds the NaN-aware detrend (R-003). | month counts on month-start epochs |
 | 19d | Low: readTN14 epochs from the MJD; readSINEX 4-digit years; writeGFC `%.16e` | the file's own MJD; a round trip |
 | 19e | `shEvalGFCT` piece search hoisted out of the loop (P-001: **measured 48–109×, bit-identical**) | `isequal` at three epochs |
 
-**WP20 — Refuse what is not finite or not valid** `[ ]`
+**WP20 — Refuse what is not finite or not valid** `[ ] approved 2026-12-04`
 - Version: PATCH, as new identifiers on paths that gave a silent NaN, 0 or eps. Size: M.
 - One rule: **non-finite input is refused with an identifier, unless the function documents how it handles gaps.**
 
@@ -815,9 +818,9 @@ repeated work, each change held to the captured old code on A8.
 | 20a | The NaN rule in signalVarianceKaula, vceRescale, threeCorneredHat, mcPropagate, hydroExtremeIndex, trendBreaks, removeGIA (epochs), estimateVAR, buildNoiseCov and eofSeparate (R-003, N-017, N-018, R-011) |
 | 20b | Validation: kalmanFilter R and l (R-004); the 1+kn = 0 guard in shSynthesisDeformation and sleSolve (R-001); legendreALF casts to double (R-002); shDestripe, buildCondFun and readDDK options (R-006); ChunkSize must be an integer (R-008) |
 | 20c | GM/R checks on series minus, restore and removeGIA (N-012); GM tolerance 1e-9 → 1e-12 (N-013) |
-| 20d | **decision (Q4)**: DDK degrees above the filter's nmax: refuse, zero (as filterSH does) or pass through (R-005) |
+| 20d | **decided (Q4: "zero them")**: `applyDDK` sets degrees above the filter's nmax to zero, as filterSH does, and says so in its help (R-005) |
 
-**WP21 — Claims and remaining numerics** `[ ]`
+**WP21 — Claims and remaining numerics** `[ ] approved 2026-12-04`
 - Version: PATCH or MINOR. Size: M.
 
 | Row | Content |
@@ -825,17 +828,17 @@ repeated work, each change held to the captured old code on A8.
 | 21a | `shAnalysisGrid` residRMS counts every order of the grid (N-009) |
 | 21b | `legendreALF`: locate the near-pole loss in the m ≥ 1 columns, or correct the claim to the measured 2.6e-10 (N-010) |
 | 21c | A `NoiseSigma` option for the Kaula-regularised analysis, the default keeping today's numbers (N-023) |
-| 21d | **decision (Q2)**: signalVarianceKaula and vdkApply agree on the unit of [a, b] once Horvath 2018 eq. 2 is read (N-024) |
+| 21d | **decided (Q2)**: [a, b] is the average sigma per coefficient of a degree (the Kaula rule), as vdkApply reads it. signalVarianceKaula fits degree RMS / sqrt(2n+1) instead of the degree RMS (N-024). |
 | 21e | slepianBasis states its boundary-quantisation error, or weights cells by fractional coverage (N-025) |
 | 21f | The mass integrals use the EWH radius R, not 6371 km: −0.224 % in every Gt figure (N-026). Plus the other Low N findings of report §4. |
 
-**WP22 — Speed, measured** `[ ]`
+**WP22 — Speed, measured** `[ ] approved 2026-12-04`
 - Version: PATCH. Size: S per row. Timings were taken on MATTHIASPC, quiet machine; the data are in `speed_baseline.json`.
 
 | Row | Content | Measured | Results |
 |---|---|---|---|
-| 22a | `gridScaling` and `leakageDataDriven` through leakageCorrect's once-built per-order operator (P-002) | 8.9× (T 24), 11.7× (T 60) | rounding level, 1.8e-15; **decision** |
-| 22b | tvANSFilter: the per-month loops batched per block (P-003) | 7.2× on the loops, about 2.4× per call | rounding level, 4e-16; **decision** |
+| 22a | `gridScaling` and `leakageDataDriven` through leakageCorrect's once-built per-order operator (P-002) | 8.9× (T 24), 11.7× (T 60) | rounding level, 1.8e-15; approved |
+| 22b | tvANSFilter: the per-month loops batched per block (P-003) | 7.2× on the loops, about 2.4× per call | rounding level, 4e-16; approved |
 
 - P-001 is in WP19 because it is bit-identical.
 - P-004 to P-006 (1.0–1.8×) are not proposed.
@@ -856,6 +859,21 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-04 — **9.3.2: WP16, tests that can see the defects.**
+  - Ten new tests in testCorrectness and eight tightened tolerances (16a, 16b, 16d, 16e). No toolbox file changes.
+  - 19 mutations the review found undetected are now detected: 0 before, 19 after, on scratch copies.
+  - Two table values were corrected to what was measured: the sum rule at 89° is 5.0e-12, so its tolerance is 1.5e-11 and not 1e-12; estimateDegree1 noise-free is at 1e-12.
+  - 16c and the ARCorrect seasonal test moved to 17b and 18a, because they fail until those fixes land.
+  - Pre-existing, not changed here: `shxTestTier.m` names `testRegionalKalmanLgdMascon`, which matches no test. The real `testRegionalKalmanLgdMasconFailureModes` (42 s) therefore runs in the fast tier.
+- 2026-12-04 — **WP16–WP22 approved, with five decisions** (Matthias: "All
+  work packages are approved").
+  - 17c: "D17c approved". Plus and minus refuse a tide-system mismatch and shSeries carries the tide system. This is MAJOR, 10.0.0.
+  - 18f: "area-normalized". estimateDegree1's sigmas are area-normalised.
+  - 19c (Q3): "yes". Mid-month epochs are required (§2), and hydroExtremeIndex refuses others.
+  - 20d (Q4): "zero them". applyDDK zeroes degrees above the filter's nmax.
+  - 21d (Q2): "It is an average sigma per degree and relates to the Kaula rule". [a, b] is the per-coefficient average sigma of a degree, so signalVarianceKaula changes and vdkApply stays.
+  - Q1 (required accuracy) and Q5 (the LOD scale) stay open.
+  - The plan: one branch and one PR per WP (§3), in the order 16 → 22, each based on the one before, so the version bumps follow that order.
 - 2026-12-04 — **Numerics review of 9.3.1 recorded; WP16–WP22 proposed**
   (Matthias: "Go ahead" on turning the review into work packages).
   - **The review:** Tier A on MATTHIASPC at `8909131b`, six parallel reviewers, the probes rerun by the coordinator. The findings are in 4.5.
@@ -1619,6 +1637,7 @@ The last releases only; the full board, in version order, is
 | v9.1.0 (`shLowLevel.downloadData`: ITSG, ICGEM series, TN, DDK, GAX into the pool; the v7.0.0 fetchers as private lanes; LANE rule, private-reach rule) | ☑ 16 gates + mlint (23 files) + make_demos + 15 self-test suites, 0 findings; both new gate rules fault-injected both ways | ◑ **Tier B** (no MATLAB here); predicted 510 runs (Contract 168, Robustness 61), fast tier 471. The seven new tests have not run | ◐ pending | ◐ pending |
 | v9.2.0 (`downloadData`: "gravis", "loveNumbers", "mascon" (CSR), "all"; `httpFetch` Stream) | ☑ 18 gates + mlint (11 files) + make_demos + 15 self-test suites, 0 findings; guide built, stamp checked; the GravIS patterns checked against the live ISDC listings | ◑ **Tier B locally** (no MATLAB here); predicted **514 runs** (Robustness 65), fast tier 475. CI pending | ◐ pending | ◐ pending |
 | v9.3.1 (DATA_POOL.md sections 3-4 amended: ACX2 sets, gracefoReading's download functions; doc only) | ☑ 18 gates + mlint (1 file) + make_demos + 15 self-test suites, 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 515 runs, unchanged; CI pending | ◐ pending | ◐ pending |
+| v9.3.2 (WP16: ten tests and eight tightened tolerances from the numerics review; tests only) | ☑ 18 gates + mlint (1 file) + make_demos + 15 self-test suites, 0 findings, on a clean clone; guide built, stamp checked | ◑ **Tier A on MATTHIASPC**: fast tier predicted 486, ran 486 - 486 passed, 0 failed; 19 of 19 injected faults detected (0 before) | ◐ pending | ◐ pending |
 | v9.3.0 (the data pool as downloaded: `seriesFiles`, the ICGEM series `.zip` kept and read in place, DATA_POOL.md sections 1-5 revised) | ☑ 18 gates + mlint (14 files) + make_demos + 15 self-test suites (290 passed, 1 skipped), 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 515 runs (Robustness 66); CI pending | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |
@@ -1705,10 +1724,10 @@ table or `Contents.m` line 2, never from this paragraph.
 
 **Open, in the order of what they buy:**
 
-**−1. WP16–WP22 (2026-12-04): awaiting approval.**
+**−1. WP16–WP22 (2026-12-04): approved, being built in order 16 → 22.**
 - The numerics review of 9.3.1 (4.5) found four silent wrong results (N-001 to N-004) and seven High findings.
 - The proposal is WP16 first (tests that fail on the defects), then WP17 (the Critical rows).
-- Five rows wait on a decision: 17c, 18f, 19c, 20d, 21d (Q1 to Q5 of 4.5).
+- The five decisions are recorded in 6.1. Q1 and Q5 stay open.
 
 0. **WP9, in its table's order** (approved 2026-10-23): 9e is DONE as
    6.3.0 (6.1, 2026-11-19); what remains is a run in MATLAB on the

@@ -49,6 +49,14 @@ verifyEqual(testCase, d.sigmaC, sqrt(gA.sigmaC.^2 + gB.sigmaC.^2), 'RelTol', 1e-
 verifyEqual(testCase, d.productType, "difference");
 s = gA + gB;
 verifyEqual(testCase, s.C, gA.C + gB.C, 'AbsTol', 0);
+% L-004, numerics review 9.3.1: S and sigmaS of plus and minus, which no
+% test checked (a sign or RSS fault on them passed the suite)
+verifyEqual(testCase, d.S, gB.S - gA.S, 'AbsTol', 0);
+verifyEqual(testCase, s.S, gA.S + gB.S, 'AbsTol', 0);
+rssS = sqrt(gA.sigmaS.^2 + gB.sigmaS.^2);
+verifyEqual(testCase, d.sigmaS, rssS, 'RelTol', 1e-14);
+verifyEqual(testCase, s.sigmaS, rssS, 'RelTol', 1e-14);
+verifyEqual(testCase, s.sigmaC, sqrt(gA.sigmaC.^2 + gB.sigmaC.^2), 'RelTol', 1e-14);
 g2 = 2.5 * gA;
 verifyEqual(testCase, g2.C, 2.5 * gA.C, 'AbsTol', 0);
 verifyEqual(testCase, g2.sigmaC, 2.5 * gA.sigmaC, 'RelTol', 1e-14);
@@ -345,17 +353,26 @@ L = 10; C = tril(randn(L+1)); S = tril(randn(L+1), -1);
 lat = 10; lon0 = 17.5; lon = lon0 + (0:359);
 gD = shLowLevel.shSynthesis(C, S, 1, 1, lat, lon, 'Method', 'direct');
 gF = shLowLevel.shSynthesis(C, S, 1, 1, lat, lon, 'Method', 'fft');
-verifyEqual(testCase, gF, gD, 'AbsTol', 1e-10 * max(abs(gD(:))));
+% L-002, numerics review 9.3.1: measured 1.7e-15 relative (claim 3e-13);
+% the tolerance is about 3x the measured value (was 1e-10)
+verifyEqual(testCase, gF, gD, 'AbsTol', 5e-15 * max(abs(gD(:))));
 end
 
 function testScaledLegendreSumRule(testCase)
 % addition theorem sum_m Pbar_nm^2 = 2n+1: the sharpest cheap check of the
-% scaled recursion; holds to 3e-11 at n=2190 even at lat=89.99 deg
-for latDeg = [0 45 89 89.99]
+% scaled recursion. L-002, numerics review 9.3.1: the tolerance is about
+% 3x the value measured at each latitude (max over n = 60, 600, 2190):
+% 2.7e-15 at 0, 1.8e-13 at 45 and 5.0e-12 at 89 deg. At 89.99 deg the
+% measured 2.57e-10 refutes the help's 3e-11 claim (N-010, WP21), so that
+% latitude keeps the old 1e-9 until WP21 settles the claim.
+latDegs = [0 45 89 89.99];
+tols = [1e-14 6e-13 1.5e-11 1e-9];
+for i = 1:numel(latDegs)
+    latDeg = latDegs(i);
     P = shLowLevel.legendreALF(2190, deg2rad(latDeg));
     for n = [60 600 2190]
         s = sum(P(n+1, 1:n+1).^2);
-        verifyEqual(testCase, s / (2*n+1), 1, 'RelTol', 1e-9, ...
+        verifyEqual(testCase, s / (2*n+1), 1, 'RelTol', tols(i), ...
             sprintf('sum rule failed at n=%d, lat=%g', n, latDeg));
     end
 end
@@ -370,10 +387,12 @@ C0 = tril(randn(L+1)); S0 = tril(randn(L+1), -1); S0(:,1) = 0;
 lat = linspace(-84, 84, 2*L+4); lon = (0:2*L+3) * 360/(2*L+4);
 g = shLowLevel.shSynthesis(C0, S0, 1, 1, lat, lon, 'Method', 'direct');
 [C, S, info] = shLowLevel.shAnalysisGrid(g, lat, lon, L, GM = 1, R = 1);
-verifyEqual(testCase, C, C0, 'AbsTol', 1e-10);
-verifyEqual(testCase, S, S0, 'AbsTol', 1e-10);
+% L-002, numerics review 9.3.1: measured 3.7e-15 on C and S (|C0| <= 2.8)
+% and residRMS 1.0e-14; the tolerances are about 3x those (were 1e-10)
+verifyEqual(testCase, C, C0, 'AbsTol', 1.2e-14);
+verifyEqual(testCase, S, S0, 'AbsTol', 1.2e-14);
 verifyEqual(testCase, info.method, 'rings');
-verifyLessThan(testCase, info.residRMS, 1e-10);
+verifyLessThan(testCase, info.residRMS, 3.2e-14);
 end
 
 function testAnalysisScatteredRoundTrip(testCase)
@@ -433,9 +452,12 @@ t = 2002 + (0:T-1)'/12;
 X = randn(idx.P, T) * 1e-9;
 [XfF, ~, infoF] = shLowLevel.tvANSFilter(X, t, idx, Blocks = 'off');
 [XfB, opB, infoB] = shLowLevel.tvANSFilter(X, t, idx, Blocks = 'on');
-verifyEqual(testCase, XfB, XfF, 'AbsTol', 1e-12 * max(abs(XfF(:))));
+% L-008, numerics review 9.3.1: measured 6.9e-17 (X) and 2.1e-15 (sigma)
+% relative to the maximum (claims 1.8e-15 and 3.5e-16 in the help); the
+% tolerances are about 3x the measured values (were 1e-12 and 1e-10)
+verifyEqual(testCase, XfB, XfF, 'AbsTol', 2.1e-16 * max(abs(XfF(:))));
 verifyEqual(testCase, infoB.sigmaXfres, infoF.sigmaXfres, ...
-    'AbsTol', 1e-10 * max(infoF.sigmaXfres(:)));
+    'AbsTol', 6.5e-15 * max(infoF.sigmaXfres(:)));
 verifyEqual(testCase, opB.layout, 'blocks');
 end
 
@@ -2011,7 +2033,10 @@ verifyLessThan(testCase, max(obs(:)), 0.9, ...
     Gain = 2, MaxIter = 400, Quiet = true);
 verifyTrue(testCase, info.converged, ...
     'the reference problem must converge within 400 iterations');
-verifyEqual(testCase, mean(m(mask)), 1, 'AbsTol', 0.02);
+% L-007, numerics review 9.3.1: the help claims the disc back to 1e-3;
+% the mean is measured at -2.4e-4 (pointwise 5.2e-3), so the claim is
+% the tolerance (was 0.02)
+verifyEqual(testCase, mean(m(mask)), 1, 'AbsTol', 1e-3);
 verifyEqual(testCase, max(abs(m(~mask))), 0, 'AbsTol', 1e-12);
 
 % the correction must be a large improvement, not a small one
@@ -2793,7 +2818,10 @@ sig = 3.0 * double(idx.n).^(-1.8);
 x = randn(P, 1);
 % alpha = 0: identity
 x0 = shLowLevel.vdkApply(x, N, idx.n, sig, Alpha = 0);
-verifyEqual(testCase, x0, x, AbsTol = 1e-8);
+% L-008, numerics review 9.3.1: the three tolerances below are about 3x
+% the measured values (|x| <= 2.1): 2.7e-15 here (was 1e-8), 2.2e-16 for
+% the closed form (was 1e-10) and 4.0e-15 for the Wiener form (was 1e-9)
+verifyEqual(testCase, x0, x, AbsTol = 8e-15);
 % M = c*N closed form - on a DIAGONAL N, where the diagonal-M API
 % represents c*N exactly (with full N it cannot, caught in CI: the
 % first version pressed c*diag(N) through the API and failed by 0.1)
@@ -2802,12 +2830,12 @@ dN = 1 + rand(P, 1);
 Nd = diag(dN);
 sigC = 1 ./ sqrt(c * dN);
 xc = shLowLevel.vdkApply(x, Nd, idx.n, sigC, Alpha = al);
-verifyEqual(testCase, xc, x / (1 + al*c), AbsTol = 1e-10);
+verifyEqual(testCase, xc, x / (1 + al*c), AbsTol = 7e-16);
 % form equivalence vs Wiener S(S + a N^-1)^-1
 xf = shLowLevel.vdkApply(x, N, idx.n, sig, Alpha = al);
 S = diag(sig.^2);
 xw = S * ((S + al * inv(N)) \ x); %#ok<MINV>
-verifyEqual(testCase, xf, xw, AbsTol = 1e-9);
+verifyEqual(testCase, xf, xw, AbsTol = 1.2e-14);
 % [a, b] row input evaluates a*l^b
 xab = shLowLevel.vdkApply(x, N, idx.n, [3.0, -1.8], Alpha = al);
 verifyEqual(testCase, xab, xf, AbsTol = 1e-12);
@@ -3020,9 +3048,15 @@ for t = 1:T
 end
 filt = shLowLevel.kalmanFilter(model, obs);
 smo = shLowLevel.rtsSmoother(filt);
-xb = localBatchLSA(model.Phi{1}, model.Q, model.Sigma0, obs);
+[xb, sb] = localBatchLSA(model.Phi{1}, model.Q, model.Sigma0, obs);
+% L-010, numerics review 9.3.1: the claim is machine precision for the
+% states AND the sigmas. Measured 5.4e-16 (states) and 3.7e-16 (sigmas)
+% relative to the maximum; tolerance 1e-12 for both (was 1e-9, states
+% only)
 verifyEqual(testCase, smo.xs, xb, ...
-    AbsTol = 1e-9 * max(abs(xb(:))));
+    AbsTol = 1e-12 * max(abs(xb(:))));
+verifyEqual(testCase, smo.sig, sb, ...
+    AbsTol = 1e-12 * max(sb(:)));
 end
 
 function testNeqModeEqualsSolutionMode(testCase)
@@ -3141,9 +3175,10 @@ end
 Sst = (Sst + Sst.') / 2;
 end
 
-function xb = localBatchLSA(B, Q, S0, obs)
+function [xb, sb] = localBatchLSA(B, Q, S0, obs)
 %LOCALBATCHLSA joint least squares over all epochs (Kvas Sec. 2.3):
 %   pseudo-obs x_1 ~ N(0,S0), x_t - B x_{t-1} ~ N(0,Q), plus the data.
+%   SB is the posterior 1-sigma, sqrt(diag(inv(N))), as P x T.
 P = size(B, 1); T = numel(obs);
 N = zeros(T * P); rhs = zeros(T * P, 1);
 iS0 = inv(S0); iQ = inv(Q);
@@ -3163,6 +3198,7 @@ for t = 1:T
     rhs(i0+1:i0+P) = rhs(i0+1:i0+P) + iR * obs(t).l;
 end
 xb = reshape(N \ rhs, P, T);
+sb = reshape(sqrt(diag(inv(N))), P, T);
 end
 
 % ------------------------------------------------ buildCondFun (v3.18)
@@ -3176,7 +3212,9 @@ kn = -0.3 * ones(idx.Lmax + 1, 1);            % synthetic Love numbers
 cf = shLowLevel.buildCondFun(idx, kn = kn);
 A = randn(idx.P, 2 * idx.P);
 C = A * A.' / (2 * idx.P);
-verifyEqual(testCase, cf(C), (C + C.') / 2, AbsTol = 1e-10 * max(abs(C(:))));
+% L-008, numerics review 9.3.1: measured 4.6e-15 relative to max|C|
+% (claim: machine precision); the tolerance is about 3x that (was 1e-10)
+verifyEqual(testCase, cf(C), (C + C.') / 2, AbsTol = 1.4e-14 * max(abs(C(:))));
 end
 
 function testCondFunKeepsPSDAndZeroesCrossRegion(testCase)
@@ -8080,6 +8118,366 @@ verifyLessThan(testCase, max(abs(x(map) - x0)) / max(abs(x0)), 3 * 6.0e-16);
 part = struct('n', 1, 'm', 0, 'cs', 0, 'value', 0.1, 'sigma', 0.05);
 verifyError(testCase, @() shLowLevel.neqAddCoefficients(neq, idx, part), ...
     'shLowLevel:neqAddCoefficients:unobserved');
+end
+
+% ---- WP16 (numerics review 9.3.1) ----
+function testGridScalingIsThePerPixelRegression(testCase)
+%TESTGRIDSCALINGISTHEPERPIXELREGRESSION L-001, numerics review 9.3.1
+%   (probe probes_g5/L_g5_gridScalingIsThePerPixelRegression).
+%   Oracle: k = sum_t true.*filt / sum_t filt.^2 per pixel, with filt
+%   from an analysis -> Gaussian -> synthesis loop written here (same
+%   primitives, own loop), on a model whose two patterns have DIFFERENT
+%   time behaviour, so every epoch matters. info.kMedian and
+%   info.onSignal against the median and count over the pixels whose
+%   model power passes MinSignal. Tolerance 1e-10 relative: identical
+%   primitives, only the summation order differs (measured 0 here).
+%   The review's fault injection found that testGridScalingFactors misses
+%   a 1e-6 scale on k, a dropped last epoch, a non-accumulated
+%   denominator and a x100 summary threshold; this test detects all four.
+lat = (-89:2:89)'; lon = (1:2:359)'; nmax = 44;
+GM = 3.986004415e14; R = 6378136.3;
+[LO, LA] = meshgrid(lon, lat);
+p1 = double((sind(LA) * sind(10) + cosd(LA) * cosd(10) .* cosd(LO - 300)) ...
+    >= cosd(15));
+p2 = exp(-((LA - 15).^2 + (LO - 330).^2) / 40);
+T = 7;
+model = zeros(numel(lat), numel(lon), T);
+for t = 1:T
+    model(:, :, t) = p1 * sin(2 * pi * t / 7) + p2 * (0.3 + t / T);
+end
+[k, info] = shLowLevel.gridScaling(model, lat, lon, Filter = "gauss400", ...
+    Nmax = nmax, Quiet = true);
+w = shLowLevel.shGaussianWeights(nmax, 400);
+num = 0; den = 0; sig = 0;
+for t = 1:T
+    [C, S] = shLowLevel.shAnalysisGrid(model(:, :, t), lat, lon, nmax, ...
+        GM = GM, R = R);
+    f = shLowLevel.shSynthesis(C .* w(:), S .* w(:), GM, R, lat, lon);
+    num = num + model(:, :, t) .* f;
+    den = den + f.^2;
+    sig = sig + model(:, :, t).^2;
+end
+kk = nan(size(den));
+st = den >= 1e-3 * max(den(:));
+kk(st) = num(st) ./ den(st);
+on = isfinite(kk) & sig >= 1e-3 * max(sig(:));
+verifyEqual(testCase, isfinite(k), isfinite(kk));
+verifyEqual(testCase, k(st), kk(st), 'AbsTol', 1e-10 * max(abs(kk(st))));
+verifyEqual(testCase, info.kMedian, median(kk(on)), 'RelTol', 1e-10);
+verifyEqual(testCase, info.onSignal, nnz(on));
+verifyEqual(testCase, info.epochs, T);
+end
+
+function testClimatologyWhiteNoiseSigmasMonteCarlo(testCase)
+%TESTCLIMATOLOGYWHITENOISESIGMASMONTECARLO L-004, numerics review 9.3.1.
+%   3969 white-noise series in ONE climatology call (every C and S of an
+%   nmax-62 stack), all six coefficients. Oracle: the true covariance of
+%   the OLS estimate, sigma^2 * inv(A'A), with A written here. Two checks
+%   per coefficient, each at +-3 sampling sd:
+%   - the scatter of the estimates, mean(est^2) / v = 1 +- sqrt(2/N);
+%   - the claimed variances, mean(sigma^2) / v = 1 +- sqrt(2/(dof*N)),
+%     since resVar*dof/sigma^2 is chi^2(dof). This one detects a dof
+%     off by one (54/53 = 1.019 against a band of +-0.0092).
+%   Measured: scatter within -0.011..+0.020 of 1 (band 0.067), claimed
+%   variance -0.0018 (band 0.0092).
+rng(1601, 'twister');
+nmax = 62; n1 = nmax + 1; T = 60; sigN = 1e-9;
+t = 2004 + (0:T-1)' / 12 + 1/24;
+selC = tril(true(n1)); selS = tril(true(n1), -1);
+Cs = sigN * randn(n1, n1, T) .* selC;
+Ss = sigN * randn(n1, n1, T) .* selS;
+clim = shSeries(Cs, Ss = Ss, Epochs = t).climatology();
+tc = t - mean(t);
+A = [ones(T, 1), tc, cos(2*pi*tc), sin(2*pi*tc), cos(4*pi*tc), sin(4*pi*tc)];
+q = diag(inv(A.' * A));                                    %#ok<MINV>
+dof = T - 6;
+N = nnz(selC) + nnz(selS);
+gs = {clim.bias, clim.trend, clim.cosAnnual, clim.sinAnnual, ...
+    clim.cosSemiannual, clim.sinSemiannual};
+for k = 1:6
+    v = sigN^2 * q(k);
+    est = [gs{k}.C(selC); gs{k}.S(selS)];
+    sg = [gs{k}.sigmaC(selC); gs{k}.sigmaS(selS)];
+    verifyEqual(testCase, mean(est.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / N), ...
+        sprintf('scatter of coefficient %d', k));
+    verifyEqual(testCase, mean(sg.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / (dof * N)), ...
+        sprintf('claimed sigma of coefficient %d', k));
+end
+end
+
+function testFitDeterministicModelARCorrectTrendMonteCarlo(testCase)
+%TESTFITDETERMINISTICMODELARCORRECTTRENDMONTECARLO L-004, numerics
+%   review 9.3.1. 4000 AR(1) series (phi 0.6, T 120) in ONE call with
+%   ARCorrect. Oracles:
+%   - the trend: scatter / rms(claimed sigma) against the 1.028 the code
+%     documents for this case (Kendall corrected; 1.065 without), at
+%     +-3 sampling sd of a standard deviation, 3/sqrt(2N) = 0.034
+%     (measured 1.006 with this seed);
+%   - ar1: the Kendall/Marriott-Pope corrected lag-1 autocorrelation of
+%     each residual series, r + (1 + 3r)/T clamped to [0, 0.99], to
+%     1e-12 (a few flops on the same residuals; measured 1.0e-15). This
+%     check, not the Monte Carlo one, is what sees a dropped correction.
+%   The seasonal sigmas are not tested here: N-005 (WP18) refutes them.
+rng(1602, 'twister');
+phi = 0.6; T = 120; N = 4000;
+t = 2002 + (0:T-1)' / 12;
+E = randn(N, T);
+X = zeros(N, T);
+X(:, 1) = E(:, 1) / sqrt(1 - phi^2);
+for k = 2:T
+    X(:, k) = phi * X(:, k-1) + E(:, k);
+end
+[~, Xres, coef, ~, cs, ~, ar1] = shLowLevel.fitDeterministicModel(X, t, ...
+    ARCorrect = true);
+ratio = std(coef(2, :)) / sqrt(mean(cs(2, :).^2));
+verifyEqual(testCase, ratio, 1.028, 'AbsTol', 3 / sqrt(2 * N));
+r1 = sum(Xres(:, 1:end-1) .* Xres(:, 2:end), 2) ./ sum(Xres.^2, 2);
+r1 = min(max(r1, 0), 0.99);
+rK = min(max(r1 + (1 + 3 * r1) / T, 0), 0.99);
+verifyEqual(testCase, ar1(:), rK, 'AbsTol', 1e-12);
+end
+
+function testSeriesMeanModelSigmaMonteCarlo(testCase)
+%TESTSERIESMEANMODELSIGMAMONTECARLO L-004, numerics review 9.3.1.
+%   shSeries.mean(Estimator="model") over a window that is not a whole
+%   number of years, 3969 white-noise series in one call. Oracle: the
+%   window mean of the fitted model is u*coef with u = [1 0 sinc(D) 0
+%   sinc(2D) 0] (the analytic window integral of each column about the
+%   window centre), so its variance is sigma^2 * u inv(A'A) u'. Checks
+%   as in testClimatologyWhiteNoiseSigmasMonteCarlo: the scatter at
+%   +-3 sqrt(2/N), the claimed variance at +-3 sqrt(2/(dof*N)).
+%   Measured: scatter -0.044 (band 0.067), claimed +0.0051 (band 0.0080).
+rng(1603, 'twister');
+nmax = 62; n1 = nmax + 1; T = 120; sigN = 1e-9;
+t = 2004 + (0:T-1)' / 12 + 1/24;
+selC = tril(true(n1)); selS = tril(true(n1), -1);
+Cs = sigN * randn(n1, n1, T) .* selC;
+Ss = sigN * randn(n1, n1, T) .* selS;
+ts = shSeries(Cs, Ss = Ss, Epochs = t);
+rg = [2005.13 2011.61];
+g = ts.mean(Range = rg, Estimator = "model");
+tw = t(t >= rg(1) & t <= rg(2));
+tc = tw - mean(rg);
+D = diff(rg);
+A = [ones(numel(tw), 1), tc, cos(2*pi*tc), sin(2*pi*tc), cos(4*pi*tc), sin(4*pi*tc)];
+sincD = @(x) sin(pi * x) ./ (pi * x);
+u = [1, 0, sincD(D), 0, sincD(2 * D), 0];
+v = sigN^2 * (u / (A.' * A) * u.');
+dof = numel(tw) - 6;
+N = nnz(selC) + nnz(selS);
+est = [g.C(selC); g.S(selS)];
+sg = [g.sigmaC(selC); g.sigmaS(selS)];
+verifyEqual(testCase, mean(est.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / N));
+verifyEqual(testCase, mean(sg.^2) / v, 1, 'AbsTol', 3 * sqrt(2 / (dof * N)));
+end
+
+function testClimatologyEvalWithExtraPeriods(testCase)
+%TESTCLIMATOLOGYEVALWITHEXTRAPERIODS L-004, numerics review 9.3.1.
+%   A noise-free series built from known coefficients with two extra
+%   periods (S2 alias 161 d and 3.66 yr); clim.eval between the epochs
+%   must give the generating model there. Oracle: the design row at the
+%   epoch times the generating coefficients, written here. Tolerance:
+%   10 * cond(A) * eps * max|coef|, the least-squares perturbation bound
+%   with margin (2.2e-24; measured 3.6e-25).
+rng(1604, 'twister');
+n = 4; n1 = n + 1; T = 90; Nc = n1^2;
+t = 2004 + (0:T-1)' / 12 + 0.04;
+t0 = 2007.3;
+P = [161/365.25, 3.66];
+design = @(tt) [ones(numel(tt), 1), tt(:) - t0, cos(2*pi*(tt(:) - t0)), ...
+    sin(2*pi*(tt(:) - t0)), cos(4*pi*(tt(:) - t0)), sin(4*pi*(tt(:) - t0)), ...
+    cos(2*pi*(tt(:) - t0) / P(1)), sin(2*pi*(tt(:) - t0) / P(1)), ...
+    cos(2*pi*(tt(:) - t0) / P(2)), sin(2*pi*(tt(:) - t0) / P(2))];
+coef = randn(10, 2 * Nc) * 1e-10;
+coef(:, Nc + (1:n1)) = 0;                        % S(:, 1) carries nothing
+X = (design(t) * coef).';
+ts = shSeries(reshape(X(1:Nc, :), n1, n1, T), ...
+    Ss = reshape(X(Nc+1:end, :), n1, n1, T), Epochs = t);
+clim = ts.climatology(Periods = P, T0 = t0);
+tol = 10 * cond(design(t)) * eps * max(abs(coef(:)));
+for te = [2005.517, 2007.3, 2009.912]
+    g = clim.eval(te);
+    ref = design(te) * coef;
+    verifyEqual(testCase, [g.C(:); g.S(:)], ref(:), 'AbsTol', tol, ...
+        sprintf('eval at %.3f', te));
+end
+end
+
+function testGaussianWeightsAgainstTheBesselRatio(testCase)
+%TESTGAUSSIANWEIGHTSAGAINSTTHEBESSELRATIO L-005, numerics review 9.3.1
+%   (probe probes_g2/claimGaussianWeights300kmTo60). Oracle: the closed
+%   form of the Jekeli weights, W_n = I_{n+1/2}(b) / I_{1/2}(b) with
+%   b = ln 2 / (1 - cos(r/R)), from base MATLAB's scaled besseli. That
+%   oracle agrees with the review's 60-digit mpmath table
+%   (tools/dev/numerics_review/gauss_oracle.csv) to 8.6e-15 over
+%   n <= 60 at 300 km. Tolerance: the help's claim, 2.4e-14 (measured
+%   3.1e-15 against the Bessel ratio).
+n = (0:60)';
+R = 6378.1363;
+b = log(2) / (1 - cos(300 / R));
+ref = besseli(n + 0.5, b, 1) ./ besseli(0.5, b, 1);
+W = shLowLevel.shGaussianWeights(60, 300);
+verifyLessThanOrEqual(testCase, max(abs(W - ref)), 2.4e-14);
+end
+
+function testShDestripeAgainstAnIndependentLeastSquaresFit(testCase)
+%TESTSHDESTRIPEAGAINSTANINDEPENDENTLEASTSQUARESFIT L-005, numerics
+%   review 9.3.1 (probe probes_g2/destripeEqualsIndependentLeastSquares).
+%   Oracle: the Swenson & Wahr removal per (order, parity) rebuilt with a
+%   centred, scaled Vandermonde and backslash, independent of polyfit:
+%   - MinOrder 10: the column m = MinOrder is fitted, the ones below are
+%     returned bitwise;
+%   - the windowed P3/W7 variant: each degree's cubic is fitted over the
+%     2*floor(7/2)+1 = 7 same-parity neighbours, shrunk at the ends of
+%     the range and widened to at least PolyOrder+1 points, as the help
+%     states, and evaluated at that degree.
+%   Tolerance 1.5e-10 absolute on N(0,1) coefficients, about 3.5x the
+%   measured 2.1e-11 (MinOrder) and 4.2e-11 (windowed): polyfit's
+%   uncentred Vandermonde against the centred one.
+rng(1605, 'twister');
+L = 60;
+C = tril(randn(L+1)); S = tril(randn(L+1), -1);
+% MinOrder at a non-default value
+[Cf, Sf] = shLowLevel.shDestripe(C, S, MinOrder = 10);
+[Cr, Sr] = destripeOracle(C, S, 10, 3, []);
+verifyEqual(testCase, Cf(:, 1:10), C(:, 1:10));
+verifyEqual(testCase, Sf(:, 1:10), S(:, 1:10));
+verifyLessThan(testCase, max(abs(Cf - Cr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Sf - Sr), [], 'all'), 1.5e-10);
+verifyGreaterThan(testCase, max(abs(Cf(:, 11) - C(:, 11))), 0.1, ...
+    'the column m = MinOrder must be filtered');
+% the windowed P3/W7 variant
+[Cw, Sw] = shLowLevel.shDestripe(C, S, PolyOrder = 3, WindowLength = 7);
+[Cr, Sr] = destripeOracle(C, S, 6, 3, 7);
+verifyLessThan(testCase, max(abs(Cw - Cr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Sw - Sr), [], 'all'), 1.5e-10);
+end
+
+function [Cr, Sr] = destripeOracle(C, S, minOrder, polyOrder, window)
+%DESTRIPEORACLE Swenson & Wahr removal with a centred, scaled Vandermonde.
+L = size(C, 1) - 1;
+Cr = C; Sr = S;
+for m = minOrder:L
+    for par = 0:1
+        n = (m:L)'; n = n(mod(n, 2) == par);
+        if numel(n) <= polyOrder + 1, continue, end
+        Cr(n+1, m+1) = C(n+1, m+1) - lsTrend(n, C(n+1, m+1), polyOrder, window);
+        if m > 0
+            Sr(n+1, m+1) = S(n+1, m+1) - lsTrend(n, S(n+1, m+1), polyOrder, window);
+        end
+    end
+end
+end
+
+function tr = lsTrend(n, y, p, window)
+%LSTREND least-squares polynomial of degree p, whole range or windowed.
+N = numel(n);
+if isempty(window)
+    lo = ones(N, 1); hi = N * ones(N, 1);
+else
+    h = floor(window / 2);
+    lo = max(1, (1:N)' - h); hi = min(N, (1:N)' + h);
+    for k = 1:N
+        while hi(k) - lo(k) + 1 < p + 1 && (lo(k) > 1 || hi(k) < N)
+            lo(k) = max(1, lo(k) - 1); hi(k) = min(N, hi(k) + 1);
+        end
+    end
+end
+tr = zeros(N, 1);
+for k = 1:N
+    j = lo(k):hi(k);
+    mu = mean(n(j)); sc = max(1, std(n(j)));
+    V = ((n(j) - mu) / sc) .^ (0:p);
+    c = V \ y(j);
+    tr(k) = (((n(k) - mu) / sc) .^ (0:p)) * c;
+end
+end
+
+function testShEvalGFCTAsinSineAndSemiannual(testCase)
+%TESTSHEVALGFCTASINSINEANDSEMIANNUAL L-006, numerics review 9.3.1
+%   (probe probes_g3/C_shEvalGFCTMatchesSpecFormulaV1Formal, moved to an
+%   order-1 coefficient so S is nonzero). Oracle: the ICGEM formula
+%   written here, C(t) = C0 + trnd dt + sum_k acos_k cos(2 pi dt/p_k) +
+%   asin_k sin(2 pi dt/p_k), with annual (p = 1) and semi-annual
+%   (p = 0.5) terms, distinct values in C and S, at two epochs.
+%   Tolerance 1e-21 absolute on values of about 4e-7 (a few ulp).
+f = [tempname, '.gfc'];
+fid = fopen(f, 'w');
+fprintf(fid, ['product_type gravity_field\nmodelname asinfix\n' ...
+    'earth_gravity_constant 3.986004415E+14\nradius 6378136.3\n' ...
+    'max_degree 2\nerrors formal\nend_of_head ===\n' ...
+    'gfc 0 0 1.0 0.0 0 0\n' ...
+    'gfct 2 1 -4.0e-07 2.0e-07 1e-12 1e-12 20050101\n' ...
+    'trnd 2 1 1.0e-11 -2.0e-11 1e-13 1e-13\n' ...
+    'acos 2 1 2.0e-11 6.0e-11 1e-13 1e-13 1.0\n' ...
+    'asin 2 1 3.0e-11 -7.0e-11 1e-13 1e-13 1.0\n' ...
+    'acos 2 1 4.0e-11 8.0e-11 1e-13 1e-13 0.5\n' ...
+    'asin 2 1 5.0e-11 -9.0e-11 1e-13 1e-13 0.5\n']);
+fclose(fid);
+c = onCleanup(@() delete(f));
+m = shLowLevel.shReadGFC(f);
+for t = [2006.3, 2009.71]
+    dt = t - 2005;
+    a = 2 * pi * dt;
+    wantC = -4e-7 + 1e-11*dt + 2e-11*cos(a) + 3e-11*sin(a) ...
+        + 4e-11*cos(2*a) + 5e-11*sin(2*a);
+    wantS = 2e-7 - 2e-11*dt + 6e-11*cos(a) - 7e-11*sin(a) ...
+        + 8e-11*cos(2*a) - 9e-11*sin(2*a);
+    [Ct, St] = shLowLevel.shEvalGFCT(m, t);
+    verifyEqual(testCase, Ct(3, 2), wantC, 'AbsTol', 1e-21);
+    verifyEqual(testCase, St(3, 2), wantS, 'AbsTol', 1e-21);
+end
+end
+
+function testIcgemDate2YearMinutesWithinAnHour(testCase)
+%TESTICGEMDATE2YEARMINUTESWITHINANHOUR L-006, numerics review 9.3.1.
+%   yyyymmdd.hhmm codes with minutes ~= 0 (the existing test has .1200
+%   only, which a minutes fault cannot see). Full-hour codes (.hh00) are
+%   left out: N-020 (WP19) breaks some of them. Oracle: datetime
+%   arithmetic, independent of the function's day table. Tolerance
+%   1e-12 yr (30 microseconds).
+codes = [20240101.1230, 20230815.0745, 20020815.2359, 20241231.0001];
+for v = codes
+    s = sprintf('%.4f', v);
+    y0 = str2double(s(1:4)); mo = str2double(s(5:6)); dd = str2double(s(7:8));
+    hh = str2double(s(10:11)); mi = str2double(s(12:13));
+    ny = days(datetime(y0 + 1, 1, 1) - datetime(y0, 1, 1));
+    want = y0 + (days(datetime(y0, mo, dd) - datetime(y0, 1, 1)) ...
+        + (hh + mi / 60) / 24) / ny;
+    verifyEqual(testCase, shLowLevel.icgemDate2Year(v), want, ...
+        'AbsTol', 1e-12, s);
+end
+end
+
+function testEstimateDegree1NoiseFreeIsExact(testCase)
+%TESTESTIMATEDEGREE1NOISEFREEISEXACT L-006, numerics review 9.3.1.
+%   Swenson et al. (2008) is exact when its assumptions hold exactly: the
+%   truth is band-limited, the series holds it without degree 1, and the
+%   OceanModel IS the truth over the ocean. Then the ocean residual is
+%   the degree-1 field alone and the fit returns it. Oracle: the
+%   degree-1 coefficients of the truth, synthesised through
+%   shCoefficients/synthesis (kernelFactors), not estimateDegree1's own
+%   basis. Tolerance 1e-12 relative (measured 1.2e-15), so it sees a
+%   1e-6 change in the density constant and a dropped 1/(1+k1); the
+%   older testEstimateDegree1RecoversAKnownGeocentre (RelTol 0.05) did
+%   not.
+lat = -89:2:89; lon = 0:2:358;
+[LO, LA] = meshgrid(lon, lat);
+ocean = ~(((LA > 10) & (LA < 70) & (LO > 250) & (LO < 350)) | ...
+          ((LA > -40) & (LA < 30) & (LO > 10) & (LO < 60)));
+nmax = 12; n1 = nmax + 1;
+kn = [0; 0.021; -0.3054; -0.1960; -0.1336; zeros(nmax - 4, 1)];
+rng(1606, 'twister');
+C = tril(randn(n1)) * 1e-9; S = tril(randn(n1), -1) * 1e-9;
+C(1, 1) = 0;
+C(2, 1:2) = [2e-10, -3e-10]; S(2, 2) = 1.5e-10;
+truth = shCoefficients(C, S).synthesis(lat, lon, Quantity = "ewh", kn = kn);
+Cobs = C; Sobs = S; Cobs(2, :) = 0; Sobs(2, :) = 0;
+ts = shSeries(Cobs, Ss = Sobs, Epochs = 2008.0);
+d1 = shLowLevel.estimateDegree1(ts, ocean, kn = kn, OceanModel = truth, ...
+    LatDeg = lat, LonDeg = lon, Nmax = nmax);
+verifyEqual(testCase, [d1.C10, d1.C11, d1.S11], [C(2, 1), C(2, 2), S(2, 2)], ...
+    'RelTol', 1e-12);
 end
 
 function [th, sg] = climVectors(clim, idx)
