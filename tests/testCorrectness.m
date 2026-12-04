@@ -10047,3 +10047,104 @@ switch spec.kind
         w = shLowLevel.readDDK(char(spec.name), Nmax = nmax);
 end
 end
+
+% ---- WP22 (numerics review 9.3.1) ----
+function testGridScalingOperatorIsTheChain(testCase)
+%TESTGRIDSCALINGOPERATORISTHECHAIN P-002, numerics review 9.3.1.
+%   gridScaling builds the chain once, as leakageCorrect's per-order
+%   operator, instead of an analysis and a synthesis per epoch. Oracle:
+%   Algorithm = "chain", the per-epoch path, which is the function before
+%   WP22 unchanged (measured isequaln against it). Tolerance 1e-12 on
+%   k relative to max |k|: the WP10 precedent for the same operator
+%   (testLeakageCorrectOperatorIsTheChain; measured here 1.8e-15 on a
+%   1-degree grid). The NaN pattern must be the same. A W struct
+%   (designFilter; DDK reads into one too) couples coefficients, so
+%   "auto" falls back to the chain and "operator" refuses. The wall
+%   times are logged, not asserted: the budgets live in testPerformance.
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU>
+[lat, lon, truth, ~, ~, nmax] = leakageFixture();
+amp = 1 + 0.4 * sin(2 * pi * (0:23) / 12);
+model = truth .* reshape(amp, 1, 1, []) ...
+    + 0.3 * circshift(truth, [3 5]) .* reshape(cos(2 * pi * (0:23) / 12), 1, 1, []);
+for filt = ["gauss500", "none"]
+    tic;
+    [kC, iC] = shLowLevel.gridScaling(model, lat, lon, Filter = filt, ...
+        Nmax = nmax, Quiet = true, Algorithm = "chain");
+    tC = toc; tic;
+    [kA, iA] = shLowLevel.gridScaling(model, lat, lon, Filter = filt, ...
+        Nmax = nmax, Quiet = true);
+    tA = toc;
+    log(testCase, matlab.unittest.Verbosity.Concise, sprintf(['P-002 ' ...
+        'gridScaling %s, T 24, nmax %d: chain %.3f s, operator %.3f s'], ...
+        filt, nmax, tC, tA));
+    verifyEqual(testCase, iC.algorithm, "chain");
+    verifyEqual(testCase, iA.algorithm, "operator", ...
+        sprintf('%s: auto must take the operator on a ring grid', filt));
+    verifyEqual(testCase, isnan(kA), isnan(kC), ...
+        sprintf('%s: the NaN pattern moved', filt));
+    fin = isfinite(kC);
+    verifyLessThanOrEqual(testCase, ...
+        max(abs(kA(fin) - kC(fin))) / max(abs(kC(fin))), 1e-12, ...
+        sprintf('%s: operator against chain', filt));
+    verifyEqual(testCase, rmfield(iA, {'algorithm', 'kMedian', 'kMin', ...
+        'kMax'}), rmfield(iC, {'algorithm', 'kMedian', 'kMin', 'kMax'}));
+end
+% the fallback: a W struct keeps the chain, "operator" refuses it
+sc = 3e-11 * ones(nmax + 1);
+W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+[kW, iW] = shLowLevel.gridScaling(model(:, :, 1:3), lat, lon, Filter = W, ...
+    Nmax = nmax, Quiet = true);
+verifyEqual(testCase, iW.algorithm, "chain");
+kWC = shLowLevel.gridScaling(model(:, :, 1:3), lat, lon, Filter = W, ...
+    Nmax = nmax, Quiet = true, Algorithm = "chain");
+verifyTrue(testCase, isequaln(kW, kWC), 'the fallback must BE the chain');
+verifyError(testCase, @() shLowLevel.gridScaling(model(:, :, 1:3), lat, ...
+    lon, Filter = W, Nmax = nmax, Quiet = true, Algorithm = "operator"), ...
+    'shLowLevel:gridScaling:noOperator');
+end
+
+function testLeakageDataDrivenOperatorIsTheChain(testCase)
+%TESTLEAKAGEDATADRIVENOPERATORISTHECHAIN P-002, numerics review 9.3.1.
+%   leakageDataDriven applies the chain 3 T + 1 times; it now builds it
+%   once, as leakageCorrect's per-order operator. Oracle: Algorithm =
+%   "chain", the function before WP22 unchanged (measured isequal
+%   against it). Tolerance 1e-12 relative to each series' maximum, the
+%   WP10 precedent (measured 9.1e-16 on leakageOnce, 1-degree grid).
+%   A W struct falls back to the chain; "operator" refuses it. Wall
+%   times logged, not asserted.
+[lat, lon, truth, ~, mask, nmax] = leakageFixture();
+T = 24; t = (0:T-1)' / 12;
+g = zeros(numel(lat), numel(lon), T);
+ring = circshift(truth, [4 6]);
+for k = 1:T
+    g(:, :, k) = (0.1 * sin(2 * pi * t(k)) + 0.02 * t(k)) * truth ...
+        + 0.05 * cos(2 * pi * t(k)) * ring;
+end
+tic;
+[fC, iC] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = double(mask), ...
+    Filter = "gauss500", Nmax = nmax, Algorithm = "chain");
+tC = toc; tic;
+[fA, iA] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = double(mask), ...
+    Filter = "gauss500", Nmax = nmax);
+tA = toc;
+log(testCase, matlab.unittest.Verbosity.Concise, sprintf(['P-002 ' ...
+    'leakageDataDriven gauss500, T %d, nmax %d: chain %.3f s, operator ' ...
+    '%.3f s'], T, nmax, tC, tA));
+verifyEqual(testCase, iC.algorithm, "chain");
+verifyEqual(testCase, iA.algorithm, "operator");
+rel = @(a, b) max(abs(a(:) - b(:))) / max(abs(b(:)));
+verifyLessThanOrEqual(testCase, rel(fA, fC), 1e-12, 'fHat');
+for f = ["filtered", "leakage", "deviation", "leakageOnce", ...
+        "leakageTwice", "deviationOnce", "deviationTwice", "scale"]
+    verifyLessThanOrEqual(testCase, rel(iA.(f), iC.(f)), 1e-12, f);
+end
+sc = 3e-11 * ones(nmax + 1);
+W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+[~, iW] = shLowLevel.leakageDataDriven(g(:, :, 1:12), lat, lon, ...
+    Mask = double(mask), Filter = W, Nmax = nmax);
+verifyEqual(testCase, iW.algorithm, "chain");
+verifyError(testCase, @() shLowLevel.leakageDataDriven(g(:, :, 1:12), lat, ...
+    lon, Mask = double(mask), Filter = W, Nmax = nmax, ...
+    Algorithm = "operator"), 'shLowLevel:leakageDataDriven:noOperator');
+end

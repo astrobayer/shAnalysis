@@ -46,6 +46,19 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %             pair can be matched to the data
 %     R (6378136.3)  reference radius [m], see GM
 %     Quiet (false)  suppress the coverage summary
+%     Algorithm ("auto")  how the chain is applied to each epoch: "auto" |
+%             "operator" | "chain". "chain" runs shAnalysisGrid -> filter
+%             -> shSynthesis on every epoch. "operator" builds that map
+%             once, per order, as shLowLevel.leakageCorrect does, and
+%             applies it as two matrix products per order and epoch - the
+%             same map, its rounding reordered: against "chain", max |dk|
+%             1.8e-15 and the same NaN pattern on a 1-degree grid at
+%             nmax 89, and 7x faster at 24 epochs, 12x at 120 (one run
+%             each, R2026a). It needs a ring grid and a degree filter
+%             ("none" or "gauss<radiusKm>"). "auto" takes the
+%             operator where it applies and its factors fit 2 GB, and the
+%             chain otherwise - a DDK or designed W struct always keeps
+%             the chain
 %
 %   Outputs
 %     k          (nLat x nLon) double  scaling factors; NaN where the
@@ -60,6 +73,8 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %           nmax      (1,1) double  degree the scaling was built at
 %           filter    (1,1) string  the filter it was built for
 %           epochs    (1,1) double  epochs that entered the regression
+%           algorithm (1,1) string  "operator" | "chain" - the form the
+%                     chain was applied in
 %
 %   Python-validated in tools/dev/validate_leakage.py: amplitude
 %   invariance (k depends on the pattern, not the model's scale, to
@@ -85,6 +100,10 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %         the grid supports nmax < 2; give at least 3 latitudes
 %     shLowLevel:gridScaling:badSize
 %         model is not nLat x nLon x T for the given latDeg and lonDeg
+%     shLowLevel:gridScaling:noOperator
+%         Algorithm = "operator" was given for a grid shAnalysisGrid does
+%         not analyse by rings, or for a filter that is not a degree
+%         filter (a DDK or designed W struct)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-08-11 (v3.2.0).
@@ -99,6 +118,8 @@ arguments
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
     opts.Quiet (1,1) logical = false
+    opts.Algorithm (1,1) string ...
+        {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
 end
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
@@ -130,13 +151,24 @@ if nBad > 0
          'there is a choice to make explicitly.'], nBad);
 end
 [wFilt, fname] = resolveFilter(opts.Filter, nmax);
+% the chain the data saw, built once for all epochs (the private
+% leakageChain, shared with leakageCorrect and leakageDataDriven)
+[F, algorithm, method] = leakageChain(opts.Algorithm, [nLat, nLon], ...
+    latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+if isempty(F)
+    error('shLowLevel:gridScaling:noOperator', ...
+        ['Algorithm = "operator" needs a ring grid (shAnalysisGrid ' ...
+         'chose "%s") and a degree filter ("none" or "gauss<radiusKm>"); ' ...
+         'a DDK or designed W struct couples coefficients and keeps the ' ...
+         'chain.'], method);
+end
 
 num = zeros(nLat, nLon);
 den = zeros(nLat, nLon);
 sig = zeros(nLat, nLon);                 % the MODEL's own power per pixel
 for t = 1:T
     tru = model(:, :, t);
-    flt = applyChain(tru, latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+    flt = F(tru);
     num = num + tru .* flt;
     den = den + flt .* flt;
     sig = sig + tru .* tru;
@@ -167,7 +199,7 @@ info = struct('covered', nnz(fin) / numel(k), ...
     'kMin', minOr(k(onSignal)), 'kMax', maxOr(k(onSignal)), ...
     'onSignal', nnz(onSignal), ...
     'clipped', nClip, 'nmax', nmax, ...
-    'filter', fname, 'epochs', T);
+    'filter', fname, 'epochs', T, 'algorithm', algorithm);
 if ~opts.Quiet
     fprintf(['gridScaling: k median %.3f (range %.3f..%.3f) over the ' ...
              '%d pixels the model gives mass to; %.1f%% of the grid has ' ...
@@ -187,27 +219,6 @@ end
 
 function v = maxOr(x)
 if isempty(x), v = NaN; else, v = max(x); end
-end
-
-function out = applyChain(field, latDeg, lonDeg, nmax, wFilt, GM, R)
-%APPLYCHAIN analysis -> filter -> synthesis, the operator the data saw.
-%   GM and R must be the SAME on both sides: shAnalysisGrid converts a
-%   quantity into Stokes coefficients using them, and shSynthesis
-%   converts back. They therefore cancel exactly and the result does not
-%   depend on their values - but mismatching them (or leaving synthesis
-%   at GM = R = 1) scales the field by ~1e-7 and silently ruins the
-%   iteration.
-[C, S] = shLowLevel.shAnalysisGrid(field, latDeg, lonDeg, nmax, ...
-    GM = GM, R = R);
-if ~isempty(wFilt)
-    if isstruct(wFilt)
-        [C, S] = shLowLevel.applyDDK(C, S, wFilt);
-    else
-        C = C .* wFilt(:);
-        S = S .* wFilt(:);
-    end
-end
-out = shLowLevel.shSynthesis(C, S, GM, R, latDeg, lonDeg);
 end
 
 function [w, name] = resolveFilter(F, nmax)

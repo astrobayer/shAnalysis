@@ -100,6 +100,8 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %                        whichever Method ran
 %           method       (1,1) string  "deviation" or "scale" - the
 %                        correction FHAT is
+%           algorithm    (1,1) string  "operator" | "chain" - the form
+%                        the filter chain was applied in
 %
 %   Options
 %     Mask      ([])      (nLat x nLon) double  the catchment function
@@ -121,6 +123,22 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %     GM        (3.986004415e14)  used identically on both sides of the
 %                         chain, so it cancels
 %     R         (6378136.3)  as GM
+%     Algorithm ("auto")  how the chain is applied, 3 T + 1 times per
+%                         call: "auto" | "operator" | "chain". "chain"
+%                         runs shAnalysisGrid -> filter -> shSynthesis
+%                         every time. "operator" builds that map once,
+%                         per order, as shLowLevel.leakageCorrect does,
+%                         and applies it as two matrix products per order
+%                         - the same map, its rounding reordered: the
+%                         leakageOnce series agrees with "chain" to 9.1e-16
+%                         relative on a 1-degree grid at nmax 89, and
+%                         the call is 9x faster at 24 epochs, 14x at 120
+%                         (one run each, R2026a). It needs a ring grid
+%                         and a degree filter ("none" or
+%                         "gauss<radiusKm>"). "auto"
+%                         takes the operator where it applies and its
+%                         factors fit 2 GB, and the chain otherwise - a
+%                         DDK or designed W struct always keeps the chain
 %
 %   Example
 %     % ewh is (nLat x nLon x T) of Gaussian-300 filtered fields
@@ -166,6 +184,10 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %         gridSeries is not nLat x nLon x T for the given latDeg/lonDeg
 %     shLowLevel:leakageDataDriven:emptyMask
 %         Mask has zero area - there is no catchment to average over
+%     shLowLevel:leakageDataDriven:noOperator
+%         Algorithm = "operator" was given for a grid shAnalysisGrid does
+%         not analyse by rings, or for a filter that is not a degree
+%         filter (a DDK or designed W struct)
 %     shLowLevel:leakageDataDriven:nanInput
 %         gridSeries contains a non-finite value; the phase and ratio
 %         steps are least squares over the WHOLE series and cannot skip
@@ -188,6 +210,8 @@ arguments
         ["deviation", "scale"])} = "deviation"
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
+    opts.Algorithm (1,1) string ...
+        {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
 end
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
@@ -234,7 +258,17 @@ area = sum(mask .* cellW, 'all');
 assert(area > 0, 'shLowLevel:leakageDataDriven:emptyMask', ...
     'Mask has zero area - there is no catchment to average over.');
 
-chain = @(f) applyChain(f, latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+% the chain the data saw, built once for all 3 T + 1 applications (the
+% private leakageChain, shared with leakageCorrect and gridScaling)
+[chain, algorithm, method] = leakageChain(opts.Algorithm, [nLat, nLon], ...
+    latDeg, lonDeg, nmax, wFilt, opts.GM, opts.R);
+if isempty(chain)
+    error('shLowLevel:leakageDataDriven:noOperator', ...
+        ['Algorithm = "operator" needs a ring grid (shAnalysisGrid ' ...
+         'chose "%s") and a degree filter ("none" or "gauss<radiusKm>"); ' ...
+         'a DDK or designed W struct couples coefficients and keeps the ' ...
+         'chain.'], method);
+end
 avg = @(f) sum(f .* mask .* cellW, 'all') / area;
 
 % Rbar: the filtered catchment function. Thesis eq. (3.19) writes the
@@ -289,28 +323,11 @@ info = struct('filtered', gbarC, 'leakage', lHat, 'deviation', dFHat, ...
     'phaseDeg', phaseDeg, 'leakageRatio', leakRatio, ...
     'deviationRatio', devRatio, ...
     'areaFraction', area / sum(cellW, 'all'), ...
-    'nmax', nmax, 'filter', fname, 'scale', s, 'method', opts.Method);
+    'nmax', nmax, 'filter', fname, 'scale', s, 'method', opts.Method, ...
+    'algorithm', algorithm);
 end
 
 % ------------------------------------------------------------- helpers
-function out = applyChain(field, latDeg, lonDeg, nmax, wFilt, GM, R)
-%APPLYCHAIN analysis -> filter -> synthesis, the operator the data saw.
-%   GM and R are used identically on both sides, so they cancel exactly;
-%   mismatching them scales the field by ~1e-7 and ruins everything
-%   downstream silently.
-[C, S] = shLowLevel.shAnalysisGrid(field, latDeg, lonDeg, nmax, ...
-    GM = GM, R = R);
-if ~isempty(wFilt)
-    if isstruct(wFilt)
-        [C, S] = shLowLevel.applyDDK(C, S, wFilt);
-    else
-        C = C .* wFilt(:);
-        S = S .* wFilt(:);
-    end
-end
-out = shLowLevel.shSynthesis(C, S, GM, R, latDeg, lonDeg);
-end
-
 function z = analytic(x)
 %ANALYTIC Analytic signal by FFT - hilbert() is Signal Processing Toolbox.
 %   Zero the negative frequencies and double the positive ones, leaving
