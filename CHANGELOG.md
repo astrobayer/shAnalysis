@@ -1,5 +1,94 @@
 # Changelog
 
+## [10.3.0] - 2026-12-04 - WP22: measured speed-ups, and the leakage items left by WP21 (numerics review of 9.3.1)
+
+A MINOR release (WP22, approved 2026-12-04): new `Algorithm` options on
+gridScaling and leakageDataDriven (the 6.2.0 precedent) and a new `R`
+option on oceanRMS. Speed-ups P-002 and P-003 at rounding level, as
+approved, measured on the rebased code (one run each, R2026a,
+MATTHIASPC): gridScaling 7.2x-12.7x, leakageDataDriven 10.3x-14.3x,
+tvANSFilter 2.2x-2.6x per call.
+
+### Changed
+- `shLowLevel.gridScaling` and `shLowLevel.leakageDataDriven` build the
+  chain analysis -> filter -> synthesis once per call, as the per-order
+  operator `shLowLevel.leakageCorrect` has used since 6.2.0, instead of a
+  full `shAnalysisGrid` + `shSynthesis` per epoch (P-002). Both take
+  `Algorithm = "auto" | "operator" | "chain"` (default `"auto"`) and report
+  `info.algorithm`; `"chain"` is the per-epoch path and is `isequaln` to the
+  functions before this release (k, fHat and every info field). Measured on
+  a 1-degree grid, nmax 89, Gaussian 300 km, R2026a, one run each:
+  gridScaling max |dk| 1.8e-15 (max |k| 2.29), the same NaN pattern,
+  0.743 -> 0.104 s at T 24 (7.1x), 1.741 -> 0.171 s at T 60 (10.2x),
+  3.580 -> 0.297 s at T 120 (12.1x); leakageDataDriven leakageOnce 9.1e-16
+  and fHat 1.2e-15 relative, 2.257 -> 0.245 s at T 24 (9.2x),
+  5.627 -> 0.412 s at T 60 (13.7x), 11.285 -> 0.825 s at T 120 (13.7x).
+  A W struct (DDK, `designFilter`) couples coefficients, so `"auto"` keeps
+  the chain for it, and `"operator"` refuses it with the new identifiers
+  `shLowLevel:gridScaling:noOperator` and
+  `shLowLevel:leakageDataDriven:noOperator`. The default changes the
+  rounding, so this is the documented-option-added case (MINOR by the 6.2.0
+  precedent; WP22 is recorded as PATCH in CLAUDE.md, see the report).
+- The chain helpers moved out of `leakageCorrect` into the private
+  `+shLowLevel/private/leakageChain.m`, which all three functions call (one
+  copy, A17). `leakageCorrect` is bitwise what it was: field and info
+  `isequal`/`isequaln` for `Algorithm` "auto", "operator" and "chain".
+- `shLowLevel.tvANSFilter` on the block path applies W_t and forms the
+  posterior sigma for all months of a block in one product instead of
+  one month at a time (P-003). Rounding level: Xfres 2.4e-16 to 4.7e-16
+  of its maximum, sigma 2.5e-16 to 3.3e-16, Xf 0.9e-16 to 1.4e-16, at
+  Lmax 60/96/120, T 180/200/250. The loops run 4.9x to 5.8x faster and
+  the call 2.1x to 2.6x (0.206 -> 0.079 s, 0.471 -> 0.229 s,
+  0.792 -> 0.332 s). The full (`Blocks = "off"`, constrained) path is
+  unchanged.
+
+### Fixed
+- `shLowLevel.leakageCorrect`: a "discrepancy" stop returns the iterate
+  whose residual met Tau * NoiseLevel, not the one after it (Morozov;
+  numerics review 9.3.1, Low N, probe N_g5_2). Probe case: 0.205 m -> 0
+  from m_0; with 2 % noise (k* = 7) basin-mean error -0.0151 -> -0.0186,
+  field RMS error 0.1822 -> 0.1693. The step and maxIter stops are
+  bitwise unchanged. On the GravIS Greenland audit cache: headline
+  -225.68 -> -225.64 Gt/yr (6371 km area), wrong-noise control
+  -201.00 -> -202.55.
+- `shLowLevel.leakageDataDriven`: for a W struct (DDK, designFilter) the
+  deviation integral filters the deviation field itself instead of the
+  Rbar shortcut, which assumes a self-adjoint filter (probe
+  C_g5_leakageDataDrivenDeviationRbarForm): DDK3 deviationOnce 2.5e-3
+  relative, fHat 1.1e-4 of max; two more chain applications per epoch
+  (0.35 -> 0.62 s on the probe case). Isotropic filters bitwise
+  unchanged.
+- `shLowLevel.oceanRMS` erodes on R = 6378136.3 m (new option `R`, the
+  evalMask/erodeMask default) instead of 6371 km; `shLowLevel.bprCompare`
+  reports `distanceKm` on 6378.1363 km (x 1.00112). oceanRMS at 1000 km
+  on a 1-degree grid: 20904 -> 20920 pixels, RMS -2.6e-4 relative.
+
+### Documentation
+- leakageCorrect help and the guide's Greenland chapter: chain Gt figures
+  scaled by (R/6371 km)^2 = 1.0022415 (-259.8 -> -260.4, -240.2 ->
+  -240.7, -242.5 -> -243.0, -224.6 -> -225.1; percentages to match);
+  -201.0 -> -203.0 (scaled, plus the discrepancy fix); the V4c recipe
+  integrates on R.
+
+- README: the "independent 2026-08 audit" sentence is history and is
+  restored to that audit's own numbers (-225.7 vs -224.6 Gt/yr); 10.2.0
+  had rewritten its headline to the new chain value.
+
+### Tests
+- testCorrectness +6:
+  - `testGridScalingOperatorIsTheChain`;
+  - `testLeakageDataDrivenOperatorIsTheChain`;
+  - `testTvANSBatchedIsThePerMonthLoop`;
+  - `testLeakageCorrectDiscrepancyReturnsTheTestedIterate`;
+  - `testLeakageDataDrivenDeviationIsDirectForAWStruct`;
+  - `testOceanRMSAndBprCompareUseTheEvalMaskRadius`.
+- `testLeakageCorrectChainIsItsCapturedSelf`: the discrepancy case is held
+  to the captured code run one update less.
+- 588 -> 594 runs.
+
+### Verdict
+- Tier A on MATTHIASPC (R2026a); the board row is in CLAUDE.md 6.2.
+
 ## [10.2.0] - 2026-12-04 - WP21: claims and remaining numerics (numerics review of 9.3.1)
 
 A MINOR release (WP21, approved 2026-12-04): new options `NoiseSigma`
