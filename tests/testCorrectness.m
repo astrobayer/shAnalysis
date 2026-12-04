@@ -10314,3 +10314,42 @@ function out = gaussChain(f, lat, lon, nmax, GM, R)
 w = shLowLevel.shGaussianWeights(nmax, 500);
 out = shLowLevel.shSynthesis(C .* w(:), S .* w(:), GM, R, lat, lon);
 end
+
+function testOceanRMSAndBprCompareUseTheEvalMaskRadius(testCase)
+%TESTOCEANRMSANDBPRCOMPAREUSETHEEVALMASKRADIUS numerics review 9.3.1
+%   (Low N, the 6371 km constant WP21 removed from erodeMask; deferred to
+%   WP22 for these two). oceanRMS eroded its ocean, and bprCompare
+%   measured distanceKm, on 6371 km where evalMask and erodeMask use
+%   R = 6378136.3 m: distances 0.112 % short. Oracles: the haversine
+%   distance on R, looped here - for oceanRMS the eroded mask (exact,
+%   with MinDistanceKm placed 0.05 % below one point's distance, inside
+%   the 0.112 % the radius moves it), for bprCompare distanceKm at 1e-9
+%   km (acos against haversine). oceanRMS honours R =; bprCompare has no
+%   R option, since R would be a prefix of its RhoWater.
+lat = (-85:10:85)'; lon = (5:10:355)';
+[LO, LA] = meshgrid(lon, lat);
+oc = LA < 0 & ~(LO > 100 & LO < 160 & LA > -40);
+hav = @(R, la1, lo1, la2, lo2) 2 * R * asin(sqrt(sind((la1 - la2) / 2).^2 + ...
+    cosd(la1) .* cosd(la2) .* sind((lo1 - lo2) / 2).^2));
+dR = inf(size(oc)); d6 = inf(size(oc));
+for j = find(oc)'
+    dR(j) = min(hav(6378.1363, LA(~oc), LO(~oc), LA(j), LO(j)));
+    d6(j) = min(hav(6371, LA(~oc), LO(~oc), LA(j), LO(j)));
+end
+dk = median(dR(oc)) * (1 - 5e-4);
+[~, info] = shLowLevel.oceanRMS(ones(size(LA)), lat, lon, oc, MinDistanceKm = dk);
+verifyEqual(testCase, info.mask, oc & dR > dk, 'oceanRMS on R');
+verifyNotEqual(testCase, oc & dR > dk, oc & d6 > dk, ...
+    'the threshold must separate the two radii, or the test proves nothing');
+[~, i6] = shLowLevel.oceanRMS(ones(size(LA)), lat, lon, oc, MinDistanceKm = dk, ...
+    R = 6371000);
+verifyEqual(testCase, i6.mask, oc & d6 > dk, 'oceanRMS R = 6371 km');
+t = 2003 + ((1:30)' - 0.5) / 12;
+rng(5);
+obp = struct('grid', randn(numel(lat), numel(lon), 30), 'lat', lat, ...
+    'lon', lon, 'epochs', t);
+st = struct('lat', 7, 'lon', 33, 'epochs', t, 'value', randn(30, 1));
+rep = shLowLevel.bprCompare(obp, st, Units = "cm");
+verifyEqual(testCase, rep.distanceKm, hav(6378.1363, 7, 33, rep.pixel(1), ...
+    rep.pixel(2)), 'AbsTol', 1e-9, 'bprCompare on R');
+end

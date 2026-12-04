@@ -41,6 +41,8 @@ function [rmsVal, info] = oceanRMS(grid, latDeg, lonDeg, ocean, opts)
 %             computation. The erosion costs O(nOcean x nLand); on fine
 %             grids raise this, at the cost of a distance error of order
 %             n grid steps
+%     R (6378136.3)  (1,1) double  sphere radius [m] of the distances,
+%             the default of shLowLevel.evalMask and shLowLevel.erodeMask
 %
 %   Outputs
 %     rmsVal     (1,1) double  open-ocean RMS, in GRID's units. NaN when
@@ -79,6 +81,7 @@ arguments
     opts.MinDistanceKm (1,1) double {mustBeNonnegative} = 1000
     opts.Weighted (1,1) logical = true
     opts.Subsample (1,1) double {mustBeInteger, mustBePositive} = 1
+    opts.R (1,1) double {mustBePositive, mustBeFinite} = 6378136.3
 end
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
@@ -99,7 +102,8 @@ end
 assert(any(isOc(:)), 'shLowLevel:oceanRMS:emptyOcean', ...
     'The ocean mask selects no points.');
 
-keep = erodeMask(isOc, LA, LO, opts.MinDistanceKm, opts.Subsample);
+keep = erodeMask(isOc, LA, LO, opts.MinDistanceKm, opts.Subsample, ...
+    opts.R / 1e3);
 n = nnz(keep);
 w = cosd(LA);
 if n == 0
@@ -119,13 +123,13 @@ info = struct('nPixels', n, 'fractionUsed', n / numel(grid), ...
 end
 
 % ------------------------------------------------------------- helpers
-function keep = erodeMask(isOc, LA, LO, dkm, sub)
+function keep = erodeMask(isOc, LA, LO, dkm, sub, R)
 %ERODEMASK Ocean points farther than dkm from the nearest non-ocean point.
+%   R is the sphere radius [km], the one shLowLevel.evalMask uses.
 keep = isOc;
 if dkm <= 0 || all(isOc(:))
     return
 end
-R = 6371;
 la = deg2rad(LA(isOc));
 lo = deg2rad(LO(isOc));
 nla = deg2rad(LA(~isOc));
