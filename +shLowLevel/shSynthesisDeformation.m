@@ -53,6 +53,9 @@ function [up, north, east] = shSynthesisDeformation(C, S, R, latDeg, lonDeg, opt
 %     shLowLevel:shSynthesisDeformation:badInput
 %         C and S differ in size, or Mode="points" got LAT and LON of
 %         unequal length
+%     shLowLevel:shSynthesisDeformation:badLoveNumbers
+%         1+kn is zero or not finite at a degree >= Nmin - the factors
+%         divide by it (a CM-frame set with k1 = -1 needs Nmin = 2)
 %     shLowLevel:shSynthesisDeformation:missingLoveNumbers
 %         kn, hn or ln does not cover degrees 0..nmax
 %
@@ -89,6 +92,14 @@ if pts
         'Mode="points" needs equal-length LAT and LON.');
 end
 
+den = 1 + opts.kn(1:n1);
+kb = find(~isfinite(den(:)) | den(:) == 0);
+kb = kb(kb - 1 >= opts.Nmin);                    % degrees below Nmin are zeroed
+if ~isempty(kb)
+    error('shLowLevel:shSynthesisDeformation:badLoveNumbers', ...
+        ['1+kn = %g at degree %d - the deformation factors divide by it. ' ...
+         '(A CM-frame set with k1 = -1 needs Nmin = 2.)'], den(kb(1)), kb(1) - 1);
+end
 nn = (0:nmax)';
 fU = R * opts.hn(1:n1) ./ (1 + opts.kn(1:n1));
 fH = R * opts.ln(1:n1) ./ (1 + opts.kn(1:n1));

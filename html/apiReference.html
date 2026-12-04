@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v10.1.1)</h1>
+<h1>shAnalysis API reference (v10.1.2)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -161,7 +161,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.applyDDK">
 <h3><code>shLowLevel.applyDDK(C, S, W)</code></h3>
 <p class="h1line">Apply an order-block-diagonal (DDK-style) filter to coefficients.</p>
-<p>[CF, SF] = shLowLevel.applyDDK(C, S, W) applies the filter container from shLowLevel.readDDK: within each (order m, cs) block, the degree vector c(n1..n2) is replaced by W.blocks(k).M * c. Degrees present in C but not covered by any block pass through UNCHANGED (typically n &lt; 2). User-facing wrappers: g.applyDDK(W), ts.applyDDK(W).</p>
+<p>[CF, SF] = shLowLevel.applyDDK(C, S, W) applies the filter container from shLowLevel.readDDK: within each (order m, cs) block, the degree vector c(n1..n2) is replaced by W.blocks(k).M * c. Degrees above the filter&#x27;s W.nmax - and with them every order above it - are set to ZERO, as the reference filterSH (github.com/strawpants/GRACE-filter) does: the filter carries no information there. Degrees up to W.nmax that no block covers pass through UNCHANGED (typically n &lt; 2, below the filter&#x27;s Lmin). An Lmax-120 filter on an n96 field zeroes nothing. User-facing wrappers: g.applyDDK(W), ts.applyDDK(W).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>C</code></td><td>n x m</td><td>double</td><td>required</td></tr><tr><td><code>S</code></td><td>n x m</td><td>double</td><td>required</td></tr><tr><td><code>W</code></td><td>1 x 1</td><td>struct</td><td>required</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>Cf</code></td><td>(nmax+1 x nmax+1) double   DDK-filtered cosine coefficients</td></tr>
@@ -1185,7 +1185,7 @@ code itself.</p>
 <p class="h1line">Load a DDK (Kusche) anisotropic decorrelation filter.</p>
 <p>W = shLowLevel.readDDK(SOURCE) loads a DDK filter into the toolbox&#x27;s order-block container, ready for shLowLevel.applyDDK / g.applyDDK / ts.applyDDK. The DDK filters (Kusche 2007; Kusche et al. 2009, DDK1..DDK8) are the standard published anisotropic alternative to Gaussian smoothing and the usual benchmark against tvANS.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>source</code></td><td>n x m</td><td>-</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Nmax</code></td><td>n x m</td><td>double</td><td>[]</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>[]</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>W</code></td><td>(1,1) struct  fields nmax    (1,1) double  maximum degree the filter covers name    (1,1) string  the path of the file read (for a name form, the file it resolved to); a W struct keeps its own blocks  (1 x K) struct array  one per (order, cs) block (241 for the Lmax-120 binary files), each with m (1,1 double), cs (1,1 double, 0 for C and 1 for S), n (1,B double, the degrees) and M (B x B double, the square block matrix)</td></tr>
 </table>
@@ -1526,7 +1526,7 @@ code itself.</p>
 <p class="h1line">Remove correlated (north-south striping) noise from Stokes</p>
 <p>coefficients, following Swenson &amp; Wahr (2006).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>C</code></td><td>n x m</td><td>double</td><td>required</td></tr><tr><td><code>S</code></td><td>n x m</td><td>double</td><td>required</td></tr></table>
-<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>MinOrder</code></td><td>1 x 1</td><td>double</td><td>6</td></tr><tr><td><code>PolyOrder</code></td><td>1 x 1</td><td>double</td><td>3</td></tr><tr><td><code>WindowLength</code></td><td>n x m</td><td>double</td><td>[]</td></tr></table>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>MinOrder</code></td><td>1 x 1</td><td>double</td><td>6</td></tr><tr><td><code>PolyOrder</code></td><td>1 x 1</td><td>double</td><td>3</td></tr><tr><td><code>WindowLength</code></td><td>1 x 1</td><td>double</td><td>[]</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>Cf</code></td><td>(nmax+1 x nmax+1) double   destriped cosine coefficients</td></tr>
 <tr><td><code>Sf</code></td><td>(nmax+1 x nmax+1) double   destriped sine coefficients</td></tr>
@@ -1686,7 +1686,10 @@ code itself.</p>
 <tr><td><code>ab</code></td><td>(12 x 2) double  [a, b] per calendar month (Jan..Dec); evaluate as sigmaM = ab(mo, 1) * l.^ab(mo, 2) info (1 x 1) struct  nPerMonth (12 x 1 epochs used), LRange, abAll (T x 2 per-epoch fits, for inspection)</td></tr>
 </table>
 <b>Example</b><pre>    [ab, ~] = shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs);
-    sigM = ab(4, 1) * (2:96)&#x27;.^ab(4, 2);   % April signal model</pre>
+    sigM = ab(4, 1) * (2:96)&#x27;.^ab(4, 2);   % April signal model
+
+  Gap months are not handled here: a NaN or Inf anywhere in CS, SS or
+  EPOCHS is refused. Drop gap months first, e.g. ts.dropNaN().</pre>
 </div>
 <div class="entry" id="shLowLevel.slepianBasis">
 <h3><code>shLowLevel.slepianBasis(idx, region, opts)</code></h3>
@@ -1797,7 +1800,11 @@ code itself.</p>
 <tr><td><code>out</code></td><td>(1,1) struct  fields: .sigma    (1,N) double  noise standard deviation per series .variance (1,N) double  raw LS variance estimates (may be &lt; 0) .pairVar  (P,3) double  [i j var(x_i - x_j)] per pair .clipped  (1,N) logical true where variance was clipped to 0</td></tr>
 </table>
 <b>Example</b><pre>    out = shLowLevel.threeCorneredHat(Y3);   % T x 3 basin series (CSR/GFZ/JPL)
-    fprintf(&quot;noise levels: %s\n&quot;, sprintf(&quot;%.3g &quot;, out.sigma))</pre>
+    fprintf(&quot;noise levels: %s\n&quot;, sprintf(&quot;%.3g &quot;, out.sigma))
+
+  Gaps are not handled: a NaN or Inf anywhere in X is refused, so a
+  NaN variance is never reported as a clipped-to-zero sigma. Pass the
+  common finite epochs.</pre>
 </div>
 <div class="entry" id="shLowLevel.tvANSFilter">
 <h3><code>shLowLevel.tvANSFilter(X, tYears, idx, opts)</code></h3>
@@ -2027,7 +2034,7 @@ code itself.</p>
 <div class="entry" id="shCoefficients.applyDDK">
 <h3><code>shCoefficients.applyDDK(obj, W)</code></h3>
 <p class="h1line">Apply a DDK (order-block-diagonal) decorrelation filter.</p>
-<p>OUT = obj.applyDDK(W) with W anything shLowLevel.readDDK reads (a released binary Wbd filter file, a struct, a .mat file, or the documented ASCII exchange format). Degrees not covered by the filter pass through unchanged; sigmas are NOT propagated through the filter (set to NaN - use shLowLevel.mcPropagate for filtered uncertainties).</p>
+<p>OUT = obj.applyDDK(W) with W anything shLowLevel.readDDK reads (a released binary Wbd filter file, a struct, a .mat file, or the documented ASCII exchange format). Degrees above the filter&#x27;s nmax are set to zero, as the reference filterSH does; degrees up to it that no block covers (n &lt; 2) pass through unchanged. Sigmas are NOT propagated through the filter (set to NaN - use shLowLevel.mcPropagate for filtered uncertainties).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td>required</td></tr><tr><td><code>W</code></td><td>n x m</td><td>-</td><td>required</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>out</code></td><td>(1 x 1) shCoefficients   DDK-decorrelated</td></tr>
@@ -2540,7 +2547,7 @@ code itself.</p>
 <div class="entry" id="shSeries.applyDDK">
 <h3><code>shSeries.applyDDK(obj, W)</code></h3>
 <p class="h1line">Apply a DDK decorrelation filter to every epoch.</p>
-<p>OUT = ts.applyDDK(W), W from shLowLevel.readDDK. Sigma stacks are invalidated (NaN) - the filter correlates coefficients.</p>
+<p>OUT = ts.applyDDK(W), W from shLowLevel.readDDK. Degrees above the filter&#x27;s nmax are set to zero in every epoch, as the reference filterSH does (shLowLevel.applyDDK). Sigma stacks are dropped ([]) - the filter correlates coefficients.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td>required</td></tr><tr><td><code>W</code></td><td>n x m</td><td>-</td><td>required</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>out</code></td><td>(1 x 1) shSeries   DDK-decorrelated per month</td></tr>
@@ -2847,7 +2854,7 @@ code itself.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Range</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>Estimator</code></td><td>1 x 1</td><td>string</td><td>&quot;arithmetic&quot;</td></tr><tr><td><code>Periods</code></td><td>1 x :</td><td>double</td><td>double.empty(1,0)</td></tr><tr><td><code>Omitnan</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>MinEpochs</code></td><td>1 x 1</td><td>double</td><td>1</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
-<tr><td><code>g</code></td><td>(1 x 1) shCoefficients   mean field over the window, with sigmas (scatter-based for &quot;arithmetic&quot;, propagated through the fit for &quot;model&quot;)</td></tr>
+<tr><td><code>g</code></td><td>(1 x 1) shCoefficients   mean field over the window, with sigmas (scatter-based for &quot;arithmetic&quot;, propagated through the fit for &quot;model&quot;; NaN for &quot;model&quot; when the window holds exactly as many epochs as the model has parameters, so no residual variance exists)</td></tr>
 <tr><td><code>info</code></td><td>(1,1) struct   fields estimator       (1,1) string   which estimator ran range           (1,2) double   the window requested nUsed           (1,1) double   epochs that contributed nTotal          (1,1) double   epochs in the series nDropped        (1,1) double   epochs dropped as empty span            (1,2) double   first and last epoch used coverage        (1,1) double   used*dt / window length, capped at 1; NaN below two epochs maxGapYears     (1,1) double   largest gap between two used epochs; NaN below two epochs centroidOffset  (1,1) double   mean(used) minus the window centre - how lopsided the sample is epoch           (1,1) double   the epoch stamped on the returned field attenuation     (K+2 x 2) double  [period factor]; Estimator=&quot;model&quot; only</td></tr>
 </table>
 <b>Example</b><pre>    gBase = ts.mean(Range = [2004 2010]);
@@ -2950,7 +2957,7 @@ code itself.</p>
 <div class="entry" id="shSeries.removeGIA">
 <h3><code>shSeries.removeGIA(obj, gia, opts)</code></h3>
 <p class="h1line">Subtract a glacial isostatic adjustment model.</p>
-<p>OUT = ts.removeGIA(GIA, T0=mean(epochs)) subtracts the linear GIA signal  giaRate * (t - T0)  from every epoch. GIA is an shCoefficients object holding RATE coefficients [1/yr] - read your model (ICE-6G_D, Caron et al., ...) from its gfc file with shCoefficients.read; models are ALWAYS user-supplied, never embedded. Trends computed after this are GIA-corrected. The GIA model is truncated to the series nmax; a model with smaller nmax is zero-padded with a note in history.</p>
+<p>OUT = ts.removeGIA(GIA, T0=mean(epochs)) subtracts the linear GIA signal  giaRate * (t - T0)  from every epoch. GIA is an shCoefficients object holding RATE coefficients [1/yr] - read your model (ICE-6G_D, Caron et al., ...) from its gfc file with shCoefficients.read; models are ALWAYS user-supplied, never embedded. Trends computed after this are GIA-corrected. The GIA model is truncated to the series nmax; a model with smaller nmax is zero-padded with a note in history. A model (and a Sigma) with other GM or R than the series is first converted to the series&#x27; GM and R with toReference, exactly, and the history records it (the GravIS ICE-6G_D file carries R = 6378136.46).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td>required</td></tr><tr><td><code>gia</code></td><td>1 x 1</td><td>shCoefficients</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>T0</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Sigma</code></td><td>n x m</td><td>-</td><td>[]</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -3192,4 +3199,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 04-Dec-2026 (v10.1.1). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 04-Dec-2026 (v10.1.2). Generated by tools - do not edit.</p></div></body></html>

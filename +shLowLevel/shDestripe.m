@@ -9,13 +9,15 @@ function [Cf, Sf] = shDestripe(C, S, opts)
 %   m < minOrder are passed through unchanged.
 %
 %   Options
-%     MinOrder (6)   lowest order to filter (below this, real signal
+%     MinOrder (6)   non-negative integer: lowest order to filter
+%                    (below this, real signal
 %                    dominates and destriping mostly removes signal; the
 %                    value is model/application dependent -- verify
 %                    against your own signal-to-noise spectrum, cf.
 %                    plotSHSpectrum's degree-amplitude vs. error-amplitude)
-%     PolyOrder (3)  polynomial order fit and removed per order/parity
-%                    (the classic Swenson & Wahr cubic fit)
+%     PolyOrder (3)  non-negative integer: polynomial order fit and
+%                    removed per order/parity (the classic Swenson &
+%                    Wahr cubic fit)
 %     WindowLength ([])  if empty, fit a single polynomial over the
 %                    full available degree range per order/parity (the
 %                    original Swenson & Wahr formulation). If set, use
@@ -24,7 +26,7 @@ function [Cf, Sf] = shDestripe(C, S, opts)
 %                    2*floor(WindowLength/2)+1 same-parity coefficients
 %                    (so 6 and 7 both give 7), shrunk at the ends of the
 %                    degree range and widened to at least PolyOrder+1.
-%                    The value is not validated. WindowLength=6 with
+%                    It must be a positive integer. WindowLength=6 with
 %                    PolyOrder=3 is the commonly used "P3M6" filter.
 %
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
@@ -37,9 +39,10 @@ function [Cf, Sf] = shDestripe(C, S, opts)
 arguments
     C double
     S double
-    opts.MinOrder (1,1) double = 6
-    opts.PolyOrder (1,1) double = 3
-    opts.WindowLength double = []
+    opts.MinOrder (1,1) double {mustBeInteger, mustBeNonnegative} = 6
+    opts.PolyOrder (1,1) double {mustBeInteger, mustBeNonnegative} = 3
+    opts.WindowLength double {mustBeScalarOrEmpty, mustBeInteger, ...
+        mustBePositive} = []
 end
 minOrder = opts.MinOrder;
 polyOrder = opts.PolyOrder;

@@ -21,6 +21,14 @@ function s = vceRescale(N, Xres, idx, opts)
 %   Outputs
 %     s          (T x 1) double   one noise variance factor per month
 %
+%   A NaN or Inf residual is refused, not scaled: a median of NaN has no
+%   meaningful factor, and the eps floor below must not turn it into
+%   near-infinite weight. Drop gap months before the fit.
+%
+%   Error identifiers
+%     shLowLevel:vceRescale:notFinite
+%         XRES holds a NaN or Inf
+%
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 arguments
@@ -31,6 +39,12 @@ arguments
     opts.Rows logical = true(0, 1)   % extra row mask (banded VCE, v2.2)
 end
 
+if ~all(isfinite(Xres), 'all')
+    bad = find(any(~isfinite(Xres), 1));
+    error('shLowLevel:vceRescale:notFinite', ...
+        'Xres holds NaN or Inf in month(s) %s - drop gap months first.', ...
+        mat2str(bad));
+end
 hi = idx.n >= opts.Nmin;
 if ~isempty(opts.Rows)
     hi = hi & opts.Rows(:);

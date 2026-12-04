@@ -3,13 +3,18 @@ function [Cf, Sf] = applyDDK(C, S, W)
 %
 %   [CF, SF] = shLowLevel.applyDDK(C, S, W) applies the filter container from
 %   shLowLevel.readDDK: within each (order m, cs) block, the degree vector
-%   c(n1..n2) is replaced by W.blocks(k).M * c. Degrees present in C but
-%   not covered by any block pass through UNCHANGED (typically n < 2).
+%   c(n1..n2) is replaced by W.blocks(k).M * c. Degrees above the filter's
+%   W.nmax - and with them every order above it - are set to ZERO, as the
+%   reference filterSH (github.com/strawpants/GRACE-filter) does: the
+%   filter carries no information there. Degrees up to W.nmax that no
+%   block covers pass through UNCHANGED (typically n < 2, below the
+%   filter's Lmin). An Lmax-120 filter on an n96 field zeroes nothing.
 %   User-facing wrappers: g.applyDDK(W), ts.applyDDK(W).
 %
 %   Inputs
 %     C, S  (n1,n1) double   coefficient matrices, C(n+1,m+1)
-%     W     struct           from shLowLevel.readDDK (nmax, blocks(m,cs,n,M))
+%     W     struct           from shLowLevel.readDDK (nmax, blocks(m,cs,n,M));
+%                            W.nmax is the last degree kept
 %   Outputs
 %     Cf         (nmax+1 x nmax+1) double   DDK-filtered cosine coefficients
 %     Sf         (nmax+1 x nmax+1) double   DDK-filtered sine coefficients
@@ -57,5 +62,10 @@ for k = 1:numel(W.blocks)
     else
         Sf(ii, b.m+1) = M * S(ii, b.m+1);
     end
+end
+% degrees above the filter's nmax carry no filter: zeroed, as filterSH
+if W.nmax + 2 <= n1
+    Cf(W.nmax+2:end, :) = 0;
+    Sf(W.nmax+2:end, :) = 0;
 end
 end

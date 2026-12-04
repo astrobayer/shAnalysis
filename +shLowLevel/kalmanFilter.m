@@ -127,6 +127,12 @@ function filt = kalmanFilter(model, obs, opts)
 %     shLowLevel:kalmanFilter:ambiguousObs
 %         an epoch carries both l/R and N/b - give one observation mode
 %         per epoch
+%     shLowLevel:kalmanFilter:badR
+%         an epoch's R has a NaN or Inf entry or a negative variance on
+%         its diagonal
+%     shLowLevel:kalmanFilter:notFinite
+%         an epoch's l (solution mode) or N or b (neq mode) holds a NaN
+%         or Inf; leave a gap epoch's fields empty instead
 %     shLowLevel:kalmanFilter:sizeMismatch
 %         an epoch's l/R or N/b does not have the state dimension P
 %
@@ -218,6 +224,15 @@ for t = 1:T
             error('shLowLevel:kalmanFilter:sizeMismatch', ...
                 'Epoch %d: l must be P x 1 and R P x P (or P x 1), P = %d.', t, P);
         end
+        if ~all(isfinite(R), 'all') || any(diag(R) < 0)
+            error('shLowLevel:kalmanFilter:badR', ...
+                ['Epoch %d: R must be finite with non-negative variances ' ...
+                 '(min diagonal %g).'], t, min(diag(R)));
+        end
+        if ~all(isfinite(l))
+            error('shLowLevel:kalmanFilter:notFinite', ...
+                'Epoch %d: l holds NaN or Inf - leave a gap epoch empty.', t);
+        end
         if doQC
             d = l - xm(1:P);
             S = Pm(1:P, 1:P) + R;
@@ -255,6 +270,10 @@ for t = 1:T
         if ~isequal(size(o.N), [P P]) || numel(o.b) ~= P
             error('shLowLevel:kalmanFilter:sizeMismatch', ...
                 'Epoch %d: N must be P x P and b P x 1, P = %d.', t, P);
+        end
+        if ~all(isfinite(o.N), 'all') || ~all(isfinite(o.b))
+            error('shLowLevel:kalmanFilter:notFinite', ...
+                'Epoch %d: N or b holds NaN or Inf - leave a gap epoch empty.', t);
         end
         if doQC
             u = o.b(:) - o.N * xm(1:P);

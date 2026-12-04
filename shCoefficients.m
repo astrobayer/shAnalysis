@@ -168,7 +168,8 @@ methods
 %         segment marks a check shared by the binary operators, so it
 %         stays stable if the private helper behind it is renamed
         %     shCoefficients:operands:constantsMismatch
-        %         the operands differ in GM or R - convert first with
+        %         the operands differ in GM by more than 1e-12 or in R by
+        %         more than 1e-9, relative - convert first with
         %         toReference(GM=..., R=...)
         %     shCoefficients:operands:epochMismatch
         %         the operand epochs differ by more than 0.02 yr.
@@ -207,7 +208,8 @@ methods
 %         segment marks a check shared by the binary operators, so it
 %         stays stable if the private helper behind it is renamed
         %     shCoefficients:operands:constantsMismatch
-        %         the operands differ in GM or R - convert first with
+        %         the operands differ in GM by more than 1e-12 or in R by
+        %         more than 1e-9, relative - convert first with
         %         toReference(GM=..., R=...)
         %     shCoefficients:operands:sizeMismatch
         %         the operands differ in nmax - truncate first
@@ -1487,8 +1489,10 @@ methods
         %APPLYDDK Apply a DDK (order-block-diagonal) decorrelation filter.
         %   OUT = obj.applyDDK(W) with W anything shLowLevel.readDDK reads
         %   (a released binary Wbd filter file, a struct, a .mat file, or
-        %   the documented ASCII exchange format). Degrees not covered by
-        %   the filter pass through unchanged; sigmas are NOT propagated
+        %   the documented ASCII exchange format). Degrees above the
+        %   filter's nmax are set to zero, as the reference filterSH does;
+        %   degrees up to it that no block covers (n < 2) pass through
+        %   unchanged. Sigmas are NOT propagated
         %   through the filter (set to NaN - use shLowLevel.mcPropagate for
         %   filtered uncertainties).
         %   Outputs
@@ -2213,7 +2217,9 @@ methods (Static, Access = private)
                 'nmax differs (%d vs %d) - use truncate() first.', ...
                 a.nmax, b.nmax);
         end
-        if abs(a.GM - b.GM) > 1e-9 * a.GM || abs(a.R - b.R) > 1e-9 * a.R
+        % GM to 1e-12 relative: 3.986004415e14 against ...418e14 (7.5e-10)
+        % moves C00 by 7.5e-10 under the exact rescale - 4.8 mm of geoid
+        if abs(a.GM - b.GM) > 1e-12 * a.GM || abs(a.R - b.R) > 1e-9 * a.R
             error('shCoefficients:operands:constantsMismatch', ...
                 ['GM/R differ between operands - convert first with ' ...
                  'toReference(GM=..., R=...) (exact spectral rescaling).']);

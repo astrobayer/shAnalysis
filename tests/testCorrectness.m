@@ -9084,6 +9084,163 @@ verifyTrue(testCase, isequal(m.sigmaS(low), sS(low)), 'sigmaS');
 verifyTrue(testCase, m.GM == GM && m.R == R, 'GM, R');
 end
 
+% ---- WP20 (numerics review 9.3.1) ----
+function testMcPropagateNonFiniteEntryGivesNaNSigma(testCase)
+%TESTMCPROPAGATENONFINITEENTRYGIVESNANSIGMA R-003, numerics review
+%   9.3.1: a functional entry returning NaN had sigma 0 (max(NaN, 0) =
+%   0). Oracle: an undefined moment is NaN; the finite entry of the same
+%   run is unaffected - bitwise equal to the run without the NaN entry,
+%   because the draws do not depend on the functional.
+g = shCoefficients(zeros(5), zeros(5), SigmaC = 1e-10 * tril(ones(5)), ...
+    SigmaS = 1e-10 * tril(ones(5), -1));
+out = shLowLevel.mcPropagate(@(gs) NaN, g, N = 3, Seed = 1);
+verifyTrue(testCase, isnan(out.sigma), 'NaN functional, sigma');
+one = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 200, Seed = 2);
+two = shLowLevel.mcPropagate(@(gs) [gs.C(3, 1); NaN], g, N = 200, Seed = 2);
+verifyTrue(testCase, isnan(two.sigma(2)), 'NaN entry, sigma');
+verifyTrue(testCase, isequal(two.sigma(1), one.sigma) && ...
+    isequal(two.mean(1), one.mean), 'the finite entry changed');
+end
+
+function testMeanModelSigmaIsNaNWithoutDof(testCase)
+%TESTMEANMODELSIGMAISNANWITHOUTDOF N-017, numerics review 9.3.1:
+%   mean(Estimator="model") with as many epochs as parameters (6) has no
+%   residual variance - fitDeterministicModel returns resVar = NaN - and
+%   max(NaN, 0) reported sigma 0 exactly. Oracle: undefined -> NaN. One
+%   epoch more gives a finite sigma.
+rng(26);
+ws = warning('off', 'shLowLevel:fitDeterministicModel:fewEpochs');
+cw = onCleanup(@() warning(ws)); %#ok<NASGU> 6 epochs, 6 parameters
+ts = randomSeries(3, 6);
+g = ts.mean(Estimator = "model");
+verifyTrue(testCase, all(isnan(g.sigmaC(:))) && all(isnan(g.sigmaS(:))));
+g7 = randomSeries(3, 7).mean(Estimator = "model");
+verifyTrue(testCase, all(isfinite(g7.sigmaC(:))));
+end
+
+function testLegendreALFSingleLatitudeIsCastToDouble(testCase)
+%TESTLEGENDREALFSINGLELATITUDEISCASTTODOUBLE R-002, numerics review
+%   9.3.1: a single latitude (netCDF grids) made 1e280 * single(u)
+%   overflow - 110 of 242 entries Inf or NaN at nmax 10 in the probe.
+%   Oracle: the double call of the same (single-rounded) latitudes,
+%   bitwise, because the computation is now done in double.
+la = single(deg2rad([10 45 89.9]));
+P = shLowLevel.legendreALF(10, la);
+verifyClass(testCase, P, 'double');
+verifyTrue(testCase, isequal(P, shLowLevel.legendreALF(10, double(la))));
+end
+
+function testAnalysisChunkSizeMustBeInteger(testCase)
+%TESTANALYSISCHUNKSIZEMUSTBEINTEGER R-008, numerics review 9.3.1:
+%   ChunkSize 0.5 made empty chunks and was reported as rankDeficient.
+%   ChunkSize is a positive integer; any valid value partitions the same
+%   sum (1e-14 absolute on coefficients of size 1e-5: the chunks only
+%   reorder the accumulation).
+rng(14);
+n = 400; la = asind(2 * rand(n, 1) - 1); lo = 360 * rand(n, 1);
+C0 = tril(randn(5)) * 1e-5; S0 = tril(randn(5), -1) * 1e-5;
+f = shLowLevel.synthesisPoints(C0, S0, 1, 1, la, lo, ones(n, 1), Nmin = 0);
+Ca = shLowLevel.shAnalysisGrid(f, la, lo, 4, Quantity = "potential", GM = 1, R = 1);
+verifyError(testCase, @() shLowLevel.shAnalysisGrid(f, la, lo, 4, ...
+    Quantity = "potential", GM = 1, R = 1, ChunkSize = 0.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shAnalysisGrid(f, la, lo, 4, ...
+    Quantity = "potential", GM = 1, R = 1, ChunkSize = 1.5), ...
+    'MATLAB:validators:mustBeInteger');
+Cb = shLowLevel.shAnalysisGrid(f, la, lo, 4, Quantity = "potential", ...
+    GM = 1, R = 1, ChunkSize = 37);
+verifyEqual(testCase, Cb, Ca, AbsTol = 1e-14);
+end
+
+function testApplyDDKZeroesDegreesAboveFilterNmax(testCase)
+%TESTAPPLYDDKZEROESDEGREESABOVEFILTERNMAX R-005, numerics review 9.3.1
+%   (Q4, decided "zero them"): a filter cut to Nmax = 20 applied to an
+%   n30 field passed degrees 21..30 through unfiltered and silently; the
+%   reference filterSH (strawpants/GRACE-filter) sets them to zero.
+%   Oracle: zeros above W.nmax, and below it the filter applied to the
+%   field truncated to W.nmax, bitwise (the same block products). The
+%   class wrappers go the same way. Replaces probes_g2/
+%   defectDDKTruncatedFilterLeavesHighDegreesUnfiltered, on the committed
+%   excerpt of the released DDK3 file instead of the pool's copy.
+f = fullfile(testCase.TestData.dataDir, 'Wbd_2-120.a_1d12p_4');
+verifyTrue(testCase, isfile(f));
+W20 = shLowLevel.readDDK(f, Nmax = 20);
+rng(31);
+C = tril(randn(31)) * 1e-9; S = tril(randn(31), -1) * 1e-9;
+[Cf, Sf] = shLowLevel.applyDDK(C, S, W20);
+verifyTrue(testCase, all(Cf(22:31, :) == 0, 'all') && all(Sf(22:31, :) == 0, 'all'));
+[C20, S20] = shLowLevel.applyDDK(C(1:21, 1:21), S(1:21, 1:21), W20);
+verifyTrue(testCase, isequal(Cf(1:21, 1:21), C20) && isequal(Sf(1:21, 1:21), S20));
+g = shCoefficients(C, S);
+gF = g.applyDDK(W20);
+verifyTrue(testCase, isequal(gF.C, Cf) && isequal(gF.S, Sf), 'g.applyDDK');
+ts = shSeries(cat(3, C, 2 * C), Ss = cat(3, S, 2 * S), Epochs = [2010.04; 2010.12]);
+tF = ts.applyDDK(W20);
+verifyTrue(testCase, isequal(tF.Cs(:, :, 1), Cf) && isequal(tF.Ss(:, :, 1), Sf), ...
+    'ts.applyDDK');
+end
+
+function testRestoreRescalesToSeriesConstants(testCase)
+%TESTRESTORERESCALESTOSERIESCONSTANTS N-012, numerics review 9.3.1, as
+%   ruled 2026-12-04 (option 1): restore converts a GAX series with other
+%   GM/R to the series' constants before adding it. Oracle: restoring the
+%   product converted by hand with toReference, epoch by epoch - bitwise,
+%   since both apply shLowLevel.rescaleGMR to the same coefficients. The
+%   constants are CSR RL06.3's: GSM 3.986004415e14 / 6378136.3, GAD
+%   3.986004418e14 / 6378136.6. With equal constants the sum is the
+%   plain one, bitwise (the code of 10.1.1).
+rng(32);
+L = 8; T = 4; ep = 2019 + ((0:T-1)' + 0.5) / 12;
+gsm = shSeries(randn(L+1, L+1, T) .* tril(ones(L+1)) * 1e-10, ...
+    Ss = randn(L+1, L+1, T) .* tril(ones(L+1), -1) * 1e-10, Epochs = ep, ...
+    GM = 3.986004415e14, R = 6378136.3, ProductType = "GSM");
+Cg = randn(L+1, L+1, T) .* tril(ones(L+1)) * 1e-10;
+Sg = randn(L+1, L+1, T) .* tril(ones(L+1), -1) * 1e-10;
+gad = shSeries(Cg, Ss = Sg, Epochs = ep, GM = 3.986004418e14, R = 6378136.6, ...
+    ProductType = "GAD");
+out = gsm.restore(gad);
+byHand = shSeries(arrayfun(@(k) gad.at(k).toReference(GM = gsm.GM, ...
+    R = gsm.R), 1:T), ProductType = "GAD");
+ref = gsm.restore(byHand);
+verifyTrue(testCase, isequal(out.Cs, ref.Cs) && isequal(out.Ss, ref.Ss));
+verifyTrue(testCase, any(contains(out.history, "GAD rescaled from")));
+verifyFalse(testCase, isequal(out.Cs, gsm.Cs + Cg), 'no conversion happened');
+gadEq = shSeries(Cg, Ss = Sg, Epochs = ep, GM = gsm.GM, R = gsm.R, ...
+    ProductType = "GAD");
+plain = gsm.restore(gadEq);
+verifyTrue(testCase, isequal(plain.Cs, gsm.Cs + Cg) && isequal(plain.Ss, gsm.Ss + Sg));
+verifyFalse(testCase, any(contains(plain.history, "rescaled")));
+end
+
+function testRemoveGIARescalesToSeriesConstants(testCase)
+%TESTREMOVEGIARESCALESTOSERIESCONSTANTS N-012, numerics review 9.3.1, as
+%   ruled 2026-12-04 (option 1): ts.removeGIA and clim.removeGIA convert
+%   a GIA model with other GM/R (the GravIS ICE-6G_D file: R =
+%   6378136.46) to the series' constants first. Oracle: the same call on
+%   gia.toReference(GM, R) of the series - bitwise, coefficients and
+%   propagated sigmas; with equal constants nothing is converted.
+rng(33);
+L = 6; T = 12; ep = 2010 + ((0:T-1)' + 0.5) / 12;
+ts = shSeries(randn(L+1, L+1, T) .* tril(ones(L+1)) * 1e-10, ...
+    Ss = randn(L+1, L+1, T) .* tril(ones(L+1), -1) * 1e-10, Epochs = ep, ...
+    GM = 3.986004415e14, R = 6378136.3);
+gia = shCoefficients(tril(randn(L+1)) * 1e-11, tril(randn(L+1), -1) * 1e-11, ...
+    SigmaC = tril(ones(L+1)) * 1e-12, SigmaS = tril(ones(L+1), -1) * 1e-12, ...
+    GM = 3.986004415e14, R = 6378136.46);
+giaRef = gia.toReference(GM = ts.GM, R = ts.R);
+[a, ia] = ts.removeGIA(gia);
+[b, ib] = ts.removeGIA(giaRef);
+verifyTrue(testCase, isequal(a.Cs, b.Cs) && isequal(a.Ss, b.Ss));
+verifyTrue(testCase, isequal(a.sigmaCs, b.sigmaCs) && isequal(ia.rateSigmaC, ib.rateSigmaC));
+verifyTrue(testCase, any(contains(a.history, "GIA model rescaled from")));
+verifyFalse(testCase, any(contains(b.history, "rescaled")));
+clim = ts.climatology();
+c1 = clim.removeGIA(gia);
+c2 = clim.removeGIA(giaRef);
+verifyTrue(testCase, isequal(c1.trendC, c2.trendC) && isequal(c1.trendS, c2.trendS));
+verifyTrue(testCase, any(contains(c1.history, "GIA model rescaled from")));
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

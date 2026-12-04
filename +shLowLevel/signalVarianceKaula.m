@@ -39,8 +39,13 @@ function [ab, info] = signalVarianceKaula(Cs, Ss, epochs, opts)
 %     [ab, ~] = shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs);
 %     sigM = ab(4, 1) * (2:96)'.^ab(4, 2);   % April signal model
 %
+%   Gap months are not handled here: a NaN or Inf anywhere in CS, SS or
+%   EPOCHS is refused. Drop gap months first, e.g. ts.dropNaN().
+%
 %   Error identifiers
 %     shLowLevel:signalVarianceKaula:badRange  LRange exceeds the stack
+%     shLowLevel:signalVarianceKaula:notFinite  CS, SS or EPOCHS holds a
+%         NaN or Inf
 %
 %   Reference: Horvath, Murboeck, Pail, Horwath (2018), Geosciences 8,
 %   323, doi:10.3390/geosciences8090323.
@@ -52,6 +57,12 @@ arguments
     Ss (:,:,:) double
     epochs (:,1) double
     opts.LRange (1,2) double = [10, 60]
+end
+if ~all(isfinite(Cs), 'all') || ~all(isfinite(Ss), 'all') || ...
+        ~all(isfinite(epochs))
+    error('shLowLevel:signalVarianceKaula:notFinite', ...
+        ['Cs, Ss and epochs must be finite - drop the gap months first ' ...
+         '(ts.dropNaN()).']);
 end
 nmax = size(Cs, 1) - 1;
 if opts.LRange(2) > nmax || opts.LRange(1) < 1

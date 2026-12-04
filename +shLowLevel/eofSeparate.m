@@ -56,6 +56,8 @@ function [circ, noiseR, info] = eofSeparate(R, w, opts)
 %
 %   Error identifiers
 %     shLowLevel:eofSeparate:badSize  R and w are inconsistent
+%     shLowLevel:eofSeparate:notFinite  R holds a NaN or Inf; gap epochs
+%         and masked pixels are not handled here, drop them first
 %
 %   Validated against a Python (numpy) reference: two planted modes
 %   above the noise bulk are recovered (nKeep 2, field correlation
@@ -65,7 +67,7 @@ function [circ, noiseR, info] = eofSeparate(R, w, opts)
 %   2026-08-12 (v3.11.0).
 arguments
     R (:,:) double
-    w (:,1) double {mustBePositive}
+    w (:,1) double {mustBePositive, mustBeFinite}
     opts.NKeep double {mustBeScalarOrEmpty} = []
     opts.MaxModes (1,1) double {mustBePositive, mustBeInteger} = 10
 end
@@ -73,6 +75,10 @@ end
 if numel(w) ~= Q
     error('shLowLevel:eofSeparate:badSize', ...
         'R has %d rows but w has %d entries.', Q, numel(w));
+end
+if ~all(isfinite(R), 'all')
+    error('shLowLevel:eofSeparate:notFinite', ...
+        'R holds NaN or Inf - drop gap epochs and masked pixels first.');
 end
 Rc = R - mean(R, 2);
 W = sqrt(w);
