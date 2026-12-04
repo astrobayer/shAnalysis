@@ -9319,6 +9319,54 @@ rmsFit = median(ab(:, 1)) * 30^median(ab(:, 2)) * sqrt(61);
 verifyLessThan(testCase, abs(rmsFit / (a * 30^b * sqrt(61)) - 1), 0.03, 'degree RMS');
 end
 
+function testSlepianBasisStatesItsBoundaryQuantisationError(testCase)
+%TESTSLEPIANBASISSTATESITSBOUNDARYQUANTISATIONERROR N-025, numerics
+%   review 9.3.1: the help called the quadrature exact and the Shannon
+%   number exact; both hold only for the region quantised to the grid.
+%   Oracle: the exact concentration kernel of a 30-deg polar cap at Lmax
+%   12, block by order, K^m_nn' = c_m int_{cos30}^1 Pbar_nm Pbar_n'm dx
+%   (c_0 = 1/2, c_m = 1/4), by a 60-point Gauss-Legendre rule on
+%   [cos30, 1] built here by Golub-Welsch (exact for degree 24). The
+%   help's numbers (OverSample 2: Shannon -7.5 %, lambda off by up to
+%   0.070 over the top 12; OverSample 8: -1.9 %, 0.018) must be in the
+%   help and must equal the measurement to their last stated digit; the
+%   leading lambda at OverSample 8 keeps the probe's 2e-4. Replaces
+%   probes_g5/C_g5_slepianEigenvaluesAgainstTheExactCapKernel.
+L = 12; idx = shLowLevel.shIndex(L, Nmin = 0);
+k = 1:59; beta = k ./ sqrt(4 * k.^2 - 1);
+[V, D] = eig(diag(beta, 1) + diag(beta, -1));
+x0 = cosd(30);
+xg = (1 - x0) / 2 * diag(D) + (1 + x0) / 2;
+wg = (1 - x0) / 2 * 2 * V(1, :)'.^2;
+P = shLowLevel.legendreALF(L, asin(xg));
+lamEx = [];
+for m = 0:L
+    nn = m:L;
+    B = reshape(P(nn + 1, m + 1, :), numel(nn), []);
+    Km = (B .* wg.') * B.' * (0.5 * (m == 0) + 0.25 * (m > 0));
+    e = eig((Km + Km') / 2);
+    lamEx = [lamEx; e]; %#ok<AGROW>
+    if m > 0, lamEx = [lamEx; e]; end %#ok<AGROW>     % cos and sin
+end
+lamEx = sort(lamEx, 'descend');
+txt = help('shLowLevel.slepianBasis');
+stated = {2, -7.5, 0.070, '-7.5 %', '0.070'; 8, -1.9, 0.018, '-1.9 %', '0.018'};
+for i = 1:2
+    [os, sh, dl, shTxt, dlTxt] = stated{i, :};
+    [~, ~, info] = shLowLevel.slepianBasis(idx, @(la, lo) double(la > 60), ...
+        NKeep = 3, OverSample = os);
+    verifyEqual(testCase, 100 * (info.shannon / sum(lamEx) - 1), sh, 'AbsTol', 0.05, ...
+        sprintf('OverSample %d: Shannon error', os));
+    verifyEqual(testCase, max(abs(info.lamAll(1:12) - lamEx(1:12))), dl, 'AbsTol', 5e-4, ...
+        sprintf('OverSample %d: lambda error', os));
+    verifyTrue(testCase, contains(txt, shTxt) && contains(txt, dlTxt), ...
+        sprintf('OverSample %d: the help does not state %s and %s', os, shTxt, dlTxt));
+    if os == 8
+        verifyEqual(testCase, info.lamAll(1), lamEx(1), 'AbsTol', 2e-4);
+    end
+end
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
