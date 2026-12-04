@@ -5425,6 +5425,126 @@ verifyLessThanOrEqual(testCase, sum([L.bytes]), 5e6, ...
     'the excerpts exceed 5 MB (D4)');
 end
 
+% ---- WP17 (numerics review 9.3.1) ----
+function testMcPropagateSeedRestoresTheCallersRng(testCase)
+%TESTMCPROPAGATESEEDRESTORESTHECALLERSRNG L-009, numerics review 9.3.1:
+%   Seed= makes the draws reproducible, but must not leave the global
+%   generator reseeded behind the caller's back. Oracle: the next draw
+%   after the call equals the next draw without it, on the normal path
+%   and when FUN throws mid-loop.
+g = shCoefficients(zeros(4), zeros(4), SigmaC = 1e-10 * tril(ones(4)), ...
+    SigmaS = 1e-10 * tril(ones(4), -1));
+sCaller = rng;
+cleanup = onCleanup(@() rng(sCaller));
+rng(42, 'twister'); s0 = rng; x0 = rand;
+rng(s0);
+shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 5, Seed = 1);
+verifyEqual(testCase, rand, x0, 'the caller''s rng state was not restored');
+rng(s0);
+verifyError(testCase, @() shLowLevel.mcPropagate(@mcPropagateThrows, ...
+    g, N = 5, Seed = 1), 'test:mcPropagate:boom');
+verifyEqual(testCase, rand, x0, 'not restored after FUN threw');
+o1 = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 5, Seed = 1);
+o2 = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = 5, Seed = 1);
+verifyTrue(testCase, isequal(o1, o2), 'the same Seed must give the same draws');
+clear cleanup
+end
+
+function testOperandsRefuseATideMismatch(testCase)
+%TESTOPERANDSREFUSEATIDEMISMATCH N-003, numerics review 9.3.1: plus and
+%   minus refuse two STATED tide systems that differ, because their C20
+%   differ by the permanent tide. The offset is IERS 2010 eq. 6.13/6.14:
+%   dC20perm = A0 H0 k20 = 4.4228e-8 * (-0.31460) * 0.30190 = -4.2e-9, the
+%   zero-tide minus the tide-free C20 - 0.79 m EWH at nmax 60, against a
+%   monthly C20 signal of about 1e-10. Oracle: that offset, which the
+%   unlabelled difference returns exactly; the identifier; no tolerance.
+%   An operand stating none ("unknown" or "") passes, and the result keeps
+%   the left operand's label. (Replaces probes_g6/minusRefusesTideSystemMismatch.)
+dPerm = 4.4228e-8 * (-0.31460) * 0.30190;           % IERS 2010 eq. 6.14
+s0 = rng; rng(17, 'twister');
+C = tril(randn(5)) * 1e-10; S = tril(randn(5), -1) * 1e-10;
+rng(s0);
+C(3, 1) = -4.84165e-4;
+Cz = C; Cz(3, 1) = C(3, 1) + dPerm;                 % eq. 6.13: the same field
+tf = shCoefficients(C, S, TideSystem = "tide_free");
+zt = shCoefficients(Cz, S, TideSystem = "zero_tide");
+% what the refusal protects: unlabelled, the difference IS the offset
+d = shCoefficients(Cz, S) - shCoefficients(C, S);
+verifyEqual(testCase, d.C(3, 1), Cz(3, 1) - C(3, 1));
+verifyLessThan(testCase, abs(d.C(3, 1) - dPerm), 1e-15);
+verifyError(testCase, @() zt - tf, 'shCoefficients:operands:tideMismatch');
+verifyError(testCase, @() zt + tf, 'shCoefficients:operands:tideMismatch');
+verifyError(testCase, @() tf - shCoefficients(C, S, TideSystem = "mean_tide"), ...
+    'shCoefficients:operands:tideMismatch');
+% the same system passes, in any letter case
+z2 = shCoefficients(Cz, S, TideSystem = "Zero_Tide");
+dz = zt - z2;
+verifyEqual(testCase, dz.C, zeros(5));
+% unknown or empty on either side passes; the left label is kept
+u = shCoefficients(C, S);
+e = shCoefficients(C, S, TideSystem = "");
+r1 = zt - u; r2 = u - zt; r3 = tf + e; r4 = e - zt;
+verifyEqual(testCase, r1.tideSystem, "zero_tide");
+verifyEqual(testCase, r2.tideSystem, "unknown");
+verifyEqual(testCase, r3.tideSystem, "tide_free");
+verifyEqual(testCase, r4.C(3, 1), C(3, 1) - Cz(3, 1));
+end
+
+function testSeriesCarriesAndChecksTheTideSystem(testCase)
+%TESTSERIESCARRIESANDCHECKSTHETIDESYSTEM N-003, numerics review 9.3.1:
+%   shSeries carries the tide system of its elements, refuses an array
+%   whose elements state different ones, takes it as TideSystem= in the
+%   raw-stack form (default "unknown"), hands it to at() and mean(), and
+%   minus, restore and combineCenters refuse a different stated system on
+%   the other side. bridgeGaps keeps REF's: its offset calibration takes
+%   up the permanent tide. Oracle: the labels and identifiers; no
+%   tolerance.
+dPerm = 4.4228e-8 * (-0.31460) * 0.30190;           % IERS 2010 eq. 6.14
+C = zeros(4); S = zeros(4); C(3, 1) = -4.84165e-4;
+Cz = C; Cz(3, 1) = C(3, 1) + dPerm;
+zt = @(t) shCoefficients(Cz, S, Epoch = t, TideSystem = "zero_tide");
+tf = @(t) shCoefficients(C, S, Epoch = t, TideSystem = "tide_free");
+un = @(t) shCoefficients(Cz, S, Epoch = t);             % zero-tide values, no label
+tsZ = shSeries([zt(2010.04); zt(2010.12); un(2010.21)]);
+verifyEqual(testCase, tsZ.tideSystem, "zero_tide", 'from the elements');
+g3 = tsZ.at(3); gm = tsZ.mean(); tsU = shSeries([un(2010.04); un(2010.12)]);
+verifyEqual(testCase, g3.tideSystem, "zero_tide", 'at() drops it');
+verifyEqual(testCase, gm.tideSystem, "zero_tide", 'mean() drops it');
+verifyEqual(testCase, tsU.tideSystem, "unknown");
+verifyError(testCase, @() shSeries([zt(2010.04); tf(2010.12)]), ...
+    'shSeries:shSeries:tideMismatch');
+% raw-stack form: an option, "unknown" by default
+raw = shSeries(cat(3, C, C, C), Ss = cat(3, S, S, S), ...
+    Epochs = [2010.04; 2010.12; 2010.21]);
+verifyEqual(testCase, raw.tideSystem, "unknown");
+tsF = shSeries(cat(3, C, C, C), Ss = cat(3, S, S, S), ...
+    Epochs = [2010.04; 2010.12; 2010.21], TideSystem = "tide_free");
+verifyEqual(testCase, tsF.tideSystem, "tide_free");
+% minus against a field and against a series
+verifyError(testCase, @() tsZ - tf(NaN), 'shSeries:minus:tideMismatch');
+verifyError(testCase, @() tsZ - tsF, 'shSeries:minus:tideMismatch');
+dz = tsZ - zt(NaN);
+verifyEqual(testCase, dz.tideSystem, "zero_tide");
+verifyEqual(testCase, squeeze(dz.Cs(3, 1, :)), zeros(3, 1));
+r1 = tsZ - raw; r2 = raw - tf(NaN);
+verifyEqual(testCase, r1.tideSystem, "zero_tide", 'unknown passes');
+verifyEqual(testCase, r2.tideSystem, "unknown", 'unknown passes');
+% restore and combineCenters
+verifyError(testCase, @() tsZ.restore(tsF), 'shSeries:restore:tideMismatch');
+r3 = tsZ.restore(raw);
+verifyEqual(testCase, r3.tideSystem, "zero_tide");
+verifyError(testCase, @() shLowLevel.combineCenters({tsZ, raw, tsF}), ...
+    'shLowLevel:combineCenters:tideMismatch');
+verifyError(testCase, @() tsZ.combineCenters({tsF}), ...
+    'shLowLevel:combineCenters:tideMismatch');
+end
+
+function y = mcPropagateThrows(~)
+% a functional that fails, for testMcPropagateSeedRestoresTheCallersRng
+y = [];
+error('test:mcPropagate:boom', 'the functional failed');
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)

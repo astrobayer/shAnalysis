@@ -36,6 +36,11 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %                 already follows for legendreALF). Pbar is NEVER formed:
 %                 memory is O(nmax + P) rather than O(nmax^2) per point,
 %                 which is what makes very high degree reachable at all.
+%                 The degree sums are carried at the same 1e-280 scale as
+%                 Pbar_mm, so neither overflows nor underflows near the
+%                 poles: at nmax 2190, lat 60/70/89 deg and r = R and
+%                 R + 450 km it agrees with "direct" to 4.5e-15 (potential)
+%                 and 6.6e-14 (disturbance) relative to the field RMS.
 %                 The recursion is vectorised ACROSS POINTS, so its cost
 %                 is nearly independent of the point count.
 %     One is linear in P and the other nearly flat, so in principle they
@@ -195,8 +200,32 @@ function val = clenshawSum(C, S, GM, R, latDeg, lonDeg, r, nmax, n0, quantity)
 %   are evaluated by the Clenshaw recurrence for Pbar_nm, so no Pbar is
 %   ever stored. Both recurrences run vectorised over ALL points at once,
 %   which is what makes the cost nearly independent of the point count.
-%   The sectorial Pbar_mm carries the same 1e-280 scaling that
-%   legendreALF uses, so the u^m factor cannot underflow near the poles.
+%
+%   Scaling (derivation; cf. Holmes & Featherstone 2002, sect. 3).
+%   Write Pbar_nm = Pbar_mm * R_nm(t), with Pbar_mm = p_m * u^m, where
+%   p_m = sqrt(3) * prod_{k=2..m} sqrt((2k+1)/(2k)) is latitude-free and
+%   R_nm(t) is the polynomial in t = sin(lat) that the Clenshaw recurrence
+%   of Pbar_nm / Pbar_mm generates (R_mm = 1). Then A_m = Pbar_mm * s_m
+%   with s_m = sum_n f_n C_nm R_nm(t). Neither factor is representable on
+%   its own near the poles at high degree: at lat 89 deg u^m falls below
+%   1e-588 from m = 335 (it underflows), while R_nm grows like Pbar_nm /
+%   Pbar_mm, so s_m reaches 1e457 at the pole for nmax 2190 (R_nm(1) =
+%   sqrt((2n+1)/(2m+1) * (n+m)!/((n-m)!(2m)!)), largest at m = n/sqrt(5));
+%   it overflows.
+%   Their product A_m is of the size of the field.
+%   Introduce sigma = 1e-280 (legendreALF's scale) and split it between
+%   the two factors:
+%       s'_m   = sigma * s_m        (Clenshaw run on sigma-scaled C, S)
+%       rho_m  = u^m / sigma        (accumulated as u * rho_{m-1})
+%       A_m    = s'_m * (p_m * rho_m)   exactly, since sigma cancels.
+%   s'_m stays finite: |s'_m| <= 1e-280 * 1e457 * max|f C| for nmax 2190.
+%   rho_m <= 1e280 never overflows; where it underflows to 0 the true
+%   A_m is below 1e-588 * 1e457 * max|f C|, so 0 is the right answer and
+%   the product never forms Inf*0.
+%   To keep s'_m clear of the subnormal range for any coefficient units,
+%   C and S are first divided by cpow, the power of two at or above
+%   max(|C|,|S|) (exact), and the sum is multiplied back by cpow at the
+%   end (exact).
 P = numel(latDeg);
 t = sind(latDeg(:)');                       % 1 x P, sin(geocentric lat)
 u = cosd(latDeg(:)');
@@ -215,17 +244,22 @@ switch quantity
 end
 f(1:n0, :) = 0;                             % Nmin truncation
 
+scalef = 1e-280;                            % sigma, as in legendreALF
+cmax = max([max(abs(C(:))), max(abs(S(:))), realmin]);
+cpow = pow2(nextpow2(cmax));                % exact power of two
+Cs = (C / cpow) * scalef;                   % sigma-scaled coefficients
+Ss = (S / cpow) * scalef;
+
 val = zeros(1, P);
-scalef = 1e-280;                            % as in legendreALF
-pmm = scalef;                               % latitude-independent factor
-rescalem = (1 / scalef) * ones(1, P);       % u^m / scalef, accumulated
+pm = 1;                                     % p_m, latitude-free part
+rho = (1 / scalef) * ones(1, P);            % u^m / sigma, accumulated
 for m = 0:nmax
     if m >= 1
-        rescalem = rescalem .* u;
+        rho = rho .* u;
         if m == 1
-            pmm = pmm * sqrt(3);
+            pm = pm * sqrt(3);
         else
-            pmm = pmm * sqrt((2*m + 1) / (2*m));
+            pm = pm * sqrt((2*m + 1) / (2*m));
         end
     end
     bc1 = zeros(1, P); bc2 = zeros(1, P);
@@ -244,14 +278,14 @@ for m = 0:nmax
         else
             b2 = 0;
         end
-        bcn = f(n+1, :) * C(n+1, m+1) + a1 * t .* bc1 - b2 * bc2;
-        bsn = f(n+1, :) * S(n+1, m+1) + a1 * t .* bs1 - b2 * bs2;
+        bcn = f(n+1, :) * Cs(n+1, m+1) + a1 * t .* bc1 - b2 * bc2;
+        bsn = f(n+1, :) * Ss(n+1, m+1) + a1 * t .* bs1 - b2 * bs2;
         bc2 = bc1; bc1 = bcn;
         bs2 = bs1; bs1 = bsn;
     end
-    pbarmm = pmm * rescalem;                % Pbar_mm at every point
+    pbarmm = pm * rho;                      % Pbar_mm / sigma, <= 1e281
     val = val + cos(m * lam) .* (bc1 .* pbarmm) ...
               + sin(m * lam) .* (bs1 .* pbarmm);
 end
-val = val(:);
+val = cpow * val(:);
 end

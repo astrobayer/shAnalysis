@@ -69,6 +69,11 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %         the series do not all share the same nmax
 %     shLowLevel:combineCenters:noCommonEpochs
 %         no epochs matched across the centers within Tolerance
+%     shLowLevel:combineCenters:tideMismatch
+%         two centers state different tide systems (IERS 2010 eq. 6.13:
+%         their C20 differ by the permanent tide, 4.2e-9). A center
+%         stating none ("unknown" or "") passes; TSCOMB carries the one
+%         system the others state
 %     shLowLevel:combineCenters:tooFewCenters
 %         fewer than 2 series were given
 %
@@ -90,6 +95,21 @@ for c = 2:C
     assert(tsCell{c}.nmax == nmax, 'shLowLevel:combineCenters:nmaxMismatch', ...
         'All series must share nmax (center 1: %d, center %d: %d).', ...
         nmax, c, tsCell{c}.nmax);
+end
+% two stated tide systems that differ are not the same field either:
+% their C20 differ by the permanent tide (IERS 2010 eq. 6.13)
+tide = "unknown"; tideFrom = 0;
+for c = 1:C
+    tc = lower(strtrim(tsCell{c}.tideSystem));
+    if any(tc == ["", "unknown"]), continue, end
+    if tideFrom == 0
+        tide = tsCell{c}.tideSystem; tideFrom = c;
+    elseif tc ~= lower(strtrim(tide))
+        error('shLowLevel:combineCenters:tideMismatch', ...
+            ['Center %d is "%s" and center %d is "%s": their C20 differ by ' ...
+             'the permanent tide (IERS 2010 eq. 6.13). Convert one first.'], ...
+            tideFrom, tide, c, tsCell{c}.tideSystem);
+    end
 end
 % coefficients on different (GM, R) references are not the same field,
 % so they cannot be averaged coefficient by coefficient
@@ -253,7 +273,7 @@ for c = 1:C, names(c) = tsCell{c}.productType; end
 pt = "unknown";
 if all(names == names(1)), pt = names(1); end
 tsComb = shSeries(Cs, Ss = Ss, Epochs = epochs, ProductType = pt, ...
-    GM = GM, R = R, ...
+    GM = GM, R = R, TideSystem = tide, ...
     SigmaCs = sCs, SigmaSs = sSs, History = sprintf( ...
     "combined from %d centers, per-(center,month) VCE (robust=%d, %d iters)", ...
     C, opts.Robust, it));
