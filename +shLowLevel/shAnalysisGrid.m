@@ -37,7 +37,8 @@ function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
 %               rule; Kaula=1 is the classic value). REQUIRED when the
 %               sampling underdetermines the coefficients; without it,
 %               rank deficiency raises shLowLevel:shAnalysisGrid:rankDeficient.
-%     ChunkSize points per accumulation chunk for "ls" (default 2000)
+%     ChunkSize (2000) points per accumulation chunk for "ls", a
+%               positive integer
 %     hn ([])   vertical-deformation Love numbers, degrees 0..nmax
 %               (user-supplied; only reached through kernelFactors)
 %     LatType   "geocentric" (default) | "geodetic": how LATVEC is
@@ -106,7 +107,7 @@ arguments
     opts.rho_water (1,1) double = 1000
     opts.Weights (1,1) string {mustBeMember(opts.Weights, ["none","coslat"])} = "none"
     opts.Kaula (1,1) double {mustBeNonnegative} = 0
-    opts.ChunkSize (1,1) double {mustBePositive} = 2000
+    opts.ChunkSize (1,1) double {mustBeInteger, mustBePositive} = 2000
     opts.LatType (1,1) string ...
         {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
     opts.Flattening (1,1) double = 1/298.257223563

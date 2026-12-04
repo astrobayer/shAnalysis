@@ -63,8 +63,9 @@ function [f, info] = buildCondFun(idx, opts)
 %          regionalKalman(..., CondFun = f) or as regionalProcessModel's
 %          CondFun
 %     NLat ([])      (1 x 1) double  Gauss-Legendre rings (default
-%          Lmax+1, the exactness minimum)
-%     NLon ([])      (1 x 1) double  longitudes (default 2*Lmax+2)
+%          Lmax+1, the exactness minimum; fewer are refused)
+%     NLon ([])      (1 x 1) double  longitudes (default 2*Lmax+2; fewer
+%          than 2*Lmax+1 are refused)
 %
 %   Outputs
 %     f     function handle  Sigma~ = f(Sigma) for (P x P) covariances
@@ -94,6 +95,9 @@ function [f, info] = buildCondFun(idx, opts)
 %   (2.117)-(2.120); Schur product theorem e.g. Horn & Johnson.
 %
 %   Error identifiers
+%     shLowLevel:buildCondFun:badGrid
+%         NLat < Lmax+1 or NLon < 2*Lmax+1: the quadrature is no longer
+%         exact, so Fq*G = I fails and Z = 1, T = 1 is not the identity
 %     shLowLevel:buildCondFun:badRegions
 %         the Regions vector does not have one entry per grid point
 %     shLowLevel:buildCondFun:zeroKernel
@@ -129,6 +133,12 @@ if hasBasis
 end
 
 % ---- exact synthesis/analysis pair on the Gauss-Legendre grid
+if (~isempty(opts.NLat) && opts.NLat < idx.Lmax + 1) || ...
+        (~isempty(opts.NLon) && opts.NLon < 2 * idx.Lmax + 1)
+    error('shLowLevel:buildCondFun:badGrid', ...
+        ['NLat must be >= Lmax+1 = %d and NLon >= 2*Lmax+1 = %d for the ' ...
+         'exact inverse quadrature.'], idx.Lmax + 1, 2 * idx.Lmax + 1);
+end
 nvY = {};
 if ~isempty(opts.NLat), nvY = [nvY, {'NLat', opts.NLat}]; end
 if ~isempty(opts.NLon), nvY = [nvY, {'NLon', opts.NLon}]; end

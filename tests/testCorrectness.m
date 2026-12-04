@@ -9118,6 +9118,40 @@ g7 = randomSeries(3, 7).mean(Estimator = "model");
 verifyTrue(testCase, all(isfinite(g7.sigmaC(:))));
 end
 
+function testLegendreALFSingleLatitudeIsCastToDouble(testCase)
+%TESTLEGENDREALFSINGLELATITUDEISCASTTODOUBLE R-002, numerics review
+%   9.3.1: a single latitude (netCDF grids) made 1e280 * single(u)
+%   overflow - 110 of 242 entries Inf or NaN at nmax 10 in the probe.
+%   Oracle: the double call of the same (single-rounded) latitudes,
+%   bitwise, because the computation is now done in double.
+la = single(deg2rad([10 45 89.9]));
+P = shLowLevel.legendreALF(10, la);
+verifyClass(testCase, P, 'double');
+verifyTrue(testCase, isequal(P, shLowLevel.legendreALF(10, double(la))));
+end
+
+function testAnalysisChunkSizeMustBeInteger(testCase)
+%TESTANALYSISCHUNKSIZEMUSTBEINTEGER R-008, numerics review 9.3.1:
+%   ChunkSize 0.5 made empty chunks and was reported as rankDeficient.
+%   ChunkSize is a positive integer; any valid value partitions the same
+%   sum (1e-14 absolute on coefficients of size 1e-5: the chunks only
+%   reorder the accumulation).
+rng(14);
+n = 400; la = asind(2 * rand(n, 1) - 1); lo = 360 * rand(n, 1);
+C0 = tril(randn(5)) * 1e-5; S0 = tril(randn(5), -1) * 1e-5;
+f = shLowLevel.synthesisPoints(C0, S0, 1, 1, la, lo, ones(n, 1), Nmin = 0);
+Ca = shLowLevel.shAnalysisGrid(f, la, lo, 4, Quantity = "potential", GM = 1, R = 1);
+verifyError(testCase, @() shLowLevel.shAnalysisGrid(f, la, lo, 4, ...
+    Quantity = "potential", GM = 1, R = 1, ChunkSize = 0.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shAnalysisGrid(f, la, lo, 4, ...
+    Quantity = "potential", GM = 1, R = 1, ChunkSize = 1.5), ...
+    'MATLAB:validators:mustBeInteger');
+Cb = shLowLevel.shAnalysisGrid(f, la, lo, 4, Quantity = "potential", ...
+    GM = 1, R = 1, ChunkSize = 37);
+verifyEqual(testCase, Cb, Ca, AbsTol = 1e-14);
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

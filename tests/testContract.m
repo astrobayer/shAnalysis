@@ -5766,6 +5766,135 @@ verifyError(testCase, @() t2.destripe(), 'shSeries:stack:nanInSeries');
 verifyError(testCase, @() t2.gaussian(300), 'shSeries:stack:nanInSeries');
 end
 
+function testKalmanFilterBadRAndNotFiniteIDs(testCase)
+%TESTKALMANFILTERBADRANDNOTFINITEIDS R-004, numerics review 9.3.1: a
+%   negative variance in R was accepted (filtered variance 9 above a prior
+%   of 1.33), and Inf or NaN spread NaN through every later epoch. R must
+%   be finite with a non-negative diagonal, l (solution mode) and N, b
+%   (neq mode) finite; a gap stays an empty record.
+P = 3;
+model = struct('Phi', {{0.5 * eye(P)}}, 'Q', eye(P), ...
+    'Sigma0', eye(P) / 0.75, 'order', 1, 'P', P, 'specRadius', 0.5);
+mk = @(l, R) struct('l', l, 'R', R, 'N', [], 'b', []);
+rng(27);
+l = randn(P, 1);
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk(l, [1; -1; 1])), ...
+    'shLowLevel:kalmanFilter:badR');
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk(l, [1; Inf; 1])), ...
+    'shLowLevel:kalmanFilter:badR');
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk(l, NaN(P))), ...
+    'shLowLevel:kalmanFilter:badR');
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk([l(1:2); NaN], ...
+    ones(P, 1))), 'shLowLevel:kalmanFilter:notFinite');
+neq = struct('l', [], 'R', [], 'N', eye(P), 'b', [1; NaN; 0]);
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, neq), ...
+    'shLowLevel:kalmanFilter:notFinite');
+neq.b = zeros(P, 1); neq.N(2, 2) = Inf;
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, neq), ...
+    'shLowLevel:kalmanFilter:notFinite');
+f = shLowLevel.kalmanFilter(model, mk(l, [1; 0; 1]));   % a zero variance is valid
+verifyTrue(testCase, all(isfinite(f.xf(:))));
+end
+
+function testDeformationAndFingerprintBadLoveNumbersIDs(testCase)
+%TESTDEFORMATIONANDFINGERPRINTBADLOVENUMBERSIDS R-001, numerics review
+%   9.3.1: CM-frame Love numbers (k1 = -1) made 1+kn = 0 and returned a
+%   100 % NaN field from shSynthesisDeformation and seaLevelFingerprint.
+%   Oracle: kernelFactors' contract, refuse with badLoveNumbers. A degree
+%   below Nmin is zeroed by shSynthesisDeformation, so k1 = -1 with
+%   Nmin = 2 still runs.
+L = 10;
+rng(28);
+C = tril(randn(L + 1)) * 1e-10; S = tril(randn(L + 1), -1) * 1e-10;
+kn = -0.3 ./ (1:L+1)'; kn(1) = 0; kn(2) = -1;
+hn = -ones(L + 1, 1); ln = 0.1 * ones(L + 1, 1);
+verifyError(testCase, @() shLowLevel.shSynthesisDeformation(C, S, 6378136.3, ...
+    -60:30:60, 0:90:270, kn = kn, hn = hn, ln = ln), ...
+    'shLowLevel:shSynthesisDeformation:badLoveNumbers');
+kI = kn; kI(5) = Inf; kI(2) = 0;
+verifyError(testCase, @() shLowLevel.shSynthesisDeformation(C, S, 6378136.3, ...
+    -60:30:60, 0:90:270, kn = kI, hn = hn, ln = ln), ...
+    'shLowLevel:shSynthesisDeformation:badLoveNumbers');
+up = shLowLevel.shSynthesisDeformation(C, S, 6378136.3, -60:30:60, 0:90:270, ...
+    kn = kn, hn = hn, ln = ln, Nmin = 2);
+verifyTrue(testCase, all(isfinite(up(:))));
+L = 8;
+idx = shLowLevel.shIndex(L, Nmin = 0);
+kn = -0.3 ./ (1:L+1)'; kn(1) = 0; kn(2) = -1;
+verifyError(testCase, @() shLowLevel.seaLevelFingerprint( ...
+    @(la, lo) -100 * double(la > 50), @(la, lo) double(la < 0), idx, ...
+    kn = kn, hn = -ones(L + 1, 1)), 'shLowLevel:seaLevelFingerprint:badLoveNumbers');
+end
+
+function testShDestripeOptionValidation(testCase)
+%TESTSHDESTRIPEOPTIONVALIDATION R-006, numerics review 9.3.1: MinOrder
+%   5.5 or NaN filtered nothing, and WindowLength 0 or -3 was accepted.
+%   MinOrder and PolyOrder are non-negative integers, WindowLength a
+%   positive integer.
+C = tril(ones(11)); S = tril(ones(11), -1);
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = 5.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = NaN), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = -1), ...
+    'MATLAB:validators:mustBeNonnegative');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, PolyOrder = 2.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = 0), ...
+    'MATLAB:validators:mustBePositive');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = -3), ...
+    'MATLAB:validators:mustBePositive');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = 6.5), ...
+    'MATLAB:validators:mustBeInteger');
+end
+
+function testBuildCondFunBadGridID(testCase)
+%TESTBUILDCONDFUNBADGRIDID R-006, numerics review 9.3.1: NLat < Lmax+1
+%   broke the exact inverse quadrature (identity error 2.35) silently.
+%   NLat >= Lmax+1 and NLon >= 2*Lmax+1 are required; at the minimum
+%   NLon = 2*Lmax+1 the conditioner is still the identity (tolerance as
+%   testCondFunIdentityAtInf: 3x the measured 4.6e-15 of max|C|).
+idx = shLowLevel.shIndex(6);
+kn = -0.3 * ones(idx.Lmax + 1, 1);
+verifyError(testCase, @() shLowLevel.buildCondFun(idx, kn = kn, NLat = 6), ...
+    'shLowLevel:buildCondFun:badGrid');
+verifyError(testCase, @() shLowLevel.buildCondFun(idx, kn = kn, NLon = 12), ...
+    'shLowLevel:buildCondFun:badGrid');
+cf = shLowLevel.buildCondFun(idx, kn = kn, NLat = 7, NLon = 13);
+rng(29);
+A = randn(idx.P, 2 * idx.P);
+C = A * A.' / (2 * idx.P);
+verifyEqual(testCase, cf(C), (C + C.') / 2, AbsTol = 1.4e-14 * max(abs(C(:))));
+end
+
+function testReadDDKOptionAndHeaderValidation(testCase)
+%TESTREADDDKOPTIONANDHEADERVALIDATION R-006, numerics review 9.3.1: Nmax
+%   NaN kept no block, an ASCII header with n1 > n2 was read as an empty
+%   block, and "DDK9" was looked up as a file (fileNotFound). Nmax is a
+%   non-negative integer, n1 <= n2 is required (badLine), and a DDK name
+%   outside 1..8 is badSource.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+f = fullfile(d, 'ok.txt');
+drvAWriteText(f, sprintf('block 2 0 2 3\n1 0\n0 1\n'));
+verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = NaN), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = 2.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = -1), ...
+    'MATLAB:validators:mustBeNonnegative');
+W = shLowLevel.readDDK(f, Nmax = 2);
+verifyEqual(testCase, W.nmax, 2);
+fb = fullfile(d, 'rev.txt');
+drvAWriteText(fb, sprintf('block 2 0 4 2\n1\n'));
+verifyError(testCase, @() shLowLevel.readDDK(fb), 'shLowLevel:readDDK:badLine');
+fh = fullfile(d, 'frac.txt');
+drvAWriteText(fh, sprintf('block 2 0 2.5 3\n1\n'));
+verifyError(testCase, @() shLowLevel.readDDK(fh), 'shLowLevel:readDDK:badLine');
+verifyError(testCase, @() shLowLevel.readDDK("DDK9"), 'shLowLevel:readDDK:badSource');
+verifyError(testCase, @() shLowLevel.readDDK('ddk0'), 'shLowLevel:readDDK:badSource');
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)
