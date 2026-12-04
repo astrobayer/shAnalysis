@@ -9152,6 +9152,34 @@ Cb = shLowLevel.shAnalysisGrid(f, la, lo, 4, Quantity = "potential", ...
 verifyEqual(testCase, Cb, Ca, AbsTol = 1e-14);
 end
 
+function testApplyDDKZeroesDegreesAboveFilterNmax(testCase)
+%TESTAPPLYDDKZEROESDEGREESABOVEFILTERNMAX R-005, numerics review 9.3.1
+%   (Q4, decided "zero them"): a filter cut to Nmax = 20 applied to an
+%   n30 field passed degrees 21..30 through unfiltered and silently; the
+%   reference filterSH (strawpants/GRACE-filter) sets them to zero.
+%   Oracle: zeros above W.nmax, and below it the filter applied to the
+%   field truncated to W.nmax, bitwise (the same block products). The
+%   class wrappers go the same way. Replaces probes_g2/
+%   defectDDKTruncatedFilterLeavesHighDegreesUnfiltered, on the committed
+%   excerpt of the released DDK3 file instead of the pool's copy.
+f = fullfile(testCase.TestData.dataDir, 'Wbd_2-120.a_1d12p_4');
+verifyTrue(testCase, isfile(f));
+W20 = shLowLevel.readDDK(f, Nmax = 20);
+rng(31);
+C = tril(randn(31)) * 1e-9; S = tril(randn(31), -1) * 1e-9;
+[Cf, Sf] = shLowLevel.applyDDK(C, S, W20);
+verifyTrue(testCase, all(Cf(22:31, :) == 0, 'all') && all(Sf(22:31, :) == 0, 'all'));
+[C20, S20] = shLowLevel.applyDDK(C(1:21, 1:21), S(1:21, 1:21), W20);
+verifyTrue(testCase, isequal(Cf(1:21, 1:21), C20) && isequal(Sf(1:21, 1:21), S20));
+g = shCoefficients(C, S);
+gF = g.applyDDK(W20);
+verifyTrue(testCase, isequal(gF.C, Cf) && isequal(gF.S, Sf), 'g.applyDDK');
+ts = shSeries(cat(3, C, 2 * C), Ss = cat(3, S, 2 * S), Epochs = [2010.04; 2010.12]);
+tF = ts.applyDDK(W20);
+verifyTrue(testCase, isequal(tF.Cs(:, :, 1), Cf) && isequal(tF.Ss(:, :, 1), Sf), ...
+    'ts.applyDDK');
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.

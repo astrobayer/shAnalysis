@@ -671,8 +671,12 @@ gF = g.applyDDK(W);
 verifyEqual(tc, gF.S(3:5, 3), g.S(3:5, 3), 'AbsTol', 0);
 % C block applied: matches manual product
 verifyEqual(tc, gF.C(3:5, 3), M2 * g.C(3:5, 3), 'AbsTol', 1e-15);
-% uncovered degrees untouched
-verifyEqual(tc, gF.C(6:7, :), g.C(6:7, :), 'AbsTol', 0);
+% degrees above the filter's nmax (4) are zeroed, as filterSH does (R-005,
+% numerics review 9.3.1, Q4 "zero them"); until v10.1.1 they passed through
+verifyEqual(tc, gF.C(6:7, :), zeros(2, 7), 'AbsTol', 0);
+verifyEqual(tc, gF.S(6:7, :), zeros(2, 7), 'AbsTol', 0);
+% degrees up to nmax that no block covers stay untouched
+verifyEqual(tc, gF.C(1:2, :), g.C(1:2, :), 'AbsTol', 0);
 % v2.5.1: a block reaching beyond the field's nmax is TRUNCATED to the
 % available degrees (submatrix of the gain) - the standard practical
 % case of Lmax-120 Wbd filters on n60/n96 GRACE fields

@@ -1489,8 +1489,10 @@ methods
         %APPLYDDK Apply a DDK (order-block-diagonal) decorrelation filter.
         %   OUT = obj.applyDDK(W) with W anything shLowLevel.readDDK reads
         %   (a released binary Wbd filter file, a struct, a .mat file, or
-        %   the documented ASCII exchange format). Degrees not covered by
-        %   the filter pass through unchanged; sigmas are NOT propagated
+        %   the documented ASCII exchange format). Degrees above the
+        %   filter's nmax are set to zero, as the reference filterSH does;
+        %   degrees up to it that no block covers (n < 2) pass through
+        %   unchanged. Sigmas are NOT propagated
         %   through the filter (set to NaN - use shLowLevel.mcPropagate for
         %   filtered uncertainties).
         %   Outputs

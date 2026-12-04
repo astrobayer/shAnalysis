@@ -1067,8 +1067,10 @@ methods
 
     function out = applyDDK(obj, W)
         %APPLYDDK Apply a DDK decorrelation filter to every epoch.
-        %   OUT = ts.applyDDK(W), W from shLowLevel.readDDK. Sigma stacks are
-        %   invalidated (NaN) - the filter correlates coefficients.
+        %   OUT = ts.applyDDK(W), W from shLowLevel.readDDK. Degrees above
+        %   the filter's nmax are set to zero in every epoch, as the
+        %   reference filterSH does (shLowLevel.applyDDK). Sigma stacks are
+        %   dropped ([]) - the filter correlates coefficients.
         %   Outputs
         %     out        (1 x 1) shSeries   DDK-decorrelated per month
         %
