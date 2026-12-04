@@ -59,8 +59,11 @@ function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
 %           regularized (1,1) logical  whether Kaula > 0 was applied
 %           condEst   (1,1) double  condition estimate of the system
 %                     (worst per-order value for 'rings')
-%           residRMS  (1,1) double  RMS of the post-fit residuals in the
-%                     units of the input grid
+%           residRMS  (1,1) double  RMS of the post-fit residuals, GRID
+%                     minus the synthesis of C, S, unweighted, over all
+%                     points, in the units of the input grid. On a ring
+%                     grid it counts the orders above NMAX in full
+%                     (Parseval over the whole longitude spectrum)
 %
 %   Notes: analysis of an incomplete/regional grid is an ill-posed
 %   problem; expect leakage across degrees unless Kaula (or restricting
@@ -209,8 +212,13 @@ if method == "rings"
         end
     end
     info.condEst = condMax;
-    % Parseval: sum_j f_j^2 = nlon*(a0^2 + sum_{m>0}(am^2+bm^2)/2)
-    info.residRMS = sqrt((nlon*(res0 + resM/2)) / max(nlat*nlon, 1));
+    % Parseval: sum_j f_j^2 = nlon*sum_k |G_k|^2, where the fitted orders
+    % give nlon*(a0^2 + sum_{0<m<=nmax}(am^2+bm^2)/2). The orders the
+    % model cannot represent, m = nmax+1 .. nlon-1-nmax (both halves of
+    % the spectrum, the Nyquist bin of an even nlon once), are residual
+    % in full (N-009, numerics review 9.3.1)
+    resH = sum(abs(G(:, nmax+2:nlon-nmax)).^2, 'all');
+    info.residRMS = sqrt((nlon*(res0 + resM/2 + resH)) / max(nlat*nlon, 1));
 else
     % ---- scattered least squares via chunked normal equations
     if nmax < 1

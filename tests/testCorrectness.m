@@ -5427,7 +5427,10 @@ for k = 1:numel(cfg)
         g = randn(numel(la), numel(lo)) * 1e-3;
         [C1, S1, i1] = shLowLevel.shAnalysisGrid(g, la, lo, L, cfg{k}{:});
         [C0, S0, i0] = capturedShAnalysisGrid(g, la, lo, L, cfg{k}{:});
-        verifyTrue(testCase, isequal(C1, C0) && isequal(S1, S0) && isequaln(i1, i0), ...
+        % residRMS counts the orders above nmax since WP21 (N-009); it is
+        % held to grid minus synthesis by testAnalysisResidRMSCountsEveryOrder
+        verifyTrue(testCase, isequal(C1, C0) && isequal(S1, S0) && ...
+            isequaln(rmfield(i1, 'residRMS'), rmfield(i0, 'residRMS')), ...
             sprintf('configuration %d, call %d: not the captured analysis, bitwise', k, rep));
     end
 end
@@ -9178,6 +9181,35 @@ ts = shSeries(cat(3, C, 2 * C), Ss = cat(3, S, 2 * S), Epochs = [2010.04; 2010.1
 tF = ts.applyDDK(W20);
 verifyTrue(testCase, isequal(tF.Cs(:, :, 1), Cf) && isequal(tF.Ss(:, :, 1), Sf), ...
     'ts.applyDDK');
+end
+
+% ---- WP21 (numerics review 9.3.1) ----
+function testAnalysisResidRMSCountsEveryOrder(testCase)
+%TESTANALYSISRESIDRMSCOUNTSEVERYORDER N-009, numerics review 9.3.1: the
+%   rings residRMS summed the residual over orders 0..nmax only, so a
+%   pure cos(12 lambda) analysed with nmax 10 reported 1.7e-17 where the
+%   true residual RMS is 0.295. Oracle: the definition, GRID minus the
+%   direct synthesis of the returned C, S, on the same grid. Cases: that
+%   signal; white noise on an even nlon (Nyquist bin present); an odd
+%   nlon with coslat weights and Kaula. Tolerance 1e-12 relative: the two
+%   sides differ by summation order only (measured 2.2e-16). Replaces
+%   probes_g1/N_analysisResidRMSMissesHighOrders.
+cases = cell(3, 1);
+la = linspace(-80, 80, 24); lo = (0:39) * 9;
+cases{1} = {cosd(la') .^ 12 .* cosd(12 * lo), la, lo, 10, {}};
+rng(211);
+la = -87.5:5:87.5; lo = 0:5:355;
+cases{2} = {randn(numel(la), numel(lo)), la, lo, 30, {}};
+la = linspace(-85, 85, 30); lo = (0:70) * 360/71;
+cases{3} = {randn(numel(la), numel(lo)), la, lo, 20, {'Weights', "coslat", 'Kaula', 1e5}};
+for k = 1:numel(cases)
+    [g, la, lo, L, args] = cases{k}{:};
+    [C, S, info] = shLowLevel.shAnalysisGrid(g, la, lo, L, 'GM', 1, 'R', 1, args{:});
+    gfit = shLowLevel.shSynthesis(C, S, 1, 1, la, lo, Method = "direct");
+    trueRMS = sqrt(mean((g - gfit) .^ 2, 'all'));
+    verifyEqual(testCase, info.residRMS, trueRMS, 'RelTol', 1e-12, ...
+        sprintf('case %d: residRMS is not the RMS of grid minus synthesis', k));
+end
 end
 
 function [th, sg] = climVectors(clim, idx)
