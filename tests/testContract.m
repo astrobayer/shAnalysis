@@ -2811,8 +2811,8 @@ end
 
 function testWriteStatesTheTideSystem(testCase)
 %TESTWRITESTATESTHETIDESYSTEM v6.5.0: ts.write and g.write take
-%   TideSystem. Omitted, a series' files say "unknown" as before (a series
-%   carries none); given, the header states it and shCoefficients.read
+%   TideSystem. Omitted, a series' files say "unknown" as before (this
+%   raw-stack series states none, v10.0.0); given, the header states it and shCoefficients.read
 %   brings it back. The two files differ in the tide_system line only (and
 %   the "# written by" minute). A field that states its own system refuses
 %   another (a label is not a conversion), and accepts its own.

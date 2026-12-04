@@ -1,5 +1,109 @@
 # Changelog
 
+## [10.0.0] - 2026-12-04 - WP17: the four silent wrong results of the numerics review
+
+A MAJOR release (WP17, approved 2026-12-04; 17c "D17c approved"):
+plus, minus and the series operations now refuse two fields that state
+different tide systems, and the pole tide's C21 option is renamed.
+Every row fixes a Critical finding of the numerics review of 9.3.1
+(N-001..N-004, CLAUDE.md 4.5); each finding's probe is now a test.
+
+### Changed (breaking)
+Every documented call below ran before and now raises. Each of them
+returned a result that was off by the permanent tide (IERS 2010 eq.
+6.13/6.14: C20 differs by -4.2e-9, up to 0.79 m EWH at nmax 60) or, for
+the last one, used an option name that no longer exists.
+- `g1 + g2`, `g1 - g2` (shCoefficients) when both state a tide system and
+  they differ, e.g. an ITSG or CSR month (`zero_tide`) minus EIGEN-6C4 or
+  a GFZ month (`tide_free`): `shCoefficients:operands:tideMismatch`.
+- `ts - g` and `ts - ts2` (shSeries) under the same condition:
+  `shSeries:minus:tideMismatch`.
+- `ts.restore(gax)` when both series state different systems:
+  `shSeries:restore:tideMismatch` (the GAX files in the pool state none,
+  so the usual GSM + GAD restore is unaffected).
+- `shSeries(objArray)`, and so `shSeries.read(...)` and
+  `shSeries.fromFolder(...)`, when the elements or files state different
+  systems: `shSeries:shSeries:tideMismatch`.
+- `shLowLevel.combineCenters({...})` and `ts.combineCenters({...})` when
+  two centres state different systems - in the pool CSR RL06 is
+  `zero_tide` and GFZ RL06 `tide_free`: `shLowLevel:combineCenters:tideMismatch`.
+- `ts.write(folder, TideSystem = X)` on a series that now states another
+  system Y (one read from files that state Y): it passes TideSystem to
+  `g.write`, which raises `shCoefficients:write:tideSystemConflict`.
+  Before, a series carried no system, so any X was accepted.
+- `shLowLevel.poleTideConvert(..., OceanCoef = v)`, `g.poleTideConvert(OceanCoef = v)`,
+  `ts.poleTideConvert(OceanCoef = v)`: the option is now `OceanCoefC`
+  (the C21 constant). Keeping `OceanCoef` beside the new `OceanCoefS`
+  would make it a prefix of a sibling (every abbreviation ambiguous),
+  which `nv_casing_audit` refuses.
+
+There is no tide-system conversion for shCoefficients or shSeries in the
+toolbox (only `neqConvert` for SINEX); to combine across systems a caller
+must move C20 by eq. 6.13 and relabel. An operand stating none
+(`"unknown"` or `""`) always passes.
+
+### Fixed
+- `shLowLevel.synthesisPoints` / `g.synthesisPoints` (the default
+  Clenshaw path): returned NaN without an error from nmax ~1500 at 89 deg,
+  1700 at >= 70 deg and 2000-2190 at >= 60 deg (N-001). The per-order
+  degree sums now run on coefficients pre-scaled by 1e-280 (after an
+  exact power-of-two normalisation), and the latitude factor u^m/1e-280
+  carries the inverse scale, so neither the sum overflows nor Pbar_mm
+  underflows; the derivation is in the code. Against Method = "direct"
+  at nmax 2190, lat 60/70/89 deg, r = R and R + 450 km: 4.5e-15
+  (potential) and 6.6e-14 (disturbance) relative to the field RMS; per
+  point at most 3.0e-15 and 2.2e-13. At nmax <= 60 the change is at
+  rounding level: at most 2.7e-14 relative to the old code, and the new
+  path is closer to "direct" (1.5e-14) than the old one was (3.3e-14).
+- `shLowLevel.poleTideConvert` (and the class wrappers): the ocean pole
+  tide S21 term is -1.7232e-10 (m2 - 0.03365 m1), IERS 2010 eq. 6.24; it
+  used the C21 constant -2.1778e-10 and a plus sign (N-002). dS21
+  (IERS2010 -> IERS2018, Mode "both") changes by -5.7e-13 at 2005.0
+  (2.6 %), +1.8e-12 at 2015.0 (5.4 %), +3.1e-12 at 2020.0 (4.9 %); C21 is
+  unchanged. `testPoleTideConvert` is re-pinned from the IERS chapter 6
+  text, not from `validate_poletide.py` (L-003), and both copies of
+  `validate_poletide.py` now use the text's formula and reproduce the pins.
+- `shLowLevel.mcPropagate` / `g.mcPropagate`: the moments are accumulated
+  about y0 = fun(G), so `acc2/N - mean^2` no longer cancels when
+  |mean| >> sigma (N-004). For fun = C20 (mean -4.84e-4, true sigma
+  1e-11, N = 2000) sigma was 3.04 / 2.87 / 0.00 times the truth (seeds
+  3/4/5) and is now 0.998 / 0.991 / 0.986. The mean changes at rounding
+  level, at most 2.1e-15 relative (about 19 ulp, below the N*eps bound
+  of the old accumulation); with y0 = 0 the result is bit-identical.
+- `mcPropagate(..., Seed = s)` restores the caller's global rng state on
+  return, also when FUN throws (L-009).
+- `shCoefficients` plus/minus compare the tide systems (N-003); see
+  Changed (breaking).
+
+### Added
+- `shSeries.tideSystem` (read-only property): the tide system the epochs
+  state, `"unknown"` when none does. The object-array form takes it from
+  the elements (elements stating none pass; the series carries the one
+  the others state); the raw-stack form takes `TideSystem =`
+  (default `"unknown"`). `ts.at(k)` and `ts.mean()` hand it on;
+  `combineCenters` gives its output the common system; `bridgeGaps`
+  gives its output REF's (its offset calibration takes up the permanent
+  tide, so it does not refuse).
+- `poleTideConvert` option `OceanCoefS` (default -1.7232e-10), the
+  ocean-tide constant of S21, beside `OceanCoefC` (-2.1778e-10, C21);
+  forwarded by `g.poleTideConvert` and `ts.poleTideConvert`.
+- New identifiers: `shCoefficients:operands:tideMismatch`,
+  `shSeries:shSeries:tideMismatch`, `shSeries:minus:tideMismatch`,
+  `shSeries:restore:tideMismatch`, `shLowLevel:combineCenters:tideMismatch`.
+
+### Tests
+- testCorrectness +2: `testSynthesisPointsClenshawHighDegree` (N-001)
+  and `testMcPropagateSigmaOfALargeMean` (N-004).
+- testContract +3: `testMcPropagateSeedRestoresTheCallersRng` (L-009),
+  `testOperandsRefuseATideMismatch` and
+  `testSeriesCarriesAndChecksTheTideSystem` (N-003).
+- `testPoleTideConvert` re-pinned in place from the IERS text (N-002,
+  L-003).
+- Each new test failed on 9.3.2 and passes here. 525 -> 530 runs.
+
+### Verdict
+- Tier A on MATTHIASPC (R2026a); the board row is in CLAUDE.md 6.2.
+
 ## [9.3.2] - 2026-12-04 - WP16: tests that can see the defects (numerics review of 9.3.1)
 
 A PATCH release: tests only, no toolbox file changes, no numbers change.
