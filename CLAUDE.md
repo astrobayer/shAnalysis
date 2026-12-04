@@ -266,6 +266,54 @@ functions in a two-column table (name | H1 line). The browser needs
 already parses every help block into `api_data.py`; the missing step is a
 per-entity page template, a shared CSS and the search database.
 
+### 4.5 Numerics review of 9.3.1 (2026-12-04)
+
+The full report is `tools/dev/numerics_review/REPORT_9.3.1.md`. The probes beside it reproduce every finding. The IDs below are the report's.
+
+**How it was run.**
+- Tier A on MATTHIASPC (R2026a), on a clone of `8909131b`.
+- Full mode, standard depth.
+- Baseline: 515 runs, 513 passed, 0 failed, 2 filtered by design.
+- Six parallel reviewers covered 123 files. Every defect probe was rerun by the coordinator in a fresh session and fails as reported: 82 probes pass, 56 fail, and the failures are exactly the defect probes.
+
+**What held.**
+- The closed loop recovers a 1 m cap to −0.040 % after leakage correction.
+- Filter + RTS equals joint least squares to 6e-16.
+- Ring analysis is exact to 5e-16.
+- Results are bit-reproducible and thread-invariant to ≤ 5e-14.
+
+**What did not.** Every finding below is measured; N-002 is also derived against the IERS text. Severity: C = Critical, H = High.
+
+| ID | Sev | Finding | Effect | WP |
+|---|---|---|---|---|
+| N-001 | C | `synthesisPoints` Clenshaw (the default path) multiplies an unscaled degree sum by the 1e-280-scaled P̄mm, giving Inf·0 | NaN without error from nmax ≈ 1500 (89°) and from nmax 2000 at ≥ 60° | WP17 |
+| N-002 | C | `poleTideConvert` ocean S21 uses −2.1778e-10·(m2 **+** 0.03365 m1). IERS 2010 eq. 6.24: −1.7232e-10·(m2 **−** 0.03365 m1) | 2.6–5.4 % of ΔS21 (≤ 3.1e-12); its test pins come from a transcription of the same formula | WP17 |
+| N-003 | C | `shCoefficients` plus/minus never compare `tideSystem`; shSeries carries none | zero_tide − tide_free: ΔC20 4.2e-9, up to 0.79 m EWH | WP17 |
+| N-004 | C | `mcPropagate` one-pass variance `acc2/N − mu²` | sigma 3.04× the truth for a C20 functional | WP17 |
+| N-005 | H | `fitDeterministicModel` ARCorrect applies the zero-frequency AR(1) factor to periodic columns | annual sigma 1.33×, semi-annual 2.04× too large (Monte Carlo, 4000 series) | WP18 |
+| N-006 | H | `fitDeterministicModel` dof counts zero-weight epochs | sigmas 0.64× too small | WP18 |
+| N-007 | H | `shReadGFC` ignores the header's `errors` keyword (ICGEM spec pp. 3–4) | `errors no`: C20(t) NaN; `calibrated_and_formal`: C20(t) off by 2e-8 | WP19 |
+| N-008 | H | `combineCenters`: a single-centre month has zero redundancy, so s2 becomes 1e-300 | sigma 1.4e-23 instead of about 9e-10 | WP18 |
+| N-009 | H | `shAnalysisGrid` rings `residRMS` ignores orders > nmax | reports 1.7e-17 where the truth is 0.295 | WP21 |
+| N-010 | H | `legendreALF` near-pole claim (3e-11) is refuted | 2.57e-10 at n 2190, 89.99° | WP21 |
+| N-011 | H | `chi2Quantile` claim of ≤ 3.5 % for k ≤ 10 is refuted | 7.1 % at α 1e-4, 15 % at 1e-6; lower tail −85 % | WP18 |
+| L-001 | H | `gridScaling` tests detect 2 of 6 injected faults | — | WP16 |
+
+**Smaller findings, by work package.** These are 25 Medium and 30 Low findings:
+- non-finite input that comes out silently as 0, eps or NaN fields (WP20);
+- GM/R and sigma handling in the series operators (WP18, WP20);
+- reader and time edge cases (WP19);
+- tolerances 30× to 10⁶× looser than their claims, and sigma paths no test reaches (WP16).
+
+Fault detection is 122 of 143 mutations. None of the sigma defects above is caught by a test.
+
+**Open questions** (report §15):
+- Q1: no output has a required accuracy.
+- Q2: does Horvath 2018 eq. 2 mean a degree RMS or a per-coefficient sigma? This decides N-024, the Kaula fit feeding VDK, which is too weak by up to (2l+1) if read one way.
+- Q3: are mid-month epochs required toolbox-wide (N-021)?
+- Q4: what should happen to DDK degrees above the filter's Lmax (R-005)?
+- Q5: the LOD scale, 86164 s or 86400 s.
+
 ---
 
 ## 5. Work packages (proposals — tick to approve)
@@ -704,6 +752,94 @@ repeated work, each change held to the captured old code on A8.
   profile run against 0.050 s in 6.1.2's, on unchanged code - one run's
   spread until a second `profile` run says otherwise.
 
+### WP16–WP22 — From the numerics review of 9.3.1 (4.5)   `[ ] PROPOSED 2026-12-04, none approved`
+
+**Shared rules.**
+- Proposed from the review in 4.5; the finding IDs are the report's.
+- Each row is its own branch, draft PR and release.
+- The row's probe from `tools/dev/numerics_review/` moves into `tests/` in the same PR. It fails before the change and passes after.
+- **Order: WP16 first.** It makes the defects visible to the suite, so every later fix is held by a test that failed without it.
+- Rows marked **decision** need Matthias' choice before they are built.
+
+**WP16 — Tests that can see the defects** `[ ]`
+- Version: PATCH. Size: M. Fix class T.
+- Product code: none. It flips nothing.
+
+| Row | Content | Oracle |
+|---|---|---|
+| 16a | `gridScaling` against an independent per-pixel regression (L-001; the probe detected 6/6 of the mutants the suite missed) | the regression formula, looped independently |
+| 16b | Tighten the tolerances to about 3× the measured value (L-002, L-007, L-008). Cases: the sum rule (1e-9 → 1e-12 at ≤ 89°), ring round trip, FFT start longitude, tvANS blocks, VDK core, condFun, leakage disc (0.02 → 1e-3 on the mean) | the measured values in report §6 |
+| 16c | Pole tide re-pinned from IERS 2010 eqs. 6.22/6.24 written from the text, not from `validate_poletide.py` (L-003). This test FAILS until 17b, so 16c and 17b land together. | IERS text |
+| 16d | Sigma paths. Monte Carlo with 4000 series in one call, ±3 sd, over all six climatology coefficients with and without ARCorrect (L-004). Plus S and sigmaS in the plus/minus tests, the mean-model sigma, and the eval extra periods. | Monte Carlo scatter |
+| 16e | Gaussian weights against the Bessel ratio I_{n+½}(b)/I_{½}(b). A destripe case at m = MinOrder and a windowed P3/W7 case. The shEvalGFCT asin-S, minute and semi-annual cases. estimateDegree1 noise-free at 1e-6 (L-005, L-006). | mpmath CSV; independent LS; the spec formula |
+
+**WP17 — Silent wrong results (the four Critical findings)** `[ ]`
+- Version: PATCH per row, except 17c.
+
+| Row | Content | Oracle | Fix |
+|---|---|---|---|
+| 17a | `synthesisPoints` Clenshaw on pre-scaled coefficients, so the sum and P̄mm are both carried at 1e-280 (N-001) | `direct` at nmax 2190, lat 60/70/89°, r = R and R + 450 km, 1e-13 | N |
+| 17b | `poleTideConvert` S21: separate C/S ocean constants, −1.7232e-10·(m2 − 0.03365 m1) (N-002) | IERS 2010 eq. 6.24 | N |
+| 17c | **decision**: refuse a tide-system mismatch in plus/minus (`shCoefficients:operands:tideMismatch`), and carry `tideSystem` on shSeries (N-003). It makes a call that ran before stop working: MAJOR by §2's rule, unless Matthias rules it a fix | IERS eq. 6.13 offset in a test | G/I |
+| 17d | `mcPropagate` accumulates `y − y0` (N-004). Also restore the caller's RNG after `Seed=` (L-009) | true sigma of a C20 functional, Monte Carlo | B |
+
+**WP18 — Uncertainty outputs** `[ ]`
+- Version: PATCH, or MINOR where an option is added. Size: M.
+
+| Row | Content | Oracle |
+|---|---|---|
+| 18a | `fitDeterministicModel`: the sandwich covariance with Σ_AR(i,j) = s²r^\|i−j\| for every column (N-005); `dof = nnz(w > 0) − ncol` (N-006) | Monte Carlo, 4000 series |
+| 18b | `combineCenters`: when the redundancy is ≤ 0, keep the previous s2 and flag the month in info (N-008) | the neighbouring months' scale |
+| 18c | `chi2Quantile = 2*gammaincinv(p, k/2)` (N-011) | exact |
+| 18d | Series minus series takes the RSS of the sigmas (N-014). `g.fan` scales its sigmas (N-016). Epochs are sorted in the raw constructor and before the AR fit (N-015). | `shCoefficients.minus`; `ts.fan`; permutation invariance |
+| 18e | `kalmanFilter` for VAR order > 1 starts from the stationary companion covariance, i.e. estimateVAR's block-Toeplitz S (N-019) | joint least squares with the true prior |
+| 18f | **decision**: estimateDegree1's formal sigmas, area-normalised or documented as grid-dependent (N-022) | the 1° / 2° / 4° ratio |
+
+**WP19 — Readers and time** `[ ]`
+- Version: PATCH. Size: S–M.
+
+| Row | Content | Oracle |
+|---|---|---|
+| 19a | `shReadGFC`: the column layout comes from `header.errors` (0, 2 or 4 sigma columns). Refuse `norm unnormalized`. Close the file with `onCleanup` on every path (N-007, R-007). | ICGEM format 2023, pp. 2–4 |
+| 19b | `icgemDate2Year`: `hm = round(frac*1e4)`, with day, hour and minute validated (N-020) | all 1440 hhmm codes on 6 dates |
+| 19c | **decision (Q3)**: `hydroExtremeIndex` either derives the calendar month from a datetime or refuses non-mid-month epochs (N-021). The same row adds the NaN-aware detrend (R-003). | month counts on month-start epochs |
+| 19d | Low: readTN14 epochs from the MJD; readSINEX 4-digit years; writeGFC `%.16e` | the file's own MJD; a round trip |
+| 19e | `shEvalGFCT` piece search hoisted out of the loop (P-001: **measured 48–109×, bit-identical**) | `isequal` at three epochs |
+
+**WP20 — Refuse what is not finite or not valid** `[ ]`
+- Version: PATCH, as new identifiers on paths that gave a silent NaN, 0 or eps. Size: M.
+- One rule: **non-finite input is refused with an identifier, unless the function documents how it handles gaps.**
+
+| Row | Content |
+|---|---|
+| 20a | The NaN rule in signalVarianceKaula, vceRescale, threeCorneredHat, mcPropagate, hydroExtremeIndex, trendBreaks, removeGIA (epochs), estimateVAR, buildNoiseCov and eofSeparate (R-003, N-017, N-018, R-011) |
+| 20b | Validation: kalmanFilter R and l (R-004); the 1+kn = 0 guard in shSynthesisDeformation and sleSolve (R-001); legendreALF casts to double (R-002); shDestripe, buildCondFun and readDDK options (R-006); ChunkSize must be an integer (R-008) |
+| 20c | GM/R checks on series minus, restore and removeGIA (N-012); GM tolerance 1e-9 → 1e-12 (N-013) |
+| 20d | **decision (Q4)**: DDK degrees above the filter's nmax: refuse, zero (as filterSH does) or pass through (R-005) |
+
+**WP21 — Claims and remaining numerics** `[ ]`
+- Version: PATCH or MINOR. Size: M.
+
+| Row | Content |
+|---|---|
+| 21a | `shAnalysisGrid` residRMS counts every order of the grid (N-009) |
+| 21b | `legendreALF`: locate the near-pole loss in the m ≥ 1 columns, or correct the claim to the measured 2.6e-10 (N-010) |
+| 21c | A `NoiseSigma` option for the Kaula-regularised analysis, the default keeping today's numbers (N-023) |
+| 21d | **decision (Q2)**: signalVarianceKaula and vdkApply agree on the unit of [a, b] once Horvath 2018 eq. 2 is read (N-024) |
+| 21e | slepianBasis states its boundary-quantisation error, or weights cells by fractional coverage (N-025) |
+| 21f | The mass integrals use the EWH radius R, not 6371 km: −0.224 % in every Gt figure (N-026). Plus the other Low N findings of report §4. |
+
+**WP22 — Speed, measured** `[ ]`
+- Version: PATCH. Size: S per row. Timings were taken on MATTHIASPC, quiet machine; the data are in `speed_baseline.json`.
+
+| Row | Content | Measured | Results |
+|---|---|---|---|
+| 22a | `gridScaling` and `leakageDataDriven` through leakageCorrect's once-built per-order operator (P-002) | 8.9× (T 24), 11.7× (T 60) | rounding level, 1.8e-15; **decision** |
+| 22b | tvANSFilter: the per-month loops batched per block (P-003) | 7.2× on the loops, about 2.4× per call | rounding level, 4e-16; **decision** |
+
+- P-001 is in WP19 because it is bit-identical.
+- P-004 to P-006 (1.0–1.8×) are not proposed.
+
 ### Deliberately not proposed
 - MAGIC/GRACE-C/NGGM readiness — no product format exists to read; revisit
   when simulated L2 products are public.
@@ -720,6 +856,12 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-04 — **Numerics review of 9.3.1 recorded; WP16–WP22 proposed**
+  (Matthias: "Go ahead" on turning the review into work packages).
+  - **The review:** Tier A on MATTHIASPC at `8909131b`, six parallel reviewers, the probes rerun by the coordinator. The findings are in 4.5.
+  - **What the review left behind:** the report, the probes, the speed baseline and the risk map, under `tools/dev/numerics_review/`.
+  - **Nothing is approved.** WP16 is proposed first, so that each later fix lands with a test that failed before it.
+  - **Release:** none. No toolbox file changes, so there is no version bump.
 - 2026-12-04 — **9.3.1: the convention amended for gracefoReading**
   (Matthias, through the coordinating session; gracefoReading HANDOVER
   O-20). `docs/DATA_POOL.md` sections 1-5 copied verbatim again: section 3
@@ -1562,6 +1704,12 @@ items that need data or a run, not effort. Read the version from 1's
 table or `Contents.m` line 2, never from this paragraph.
 
 **Open, in the order of what they buy:**
+
+**−1. WP16–WP22 (2026-12-04): awaiting approval.**
+- The numerics review of 9.3.1 (4.5) found four silent wrong results (N-001 to N-004) and seven High findings.
+- The proposal is WP16 first (tests that fail on the defects), then WP17 (the Critical rows).
+- Five rows wait on a decision: 17c, 18f, 19c, 20d, 21d (Q1 to Q5 of 4.5).
+
 0. **WP9, in its table's order** (approved 2026-10-23): 9e is DONE as
    6.3.0 (6.1, 2026-11-19); what remains is a run in MATLAB on the
    acceptance machine (A8 does not reach ISDC): `readSINEX` on the two
