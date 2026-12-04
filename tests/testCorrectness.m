@@ -1596,23 +1596,46 @@ verifyEqual(testCase, repB.y(1, 1), x1(1), 'AbsTol', 1e-15);
 end
 
 function testPoleTideConvert(testCase)
-% v2.7.0: mean-pole convention conversion. Values pinned from the
-% Python reference (validate_poletide.py): IERS2010 -> IERS2018,
-% solid + ocean, at 2005.0 (cubic branch) and 2015.0 (linear branch).
-% pins are measured on ZERO triangles so C2(3,2) IS the delta with no
+% Mean-pole convention conversion IERS2010 -> IERS2018, solid + ocean, at
+% 2005.0 (cubic branch) and 2015.0 (linear branch). The pins are IERS
+% 2010 Conventions ch. 6 evaluated from the TEXT, not from the code or
+% from validate_poletide.py (L-003 and N-002, numerics review 9.3.1):
+%   solid, sect. 6.4 (the tide of eq. 6.22 with k2 = 0.3077 + 0.0036i):
+%     dC21 = -1.333e-9 (m1 + 0.0115 m2),  dS21 = -1.333e-9 (m2 - 0.0115 m1)
+%   ocean, eq. 6.24:
+%     dC21 = -2.1778e-10 (m1 - 0.01724 m2), dS21 = -1.7232e-10 (m2 - 0.03365 m1)
+% with m1 = xm2018 - xm2010, m2 = ym2010 - ym2018 [arcsec] from the two
+% mean-pole models listed in the function's help. The 12-digit pins were
+% computed in double precision from those formulas; AbsTol 1e-22 is their
+% last printed digit. Before the fix the ocean S21 term used -2.1778e-10
+% and a plus sign, which put S21 off by -5.7e-13 (2005) and +1.8e-12 (2015).
+% The pins are measured on ZERO triangles so C2(3,2) IS the delta with no
 % cancellation: measuring via (C2-C) on an O(1e-2) field carries
-% eps*|C| ~ 1e-18 subtraction noise onto a 1e-10 quantity (found the
-% hard way on CI). Python arithmetic is IEEE-identical -> bit-level pins.
+% eps*|C| ~ 1e-18 subtraction noise onto a 1e-10 quantity.
 Z = zeros(9);
 [C2, S2] = shLowLevel.poleTideConvert(Z, Z, 2015.0);
 verifyEqual(testCase, C2(3, 2), 8.954315329855e-11, 'AbsTol', 1e-22);
-verifyEqual(testCase, S2(3, 2), 3.511349255389e-11, 'AbsTol', 1e-22);
+verifyEqual(testCase, S2(3, 2), 3.331495582927e-11, 'AbsTol', 1e-22);
 [C5, S5] = shLowLevel.poleTideConvert(Z, Z, 2005.0);
 verifyEqual(testCase, C5(3, 2), 1.098269022104e-11, 'AbsTol', 1e-22);
-verifyEqual(testCase, S5(3, 2), -2.285129478668e-11, 'AbsTol', 1e-22);
+verifyEqual(testCase, S5(3, 2), -2.227751747304e-11, 'AbsTol', 1e-22);
 % solid-only subset
 [Cs, ~] = shLowLevel.poleTideConvert(Z, Z, 2005.0, Mode = "solid");
 verifyEqual(testCase, Cs(3, 2), 9.361285926625e-12, 'AbsTol', 1e-22);
+% ocean-only S21, eq. 6.24 alone, in both branches
+[~, So5] = shLowLevel.poleTideConvert(Z, Z, 2005.0, Mode = "ocean");
+verifyEqual(testCase, So5(3, 2), -2.574504291414e-12, 'AbsTol', 1e-23);
+[~, So2] = shLowLevel.poleTideConvert(Z, Z, 2015.0, Mode = "ocean");
+verifyEqual(testCase, So2(3, 2), 3.619113979524e-12, 'AbsTol', 1e-23);
+% each ocean constant is its own option: zeroing one leaves the other
+[Co, Sz] = shLowLevel.poleTideConvert(Z, Z, 2015.0, Mode = "ocean", ...
+    OceanCoefS = 0);
+verifyEqual(testCase, Sz(3, 2), 0, 'AbsTol', 0);
+verifyNotEqual(testCase, Co(3, 2), 0);
+[Cz, So] = shLowLevel.poleTideConvert(Z, Z, 2015.0, Mode = "ocean", ...
+    OceanCoefC = 0);
+verifyEqual(testCase, Cz(3, 2), 0, 'AbsTol', 0);
+verifyEqual(testCase, So(3, 2), So2(3, 2), 'AbsTol', 0);
 % roundtrip A->B->A on the zero field: sign-flipped deltas cancel exactly
 [Cb, Sb] = shLowLevel.poleTideConvert(C2, S2, 2015.0, ...
     From = "IERS2018", To = "IERS2010");
@@ -8478,6 +8501,57 @@ d1 = shLowLevel.estimateDegree1(ts, ocean, kn = kn, OceanModel = truth, ...
     LatDeg = lat, LonDeg = lon, Nmax = nmax);
 verifyEqual(testCase, [d1.C10, d1.C11, d1.S11], [C(2, 1), C(2, 2), S(2, 2)], ...
     'RelTol', 1e-12);
+end
+
+% ---- WP17 (numerics review 9.3.1) ----
+function testSynthesisPointsClenshawHighDegree(testCase)
+%TESTSYNTHESISPOINTSCLENSHAWHIGHDEGREE N-001, numerics review 9.3.1: the
+%   default ("clenshaw") path at nmax 2190 near the poles. Before the fix
+%   its degree sums ran unscaled while only Pbar_mm carried 1e-280, so
+%   they overflowed to Inf, Pbar_mm underflowed to 0, and the result was
+%   NaN without an error at |lat| >= 60 deg. Oracle: Method = "direct",
+%   whose Pbar comes from the scaled legendreALF (itself checked against
+%   mpmath). Tolerance 1e-13 relative to the field RMS (WP17 table);
+%   measured 4.5e-15 (potential) and 6.6e-14 (disturbance).
+%   (Replaces probes_g1/N_synthesisPointsClenshawHighDegree.)
+GM = 3.986004415e14; R = 6378136.3;
+L = 2190;
+s0 = rng; rng(1, 'twister');
+C = zeros(L+1); S = zeros(L+1);
+for n = 2:L                                    % Kaula-rule field, 1e-5/n^2
+    C(n+1, 1:n+1) = randn(1, n+1) * 1e-5 / n^2;
+    S(n+1, 2:n+1) = randn(1, n) * 1e-5 / n^2;
+end
+rng(s0);
+lat = [60; 70; 89; 60; 70; 89]; lon = [10; 200; 33; 10; 200; 33];
+r = R + [0; 0; 0; 450e3; 450e3; 450e3];
+for q = ["potential", "disturbance"]
+    va = shLowLevel.synthesisPoints(C, S, GM, R, lat, lon, r, Quantity = q);
+    vd = shLowLevel.synthesisPoints(C, S, GM, R, lat, lon, r, Quantity = q, ...
+        Method = "direct");
+    verifyTrue(testCase, all(isfinite(va)), "clenshaw non-finite for " + q);
+    verifyEqual(testCase, va, vd, 'AbsTol', 1e-13 * rms(vd), ...
+        "clenshaw vs direct at nmax 2190 for " + q);
+end
+end
+
+function testMcPropagateSigmaOfALargeMean(testCase)
+%TESTMCPROPAGATESIGMAOFALARGEMEAN N-004, numerics review 9.3.1: the
+%   functional is C20 itself (mean -4.84e-4), so its true 1-sigma is the
+%   input sigma, 1e-11. The one-pass acc2/N - mu^2 cancelled and returned
+%   3.04x the truth; accumulating y - fun(G) returns 0.998. Oracle: the
+%   exact sigma of a linear functional. Tolerance 0.05 on the ratio: the
+%   Monte Carlo error of sigma is 1/sqrt(2N) = 1.6 % at N = 2000, so 0.05
+%   is 3 sampling sd. The mean is checked to 5 sd of the sample mean.
+%   (Replaces probes_g4/mcPropagateSigmaLostToCancellation.)
+n1 = 5; C = zeros(n1); S = zeros(n1);
+C(1, 1) = 1; C(3, 1) = -4.84165e-4;
+sC = 1e-11 * tril(ones(n1)); sS = sC; sS(:, 1) = 0;
+g = shCoefficients(C, S, SigmaC = sC, SigmaS = sS);
+N = 2000;
+out = shLowLevel.mcPropagate(@(gs) gs.C(3, 1), g, N = N, Seed = 3);
+verifyEqual(testCase, out.sigma / 1e-11, 1, 'AbsTol', 0.05);
+verifyEqual(testCase, out.mean, C(3, 1), 'AbsTol', 5 * 1e-11 / sqrt(N));
 end
 
 function [th, sg] = climVectors(clim, idx)

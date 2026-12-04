@@ -109,7 +109,10 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 525          # WP16: 515 + 1 (16a) + 4 (16d) + 5 (16e)
+EXPECTED_RUNS = 530          # WP17: 525 + 2 testCorrectness (17a, 17d) + 3 testContract
+                             #   (17d RNG, 17c two tide-system tests)
+                             # WP16: 515 + 1 (16a) + 4 (16d) + 5 (16e)
+                             # v9.3.0: 514 + testSeriesFilesReadsArchivesAsDownloaded
                              #   (1 robustness), offline on a temporary pool
                              # v9.2.0: 510 + GravIS, Love numbers, mascons,
                              #   "all" (4 robustness), offline on local mirrors

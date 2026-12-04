@@ -10,10 +10,14 @@ Mean-pole models (IERS Conventions):
   dt = t - 2000.0
 
 Wobble params: m1 = xp - xm ; m2 = -(yp - ym)  [arcsec]
-Solid pole tide (IERS): dC21 = -1.333e-9 (m1 + 0.0115 m2)
+Written from the IERS 2010 Conventions (TN 36), chapter 6 text:
+Solid pole tide (sect. 6.4, eq. 6.22 with k2 = 0.3077 + 0.0036i):
+                        dC21 = -1.333e-9 (m1 + 0.0115 m2)
                         dS21 = -1.333e-9 (m2 - 0.0115 m1)
-Ocean pole tide (Desai): dC21 = -2.1778e-10 (m1 - 0.01724 m2)
-                         dS21 = -2.1778e-10 (m2 + 0.03365 m1)
+Ocean pole tide (eq. 6.24, Desai 2002):
+                        dC21 = -2.1778e-10 (m1 - 0.01724 m2)
+                        dS21 = -1.7232e-10 (m2 - 0.03365 m1)
+The C21 and S21 ocean constants differ (N-002, L-003).
 
 Converting a solution processed with mean pole A to convention B (same
 observed pole xp, yp): the center REMOVED the tide computed with m(A);
@@ -48,7 +52,7 @@ def convert(t, A, B, mode="both"):
         dS += -1.333e-9 * (dm2 - 0.0115*dm1)
     if mode in ("ocean", "both"):
         dC += -2.1778e-10 * (dm1 - 0.01724*dm2)
-        dS += -2.1778e-10 * (dm2 + 0.03365*dm1)
+        dS += -1.7232e-10 * (dm2 - 0.03365*dm1)
     return dC, dS
 
 # identities
@@ -74,10 +78,18 @@ expect_dS_rate = -(1.333e-9 + 2.1778e-10) * (-(3.460 - (-0.6287)) * 1e-3) * -1
 # careful: dm2/dt = d(ymA-ymB)/dt = (-0.6287 - 3.460)e-3 = -4.089e-3 "/yr
 dm2_rate = (-0.6287 - 3.460) * 1e-3
 approx = -(1.333e-9)*(dm2_rate*0 + 0)  # cross terms tiny; dominant:
-dS_rate_expect = (-1.333e-9 - 2.1778e-10) * dm2_rate
+dS_rate_expect = (-1.333e-9 - 1.7232e-10) * dm2_rate
 print(f"expected dS21/yr (dominant term): {dS_rate_expect:+.3e}")
 assert abs(rate[1] - dS_rate_expect) / abs(dS_rate_expect) < 0.05
 # EWH-relevance sanity: |dC21| ~ 1e-10 corresponds to mm-level C21 EWH - the
 # size of published inter-convention C21/S21 trend discrepancies. OK if within
 assert 1e-11 < abs(r1[1]) < 1e-9
 print("magnitude + dominant-term validation OK")
+
+# the pins of testCorrectness/testPoleTideConvert (zero field, both modes)
+pins = {2005.0: (1.098269022104e-11, -2.227751747304e-11),
+        2015.0: (8.954315329855e-11, 3.331495582927e-11)}
+for t, (pc, ps) in pins.items():
+    dC, dS = convert(t, "IERS2010", "IERS2018")
+    assert abs(dC - pc) < 1e-22 and abs(dS - ps) < 1e-22, (t, dC, dS)
+print("pins of testPoleTideConvert reproduced OK")
