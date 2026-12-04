@@ -98,7 +98,7 @@ their documented processing step for step (see the guide's *Validation
 against GravIS* chapter). The span dates matter: the reference trend
 moves by ~10 Gt/yr over two years of end date, so the percentage is only
 meaningful together with them. An independent 2026-08 audit reproduced
-the chain end-to-end from public data (headline -225.7 vs -224.6 Gt/yr;
+the chain end-to-end from public data (headline -226.2 vs -224.6 Gt/yr since 10.2.0, -225.7 before the EWH-radius fix;
 the wrong-noise control -201.0 exactly). The same chain reproduces the
 GravIS terrestrial water storage product over eleven major river basins
 to 0.032 cm/yr trend RMS and a 1.001 median amplitude ratio (DDK3 +

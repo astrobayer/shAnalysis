@@ -8,9 +8,12 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %   leakage inversion stopped on the discrepancy principle with the
 %   TREND-matched noise level sigma_monthly/sqrt(Sxx) (the V4c lesson).
 %   With the tested defaults and the COST-G RL02.1 series this returns
-%   -225.7 Gt/yr against the published -231.1 (2.4%; span
-%   2002-04..2023-02). Every input is exchangeable for sensitivity
-%   studies; every step lands in REP.
+%   -226.2 Gt/yr against the published -231.1 (2.1%; span
+%   2002-04..2023-02). That value is derived, not re-run: -225.7 was
+%   measured with a 6371 km area radius, and the mass integral now uses
+%   the EWH radius R, which scales every Gt figure by (R/6371 km)^2 =
+%   1.00224 exactly (the inversion does not depend on it). Every input
+%   is exchangeable for sensitivity studies; every step lands in REP.
 %
 %   Inputs
 %     folder        (1,1) string  monthly GSM-2_*.gfc folder
@@ -45,8 +48,8 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %                   REQUIRED unless NoiseLevel is numeric. The mask
 %                   must be FALSE over land: a pure latitude band lets
 %                   continental hydrology inflate sigma and the
-%                   inversion stops early (verified: -220.7 instead of
-%                   -225.6 Gt/yr). Guide V4c ships a crude
+%                   inversion stops early (verified: -221.2 instead of
+%                   -226.1 Gt/yr, scaled as above). Guide V4c ships a crude
 %                   continent-box mask that reproduces the headline
 %     MaxIter       (400)
 %     TrendGrid     ([])          precomputed struct from a previous

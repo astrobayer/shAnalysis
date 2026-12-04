@@ -363,10 +363,10 @@ function testScaledLegendreSumRule(testCase)
 % scaled recursion. L-002, numerics review 9.3.1: the tolerance is about
 % 3x the value measured at each latitude (max over n = 60, 600, 2190):
 % 2.7e-15 at 0, 1.8e-13 at 45 and 5.0e-12 at 89 deg. At 89.99 deg the
-% measured 2.57e-10 refutes the help's 3e-11 claim (N-010, WP21), so that
-% latitude keeps the old 1e-9 until WP21 settles the claim.
+% measured 2.57e-10 refuted the old 3e-11 claim (N-010); WP21 states the
+% measured value in the help, and the tolerance there is about 3x it.
 latDegs = [0 45 89 89.99];
-tols = [1e-14 6e-13 1.5e-11 1e-9];
+tols = [1e-14 6e-13 1.5e-11 8e-10];
 for i = 1:numel(latDegs)
     latDeg = latDegs(i);
     P = shLowLevel.legendreALF(2190, deg2rad(latDeg));
@@ -2868,7 +2868,10 @@ function testSignalVarianceKaula(testCase)
 %TESTSIGNALVARIANCEKAULA v3.13.0: cyclostationary a*l^b recovery with
 %   the exact log-chi2 bias correction, against the Python-frozen
 %   criteria: mean bias of a within 3%, per-month scatter <= 15%
-%   (10 years per calendar month), b within 3%.
+%   (10 years per calendar month), b within 3%. Since WP21 (N-024, Q2)
+%   a*l^b is the sigma per coefficient, so the simulation draws each
+%   coefficient with sigma a*l^b (it drew a*l^b/sqrt(2l+1), the degree-
+%   RMS model, before).
 rng(11, 'twister');
 L = 60; nYr = 10;
 aTrue = 2.0 + 1.5*sin(2*pi*(0:11)/12);
@@ -2882,7 +2885,7 @@ for yr = 1:nYr
         t = t + 1;
         ep(t) = 2000 + yr + (mo - 0.5) / 12;
         for l = 2:L
-            s = aTrue(mo) * l^bTrue(mo) / sqrt(2*l + 1);
+            s = aTrue(mo) * l^bTrue(mo);
             Cs(l+1, 1:l+1, t) = randn(1, l+1) * s;
             Ss(l+1, 2:l+1, t) = randn(1, l) * s;
         end
@@ -5427,7 +5430,10 @@ for k = 1:numel(cfg)
         g = randn(numel(la), numel(lo)) * 1e-3;
         [C1, S1, i1] = shLowLevel.shAnalysisGrid(g, la, lo, L, cfg{k}{:});
         [C0, S0, i0] = capturedShAnalysisGrid(g, la, lo, L, cfg{k}{:});
-        verifyTrue(testCase, isequal(C1, C0) && isequal(S1, S0) && isequaln(i1, i0), ...
+        % residRMS counts the orders above nmax since WP21 (N-009); it is
+        % held to grid minus synthesis by testAnalysisResidRMSCountsEveryOrder
+        verifyTrue(testCase, isequal(C1, C0) && isequal(S1, S0) && ...
+            isequaln(rmfield(i1, 'residRMS'), rmfield(i0, 'residRMS')), ...
             sprintf('configuration %d, call %d: not the captured analysis, bitwise', k, rep));
     end
 end
@@ -8355,9 +8361,10 @@ function testShDestripeAgainstAnIndependentLeastSquaresFit(testCase)
 %     2*floor(7/2)+1 = 7 same-parity neighbours, shrunk at the ends of
 %     the range and widened to at least PolyOrder+1 points, as the help
 %     states, and evaluated at that degree.
-%   Tolerance 1.5e-10 absolute on N(0,1) coefficients, about 3.5x the
-%   measured 2.1e-11 (MinOrder) and 4.2e-11 (windowed): polyfit's
-%   uncentred Vandermonde against the centred one.
+%   Tolerance 1e-14 absolute on N(0,1) coefficients, about 3x the
+%   measured 3.1e-15 (MinOrder) and 2.5e-15 (windowed), both fits
+%   centred and scaled since WP21 (N-028; 1.5e-10 before, for the raw
+%   degree's 2.1e-11 and 4.2e-11).
 rng(1605, 'twister');
 L = 60;
 C = tril(randn(L+1)); S = tril(randn(L+1), -1);
@@ -8366,15 +8373,15 @@ C = tril(randn(L+1)); S = tril(randn(L+1), -1);
 [Cr, Sr] = destripeOracle(C, S, 10, 3, []);
 verifyEqual(testCase, Cf(:, 1:10), C(:, 1:10));
 verifyEqual(testCase, Sf(:, 1:10), S(:, 1:10));
-verifyLessThan(testCase, max(abs(Cf - Cr), [], 'all'), 1.5e-10);
-verifyLessThan(testCase, max(abs(Sf - Sr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Cf - Cr), [], 'all'), 1e-14);
+verifyLessThan(testCase, max(abs(Sf - Sr), [], 'all'), 1e-14);
 verifyGreaterThan(testCase, max(abs(Cf(:, 11) - C(:, 11))), 0.1, ...
     'the column m = MinOrder must be filtered');
 % the windowed P3/W7 variant
 [Cw, Sw] = shLowLevel.shDestripe(C, S, PolyOrder = 3, WindowLength = 7);
 [Cr, Sr] = destripeOracle(C, S, 6, 3, 7);
-verifyLessThan(testCase, max(abs(Cw - Cr), [], 'all'), 1.5e-10);
-verifyLessThan(testCase, max(abs(Sw - Sr), [], 'all'), 1.5e-10);
+verifyLessThan(testCase, max(abs(Cw - Cr), [], 'all'), 1e-14);
+verifyLessThan(testCase, max(abs(Sw - Sr), [], 'all'), 1e-14);
 end
 
 function [Cr, Sr] = destripeOracle(C, S, minOrder, polyOrder, window)
@@ -9239,6 +9246,370 @@ c1 = clim.removeGIA(gia);
 c2 = clim.removeGIA(giaRef);
 verifyTrue(testCase, isequal(c1.trendC, c2.trendC) && isequal(c1.trendS, c2.trendS));
 verifyTrue(testCase, any(contains(c1.history, "GIA model rescaled from")));
+end
+
+% ---- WP21 (numerics review 9.3.1) ----
+function testAnalysisResidRMSCountsEveryOrder(testCase)
+%TESTANALYSISRESIDRMSCOUNTSEVERYORDER N-009, numerics review 9.3.1: the
+%   rings residRMS summed the residual over orders 0..nmax only, so a
+%   pure cos(12 lambda) analysed with nmax 10 reported 1.7e-17 where the
+%   true residual RMS is 0.295. Oracle: the definition, GRID minus the
+%   direct synthesis of the returned C, S, on the same grid. Cases: that
+%   signal; white noise on an even nlon (Nyquist bin present); an odd
+%   nlon with coslat weights and Kaula. Tolerance 1e-12 relative: the two
+%   sides differ by summation order only (measured 2.2e-16). Replaces
+%   probes_g1/N_analysisResidRMSMissesHighOrders.
+cases = cell(3, 1);
+la = linspace(-80, 80, 24); lo = (0:39) * 9;
+cases{1} = {cosd(la') .^ 12 .* cosd(12 * lo), la, lo, 10, {}};
+rng(211);
+la = -87.5:5:87.5; lo = 0:5:355;
+cases{2} = {randn(numel(la), numel(lo)), la, lo, 30, {}};
+la = linspace(-85, 85, 30); lo = (0:70) * 360/71;
+cases{3} = {randn(numel(la), numel(lo)), la, lo, 20, {'Weights', "coslat", 'Kaula', 1e5}};
+for k = 1:numel(cases)
+    [g, la, lo, L, args] = cases{k}{:};
+    [C, S, info] = shLowLevel.shAnalysisGrid(g, la, lo, L, 'GM', 1, 'R', 1, args{:});
+    gfit = shLowLevel.shSynthesis(C, S, 1, 1, la, lo, Method = "direct");
+    trueRMS = sqrt(mean((g - gfit) .^ 2, 'all'));
+    verifyEqual(testCase, info.residRMS, trueRMS, 'RelTol', 1e-12, ...
+        sprintf('case %d: residRMS is not the RMS of grid minus synthesis', k));
+end
+end
+
+function testLegendreALFNearPoleClaimIsTheMeasuredValue(testCase)
+%TESTLEGENDREALFNEARPOLECLAIMISTHEMEASUREDVALUE N-010, numerics review
+%   9.3.1: the help claimed the sum rule to 3e-11 at n 2190, 89.99 deg;
+%   2.57e-10 was measured. The loss is the column recursion's own
+%   rounding near t = 1 (n^2 growth), not fixed; the help states the
+%   measured value. Oracles: the addition theorem sum_m Pbar_nm^2 = 2n+1
+%   over n = 0..2190 at five near-pole latitudes, and Pbar_{2190,1}(89.99)
+%   = 17.5684376295224817... from 60-digit mpmath (the review's
+%   ref_alf.csv). The test reads the near-pole number from the help and
+%   requires measured <= stated <= 3x measured; the mpmath point is held
+%   to 2.4e-10, about 3x its measured 7.8e-11. Replaces probes_g1/
+%   N_legendreSumRuleNearPolesClaim and N_legendreALFvsMpmathNearPole.
+txt = help('shLowLevel.legendreALF');
+tok = regexp(txt, '([\d.]+e-\d+)\s+near\s+the\s+poles', 'tokens', 'once');
+verifyNotEmpty(testCase, tok, 'the help states no near-pole accuracy');
+n = (0:2190)';
+worst = 0;
+for la = [89.9 89.99 89.999 89.9999 -89.99]
+    P = shLowLevel.legendreALF(2190, deg2rad(la));
+    worst = max(worst, max(abs(sum(P .^ 2, 2) ./ (2*n + 1) - 1)));
+end
+if ~isempty(tok)
+    stated = str2double(tok{1});
+    verifyLessThanOrEqual(testCase, worst, stated * (1 + 0.05), ...
+        'the measured near-pole error exceeds the stated value (rounded to 2 digits)');
+    verifyLessThanOrEqual(testCase, stated, 3 * worst, ...
+        'the stated near-pole error is more than 3x the measured one');
+end
+P = shLowLevel.legendreALF(2190, deg2rad(89.99));
+verifyEqual(testCase, P(2191, 2), 17.5684376295224817099134968647, 'RelTol', 2.4e-10);
+end
+
+function testKaulaAnalysisWithNoiseSigmaIsUnitInvariant(testCase)
+%TESTKAULAANALYSISWITHNOISESIGMAISUNITINVARIANT N-023, numerics review
+%   9.3.1: the Kaula prior was added to A'A in grid units, an implied
+%   data sigma of 1 grid unit, so a geoid in mm gave other coefficients
+%   than the same geoid in m (4.5e-3 relative). Oracle: linearity - with
+%   the grid, R and NoiseSigma all in mm the Stokes coefficients equal
+%   those from m. Both methods ("rings", "ls") and the class route.
+%   Tolerance 2e-14 relative to max|C|, about 3x the measured 6.6e-15
+%   ("ls"; "rings" 3.6e-16): only the rounding of the 1e3 scaling
+%   differs. Without NoiseSigma the unit dependence is kept, the
+%   documented default (measured 1.1e-2 "rings", 4.4e-5 "ls"), and
+%   NoiseSigma = 1 is that default, bitwise. Replaces probes_g1/N_kaulaRegularisationDependsOnGridUnits.
+R = 6378136.3; GM = 3.986004415e14;
+rng(212);
+for method = ["rings", "ls"]
+    if method == "rings", L = 30; else, L = 12; end
+    C0 = zeros(L+1); S0 = C0;
+    for n = 2:L
+        C0(n+1, 1:n+1) = randn(1, n+1) * 1e-5 / n^2;
+        S0(n+1, 2:n+1) = randn(1, n) * 1e-5 / n^2;
+    end
+    lat = linspace(-88, 88, 46); lon = (0:63) * 360/64;
+    g = shLowLevel.shSynthesis(C0, S0, GM, R, lat, lon);       % geoid, m
+    g = g + 1e-3 * randn(size(g));
+    [Cm, Sm] = shLowLevel.shAnalysisGrid(g, lat, lon, L, Method = method, ...
+        Kaula = 1, NoiseSigma = 1e-3);
+    [Cmm, Smm] = shLowLevel.shAnalysisGrid(1e3 * g, lat, lon, L, Method = method, ...
+        Kaula = 1, NoiseSigma = 1, R = R * 1e3);
+    d = max(abs([Cmm(:) - Cm(:); Smm(:) - Sm(:)])) / max(abs(Cm(:)));
+    verifyLessThan(testCase, d, 2e-14, sprintf('%s: m vs mm with NoiseSigma', method));
+    [Cd, Sd] = shLowLevel.shAnalysisGrid(g, lat, lon, L, Method = method, Kaula = 1);
+    [Cdd, ~] = shLowLevel.shAnalysisGrid(1e3 * g, lat, lon, L, Method = method, ...
+        Kaula = 1, R = R * 1e3);
+    verifyGreaterThan(testCase, max(abs(Cdd(:) - Cd(:))) / max(abs(Cd(:))), 1e-6, ...
+        sprintf('%s: the default no longer implies a sigma of 1 grid unit', method));
+    [C1, S1] = shLowLevel.shAnalysisGrid(g, lat, lon, L, Method = method, ...
+        Kaula = 1, NoiseSigma = 1);
+    verifyTrue(testCase, isequal(C1, Cd) && isequal(S1, Sd), ...
+        sprintf('%s: NoiseSigma = 1 is not the default, bitwise', method));
+    gc = shCoefficients.analysis(g, lat, lon, L, Method = method, Kaula = 1, ...
+        NoiseSigma = 1e-3);
+    verifyTrue(testCase, isequal(gc.C, Cm) && isequal(gc.S, Sm), ...
+        sprintf('%s: shCoefficients.analysis does not pass NoiseSigma', method));
+end
+end
+
+function testSignalVarianceKaulaIsPerCoefficient(testCase)
+%TESTSIGNALVARIANCEKAULAISPERCOEFFICIENT N-024, numerics review 9.3.1
+%   (Q2, decided: [a, b] is the average sigma per coefficient of a
+%   degree, the Kaula rule): signalVarianceKaula fitted the degree RMS,
+%   while vdkApply takes a*l^b per parameter, a prior too weak by up to
+%   (2l+1). Oracle: simulate the per-parameter model vdkApply assumes
+%   (a = 2e-9, b = -1.8, 120 months); the fit must return a and b to the
+%   3% of testSignalVarianceKaula. And the degree RMS of the same data
+%   evaluated from AB, a*l^b*sqrt(2l+1), matches the simulated
+%   a*l^b*sqrt(2l+1) at l = 30 to the same 3%. Replaces probes_g1/
+%   N_signalVarianceKaulaIsDegreeRMSNotPerParameter.
+a = 2e-9; b = -1.8; L = 60; T = 120;
+rng(16, 'twister');
+Cs = zeros(L+1, L+1, T); Ss = Cs;
+for l = 2:L
+    Cs(l+1, 1:l+1, :) = a * l^b * randn(1, l+1, T);
+    Ss(l+1, 2:l+1, :) = a * l^b * randn(1, l, T);
+end
+ep = 2003 + ((0:T-1)' + 0.5) / 12;
+ab = shLowLevel.signalVarianceKaula(Cs, Ss, ep);
+verifyLessThan(testCase, abs(median(ab(:, 2)) - b) / abs(b), 0.03, 'b');
+verifyLessThan(testCase, abs(median(ab(:, 1)) / a - 1), 0.03, 'a');
+rmsFit = median(ab(:, 1)) * 30^median(ab(:, 2)) * sqrt(61);
+verifyLessThan(testCase, abs(rmsFit / (a * 30^b * sqrt(61)) - 1), 0.03, 'degree RMS');
+end
+
+function testSlepianBasisStatesItsBoundaryQuantisationError(testCase)
+%TESTSLEPIANBASISSTATESITSBOUNDARYQUANTISATIONERROR N-025, numerics
+%   review 9.3.1: the help called the quadrature exact and the Shannon
+%   number exact; both hold only for the region quantised to the grid.
+%   Oracle: the exact concentration kernel of a 30-deg polar cap at Lmax
+%   12, block by order, K^m_nn' = c_m int_{cos30}^1 Pbar_nm Pbar_n'm dx
+%   (c_0 = 1/2, c_m = 1/4), by a 60-point Gauss-Legendre rule on
+%   [cos30, 1] built here by Golub-Welsch (exact for degree 24). The
+%   help's numbers (OverSample 2: Shannon -7.5 %, lambda off by up to
+%   0.070 over the top 12; OverSample 8: -1.9 %, 0.018) must be in the
+%   help and must equal the measurement to their last stated digit; the
+%   leading lambda at OverSample 8 keeps the probe's 2e-4. Replaces
+%   probes_g5/C_g5_slepianEigenvaluesAgainstTheExactCapKernel.
+L = 12; idx = shLowLevel.shIndex(L, Nmin = 0);
+k = 1:59; beta = k ./ sqrt(4 * k.^2 - 1);
+[V, D] = eig(diag(beta, 1) + diag(beta, -1));
+x0 = cosd(30);
+xg = (1 - x0) / 2 * diag(D) + (1 + x0) / 2;
+wg = (1 - x0) / 2 * 2 * V(1, :)'.^2;
+P = shLowLevel.legendreALF(L, asin(xg));
+lamEx = [];
+for m = 0:L
+    nn = m:L;
+    B = reshape(P(nn + 1, m + 1, :), numel(nn), []);
+    Km = (B .* wg.') * B.' * (0.5 * (m == 0) + 0.25 * (m > 0));
+    e = eig((Km + Km') / 2);
+    lamEx = [lamEx; e]; %#ok<AGROW>
+    if m > 0, lamEx = [lamEx; e]; end %#ok<AGROW>     % cos and sin
+end
+lamEx = sort(lamEx, 'descend');
+txt = help('shLowLevel.slepianBasis');
+stated = {2, -7.5, 0.070, '-7.5 %', '0.070'; 8, -1.9, 0.018, '-1.9 %', '0.018'};
+for i = 1:2
+    [os, sh, dl, shTxt, dlTxt] = stated{i, :};
+    [~, ~, info] = shLowLevel.slepianBasis(idx, @(la, lo) double(la > 60), ...
+        NKeep = 3, OverSample = os);
+    verifyEqual(testCase, 100 * (info.shannon / sum(lamEx) - 1), sh, 'AbsTol', 0.05, ...
+        sprintf('OverSample %d: Shannon error', os));
+    verifyEqual(testCase, max(abs(info.lamAll(1:12) - lamEx(1:12))), dl, 'AbsTol', 5e-4, ...
+        sprintf('OverSample %d: lambda error', os));
+    verifyTrue(testCase, contains(txt, shTxt) && contains(txt, dlTxt), ...
+        sprintf('OverSample %d: the help does not state %s and %s', os, shTxt, dlTxt));
+    if os == 8
+        verifyEqual(testCase, info.lamAll(1), lamEx(1), 'AbsTol', 2e-4);
+    end
+end
+end
+
+function testMassIntegralsUseTheEwhRadius(testCase)
+%TESTMASSINTEGRALSUSETHEEWHRADIUS N-026, numerics review 9.3.1: the mass
+%   integrals of gravisRegionChain (greenlandChain, antarcticaChain) and
+%   oceanChain used 6371 km while the EWH layer is defined on the sphere
+%   of radius R = 6378136.3 m (kernelFactors 'ewh'): every Gt figure was
+%   0.224 % low. Oracle (derivation): mass = rho_w * R^2 * sum(m .*
+%   cos(lat)) dphi dlam with the R of the synthesis. Tolerance 1e-12
+%   relative: only the summation order differs. greenlandChain runs on
+%   a synthetic trend grid (TrendGrid=), oceanChain on eight synthetic
+%   2005 months (the shipped GravIS tables cover them). Replaces
+%   probes_g5/N_g5_1_massIntegralUsesTheEwhRadius.
+R = 6378136.3;
+lat = (-89.5:1:89.5)'; lon = (0.5:1:359.5)';
+[LO, LA] = meshgrid(lon, lat);
+tg = 0.01 * exp(-((LA - 72).^2 + (LO - 318).^2 / 4) / 30);   % m/yr
+S = struct('trendGrid', tg, 'lat', lat, 'lon', lon, 'sigTrend', NaN);
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+c0 = onCleanup(@() warning(ws));
+[gt, rep] = shLowLevel.greenlandChain("", "", kn = zeros(200, 1), ...
+    TrendGrid = S, Filter = "none", NoiseLevel = 1e-6, MaxIter = 3, ...
+    NeighbourBoxes = [], Quiet = true);
+A = R^2 * cosd(LA) * deg2rad(1)^2;
+verifyEqual(testCase, gt, sum(rep.m(rep.mask) .* A(rep.mask)) * 1000 / 1e12, ...
+    'RelTol', 1e-12, 'greenlandChain: the mass integral must use the EWH radius');
+d = tempname; mkdir(d); c1 = onCleanup(@() rmIfFolder(d));
+nmax = 6; n1 = nmax + 1;
+mn = shLowLevel.readSHM(fullfile(shLowLevel.gravisDataFolder(), ...
+    "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"), Nmax = nmax);
+first = [1 32 60 91 121 152 182 213]; last = [31 59 90 120 151 181 212 243];
+rng(213);
+lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
+for k = 1:numel(first)
+    g = shCoefficients(mn.C + 1e-10 * k * tril(randn(n1)), ...
+        mn.S + 1e-10 * lowS .* randn(n1));
+    g.write(fullfile(d, sprintf("GSM-2_2005%03d-2005%03d_TEST.gfc", first(k), last(k))), ...
+        Sidecar = false);
+end
+out = shLowLevel.oceanChain(d, kn = zeros(n1, 1), OceanMask = @(la, lo) la < 0, ...
+    GridStep = 10, CoastBufferKm = 0, Filter = "none");
+la10 = (-85:10:85)';
+area = R^2 * sum(cosd(la10(la10 < 0))) * 36 * deg2rad(10)^2;
+verifyEqual(testCase, out.oceanArea, area, 'RelTol', 1e-12, ...
+    'oceanChain: the ocean area must use the EWH radius');
+verifyEqual(testCase, out.trendGt, out.trend / 1e3 * area * 1000 / 1e12, ...
+    'RelTol', 1e-12, 'oceanChain: trendGt');
+end
+
+function testGaussianWeightsHighDegreesAgainstMpmath(testCase)
+%TESTGAUSSIANWEIGHTSHIGHDEGREESAGAINSTMPMATH N-027, numerics review
+%   9.3.1: the forward recursion lost all relative accuracy before its
+%   guard fired, which then zeroed weights of about 1e-8 (relative error
+%   1 from n = 85 at 300 km). Oracle: 60-digit mpmath values of the
+%   Bessel ratio I_{n+1/2}(b)/I_{1/2}(b), R = 6378.1363 km, from the
+%   review's table (tools/dev/numerics_review/gauss_oracle.csv), copied
+%   here. Tolerance 3e-12 relative, about 3x the measured 1e-12 worst
+%   over 50..2000 km, n <= 240. Below the switch degree (76 at 300 km)
+%   the weights are the recursion's, bitwise: the n <= 60 values equal a
+%   recursion run here.
+ref = [50 240 0.277473171091588453167529
+    300 80 0.005703280803861157952253554
+    300 120 0.000009561881601302452519602112
+    300 200 1.500907290787411782142203e-14
+    300 240 1.515588526807472239576855e-20
+    500 100 2.598107399773100650118141e-10
+    500 240 2.057690525236152896443269e-52
+    2000 20 0.000001551191677206174033715732
+    2000 60 7.467992464124123871233608e-37
+    2000 120 5.591470881816515438400218e-103];
+for k = 1:size(ref, 1)
+    W = shLowLevel.shGaussianWeights(240, ref(k, 1));
+    verifyEqual(testCase, W(ref(k, 2) + 1), ref(k, 3), 'RelTol', 3e-12, ...
+        sprintf('%g km, n = %d', ref(k, 1), ref(k, 2)));
+    verifyTrue(testCase, all(diff(W) <= 0) && all(W >= 0), ...
+        sprintf('%g km: not monotone non-increasing', ref(k, 1)));
+end
+b = log(2) / (1 - cos(300 / 6378.1363));
+Wr = zeros(61, 1); Wr(1) = 1;
+Wr(2) = (1 + exp(-2*b)) / (1 - exp(-2*b)) - 1/b;
+for n = 1:59
+    Wr(n+2) = -(2*n + 1) / b * Wr(n+1) + Wr(n);
+end
+W = shLowLevel.shGaussianWeights(60, 300);
+verifyTrue(testCase, isequal(W, Wr), 'below the switch, not the recursion bitwise');
+end
+
+function testGaussianUsesTheObjectRadius(testCase)
+%TESTGAUSSIANUSESTHEOBJECTRADIUS numerics review 9.3.1 (Low N): g.gaussian
+%   and ts.gaussian used the default 6378.1363 km whatever the object's R.
+%   Oracle: shGaussianWeights with R = obj.R/1e3, bitwise; on the default
+%   R the result is the former one, bitwise (6378136.3/1e3 is the
+%   literal 6378.1363).
+rng(214);
+L = 20; C = tril(randn(L+1)) * 1e-9; S = tril(randn(L+1), -1) * 1e-9;
+W6 = shLowLevel.shGaussianWeights(L, 500, R = 6371);
+g = shCoefficients(C, S, R = 6371000);
+gf = g.gaussian(500);
+verifyTrue(testCase, isequal(gf.C, C .* W6) && isequal(gf.S, S .* W6), 'g.gaussian');
+ts = shSeries(cat(3, C, 2 * C), Ss = cat(3, S, 2 * S), Epochs = [2010.04; 2010.12], ...
+    R = 6371000);
+tf = ts.gaussian(500);
+verifyTrue(testCase, isequal(tf.Cs(:, :, 2), 2 * C .* W6), 'ts.gaussian');
+g0 = shCoefficients(C, S).gaussian(500);
+W0 = shLowLevel.shGaussianWeights(L, 500);
+verifyTrue(testCase, isequal(g0.C, C .* W0), 'default R, not bitwise the former');
+verifyNotEqual(testCase, W6, W0);
+end
+
+function testShDestripeHighPolyOrderIsWellConditioned(testCase)
+%TESTSHDESTRIPEHIGHPOLYORDERISWELLCONDITIONED N-028, numerics review
+%   9.3.1: polyfit on the raw degree is ill-conditioned for PolyOrder
+%   >= 6 (0.18 absolute at P8, n180, with polyfit's badly-conditioned
+%   warning). Oracle: destripeOracle, the centred, scaled Vandermonde
+%   with backslash (testShDestripeAgainstAnIndependentLeastSquaresFit).
+%   Tolerance 6e-13 absolute on N(0,1) coefficients, about 3x the
+%   measured 1.4e-13 (whole range) and 1.8e-13 (windowed P8/W21); the
+%   former raw-degree fit was 6.1e-2 off on the same data.
+rng(215, 'twister');
+L = 180;
+C = tril(randn(L+1)); S = tril(randn(L+1), -1);
+lastwarn('');
+[Cf, Sf] = shLowLevel.shDestripe(C, S, PolyOrder = 8);
+[~, wid] = lastwarn;
+verifyEmpty(testCase, wid, 'polyfit warned');
+[Cr, Sr] = destripeOracle(C, S, 6, 8, []);
+verifyLessThan(testCase, max(abs([Cf - Cr, Sf - Sr]), [], 'all'), 6e-13);
+[Cw, Sw] = shLowLevel.shDestripe(C(1:61, 1:61), S(1:61, 1:61), PolyOrder = 8, ...
+    WindowLength = 21);
+[Cr, Sr] = destripeOracle(C(1:61, 1:61), S(1:61, 1:61), 6, 8, 21);
+verifyLessThan(testCase, max(abs([Cw - Cr, Sw - Sr]), [], 'all'), 6e-13);
+end
+
+function testDesignFilterGainRangeIsTheEigenvalues(testCase)
+%TESTDESIGNFILTERGAINRANGEISTHEEIGENVALUES numerics review 9.3.1 (Low
+%   N): info.gainRange, documented as the min and max eigenvalue over the
+%   blocks, came from the symmetric part (M + M')/2, 7.3 % off in
+%   "fullcov", where M is not symmetric. Oracle: the generalised
+%   symmetric eigenvalues of (N, N + Alpha*inv(S)) per block, which are
+%   those of M = (N + Alpha*inv(S)) \ N; built here from the same
+%   full noise covariance and the Kaula signal. Tolerance 1e-10 relative
+%   (the probe's). "diagonal" is bitwise the former (M is diagonal).
+rng(216);
+L = 8; idx = shLowLevel.shIndex(L, Nmin = 2);
+A = randn(idx.P); Nc = 1e-22 * (A * A' + idx.P * eye(idx.P));
+sig = 1e-11 * ones(L+1);
+alpha = 1; K = 1e-9;
+[W, info] = shLowLevel.designFilter(sig, sig, Noise = Nc, Idx = idx, Kaula = K, ...
+    Alpha = alpha);
+ev = [];
+for k = 1:numel(W.blocks)
+    b = W.blocks(k);
+    sel = find(idx.m == b.m & idx.cs == b.cs & ismember(idx.n, b.n));
+    [~, o] = sort(idx.n(sel)); sel = sel(o);
+    Nb = inv(Nc(sel, sel));
+    Sinv = diag(1 ./ (K ./ idx.n(sel).^2).^2);
+    ev = [ev; eig((Nb + Nb') / 2, (Nb + Nb') / 2 + alpha * Sinv)]; %#ok<AGROW>
+end
+verifyEqual(testCase, info.gainRange, [min(ev), max(ev)], 'RelTol', 1e-10);
+end
+
+function testErodeMaskUsesTheEvalMaskRadius(testCase)
+%TESTERODEMASKUSESTHEEVALMASKRADIUS numerics review 9.3.1 (Low N):
+%   erodeMask measured distances on 6371 km while evalMask, the other
+%   buffer of the toolbox, uses R = 6378136.3 m. Oracle: the haversine
+%   distance on R to the nearest outside neighbour pixel, looped here,
+%   for a 10-deg ocean mask; tolerance 1e-9 km (acos against haversine
+%   near 0). R = is honoured.
+lat = (-85:10:85)'; lon = (5:10:355)';
+[LO, LA] = meshgrid(lon, lat);
+mk = LA < 0 & ~(LO > 100 & LO < 160 & LA > -40);
+[~, d] = shLowLevel.erodeMask(mk, lat, lon, 500);
+[~, d6] = shLowLevel.erodeMask(mk, lat, lon, 500, R = 6371000);
+out = ~mk;
+nb = circshift(mk, [0, 1]) | circshift(mk, [0, -1]) | ...
+    [mk(2:end, :); false(1, numel(lon))] | [false(1, numel(lon)); mk(1:end-1, :)];
+ci = find(out & nb);
+hav = @(R, i, j) 2 * R * asin(sqrt(sind((LA(i) - LA(j)) / 2).^2 + ...
+    cosd(LA(i)) .* cosd(LA(j)) .* sind((LO(i) - LO(j)) / 2).^2));
+for j = find(mk)'
+    verifyEqual(testCase, d(j), min(hav(6378.1363, ci, j)), 'AbsTol', 1e-9);
+    verifyEqual(testCase, d6(j), min(hav(6371, ci, j)), 'AbsTol', 1e-9);
+end
 end
 
 function [th, sg] = climVectors(clim, idx)
