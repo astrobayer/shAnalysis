@@ -37,6 +37,14 @@ function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
 %               rule; Kaula=1 is the classic value). REQUIRED when the
 %               sampling underdetermines the coefficients; without it,
 %               rank deficiency raises shLowLevel:shAnalysisGrid:rankDeficient.
+%               The prior is weighed against data of sigma NoiseSigma.
+%     NoiseSigma ([])  (1,1) positive double, the data sigma in the units
+%               of GRID, used with Kaula > 0: the normal equations are
+%               A'A/NoiseSigma^2 + diag(1/sigma_K^2). With it the estimate
+%               does not depend on the grid's unit (m or mm, with R and
+%               NoiseSigma in the same unit). [], the default, implies a
+%               sigma of 1 grid unit, so the weight of the prior depends
+%               on the unit of GRID. No effect when Kaula is 0.
 %     ChunkSize (2000) points per accumulation chunk for "ls", a
 %               positive integer
 %     hn ([])   vertical-deformation Love numbers, degrees 0..nmax
@@ -110,6 +118,7 @@ arguments
     opts.rho_water (1,1) double = 1000
     opts.Weights (1,1) string {mustBeMember(opts.Weights, ["none","coslat"])} = "none"
     opts.Kaula (1,1) double {mustBeNonnegative} = 0
+    opts.NoiseSigma double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
     opts.ChunkSize (1,1) double {mustBeInteger, mustBePositive} = 2000
     opts.LatType (1,1) string ...
         {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
@@ -186,7 +195,8 @@ if method == "rings"
     % kept (ringOrders); a call with the same set only does the FFT and
     % the solves. Every solve is still A \ b on the same A, so C, S and
     % info are bitwise those of the per-call build (v6.1.2, WP10).
-    ord = ringOrders(nmax, latRad, kernel, w, opts.Weights, opts.Kaula);
+    ord = ringOrders(nmax, latRad, kernel, w, opts.Weights, opts.Kaula, ...
+        opts.NoiseSigma);
     % FFT across longitude; account for the grid's first longitude
     G = fft(grid, [], 2) / nlon;               % nlat x nlon complex
     condMax = 0; res0 = 0; resM = 0;
@@ -242,6 +252,9 @@ else
     end
     if opts.Kaula > 0
         sigK = opts.Kaula * 1e-5 ./ max(idx.n(est), 1).^2;
+        % the prior relative to the data sigma: A'A/s^2 + 1/sigK^2 times
+        % s^2 (N-023); [] keeps the implied s = 1 grid unit, bitwise
+        if ~isempty(opts.NoiseSigma), sigK = sigK / opts.NoiseSigma; end
         ATA = ATA + diag(1 ./ sigK.^2);
     end
     [R_, flag] = chol(ATA);
@@ -271,9 +284,9 @@ else
 end
 end
 
-function ord = ringOrders(nmax, latRad, kernel, w, weights, kaula)
+function ord = ringOrders(nmax, latRad, kernel, w, weights, kaula, noiseSigma)
 % The per-order systems of the rings method for one set of (nmax,
-% latitudes, kernel, weights, Kaula), built as the pre-6.1.2 loop built
+% latitudes, kernel, weights, Kaula, NoiseSigma), built as the pre-6.1.2 loop built
 % them and kept for the next call with the same set. A hit is decided by
 % an EXACT isequal on every input the systems depend on, so a hit returns
 % the very matrices a fresh build would. At most two sets are kept, and a
@@ -281,7 +294,7 @@ function ord = ringOrders(nmax, latRad, kernel, w, weights, kaula)
 % about 27 MB).
 persistent keys vals
 CacheBytes = 256e6;
-key = {nmax, latRad(:), kernel(:), char(weights), kaula};
+key = {nmax, latRad(:), kernel(:), char(weights), kaula, noiseSigma};
 for k = 1:numel(keys)
     if isequal(keys{k}, key)
         ord = vals{k};
@@ -310,6 +323,7 @@ for m = 0:nmax
         o.cnd = 0;
     elseif kaula > 0
         sigK = kaula * 1e-5 ./ max(degs(:), 1).^2;
+        if ~isempty(noiseSigma), sigK = sigK / noiseSigma; end   % N-023
         o.Nq = Ae'*Ae + diag(1 ./ sigK.^2);
         o.cnd = cond(o.Nq);
     else

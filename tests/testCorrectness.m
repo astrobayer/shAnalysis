@@ -9244,6 +9244,52 @@ P = shLowLevel.legendreALF(2190, deg2rad(89.99));
 verifyEqual(testCase, P(2191, 2), 17.5684376295224817099134968647, 'RelTol', 2.4e-10);
 end
 
+function testKaulaAnalysisWithNoiseSigmaIsUnitInvariant(testCase)
+%TESTKAULAANALYSISWITHNOISESIGMAISUNITINVARIANT N-023, numerics review
+%   9.3.1: the Kaula prior was added to A'A in grid units, an implied
+%   data sigma of 1 grid unit, so a geoid in mm gave other coefficients
+%   than the same geoid in m (4.5e-3 relative). Oracle: linearity - with
+%   the grid, R and NoiseSigma all in mm the Stokes coefficients equal
+%   those from m. Both methods ("rings", "ls") and the class route.
+%   Tolerance 2e-14 relative to max|C|, about 3x the measured 6.6e-15
+%   ("ls"; "rings" 3.6e-16): only the rounding of the 1e3 scaling
+%   differs. Without NoiseSigma the unit dependence is kept, the
+%   documented default (measured 1.1e-2 "rings", 4.4e-5 "ls"), and
+%   NoiseSigma = 1 is that default, bitwise. Replaces probes_g1/N_kaulaRegularisationDependsOnGridUnits.
+R = 6378136.3; GM = 3.986004415e14;
+rng(212);
+for method = ["rings", "ls"]
+    if method == "rings", L = 30; else, L = 12; end
+    C0 = zeros(L+1); S0 = C0;
+    for n = 2:L
+        C0(n+1, 1:n+1) = randn(1, n+1) * 1e-5 / n^2;
+        S0(n+1, 2:n+1) = randn(1, n) * 1e-5 / n^2;
+    end
+    lat = linspace(-88, 88, 46); lon = (0:63) * 360/64;
+    g = shLowLevel.shSynthesis(C0, S0, GM, R, lat, lon);       % geoid, m
+    g = g + 1e-3 * randn(size(g));
+    [Cm, Sm] = shLowLevel.shAnalysisGrid(g, lat, lon, L, Method = method, ...
+        Kaula = 1, NoiseSigma = 1e-3);
+    [Cmm, Smm] = shLowLevel.shAnalysisGrid(1e3 * g, lat, lon, L, Method = method, ...
+        Kaula = 1, NoiseSigma = 1, R = R * 1e3);
+    d = max(abs([Cmm(:) - Cm(:); Smm(:) - Sm(:)])) / max(abs(Cm(:)));
+    verifyLessThan(testCase, d, 2e-14, sprintf('%s: m vs mm with NoiseSigma', method));
+    [Cd, Sd] = shLowLevel.shAnalysisGrid(g, lat, lon, L, Method = method, Kaula = 1);
+    [Cdd, ~] = shLowLevel.shAnalysisGrid(1e3 * g, lat, lon, L, Method = method, ...
+        Kaula = 1, R = R * 1e3);
+    verifyGreaterThan(testCase, max(abs(Cdd(:) - Cd(:))) / max(abs(Cd(:))), 1e-6, ...
+        sprintf('%s: the default no longer implies a sigma of 1 grid unit', method));
+    [C1, S1] = shLowLevel.shAnalysisGrid(g, lat, lon, L, Method = method, ...
+        Kaula = 1, NoiseSigma = 1);
+    verifyTrue(testCase, isequal(C1, Cd) && isequal(S1, Sd), ...
+        sprintf('%s: NoiseSigma = 1 is not the default, bitwise', method));
+    gc = shCoefficients.analysis(g, lat, lon, L, Method = method, Kaula = 1, ...
+        NoiseSigma = 1e-3);
+    verifyTrue(testCase, isequal(gc.C, Cm) && isequal(gc.S, Sm), ...
+        sprintf('%s: shCoefficients.analysis does not pass NoiseSigma', method));
+end
+end
+
 function [th, sg] = climVectors(clim, idx)
 %CLIMVECTORS the six terms of CLIM and their sigmas as one vector, term
 %   by term in shClimatology's order, each in IDX order.
