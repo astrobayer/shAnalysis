@@ -24,10 +24,16 @@ function out = threeCorneredHat(X)
 %     out = shLowLevel.threeCorneredHat(Y3);   % T x 3 basin series (CSR/GFZ/JPL)
 %     fprintf("noise levels: %s\n", sprintf("%.3g ", out.sigma))
 %
+%   Gaps are not handled: a NaN or Inf anywhere in X is refused, so a
+%   NaN variance is never reported as a clipped-to-zero sigma. Pass the
+%   common finite epochs.
+%
 %   Error identifiers
 %     shLowLevel:threeCorneredHat:needThree
 %         fewer than 3 series - the method resolves N variances from the
 %         N(N-1)/2 pairwise differences and needs N >= 3
+%     shLowLevel:threeCorneredHat:notFinite
+%         X holds a NaN or Inf
 %     shLowLevel:threeCorneredHat:tooShort
 %         fewer than 12 epochs
 %
@@ -44,6 +50,11 @@ end
 if T < 12
     error('shLowLevel:threeCorneredHat:tooShort', ...
         'Need at least 12 epochs (got %d).', T);
+end
+if ~all(isfinite(X), 'all')
+    error('shLowLevel:threeCorneredHat:notFinite', ...
+        'X holds NaN or Inf (series %s) - use the common finite epochs.', ...
+        mat2str(find(any(~isfinite(X), 1))));
 end
 nP = N * (N - 1) / 2;
 A = zeros(nP, N); V = zeros(nP, 1); pairVar = zeros(nP, 3);

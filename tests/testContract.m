@@ -5608,6 +5608,333 @@ epd = 2015 + (0:3*365-1)' / 365;               % daily, 00:00
 verifyEqual(testCase, sum(info.nPerMonth), numel(epd));
 end
 
+% ---- WP20 (numerics review 9.3.1) ----
+function testSignalVarianceKaulaNotFiniteID(testCase)
+%TESTSIGNALVARIANCEKAULANOTFINITEID R-003, numerics review 9.3.1: one
+%   NaN epoch made its calendar month's [a, b] NaN and, through the
+%   fallback median, every absent month's too; a NaN epoch was binned as
+%   January. Both are refused (the probe's case: one gap month, May).
+rng(13);
+L = 30; T = 36;
+Cs = zeros(L+1, L+1, T); Ss = Cs;
+for l = 2:L
+    sc = 2e-9 * l^-1.2 / sqrt(2*l + 1);
+    Cs(l+1, 1:l+1, :) = sc * randn(1, l+1, T);
+    Ss(l+1, 2:l+1, :) = sc * randn(1, l, T);
+end
+ep = 2003 + ((0:T-1)' + 0.5) / 12;
+ab = shLowLevel.signalVarianceKaula(Cs, Ss, ep, LRange = [5 30]);
+verifyTrue(testCase, all(isfinite(ab(:))));
+CsN = Cs; CsN(:, :, 5) = NaN;
+verifyError(testCase, @() shLowLevel.signalVarianceKaula(CsN, Ss, ep, ...
+    LRange = [5 30]), 'shLowLevel:signalVarianceKaula:notFinite');
+SsI = Ss; SsI(3, 2, 7) = Inf;
+verifyError(testCase, @() shLowLevel.signalVarianceKaula(Cs, SsI, ep, ...
+    LRange = [5 30]), 'shLowLevel:signalVarianceKaula:notFinite');
+epN = ep; epN(4) = NaN;
+verifyError(testCase, @() shLowLevel.signalVarianceKaula(Cs, Ss, epN, ...
+    LRange = [5 30]), 'shLowLevel:signalVarianceKaula:notFinite');
+end
+
+function testVceRescaleNotFiniteID(testCase)
+%TESTVCERESCALENOTFINITEID R-003, numerics review 9.3.1: a month with a
+%   NaN residual in the noise band got s = eps (median NaN, floored),
+%   i.e. near-infinite weight downstream. It is refused.
+rng(21);
+idx = shLowLevel.shIndex(10);
+X = randn(idx.P, 3);
+s = shLowLevel.vceRescale(eye(idx.P), X, idx);
+verifyTrue(testCase, all(isfinite(s)));
+X(end, 2) = NaN;                                  % a degree-10 row
+verifyError(testCase, @() shLowLevel.vceRescale(eye(idx.P), X, idx), ...
+    'shLowLevel:vceRescale:notFinite');
+end
+
+function testThreeCorneredHatNotFiniteID(testCase)
+%TESTTHREECORNEREDHATNOTFINITEID R-003, numerics review 9.3.1: an
+%   all-NaN series made every LS variance NaN, reported as sigma 0
+%   (max(NaN, 0) = 0) with clipped = false. Non-finite input is refused.
+rng(22);
+verifyError(testCase, @() shLowLevel.threeCorneredHat([randn(20, 2), ...
+    NaN(20, 1)]), 'shLowLevel:threeCorneredHat:notFinite');
+X = randn(20, 3); X(4, 1) = Inf;
+verifyError(testCase, @() shLowLevel.threeCorneredHat(X), ...
+    'shLowLevel:threeCorneredHat:notFinite');
+end
+
+function testEstimateVARNotFiniteAndZeroVarianceIDs(testCase)
+%TESTESTIMATEVARNOTFINITEANDZEROVARIANCEIDS R-011, numerics review
+%   9.3.1: a NaN in X, or an all-zero state row, gave a NaN model with
+%   only MATLAB's singular-matrix warning. Both are refused; Shrink > 0
+%   regularises the zero row and the call then runs (finite model).
+rng(23);
+X = randn(4, 200);
+Xn = X; Xn(2, 7) = NaN;
+verifyError(testCase, @() shLowLevel.estimateVAR(Xn), ...
+    'shLowLevel:estimateVAR:notFinite');
+Xz = X; Xz(2, :) = 0;
+for st = ["full", "diagonal"]
+    verifyError(testCase, @() shLowLevel.estimateVAR(Xz, Structure = st), ...
+        'shLowLevel:estimateVAR:zeroVariance', char(st));
+end
+m = shLowLevel.estimateVAR(Xz, Shrink = 0.1);
+verifyTrue(testCase, all(isfinite(m.Phi{1}(:))) && all(isfinite(m.Q(:))));
+end
+
+function testBuildNoiseCovNotFiniteAndTooFewEpochsIDs(testCase)
+%TESTBUILDNOISECOVNOTFINITEANDTOOFEWEPOCHSIDS R-003, numerics review
+%   9.3.1: one NaN residual gave a NaN block silently, an all-NaN Xres
+%   the misleading allZeroVariance ("exactly constant"), and T = 1 a
+%   block filled with the variance across coefficients. All refused.
+rng(24);
+idx = shLowLevel.shIndex(6);
+Xr = randn(idx.P, 20);
+Xn = Xr; Xn(5, 3) = NaN;
+verifyError(testCase, @() shLowLevel.buildNoiseCov(Xn, idx), ...
+    'shLowLevel:buildNoiseCov:notFinite');
+verifyError(testCase, @() shLowLevel.buildNoiseCov(NaN(idx.P, 20), idx), ...
+    'shLowLevel:buildNoiseCov:notFinite');
+verifyError(testCase, @() shLowLevel.buildNoiseCov(Xr(:, 1), idx), ...
+    'shLowLevel:buildNoiseCov:tooFewEpochs');
+N = shLowLevel.buildNoiseCov(Xr(:, 1:2), idx);   % two epochs suffice
+verifyTrue(testCase, all(isfinite(N(:))));
+end
+
+function testEofSeparateNotFiniteID(testCase)
+%TESTEOFSEPARATENOTFINITEID R-003, numerics review 9.3.1: a NaN in the
+%   residual stack ran through, kept no mode and reported rmsNoise NaN
+%   without an error. It is refused, as is a non-finite weight.
+rng(25);
+R = randn(50, 30);
+Rn = R; Rn(3, 4) = NaN;
+verifyError(testCase, @() shLowLevel.eofSeparate(Rn, ones(50, 1)), ...
+    'shLowLevel:eofSeparate:notFinite');
+w = ones(50, 1); w(2) = Inf;
+verifyError(testCase, @() shLowLevel.eofSeparate(R, w), ...
+    'MATLAB:validators:mustBeFinite');
+end
+
+function testTrendBreaksNonFiniteAndNoDofIDs(testCase)
+%TESTTRENDBREAKSNONFINITEANDNODOFIDS N-017, numerics review 9.3.1: a NaN
+%   coefficient gave F = 0, p = 1 ("no break"), and T equal to the
+%   parameter count (d2 = 0) gave p = 0 ("break") everywhere. A NaN or
+%   Inf stack, a NaN epoch and d2 < 1 are refused; d2 = 1 runs.
+ts = randomSeries(2, 40);
+Cs = ts.Cs; Cs(2, 1, 9) = NaN;
+tN = shSeries(Cs, Ss = ts.Ss, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() tN.trendBreaks(Breaks = 2021), ...
+    'shSeries:stack:nanInSeries');
+Cs(2, 1, 9) = Inf;
+tI = shSeries(Cs, Ss = ts.Ss, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() tI.trendBreaks(Breaks = 2021), ...
+    'shSeries:stack:nanInSeries');
+ep = ts.epochs; ep(40) = NaN;
+tE = shSeries(ts.Cs, Ss = ts.Ss, Epochs = ep, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() tE.trendBreaks(Breaks = 2021), ...
+    'shSeries:trendBreaks:noEpoch');
+t7 = randomSeries(2, 7);                          % 7 parameters, d2 = 0
+verifyError(testCase, @() t7.trendBreaks(Breaks = 2020.2), ...
+    'shSeries:trendBreaks:tooFewEpochs');
+t8 = randomSeries(2, 8);                          % d2 = 1
+out = t8.trendBreaks(Breaks = 2020.2);
+verifyTrue(testCase, all(isfinite(out.pValue(:))));
+end
+
+function testRemoveGIANoEpochID(testCase)
+%TESTREMOVEGIANOEPOCHID N-018, numerics review 9.3.1: T0 = mean(epochs)
+%   was NaN when one epoch was NaN (a state the constructor keeps), so
+%   all 24 epochs came out NaN. A non-finite epoch is refused.
+ts = randomSeries(3, 24);
+ep = ts.epochs; ep(24) = NaN;
+t2 = shSeries(ts.Cs, Ss = ts.Ss, Epochs = ep, GM = ts.GM, R = ts.R);
+gia = randomField(3, 2020);
+verifyError(testCase, @() t2.removeGIA(gia), 'shSeries:removeGIA:noEpoch');
+verifyError(testCase, @() t2.removeGIA(gia, T0 = 2020), ...
+    'shSeries:removeGIA:noEpoch');
+end
+
+function testStackCheckRefusesInf(testCase)
+%TESTSTACKCHECKREFUSESINF R-010, numerics review 9.3.1: the shared stack
+%   check tested isnan only, so an Inf coefficient passed climatology and
+%   came back as NaN components without an error. Inf is refused like
+%   NaN by every method behind the check.
+ts = randomSeries(2, 36);
+Cs = ts.Cs; Cs(2, 1, 10) = Inf;
+t2 = shSeries(Cs, Ss = ts.Ss, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
+verifyError(testCase, @() t2.climatology(), 'shSeries:stack:nanInSeries');
+verifyError(testCase, @() t2.destripe(), 'shSeries:stack:nanInSeries');
+verifyError(testCase, @() t2.gaussian(300), 'shSeries:stack:nanInSeries');
+end
+
+function testKalmanFilterBadRAndNotFiniteIDs(testCase)
+%TESTKALMANFILTERBADRANDNOTFINITEIDS R-004, numerics review 9.3.1: a
+%   negative variance in R was accepted (filtered variance 9 above a prior
+%   of 1.33), and Inf or NaN spread NaN through every later epoch. R must
+%   be finite with a non-negative diagonal, l (solution mode) and N, b
+%   (neq mode) finite; a gap stays an empty record.
+P = 3;
+model = struct('Phi', {{0.5 * eye(P)}}, 'Q', eye(P), ...
+    'Sigma0', eye(P) / 0.75, 'order', 1, 'P', P, 'specRadius', 0.5);
+mk = @(l, R) struct('l', l, 'R', R, 'N', [], 'b', []);
+rng(27);
+l = randn(P, 1);
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk(l, [1; -1; 1])), ...
+    'shLowLevel:kalmanFilter:badR');
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk(l, [1; Inf; 1])), ...
+    'shLowLevel:kalmanFilter:badR');
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk(l, NaN(P))), ...
+    'shLowLevel:kalmanFilter:badR');
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, mk([l(1:2); NaN], ...
+    ones(P, 1))), 'shLowLevel:kalmanFilter:notFinite');
+neq = struct('l', [], 'R', [], 'N', eye(P), 'b', [1; NaN; 0]);
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, neq), ...
+    'shLowLevel:kalmanFilter:notFinite');
+neq.b = zeros(P, 1); neq.N(2, 2) = Inf;
+verifyError(testCase, @() shLowLevel.kalmanFilter(model, neq), ...
+    'shLowLevel:kalmanFilter:notFinite');
+f = shLowLevel.kalmanFilter(model, mk(l, [1; 0; 1]));   % a zero variance is valid
+verifyTrue(testCase, all(isfinite(f.xf(:))));
+end
+
+function testDeformationAndFingerprintBadLoveNumbersIDs(testCase)
+%TESTDEFORMATIONANDFINGERPRINTBADLOVENUMBERSIDS R-001, numerics review
+%   9.3.1: CM-frame Love numbers (k1 = -1) made 1+kn = 0 and returned a
+%   100 % NaN field from shSynthesisDeformation and seaLevelFingerprint.
+%   Oracle: kernelFactors' contract, refuse with badLoveNumbers. A degree
+%   below Nmin is zeroed by shSynthesisDeformation, so k1 = -1 with
+%   Nmin = 2 still runs.
+L = 10;
+rng(28);
+C = tril(randn(L + 1)) * 1e-10; S = tril(randn(L + 1), -1) * 1e-10;
+kn = -0.3 ./ (1:L+1)'; kn(1) = 0; kn(2) = -1;
+hn = -ones(L + 1, 1); ln = 0.1 * ones(L + 1, 1);
+verifyError(testCase, @() shLowLevel.shSynthesisDeformation(C, S, 6378136.3, ...
+    -60:30:60, 0:90:270, kn = kn, hn = hn, ln = ln), ...
+    'shLowLevel:shSynthesisDeformation:badLoveNumbers');
+kI = kn; kI(5) = Inf; kI(2) = 0;
+verifyError(testCase, @() shLowLevel.shSynthesisDeformation(C, S, 6378136.3, ...
+    -60:30:60, 0:90:270, kn = kI, hn = hn, ln = ln), ...
+    'shLowLevel:shSynthesisDeformation:badLoveNumbers');
+up = shLowLevel.shSynthesisDeformation(C, S, 6378136.3, -60:30:60, 0:90:270, ...
+    kn = kn, hn = hn, ln = ln, Nmin = 2);
+verifyTrue(testCase, all(isfinite(up(:))));
+L = 8;
+idx = shLowLevel.shIndex(L, Nmin = 0);
+kn = -0.3 ./ (1:L+1)'; kn(1) = 0; kn(2) = -1;
+verifyError(testCase, @() shLowLevel.seaLevelFingerprint( ...
+    @(la, lo) -100 * double(la > 50), @(la, lo) double(la < 0), idx, ...
+    kn = kn, hn = -ones(L + 1, 1)), 'shLowLevel:seaLevelFingerprint:badLoveNumbers');
+end
+
+function testShDestripeOptionValidation(testCase)
+%TESTSHDESTRIPEOPTIONVALIDATION R-006, numerics review 9.3.1: MinOrder
+%   5.5 or NaN filtered nothing, and WindowLength 0 or -3 was accepted.
+%   MinOrder and PolyOrder are non-negative integers, WindowLength a
+%   positive integer.
+C = tril(ones(11)); S = tril(ones(11), -1);
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = 5.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = NaN), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = -1), ...
+    'MATLAB:validators:mustBeNonnegative');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, PolyOrder = 2.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = 0), ...
+    'MATLAB:validators:mustBePositive');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = -3), ...
+    'MATLAB:validators:mustBePositive');
+verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = 6.5), ...
+    'MATLAB:validators:mustBeInteger');
+end
+
+function testBuildCondFunBadGridID(testCase)
+%TESTBUILDCONDFUNBADGRIDID R-006, numerics review 9.3.1: NLat < Lmax+1
+%   broke the exact inverse quadrature (identity error 2.35) silently.
+%   NLat >= Lmax+1 and NLon >= 2*Lmax+1 are required; at the minimum
+%   NLon = 2*Lmax+1 the conditioner is still the identity (tolerance as
+%   testCondFunIdentityAtInf: 3x the measured 4.6e-15 of max|C|).
+idx = shLowLevel.shIndex(6);
+kn = -0.3 * ones(idx.Lmax + 1, 1);
+verifyError(testCase, @() shLowLevel.buildCondFun(idx, kn = kn, NLat = 6), ...
+    'shLowLevel:buildCondFun:badGrid');
+verifyError(testCase, @() shLowLevel.buildCondFun(idx, kn = kn, NLon = 12), ...
+    'shLowLevel:buildCondFun:badGrid');
+cf = shLowLevel.buildCondFun(idx, kn = kn, NLat = 7, NLon = 13);
+rng(29);
+A = randn(idx.P, 2 * idx.P);
+C = A * A.' / (2 * idx.P);
+verifyEqual(testCase, cf(C), (C + C.') / 2, AbsTol = 1.4e-14 * max(abs(C(:))));
+end
+
+function testReadDDKOptionAndHeaderValidation(testCase)
+%TESTREADDDKOPTIONANDHEADERVALIDATION R-006, numerics review 9.3.1: Nmax
+%   NaN kept no block, an ASCII header with n1 > n2 was read as an empty
+%   block, and "DDK9" was looked up as a file (fileNotFound). Nmax is a
+%   non-negative integer, n1 <= n2 is required (badLine), and a DDK name
+%   outside 1..8 is badSource.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+f = fullfile(d, 'ok.txt');
+drvAWriteText(f, sprintf('block 2 0 2 3\n1 0\n0 1\n'));
+verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = NaN), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = 2.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = -1), ...
+    'MATLAB:validators:mustBeNonnegative');
+W = shLowLevel.readDDK(f, Nmax = 2);
+verifyEqual(testCase, W.nmax, 2);
+fb = fullfile(d, 'rev.txt');
+drvAWriteText(fb, sprintf('block 2 0 4 2\n1\n'));
+verifyError(testCase, @() shLowLevel.readDDK(fb), 'shLowLevel:readDDK:badLine');
+fh = fullfile(d, 'frac.txt');
+drvAWriteText(fh, sprintf('block 2 0 2.5 3\n1\n'));
+verifyError(testCase, @() shLowLevel.readDDK(fh), 'shLowLevel:readDDK:badLine');
+verifyError(testCase, @() shLowLevel.readDDK("DDK9"), 'shLowLevel:readDDK:badSource');
+verifyError(testCase, @() shLowLevel.readDDK('ddk0'), 'shLowLevel:readDDK:badSource');
+end
+
+function testSeriesMinusConstantsMismatchID(testCase)
+%TESTSERIESMINUSCONSTANTSMISMATCHID N-012, numerics review 9.3.1: series
+%   minus never compared GM/R, although shCoefficients.minus refuses the
+%   same pair (R .3 against .46: ITSG against EIGEN-6C4, 5.3 mm EWH).
+%   Oracle: the class's own rule, refused with constantsMismatch; the
+%   documented conversion (toReference) makes the call run. restore and
+%   removeGIA convert instead (ruled 2026-12-04; testCorrectness).
+rng(30);
+C = tril(randn(7)) * 1e-10; S = tril(randn(7), -1) * 1e-10;
+g = shCoefficients(C, S, R = 6378136.3, Epoch = 2010);
+st = shCoefficients(C, S, R = 6378136.46);
+verifyError(testCase, @() g - st, 'shCoefficients:operands:constantsMismatch');
+ts = shSeries(g);
+verifyError(testCase, @() ts - st, 'shSeries:minus:constantsMismatch');
+d = ts - st.toReference(GM = ts.GM, R = ts.R);
+verifyEqual(testCase, d.nEpochs, 1);
+b = shSeries(shCoefficients(C, S, R = 6378137.0, Epoch = 2010));
+verifyError(testCase, @() ts - b, 'shSeries:minus:constantsMismatch');
+end
+
+function testGMToleranceIsOnePartIn1e12(testCase)
+%TESTGMTOLERANCEISONEPARTIN1E12 N-013, numerics review 9.3.1: a GM
+%   tolerance of 1e-9 relative let 3.986004415e14 against 3.986004418e14
+%   (7.5e-10, GRACE against WGS84/EGM96) through; its exact rescale moves
+%   C00 by 7.5e-10, 4.8 mm of geoid. The tolerance is 1e-12 in
+%   shCoefficients' arithmetic and in the shSeries constructor; a
+%   difference of 1e-13 (one rounding of a printed GM) still combines.
+C = eye(3); S = zeros(3);
+a = shCoefficients(C, S, GM = 3.986004415e14, Epoch = 2010);
+b = shCoefficients(C, S, GM = 3.986004418e14, Epoch = 2010);
+verifyError(testCase, @() a - b, 'shCoefficients:operands:constantsMismatch');
+verifyError(testCase, @() a + b, 'shCoefficients:operands:constantsMismatch');
+verifyError(testCase, @() shSeries([a; b]), 'shSeries:shSeries:constantsMismatch');
+c = shCoefficients(C, S, GM = 3.986004415e14 * (1 + 1e-13), Epoch = 2010);
+ac = a + c;
+verifyEqual(testCase, ac.nmax, 2);
+tsAC = shSeries([a; c]);
+verifyEqual(testCase, tsAC.nEpochs, 2);
+end
+
 function h = sha256OfFile(f)
 % the SHA-256 of a file, lower-case hex (base MATLAB's Java); bytes are
 % reinterpreted as int8, never converted (a conversion saturates >127)

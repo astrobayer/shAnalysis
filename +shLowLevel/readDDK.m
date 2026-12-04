@@ -33,7 +33,8 @@ function W = readDDK(source, opts)
 %                          repeated per block.
 %
 %   Options
-%     Nmax ([]) truncate the filter to degrees <= Nmax (leading
+%     Nmax ([]) non-negative integer: truncate the filter to degrees
+%               <= Nmax (leading
 %               submatrix per block - identical to the reference
 %               filterSH behavior for inputs with nmax below the
 %               filter's Lmax). Required to apply an Lmax-120 DDK to
@@ -74,11 +75,14 @@ function W = readDDK(source, opts)
 %     shLowLevel:readDDK:badContainer
 %         the W struct lacks nmax or blocks(m, cs, n, M)
 %     shLowLevel:readDDK:badLine
-%         an ASCII block header is not "block m cs n1 n2"
+%         an ASCII block header is not "block m cs n1 n2" with integer
+%         m, cs, n1, n2 and n1 <= n2
 %     shLowLevel:readDDK:badMatrixRow
 %         an ASCII block row does not have the block's number of values
 %     shLowLevel:readDDK:badSource
-%         SOURCE is neither a W struct, a .mat file nor an ASCII file
+%         SOURCE is neither a W struct, a .mat file nor an ASCII file, or
+%         it is a DDK name outside DDK1..DDK8 (e.g. "DDK9") that is not
+%         a file
 %     shLowLevel:readDDK:emptyMat
 %         the .mat file holds no variable
 %     shLowLevel:readDDK:fileNotFound
@@ -93,7 +97,15 @@ function W = readDDK(source, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
     source
-    opts.Nmax double = []
+    opts.Nmax double {mustBeScalarOrEmpty, mustBeInteger, ...
+        mustBeNonnegative} = []
+end
+if (ischar(source) || isstring(source)) && isscalar(string(source)) && ...
+        ~isempty(regexp(char(source), '^[Dd][Dd][Kk]\d+$', 'once')) && ...
+        isempty(regexp(char(source), '^[Dd][Dd][Kk][1-8]$', 'once')) && ...
+        ~isfile(source)
+    error('shLowLevel:readDDK:badSource', ...
+        'There is no filter "%s": the DDK names are DDK1 to DDK8.', char(source));
 end
 if (ischar(source) || isstring(source)) && ...
         ~isempty(regexp(char(source), '^[Dd][Dd][Kk][1-8]$', 'once'))
@@ -147,6 +159,11 @@ elseif ischar(source) || isstring(source)
         end
         m = str2double(p(2)); cs = str2double(p(3));
         n1 = str2double(p(4)); n2 = str2double(p(5));
+        hv = [m, cs, n1, n2];
+        if ~all(isfinite(hv)) || any(hv ~= round(hv)) || n1 > n2
+            error('shLowLevel:readDDK:badLine', ...
+                'Block header needs integers with n1 <= n2, got: %s', L);
+        end
         nd = n2 - n1 + 1;
         M = zeros(nd);
         for r = 1:nd

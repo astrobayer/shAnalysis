@@ -116,6 +116,8 @@ function model = estimateVAR(X, opts)
 %         Sigma0Add is neither P x P nor a P-vector
 %     shLowLevel:estimateVAR:needBlocks
 %         Structure="orderblock" without Blocks
+%     shLowLevel:estimateVAR:notFinite
+%         X holds a NaN or Inf (gap epochs are not handled here)
 %     shLowLevel:estimateVAR:shortSeries
 %         warning - T < 3P with Structure="full" and no shrinkage: the
 %         empirical covariance is rank deficient
@@ -124,6 +126,11 @@ function model = estimateVAR(X, opts)
 %     shLowLevel:estimateVAR:unstable
 %         warning - the companion spectral radius is >= 1, so the
 %         estimated process does not decay
+%     shLowLevel:estimateVAR:zeroVariance
+%         a state has zero variance in Sigma(0) after Shrink, Sigma0Add
+%         and CondFun - an all-zero row of X, which makes the Yule-Walker
+%         solve singular; drop that coefficient from the state or use
+%         Shrink > 0
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 20:10 UTC.
@@ -138,6 +145,11 @@ arguments
     opts.Sigma0Add double = []
 end
 
+if ~all(isfinite(X), 'all')
+    error('shLowLevel:estimateVAR:notFinite', ...
+        'X holds NaN or Inf (state rows %s) - drop or fill gap epochs first.', ...
+        mat2str(find(any(~isfinite(X), 2))'));
+end
 [P, T] = size(X);
 p = opts.Order;
 if T <= p + 1
@@ -175,6 +187,14 @@ if ~isempty(opts.CondFun)
     for h = 1:p + 1
         Sig{h} = opts.CondFun(Sig{h});
     end
+end
+
+zv = find(~(diag(Sig{1}) > 0));
+if ~isempty(zv)
+    error('shLowLevel:estimateVAR:zeroVariance', ...
+        ['State(s) %s have zero variance in Sigma(0) (an all-zero row of ' ...
+         'X): the Yule-Walker solve is singular. Drop them from the ' ...
+         'state or use Shrink > 0.'], mat2str(zv(:)'));
 end
 
 % ---- Yule-Walker solve, per structure. "full" is the dense original;

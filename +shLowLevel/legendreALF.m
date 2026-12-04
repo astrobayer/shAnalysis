@@ -16,7 +16,9 @@ function P = legendreALF(nmax, lat)
 %
 %   Inputs
 %     nmax  (1,1) double   maximum degree/order
-%     lat   (1,:)/(:,1) double  geocentric latitudes [rad]
+%     lat   (1,:)/(:,1) numeric  geocentric latitudes [rad]; computed in
+%           double whatever the input class (a single latitude would
+%           overflow the 1e280 scale)
 %   Outputs
 %     P     (NMAX+1)x(NMAX+1)xnumel(LAT) double
 %           P(n+1,m+1,k) = Pbar_{n,m}(sin(lat(k))), upper triangle 0
@@ -28,7 +30,7 @@ function P = legendreALF(nmax, lat)
 %   scaled rewrite: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
-lat = lat(:)';
+lat = double(lat(:)');
 nlat = numel(lat);
 t = sin(lat);
 u = cos(lat);

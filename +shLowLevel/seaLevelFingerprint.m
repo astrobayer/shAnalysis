@@ -61,6 +61,10 @@ function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
 %   Error identifiers
 %     shLowLevel:seaLevelFingerprint:badIndex
 %         IDX must use Nmin = 0 - mass conservation needs degrees 0 and 1
+%     shLowLevel:seaLevelFingerprint:badLoveNumbers
+%         1+kn is zero or not finite at some degree 0..Lmax - the load
+%         and the geoid-minus-uplift factors divide by it (a CM-frame set
+%         with k1 = -1 cannot be used)
 %     shLowLevel:seaLevelFingerprint:badLoad
 %         LOADREGION is not a function handle, polygon or Ngrid x 1 vector
 %     shLowLevel:seaLevelFingerprint:missingLoveNumbers
@@ -88,6 +92,13 @@ n1 = idx.Lmax + 1;
 for fld = ["kn", "hn"]
     assert(numel(opts.(fld)) >= n1, 'shLowLevel:seaLevelFingerprint:missingLoveNumbers', ...
         'Love numbers %s must cover degrees 0..%d.', fld, idx.Lmax);
+end
+den = 1 + opts.kn(1:n1);
+kb = find(~isfinite(den(:)) | den(:) == 0, 1);
+if ~isempty(kb)
+    error('shLowLevel:seaLevelFingerprint:badLoveNumbers', ...
+        ['1+kn = %g at degree %d - the sea-level equation divides by it. ' ...
+         '(A CM-frame set with k1 = -1 cannot be used.)'], den(kb), kb - 1);
 end
 [Y, w, grid] = shLowLevel.synthesisMatrix(idx, ...
     NLat = opts.OverSample * n1, NLon = opts.OverSample * (2 * idx.Lmax + 2));
