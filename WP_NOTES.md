@@ -72,12 +72,22 @@ functions compared with `isequaln` against 10.1.1).
 - `readDDK` refuses an ASCII block header with n1 > n2 or non-integer
   entries (`badLine`), and a DDK name outside DDK1..DDK8 that is not a
   file (`badSource`; "DDK9" raised `fileNotFound`).
-- Series minus (a field or a series), `ts.restore`, `ts.removeGIA` and
-  `clim.removeGIA` compare GM and R with shCoefficients' rule
-  (`constantsMismatch`, one identifier per method; N-012): ITSG minus an
-  EIGEN model (R 6378136.3 against 6378136.46) moved C20 by -2.4e-11, 25 %
-  of a monthly C20, 5.3 mm EWH. The message names the conversion
-  (`toReference`; for a series, epoch by epoch).
+- Series minus (a field or a series) compares GM and R with
+  shCoefficients' rule (`shSeries:minus:constantsMismatch`; N-012): ITSG
+  minus an EIGEN model (R 6378136.3 against 6378136.46) moved C20 by
+  -2.4e-11, 25 % of a monthly C20, 5.3 mm EWH. The message names the
+  conversion (`toReference`).
+- `ts.restore`, `ts.removeGIA` and `clim.removeGIA` convert the product
+  they add or remove - a GAX series, a GIA rate field and its Sigma - to
+  the series' GM and R before combining, exactly as `toReference` does
+  (`shLowLevel.rescaleGMR`), and record it in the history ("GAD rescaled
+  from GM=..., R=... to ..."; N-012, option 1 as ruled 2026-12-04). They
+  combined mismatched constants unconverted before. CSR RL06.3 GSM
+  (3.986004415e14 / 6378136.3) restoring CSR's own GAC/GAD
+  (3.986004418e14 / 6378136.6) now converts the GAD by 2.4e-8 relative
+  (1.1e-17 absolute); the GravIS ICE-6G_D GIA rate (R 6378136.46) is
+  converted the same way on an R 6378136.3 series. Equal constants take
+  the old path, bitwise.
 - The GM tolerance of shCoefficients' arithmetic and of the shSeries
   constructor is 1e-12 relative, was 1e-9 (N-013): 3.986004415e14
   against 3.986004418e14 (7.5e-10) passed, and its exact rescale moves C00
@@ -92,15 +102,8 @@ functions compared with `isequaln` against 10.1.1).
   released DDK1..DDK8 (Lmax 120) on a real n96 CSR month, and
   `readDDK("DDK3", Nmax = 96)`, are bitwise unchanged; only a field of
   higher degree than the filter changes.
-- **A real combination that ran before is refused:** CSR RL06.3 GSM
-  (GM 3.986004415e14, R 6378136.3) `restore` of CSR's own GAC or GAD
-  (3.986004418e14, 6378136.6) raises `shSeries:restore:constantsMismatch`
-  (R differs by 4.7e-8, beyond R's 1e-9 as well). `shCoefficients` plus
-  already refused the same pair. The conversion
-  `shSeries(arrayfun(@(k) gad.at(k).toReference(GM = ts.GM, R = ts.R),
-  1:gad.nEpochs))` changes the GAD coefficients by 2.4e-8 relative
-  (1.1e-17 absolute) and then restores. GFZ RL06, GFZ RL06.3 and JPL
-  RL06.3 GSM restore all four of their GAX products as before.
+- GFZ RL06, GFZ RL06.3 and JPL RL06.3 GSM restore all four of their GAX
+  products bitwise as before (equal constants).
 - Help text: `ts.applyDDK` said the sigma stacks become NaN; they are
   dropped ([]), as the code does.
 
@@ -114,15 +117,20 @@ functions compared with `isequaln` against 10.1.1).
   testDeformationAndFingerprintBadLoveNumbersIDs,
   testShDestripeOptionValidation, testBuildCondFunBadGridID,
   testReadDDKOptionAndHeaderValidation (20b);
-  testSeriesOperatorsConstantsMismatchIDs, testGMToleranceIsOnePartIn1e12
+  testSeriesMinusConstantsMismatchID, testGMToleranceIsOnePartIn1e12
   (20c).
-- testCorrectness (5 added), block `% ---- WP20 (numerics review 9.3.1) ----`:
+- testCorrectness (7 added), block `% ---- WP20 (numerics review 9.3.1) ----`:
   testMcPropagateNonFiniteEntryGivesNaNSigma,
   testMeanModelSigmaIsNaNWithoutDof (20a);
   testLegendreALFSingleLatitudeIsCastToDouble,
   testAnalysisChunkSizeMustBeInteger (20b);
+  testRestoreRescalesToSeriesConstants,
+  testRemoveGIARescalesToSeriesConstants (20c);
   testApplyDDKZeroesDegreesAboveFilterNmax (20d).
-- testRobustness (0 added, 1 changed): testDDKRoundTripAndIdentity pinned
-  the pass-through above the filter's nmax and now pins the zeros (20d).
+- testRobustness (1 added, 1 changed), block `% ---- WP20 ... ----`:
+  testRestoreCSRGADRealData (20c, realdata tier: added to
+  tests/shxTestTier.m); testDDKRoundTripAndIdentity pinned the
+  pass-through above the filter's nmax and now pins the zeros (20d).
+- Counts: 553 + 24 = 577 runs (tools/tests/test_count_tests.py).
 - Each new test fails on 10.1.1 (d20e1209) and passes here; so does the
   changed one.
