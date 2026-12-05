@@ -374,8 +374,7 @@ elseif yy < 80
 else
     yr = 1900 + yy;
 end
-nd = 365 + double(mod(yr, 4) == 0 && (mod(yr, 100) ~= 0 || mod(yr, 400) == 0));
-y = yr + (doy - 1 + sec / 86400) / nd;
+y = dayOfYearToYear(yr, doy, sec / 86400);
 end
 
 
