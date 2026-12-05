@@ -140,9 +140,10 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    coefficient; [] is one block
 %     EstimateQScale (false)  (1,1) logical  estimate the alphas by
 %                    maximum likelihood of the innovations, see above
-%     GroundNoise (0)  (1,1) double  pointwise standard deviation of
-%                    the isotropic ground noise [m EWH]; its variance is
-%                    added to Sigma(0) (see regionalProcessModel)
+%     GroundNoise (0)  (1,1) double  sigma: pointwise standard
+%                    deviation of the isotropic ground noise [m EWH]; its
+%                    variance is added to Sigma(0) (see
+%                    regionalProcessModel)
 %     kn ([])        (>=Lmax+1,1) double  load Love numbers k'_n, kn(1)
 %                    is degree 0, Lmax = B.idx.Lmax: needed by
 %                    GroundNoise and by the EWH outputs
@@ -152,7 +153,8 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    only
 %     Tolerance (0.5/365.25)  (1,1) double  max |epoch difference| [yr]
 %                    for matching an observation to a grid entry
-%     NoiseCov ([])  solution mode, in B.idx order: a vector is one
+%     NoiseCov ([])  covariance (variances, not sigmas) of the
+%                    observations; solution mode, in B.idx order: a vector is one
 %                    diagonal and a square matrix one full covariance,
 %                    both used at every epoch; any other (P,M) matrix
 %                    holds one diagonal per epoch of the series (column
@@ -185,8 +187,8 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    deleted after smoothing, with the same results.
 %                    kalmanFilter's "diag" cannot be passed: the smoother
 %                    needs the full covariances
-%     AddNoiseCov ([])  (P,P) double  solution mode: an SH covariance in
-%                    B.idx order added to every epoch's noise covariance
+%     AddNoiseCov ([])  (P,P) double  covariance: solution mode, an SH
+%                    covariance in B.idx order added to every epoch's noise covariance
 %                    (the formal sigmas' or NoiseCov's; a scalar NoiseCov
 %                    s is s I) - the error of a background model the
 %                    series had removed, e.g. from
@@ -197,10 +199,10 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    sum is factorised once; with formal sigmas, which
 %                    change per epoch, once per epoch - a P x P Cholesky,
 %                    about 3e11 flops at nmax 96
-%     ProcessCov ([])  (P,P) double  SH covariance in B.idx order that
+%     ProcessCov ([])  (P,P) double  covariance (SH, B.idx order) that
 %                    replaces the process noise: Q0 = Proj C Proj', then
 %                    scaled by QScale / EstimateQScale, see above
-%     StartCov ([])  (P,P) double  SH covariance in B.idx order that
+%     StartCov ([])  (P,P) double  covariance (SH, B.idx order) that
 %                    replaces Sigma0, the filter's start: Proj C Proj'
 %                    (at Order > 1 the start is kron(I_p, Proj C Proj'))
 %     Background ([]) (1,1) shSeries  global background, nmax =
@@ -630,7 +632,7 @@ function a = restoreClimatology(a, climObs, epGrid, B)
 %RESTORECLIMATOLOGY Add the observation climatology, carried into the basis
 %   by Proj, to the smoothed coefficients a at every grid epoch.
 for t = 1:numel(epGrid)
-    gc = climObs.eval(epGrid(t));
+    gc = climObs.evalAt(epGrid(t));
     a(:, t) = a(:, t) + B.Proj * shLowLevel.vecFromCS(gc.C, gc.S, B.idx);
 end
 end

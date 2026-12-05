@@ -3,7 +3,7 @@ function [rep, h] = compareSeries(tsList, opts)
 %
 %   REP = shLowLevel.compareSeries({TS1, TS2, ...}) compares N >= 2 shSeries
 %   against the FIRST (the reference) on a COMMON BASIS: epochs are
-%   matched to the reference within MatchTolerance (unmatched epochs
+%   matched to the reference within Tolerance (unmatched epochs
 %   are dropped and reported - never interpolated across gaps), all
 %   series are truncated to the smallest nmax. GM/R are NOT unified:
 %   each series keeps its own constants, so pass series that share them
@@ -27,14 +27,16 @@ function [rep, h] = compareSeries(tsList, opts)
 %   metrics cannot answer.
 %   [REP, H] = shLowLevel.compareSeries(..., Plot = true) adds a 4-panel
 %   figure: comparison series, Taylor diagram vs the reference,
-%   trend-difference spectra, and |y_k - y_ref| over time.
+%   trend-difference spectra, and |y_k - y_ref| over time. Plot=true
+%   opens a new figure; it never draws into the current one.
 %
 %
 %   Inputs
 %     tsList  (1,N) cell of shSeries  the series to compare; the FIRST is the reference
 %   Options
 %     Names (strings(1, 0)) ([])            string array, one per series
-%     MatchTolerance (0.02) epoch matching tolerance [yr]
+%     Tolerance (0.02)      epoch matching tolerance [yr]
+%     MatchTolerance (unset)  DEPRECATED since 10.6.0: use Tolerance; removed in 11.0.0.
 %     Basin ([]), Idx ([])  P x 1 basin vector + shLowLevel.shIndex struct:
 %                           y = Basin' * coefficient vector per epoch
 %     LatDeg (-88:4:88), LonDeg (0:6:354), Quantity ("geoid"),
@@ -42,7 +44,7 @@ function [rep, h] = compareSeries(tsList, opts)
 %     kn ([])               (>=nmax+1,1) double  load Love numbers k'_n,
 %                           kn(1) is degree 0, nmax the common nmax; for
 %                           the mass quantities of the synthesis path
-%     Plot (false)
+%     Plot (false)          true opens a new figure with the four panels
 %
 %   Outputs
 %     rep        (1,1) struct  fields:
@@ -80,6 +82,9 @@ function [rep, h] = compareSeries(tsList, opts)
 %     shLowLevel:compareSeries:tooFewEpochs
 %         fewer than 12 epochs are common to all series - the temporal
 %         metrics need them
+%     shLowLevel:compareSeries:deprecatedName
+%         warning - MatchTolerance was given; its value is used as
+%         Tolerance, which replaces it
 %
 %   See also shLowLevel.compareSolutions (rescales GM/R instead),
 %   shLowLevel.threeCorneredHat.
@@ -89,7 +94,8 @@ function [rep, h] = compareSeries(tsList, opts)
 arguments
     tsList (1,:) cell
     opts.Names string = strings(1, 0)
-    opts.MatchTolerance (1,1) double = 0.02
+    opts.Tolerance (1,1) double = 0.02
+    opts.MatchTolerance (1,1) double
     opts.Basin double = []
     opts.Idx = []
     opts.LatDeg (1,:) double = -88:4:88
@@ -98,6 +104,13 @@ arguments
     opts.kn double = []
     opts.Mask = []
     opts.Plot (1,1) logical = false
+end
+if isfield(opts, 'MatchTolerance')
+    warning('shLowLevel:compareSeries:deprecatedName', ...
+        ['MatchTolerance is deprecated since 10.6.0 and will be removed in ' ...
+         '11.0.0; pass Tolerance instead.']);
+    opts.Tolerance = opts.MatchTolerance;
+    opts = rmfield(opts, 'MatchTolerance');
 end
 N = numel(tsList);
 if N < 2
@@ -115,7 +128,7 @@ if numel(names) ~= N
 end
 % ---- common epochs: match every series to the reference
 tRef = tsList{1}.epochs(:);
-[sel, pick] = matchEpochs(tsList, tRef, opts.MatchTolerance);
+[sel, pick] = matchEpochs(tsList, tRef, opts.Tolerance);
 common = all(sel, 2);
 nDropped = sum(~sel, 1);                        % per series vs full ref
 if nnz(common) < 12

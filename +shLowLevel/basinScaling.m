@@ -26,7 +26,8 @@ function [k, info] = basinScaling(op, b, tsModel, opts)
 %     b        (P,1)      basin kernel (shLowLevel.basinKernel, idx order)
 %     tsModel  shSeries   model series, each epoch of TYears (op.tYears
 %                         for a struct) matched to the nearest model
-%                         epoch within 0.05 yr
+%                         epoch within 0.05 yr - a fixed value, not an
+%                         option (the series methods' Tolerance default)
 %
 %   Options
 %     Idx (struct())   struct  the shLowLevel.shIndex ordering; required
@@ -61,8 +62,8 @@ function [k, info] = basinScaling(op, b, tsModel, opts)
 %         a matrix or handle operator was given without Idx and TYears;
 %         only a tvANS struct carries them itself
 %     shLowLevel:basinScaling:tooFewMatches
-%         fewer than 3 model epochs matched TYears within 0.05 yr - the
-%         scaling regression has too little to fit
+%         fewer than 3 model epochs matched TYears within the fixed
+%         0.05 yr - the scaling regression has too little to fit
 %
 %   Claude (Fable 5), 2026-08-07 (v2.4).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).

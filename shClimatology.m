@@ -15,7 +15,7 @@ classdef shClimatology
 %
 %   Usage
 %     [clim, resid] = ts.climatology(Robust=true);
-%     g   = clim.eval(2024.5);          % full model field at an epoch
+%     g   = clim.evalAt(2024.5);        % full model field at an epoch
 %     tr  = clim.trend;                 % shCoefficients, per year
 %     b0  = clim.bias;                  % field at t0
 %     [A, lat, lon] = clim.amplitudeMap("annual", -90:90, 0:359, ...
@@ -152,15 +152,21 @@ methods
             "GIA removed from trend (model nmax=%d, treated exact)", nc - 1);
     end
 
-    function g = eval(obj, epoch)
-        %EVAL Evaluate the full climatology at an epoch -> shCoefficients.
-        %   G = clim.eval(EPOCH) sums every fitted component at EPOCH.
+    function g = evalAt(obj, epoch)
+        %EVALAT Evaluate the full climatology at an epoch -> shCoefficients.
+        %   G = clim.evalAt(EPOCH) sums every fitted component at EPOCH. The
+        %   name is shCoefficients.evalAt's; it replaces eval (10.6.0), which
+        %   shadowed MATLAB's built-in.
         %
         %   Inputs
         %     epoch  (1,1) double  decimal year, on the scale of t0 (a
         %            monthly epoch is mid-month); any instant may be given
         %   Outputs
         %     g          (1 x 1) shCoefficients   model field evaluated at the epoch
+        %
+        %   Example
+        %     clim = ts.climatology();
+        %     g = clim.evalAt(2024.5);      % the model field in mid-2024
         %
         arguments
             obj
@@ -182,6 +188,31 @@ methods
         g = shCoefficients(C, S, GM = obj.GM, R = obj.R, Epoch = epoch, ...
             ProductType = "climatology", Name = "climatology", ...
             History = [obj.history; sprintf("evaluated at %.4f", epoch)]);
+    end
+
+    function g = eval(obj, epoch)
+        %EVAL DEPRECATED since 10.6.0: use evalAt; removed in 11.0.0.
+        %   G = clim.eval(EPOCH) warns and returns clim.evalAt(EPOCH), the
+        %   identical field.
+        %
+        %   Inputs
+        %     epoch  (1,1) double  decimal year, as for evalAt
+        %   Outputs
+        %     g          (1 x 1) shCoefficients   model field evaluated at the epoch
+        %
+        %   Error identifiers
+        %     shClimatology:eval:deprecatedName
+        %         warning - eval was called; it returns evalAt's result,
+        %         and evalAt replaces it
+        %
+        arguments
+            obj
+            epoch (1,1) double
+        end
+        warning('shClimatology:eval:deprecatedName', ...
+            ['eval is deprecated since 10.6.0 and will be removed in ' ...
+             '11.0.0; call evalAt instead.']);
+        g = obj.evalAt(epoch);
     end
 
     function g = bias(obj)

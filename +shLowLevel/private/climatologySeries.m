@@ -15,7 +15,7 @@ nT = ts.nEpochs;
 C = zeros(n1, n1, nT);
 S = C;
 for k = 1:nT
-    g = clim.eval(ts.epochs(k));
+    g = clim.evalAt(ts.epochs(k));
     C(:, :, k) = g.C;
     S(:, :, k) = g.S;
 end

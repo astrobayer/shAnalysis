@@ -105,7 +105,8 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %            missing days works
 %     Tolerance (0.5/365.25)  (1 x 1) max |epoch difference| [yr] to
 %            match an observation to a grid entry
-%     NoiseCov ([])     solution mode, in shLowLevel.shIndex(nmax) order:
+%     NoiseCov ([])     covariance (variances, not sigmas) of the
+%            observations; solution mode, in shLowLevel.shIndex(nmax) order:
 %            a vector is one diagonal and a square matrix one full
 %            covariance R, both used at every epoch; any other (P x M)
 %            double holds one diagonal per epoch of OBSIN (column k for
@@ -170,10 +171,11 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %            the same field at the same nmax, GM and R, observing every
 %            epoch it has (above); solution mode only. Not given: the
 %            chain is unchanged, bitwise
-%     SecondNoise ("overlap")  "overlap" | (nmax+1 x 1) double  the
-%            noise sigma_n of SecondSeries per degree: calibrated on the
-%            overlap, or given; the offset and scale are calibrated either
-%            way
+%     SecondSigma ("overlap")  "overlap" | (nmax+1 x 1) double  sigma
+%            (not variance): the noise sigma_n of SecondSeries per degree,
+%            calibrated on the overlap, or given; the offset and scale are
+%            calibrated either way
+%     SecondNoise (unset)  DEPRECATED since 10.6.0: use SecondSigma; removed in 11.0.0.
 %     SecondScale (true)  calibrate the per-degree scale s_n; false fixes
 %            s_n = 1. In the closed loop the scale wins in 19 of 20 seeds
 %            (gap error 0.34 against 0.35 of the signal)
@@ -233,8 +235,11 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %     shLowLevel:kalmanChain:badNeqWeights
 %         NeqWeights does not have one entry per center
 %     shLowLevel:kalmanChain:badSecondNoise
-%         SecondNoise is neither "overlap" nor nmax+1 positive finite
-%         sigmas
+%         SecondSigma is neither "overlap" nor nmax+1 positive finite
+%         sigmas (the identifier keeps the option's name before 10.6.0)
+%     shLowLevel:kalmanChain:deprecatedName
+%         warning - SecondNoise was given; its value is used as
+%         SecondSigma, which replaces it
 %     shLowLevel:kalmanChain:nmaxMismatch
 %         the observation series and the model differ in nmax - truncate
 %         first
@@ -291,10 +296,18 @@ arguments
     opts.Conventions (1,1) string {mustBeMember(opts.Conventions, ["check","convert"])} = "check"
     opts.PermanentTide (1,1) double = NaN
     opts.SecondSeries (1,1) shSeries
-    opts.SecondNoise = "overlap"
+    opts.SecondSigma = "overlap"
+    opts.SecondNoise
     opts.SecondScale (1,1) logical = true
     opts.SecondTolerance (1,1) double {mustBePositive} = 0.05
     opts.MinOverlap (1,1) double {mustBeInteger, mustBePositive} = 24
+end
+if isfield(opts, 'SecondNoise')
+    warning('shLowLevel:kalmanChain:deprecatedName', ...
+        ['SecondNoise is deprecated since 10.6.0 and will be removed in ' ...
+         '11.0.0; pass SecondSigma instead.']);
+    opts.SecondSigma = opts.SecondNoise;
+    opts = rmfield(opts, 'SecondNoise');
 end
 hasSecond = isfield(opts, 'SecondSeries');
 if hasSecond && ~isa(obsIn, 'shSeries')
@@ -523,7 +536,7 @@ for kS = find(dS < opts.SecondTolerance).'
     t = tS(kS);
     c = zeros(P, 1);
     if opts.Climatology
-        gc = climObs.eval(sec.t(kS));
+        gc = climObs.evalAt(sec.t(kS));
         c = shLowLevel.vecFromCS(gc.C, gc.S, idx);
     end
     obs(t) = addSecond(obs(t), sec, kS, idx, c);
@@ -557,7 +570,7 @@ for t = 1:T
     [Cs(:,:,t), Ss(:,:,t)] = shLowLevel.csFromVec(xs(:, t), idx);
     [sC(:,:,t), sS(:,:,t)] = shLowLevel.csFromVec(sig(:, t), idx);
     if restore
-        gc = climObs.eval(epGrid(t));
+        gc = climObs.evalAt(epGrid(t));
         Cs(:,:,t) = Cs(:,:,t) + gc.C;
         Ss(:,:,t) = Ss(:,:,t) + gc.S;
     end
@@ -661,7 +674,7 @@ if ~all(isfinite(tsB.Cs(:))) || ~all(isfinite(tsB.Ss(:)))
     error('shLowLevel:kalmanChain:secondNotFinite', ...
         'SecondSeries holds NaN or Inf: drop those epochs first (ts.dropNaN).');
 end
-given = checkSecondNoise(opts.SecondNoise, nmax + 1);
+given = checkSecondSigma(opts.SecondSigma, nmax + 1);
 tB = tsB.epochs(:);
 tR = tsR.epochs(:);
 XB = zeros(P, numel(tB));
@@ -693,7 +706,7 @@ for j = 1:M
 end
 [s, sig] = calibrateByDegree(XR, VR, XB(:, iB), idx, opts.SecondScale);
 if given
-    sig = opts.SecondNoise(:);
+    sig = opts.SecondSigma(:);
     sig(setdiff(0:nmax, unique(idx.n)) + 1) = 0;
 end
 off = mean(XB(:, iB), 2) - s(idx.n + 1) .* mean(XR, 2);
@@ -701,19 +714,19 @@ sec = struct('t', tB, 'X', XB, 'scale', s, 'sigma', sig, 'off', off, ...
     'overlap', M);
 end
 
-function given = checkSecondNoise(secondNoise, n1)
-%CHECKSECONDNOISE Whether SecondNoise gives the sigmas (else "overlap"
+function given = checkSecondSigma(secondSigma, n1)
+%CHECKSECONDSIGMA Whether SecondSigma gives the sigmas (else "overlap"
 %   calibrates them); errors on anything else.
-given = ~(isstring(secondNoise) || ischar(secondNoise));
+given = ~(isstring(secondSigma) || ischar(secondSigma));
 if given
-    g = secondNoise;
+    g = secondSigma;
     if ~isnumeric(g) || numel(g) ~= n1 || ~all(isfinite(g(:))) || any(g(:) <= 0)
         error('shLowLevel:kalmanChain:badSecondNoise', ...
-            'SecondNoise must be "overlap" or %d positive finite sigmas, one per degree.', n1);
+            'SecondSigma must be "overlap" or %d positive finite sigmas, one per degree.', n1);
     end
-elseif string(secondNoise) ~= "overlap"
+elseif string(secondSigma) ~= "overlap"
     error('shLowLevel:kalmanChain:badSecondNoise', ...
-        'SecondNoise must be "overlap" or %d positive finite sigmas, one per degree.', n1);
+        'SecondSigma must be "overlap" or %d positive finite sigmas, one per degree.', n1);
 end
 end
 
