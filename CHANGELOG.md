@@ -1,5 +1,69 @@
 # Changelog
 
+## [10.6.0] - 2026-12-05 - WP28: interface consistency
+
+A MINOR release: WP28 of the readability review of 10.4.0, the Medium
+interface items (`tools/dev/readability_review/REPORT_10.4.0.md`;
+CLAUDE.md 4.6 and 6.1). Renamed names keep working until 11.0.0 and
+warn `<package>:<function>:deprecatedName`; new checks reject only
+calls that already failed or were silently ignored. With the default
+options every result is unchanged.
+
+### Changed (old name deprecated, removed in 11.0.0)
+- compareSeries and `shSeries.compare` `MatchTolerance` -> `Tolerance`
+  (default still 0.02 yr); the fixed 0.05 yr of `minus` and
+  basinScaling is stated (A-015).
+- hydroExtremeIndex `Mode` -> `Method`; leakageDataDriven and
+  `shSeries.leakageDataDriven` `Method` -> `Variant`: `Algorithm`/
+  `Method` choose the compute path, `Mode` the output shape (R2, A-016).
+- kalmanChain and `shSeries.kalman` `SecondNoise` -> `SecondSigma`; the
+  noise options say "sigma" or "covariance" first (A-017).
+- `shLowLevel.gravisDataFolder` -> `shLowLevel.shippedGravisFolder`, the
+  frozen copies shipped with the toolbox, not the pool's GravIS folder
+  (A-018).
+- downloadData `Pause` -> `PauseSec`, `Retries` -> `RateLimitRetries`;
+  safeMove `Pause` -> `BaseDelay` (A-019).
+- `shClimatology.eval` -> `shClimatology.evalAt` (A-027).
+- New output fields beside the old: combineCenters `sigma2`/`w` (A-020),
+  `shSeries.trendBreaks` `FC`/`pValueC` (A-028).
+- obpChain/oceanChain raise `noKn`, like the other chains; the
+  identifier was `missingKn` before 10.6.0 (A-031). An identifier cannot
+  carry an alias: code that catches `missingKn` must change.
+
+### Added
+- `GravisFolder=` on gravisL2B, twsChain, greenlandChain and
+  antarcticaChain beside the positional folder; two different folders
+  raise `twoGravisFolders` (D-001).
+- obpChain/oceanChain `GM` and `R` options with the former literals as
+  defaults (D-004). taylorDiagram `Ax` (D-005).
+- `shSeries.compare` and `shCoefficients.compare`/`spectrum`/`triangle`
+  declare the lane options instead of passing `varargin` on (D-008);
+  `shSeries.leakageDataDriven` forwards `Algorithm`,
+  `shSeries.climatology` forwards `HuberK` and `MaxIter` (D-011).
+
+### Fixed (calls that were already wrong now say so)
+- shSeries' raw-stack form checks the sigma stacks and `Names`
+  (`badSigma`, `badNames`; D-010).
+- `arguments` blocks for legendreALF (latitude within +-pi/2, so
+  degrees are refused), shEvalGFCT and shSpectralCrossover (D-013).
+- shSynthesisDeformation and seaLevelFingerprint raise their documented
+  `missingLoveNumbers` when kn/hn/ln are absent (D-014).
+- Every bare `assert` has a documented identifier (D-017).
+- readDDK and readLoveNumbers take `Nmax` [] or NaN for no truncation
+  (D-018). plotSHSpectrum refuses `Units` other than "mm"/"m" (A-034).
+- demo_shAnalysis checks the case ids before the first case runs
+  (D-020).
+
+### Documented, unchanged until 11.0.0
+- The chains' `rep.version`/`steps` shapes (D-002), obpChain/oceanChain
+  `Quiet=true` and `SpanEnd` (D-003), gridHandover's positional inputs
+  (D-007), the options of shSeries' object-array form (D-009),
+  readSINEX's deprecated `sigma` (D-021), and the `Mask`, coast-buffer
+  and `Units` meanings (A-032, A-033).
+
+### Tests
+- 29 `testWP28*` tests in testContract (fast tier 576 -> 605).
+
 ## [10.5.0] - 2026-12-05 - WP27: one name per quantity
 
 A MINOR release: WP27 of the readability review of 10.4.0
