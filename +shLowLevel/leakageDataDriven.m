@@ -124,7 +124,6 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %                         the method of scale (eq. 3.28), see above. A
 %                         scientific variant, not a compute path
 %                         (Algorithm is that)
-%     Method    (unset)   DEPRECATED since 10.6.0: use Variant; removed in 11.0.0.
 %     GM        (3.986004415e14)  used identically on both sides of the
 %                         chain, so it cancels
 %     R         (6378136.3)  as GM
@@ -150,6 +149,7 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %                         takes the operator where it applies and its
 %                         factors fit 2 GB, and the chain otherwise - a
 %                         DDK or designed W struct always keeps the chain
+%   Removed in 11.0.0: Method (use Variant).
 %
 %   Example
 %     % ewh is (nLat x nLon x T) of Gaussian-300 filtered fields
@@ -193,9 +193,6 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %         the grid supports nmax < 2; give at least 3 latitudes
 %     shLowLevel:leakageDataDriven:badSize
 %         gridSeries is not nLat x nLon x T for the given latDeg/lonDeg
-%     shLowLevel:leakageDataDriven:deprecatedName
-%         warning - Method was given; its value is used as Variant, which
-%         replaces it
 %     shLowLevel:leakageDataDriven:emptyMask
 %         Mask has zero area - there is no catchment to average over
 %     shLowLevel:leakageDataDriven:noOperator
@@ -226,14 +223,6 @@ arguments
     opts.R (1,1) double = 6378136.3
     opts.Algorithm (1,1) string ...
         {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
-    opts.Method (1,1) string {mustBeMember(opts.Method, ...
-        ["deviation", "scale"])}
-end
-if isfield(opts, 'Method')
-    warning('shLowLevel:leakageDataDriven:deprecatedName', ...
-        ['Method is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
-         'pass Variant instead.']);
-    opts.Variant = opts.Method;
 end
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';

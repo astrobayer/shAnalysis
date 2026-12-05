@@ -63,7 +63,6 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %
 %   Options
 %     Method ("DSI")      "DSI" | "WSDI" | "StorageDeficit"
-%     Mode (unset)        DEPRECATED since 10.6.0: use Method; removed in 11.0.0.
 %     Detrend ("default") "linear" | "none" | "default"; "default"
 %                         resolves to "linear" for DSI/WSDI and to
 %                         "none" for StorageDeficit (the physical
@@ -91,6 +90,7 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %                         window sigma on raw values leaks seasonality
 %                         (measured: 1.99 instead of 1.5 at W=31)
 %     WindowDays (31)     (1 x 1) circular DOY window width [days]
+%   Removed in 11.0.0: Mode (use Method).
 %
 %   Outputs
 %     Z    same shape as X  the index (DSI/WSDI z-scores; Sdef in the
@@ -117,10 +117,6 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %                                              has too few epochs
 %     shLowLevel:hydroExtremeIndex:notMidMonth a monthly epoch lies on a
 %                                              month boundary
-%     shLowLevel:hydroExtremeIndex:deprecatedName
-%                                              warning: Mode was given;
-%                                              its value is used as
-%                                              Method, which replaces it
 %
 %   References: Zhao, A, Velicogna, Kimball (2017) J Hydrometeorol 18;
 %   Reager & Famiglietti (2009) GRL 36, L23402; Reager, Thomas,
@@ -142,14 +138,6 @@ arguments
     opts.Climatology (1,1) string ...
         {mustBeMember(opts.Climatology, ["auto", "monthly", "doy"])} = "auto"
     opts.WindowDays (1,1) double {mustBePositive} = 31
-    opts.Mode (1,1) string ...
-        {mustBeMember(opts.Mode, ["DSI", "WSDI", "StorageDeficit"])}
-end
-if isfield(opts, 'Mode')
-    warning('shLowLevel:hydroExtremeIndex:deprecatedName', ...
-        ['Mode is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
-         'pass Method instead.']);
-    opts.Method = opts.Mode;
 end
 T = numel(epochs);
 sz = size(X);

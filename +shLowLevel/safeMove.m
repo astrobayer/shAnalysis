@@ -33,7 +33,7 @@ function n = safeMove(src, dst, opts)
 %             doubles, capped at 4 s, so the default schedule is
 %             0.25/0.5/1/2/4 s - about 7.75 s of patience in total,
 %             which covers the scanner windows observed in practice
-%     Pause (unset)  DEPRECATED since 10.6.0: use BaseDelay; removed in 11.0.0.
+%   Removed in 11.0.0: Pause (use BaseDelay).
 %
 %   Outputs
 %     n          (1,1) double   number of attempts used (1 = the move
@@ -47,8 +47,6 @@ function n = safeMove(src, dst, opts)
 %     shLowLevel:safeMove:locked     still not movable after all retries;
 %                the message carries the OS diagnostic and names the
 %                usual cause, so the report is actionable
-%     shLowLevel:safeMove:deprecatedName   warning - Pause was given; its
-%                value is used as BaseDelay, which replaces it
 %
 %   Example
 %     % write, verify, then swap
@@ -65,13 +63,6 @@ arguments
     dst (1,1) string
     opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 5
     opts.BaseDelay (1,1) double {mustBeNonnegative} = 0.25
-    opts.Pause (1,1) double {mustBeNonnegative}
-end
-if isfield(opts, 'Pause')
-    warning('shLowLevel:safeMove:deprecatedName', ...
-        ['Pause is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
-         'pass BaseDelay instead.']);
-    opts.BaseDelay = opts.Pause;
 end
 if ~isfile(src)
     error('shLowLevel:safeMove:noSource', ...

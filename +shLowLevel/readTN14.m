@@ -29,8 +29,7 @@ function tn = readTN14(filename)
 %                    NaN for months the file leaves blank
 %         sigmaC20, sigmaC30 (T x 1 double)  1-sigma, scaled out of the
 %                    file's 1e-10 units
-%         epoch      DEPRECATED since 10.5.0: use epochs; removed in
-%                    11.0.0
+%   Removed in 11.0.0: epoch (use epochs).
 %
 %   Error identifiers
 %     shLowLevel:readTN14:fileNotFound
@@ -63,12 +62,11 @@ assert(~isempty(rows), 'shLowLevel:readTN14:noData', ...
 
 tn.epochStart = mjd2year(rows(:, 1));
 tn.epochStop  = mjd2year(rows(:, 9));
-tn.epoch      = (tn.epochStart + tn.epochStop) / 2;
+tn.epochs     = (tn.epochStart + tn.epochStop) / 2;
 tn.C20        = rows(:, 3);
 tn.sigmaC20   = rows(:, 5)  * 1e-10;
 tn.C30        = rows(:, 6);
 tn.sigmaC30   = rows(:, 8)  * 1e-10;
-tn.epochs     = tn.epoch;
 end
 
 function y = mjd2year(mjd)

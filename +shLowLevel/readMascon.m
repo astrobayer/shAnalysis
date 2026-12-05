@@ -43,8 +43,7 @@ function mas = readMascon(filename)
 %          units  (1,1) string  the EWH variable's units attribute
 %          epochs (T,1) double  decimal years
 %          file   (1,1) string  path of the file read
-%          epoch  DEPRECATED since 10.5.0: use epochs; removed in 11.0.0
-%          name   DEPRECATED since 10.5.0: use file; removed in 11.0.0
+%   Removed in 11.0.0: epoch, name (use epochs, file).
 %
 %   The step-by-step mascon-comparison workflow (epoch matching, EWH
 %   synthesis on this grid, stats) is in the workflow guide PDF, sec.
@@ -107,7 +106,7 @@ if why ~= ""
         ['%s. Refusing to guess: returning the raw values as decimal ' ...
          'years once shipped raw days silently.'], why);
 end
-mas.epoch = ep;
+mas.epochs = ep;
 E = double(ncread(filename, vE));
 % normalize to (lat, lon, time) by DIMENSION NAME, not by size: a size
 % heuristic cannot disambiguate a square grid (nlat == nlon) and would
@@ -133,9 +132,7 @@ else
 end
 mas.ewh = E;
 mas.units = string(localAtt(info, vE, 'units'));
-mas.name = string(filename);
-mas.epochs = mas.epoch;
-mas.file = mas.name;
+mas.file = string(filename);
 end
 
 function v = localAtt(info, vName, aName)

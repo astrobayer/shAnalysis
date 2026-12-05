@@ -80,8 +80,7 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %           interpolated  (D x 1) logical  which degrees were filled in
 %                         rather than read
 %           file          (1,1) string   the file it was read from
-%           source        DEPRECATED since 10.5.0: use file; removed in
-%                         11.0.0
+%   Removed in 11.0.0: info.source (use info.file).
 %
 %   Example (G7 GNSS chain)
 %     LN = shLowLevel.readLoveNumbers("prem_load.txt", Columns="n h l k", ...
@@ -167,8 +166,7 @@ if strlength(opts.OutFrame) > 0 && opts.InFrame ~= opts.OutFrame
 end
 
 LN = struct('n', n, 'kn', kn, 'hn', hn, 'ln', ln);
-info = struct('source', string(filename), ...
-    'columns', strjoin(map.names, ' '), ...
+info = struct('columns', strjoin(map.names, ' '), ...
     'frame', frameNote, 'interpolated', interpolated, ...
     'file', string(filename));
 end

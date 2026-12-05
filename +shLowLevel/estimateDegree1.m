@@ -74,11 +74,8 @@ function [d1, info] = estimateDegree1(ts, ocean, opts)
 %                        the reference problem); a per-pixel count made
 %                        them scale as 1/sqrt(nPix). NaN when nEff <= 4.
 %                        The evaluation grid is taken to cover the sphere
-%         t0, t1  DEPRECATED since 10.5.0: use epochStart, epochStop;
-%                        removed in 11.0.0
-%         epoch   DEPRECATED since 10.5.0: use epochs; removed in 11.0.0
-%         sigC10, sigC11, sigS11  DEPRECATED since 10.5.0: use sigmaC10,
-%                        sigmaC11, sigmaS11; removed in 11.0.0
+%   Removed in 11.0.0: d1.t0, t1, epoch, sigC10, sigC11, sigS11 (use
+%   epochStart, epochStop, epochs, sigmaC10, sigmaC11, sigmaS11).
 %     info  (1,1) struct  fields
 %           cond      (T,1) double  condition number of the
 %                     column-equilibrated design matrix per epoch -
@@ -241,15 +238,9 @@ for k = 1:T
     Cx = inv(A' * A) ./ covScale;                           %#ok<MINV>
     sig(k, :) = areaScale * rms(k) * sqrt(abs(diag(Cx(1:3, 1:3)))).';
 end
-d1 = struct('epoch', ts.epochs(:), 'C10', C10, 'C11', C11, 'S11', S11, ...
-    'sigC10', sig(:, 1), 'sigC11', sig(:, 2), 'sigS11', sig(:, 3), ...
-    't0', ts.epochs(:), 't1', ts.epochs(:));
-d1.epochStart = d1.t0;
-d1.epochStop = d1.t1;
-d1.epochs = d1.epoch;
-d1.sigmaC10 = d1.sigC10;
-d1.sigmaC11 = d1.sigC11;
-d1.sigmaS11 = d1.sigS11;
+d1 = struct('C10', C10, 'C11', C11, 'S11', S11, ...
+    'epochStart', ts.epochs(:), 'epochStop', ts.epochs(:), 'epochs', ts.epochs(:), ...
+    'sigmaC10', sig(:, 1), 'sigmaC11', sig(:, 2), 'sigmaS11', sig(:, 3));
 info = struct('cond', cnd, 'oceanFraction', oceanFraction, ...
     'nPixels', nnz(isOc), 'hasModel', hasModel, 'residualRMS', rms, ...
     'nEff', nEff);

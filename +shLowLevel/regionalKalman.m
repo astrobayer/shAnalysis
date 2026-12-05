@@ -255,8 +255,6 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                           filter [GB] (disk for "matfile")
 %          background       (1,1) logical  whether a Background was
 %                           removed and restored
-%          negLogLik        DEPRECATED since 10.5.0: use minus2LogLik
-%                           (the same value); removed in 11.0.0
 %          qScale           (nB,1) double  the alphas used (estimated
 %                           with EstimateQScale)
 %          qBlocks          (K,1) double  the block of every coefficient
@@ -288,6 +286,7 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                           observations given the process model, without
 %                           the terms no model parameter changes
 %                           (kalmanFilter's Likelihood, summed)
+%   Removed in 11.0.0: rep.negLogLik (use rep.minus2LogLik).
 %
 %   Example
 %     idx = shLowLevel.shIndex(60);
@@ -470,7 +469,7 @@ out = struct('mode', modeName, 'basisType', B.type, 'K', K, ...
     'meanContribution', mean(filt.contrib, 1), ...
     'representation', pinfo.representation, 'model', model, ...
     'basin', basin, 'grid', gridOut, 'memGB', memGB, 'background', hasBg, ...
-    'negLogLik', sum(filt.minus2LogLik), 'qScale', qs, 'qBlocks', blocks, ...
+    'qScale', qs, 'qBlocks', blocks, ...
     'qEstimate', qEst, 'processCov', hasProc, 'startCov', hasStart, ...
     'landMean', landMean, 'minus2LogLik', sum(filt.minus2LogLik));
 end

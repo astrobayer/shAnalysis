@@ -50,15 +50,11 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %                      month, NaN where that centre has no solution (the
 %                      name neqCombine and kalmanChain use)
 %           w          (C x T) double   normalized 1/sigma2
-%           s2         DEPRECATED since 10.6.0: use sigma2 (the same
-%                      value); removed in 11.0.0
-%           weights    DEPRECATED since 10.6.0: use w (the same value);
-%                      removed in 11.0.0
 %           redundancy (C x T) double   partial redundancy per centre
 %           noRedundancy (C x T) logical  true where that centre had no
 %                      redundancy in that month (it was the only centre,
-%                      redundancy <= sqrt(eps)*P): its s2 there is not
-%                      estimated but taken as its median s2 over the
+%                      redundancy <= sqrt(eps)*P): its sigma2 there is
+%                      not estimated but taken as its median sigma2 over the
 %                      months with redundancy, so the month's sigma is at
 %                      the neighbouring months' scale, not 0
 %           interCenterCorr  (C x C) double  empirical residual
@@ -70,6 +66,7 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %           centers    (1 x C) string   each input series' productType,
 %                      in the row order of sigma2/w/redundancy
 %           note       (1,:) char     what the combination actually did
+%   Removed in 11.0.0: info.s2, info.weights (use info.sigma2, info.w).
 %
 %   Combine on GSM level BEFORE TN-14/TN-13 replacements (identical for
 %   all centers - apply once afterwards). Common-mode errors (shared
@@ -167,7 +164,7 @@ tsComb = shSeries(Cs, Ss = Ss, Epochs = epochs, ProductType = pt, ...
     "combined from %d centers, per-(center,month) VCE (robust=%d, %d iters)", ...
     C, opts.Robust, it));
 w = 1 ./ s2; w = w ./ sum(w, 1, 'omitnan');
-info = struct('s2', s2, 'weights', w, 'redundancy', red, ...
+info = struct('redundancy', red, ...
     'noRedundancy', noRed, 'interCenterCorr', icc, 'nIter', it, 'epochs', epochs, ...
     'centers', names, 'note', ...
     ['common-mode errors (shared K-band, AOD1B, tides) are invisible ' ...

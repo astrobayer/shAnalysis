@@ -199,14 +199,12 @@ function [files, info] = downloadData(product, selection, opts)
 %     RateLimitRetries (3)  (1,1) double  "icgem": retries (not attempts)
 %                      after a rate limit or a timeout, waiting 30, 60,
 %                      120 s; unlike MaxTries, which counts attempts
-%     Pause (unset)    DEPRECATED since 10.6.0: use PauseSec; removed in 11.0.0.
-%     Retries (unset)  DEPRECATED since 10.6.0: use RateLimitRetries; removed
-%                      in 11.0.0.
 %     MaxFailures (5)  (1,1) double  "gax": failures after which a
 %                      product stops, with a warning
 %     GAXSeries (["01_GRACE/GFZ/GFZ Release 06", "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"])
 %                      (1,:) string  "gax": the ICGEM catalogue paths
 %                      whose pages list the GAX products
+%   Removed in 11.0.0: Pause, Retries (use PauseSec, RateLimitRetries).
 %
 %   Outputs
 %     files  (1,:) string  every selected file now on disk: downloaded,
@@ -333,9 +331,10 @@ function [files, info] = downloadData(product, selection, opts)
 %         a request still failed after MaxTries; caught per file
 %     shLowLevel:downloadData:proxyHttpError
 %         a request through Proxy answered other than 200; caught per file
-%     shLowLevel:downloadData:deprecatedName
-%         warning - Pause or Retries was given; its value is used as
-%         PauseSec or RateLimitRetries, which replace them
+%     shLowLevel:downloadData:removedName
+%         Pause was given; it was removed in 11.0.0 (use PauseSec). It
+%         stays declared only for this error, as MATLAB would otherwise
+%         take it as a prefix of PauseSec
 %
 %   See also shLowLevel.dataCatalogue, shLowLevel.dataFolder,
 %   setup_shAnalysis, shSeries.fromFolder, shLowLevel.seriesFiles,
@@ -375,20 +374,11 @@ arguments
     opts.MaxFailures (1,1) double {mustBePositive} = 5
     opts.GAXSeries (1,:) string = ["01_GRACE/GFZ/GFZ Release 06", ...
         "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"]
-    opts.Pause (1,1) double
-    opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative}
+    opts.Pause
 end
 if isfield(opts, 'Pause')
-    warning('shLowLevel:downloadData:deprecatedName', ...
-        ['Pause is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
-         'pass PauseSec instead.']);
-    opts.PauseSec = opts.Pause;
-end
-if isfield(opts, 'Retries')
-    warning('shLowLevel:downloadData:deprecatedName', ...
-        ['Retries is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
-         'pass RateLimitRetries instead.']);
-    opts.RateLimitRetries = opts.Retries;
+    error('shLowLevel:downloadData:removedName', ...
+        'Pause was removed in 11.0.0; use PauseSec.');
 end
 if strlength(opts.Dest) > 0 && insideToolbox(opts.Dest)
     error('shLowLevel:downloadData:destInToolbox', ...

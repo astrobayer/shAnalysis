@@ -175,7 +175,6 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %            (not variance): the noise sigma_n of SecondSeries per degree,
 %            calibrated on the overlap, or given; the offset and scale are
 %            calibrated either way
-%     SecondNoise (unset)  DEPRECATED since 10.6.0: use SecondSigma; removed in 11.0.0.
 %     SecondScale (true)  calibrate the per-degree scale s_n; false fixes
 %            s_n = 1. In the closed loop the scale wins in 19 of 20 seeds
 %            (gap error 0.34 against 0.35 of the signal)
@@ -183,6 +182,7 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %            SecondSeries matches an OBSIN epoch, and a grid epoch, when
 %            they differ by less; one month's products sit within it
 %     MinOverlap (24)   the fewest matched months the calibration accepts
+%   Removed in 11.0.0: SecondNoise (use SecondSigma).
 %
 %   Outputs
 %     ts   (1 x 1) shSeries  smoothed series on the epoch grid, formal
@@ -237,9 +237,6 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %     shLowLevel:kalmanChain:badSecondNoise
 %         SecondSigma is neither "overlap" nor nmax+1 positive finite
 %         sigmas (the identifier keeps the option's name before 10.6.0)
-%     shLowLevel:kalmanChain:deprecatedName
-%         warning - SecondNoise was given; its value is used as
-%         SecondSigma, which replaces it
 %     shLowLevel:kalmanChain:nmaxMismatch
 %         the observation series and the model differ in nmax - truncate
 %         first
@@ -298,17 +295,9 @@ arguments
     opts.PermanentTide (1,1) double = NaN
     opts.SecondSeries (1,1) shSeries
     opts.SecondSigma = "overlap"
-    opts.SecondNoise
     opts.SecondScale (1,1) logical = true
     opts.SecondTolerance (1,1) double {mustBePositive} = 0.05
     opts.MinOverlap (1,1) double {mustBeInteger, mustBePositive} = 24
-end
-if isfield(opts, 'SecondNoise')
-    warning('shLowLevel:kalmanChain:deprecatedName', ...
-        ['SecondNoise is deprecated since 10.6.0 and will be removed in ' ...
-         '11.0.0; pass SecondSigma instead.']);
-    opts.SecondSigma = opts.SecondNoise;
-    opts = rmfield(opts, 'SecondNoise');
 end
 hasSecond = isfield(opts, 'SecondSeries');
 if hasSecond && ~isa(obsIn, 'shSeries')
