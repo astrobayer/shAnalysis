@@ -983,7 +983,7 @@ story += [para("21. Time-variable decorrelation: the VDK/VADER filter "
           *code("""idx = shLowLevel.shIndex(96, Nmin= 2);
 f = fullfile(shLowLevel.dataFolder(), "series", "itsg", "sinex", ...
     "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB, downloaded by hand
-snx = shLowLevel.readSINEX(f, Index = idx);        % N + x in idx order
+snx = shLowLevel.readSINEX(f, Idx = idx);          % N + x in idx order
 [ab, ~] = shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs);
 xf = shLowLevel.vdkApply(snx.x, snx.M, idx.n, ab(6, :), Alpha = 1);""")]
 
@@ -1264,7 +1264,7 @@ story += code("""
 dg  = g.synthesis(-90:0.5:90, 0:0.5:359.5, ...
           Quantity = "gravity_disturbance", Surface = "ellipsoid");
 r   = shLowLevel.ellipsoidRadius(latSta) + hSta;   % a radius per station
-dgS = g.synthesisPoints(latSta, lonSta, r, Quantity = "disturbance");
+dgS = g.synthesisPoints(latSta, lonSta, r, Quantity = "gravity_disturbance");
 """)
 
 story += [para("29. Leakage correction without a model (v5.4.0, v5.9.0)",
@@ -1520,8 +1520,8 @@ story += [para("Two centres, one convention (v6.3.0)", "h3"),
                "unless Conventions = \"convert\". The permanent-tide value "
                "has no default: it depends on the k20 the providers used.")]
 story += code("""
-a = shLowLevel.readSINEX(gfzFile, Index = idx);
-b = shLowLevel.readSINEX(itsgFile, Index = idx);
+a = shLowLevel.readSINEX(gfzFile, Idx = idx);
+b = shLowLevel.readSINEX(itsgFile, Idx = idx);
 a = shLowLevel.neqConvert(a, GM = b.GM, R = b.R, ...
     TideSystem = b.tideSystem, PermanentTide = dC);   % dC: the providers' value
 x = shLowLevel.neqCombine([a, b]);
@@ -1915,7 +1915,7 @@ story += [para("Background-model error from release differences (v5.31.0)", "h3"
                "(1 - rho) C). The full answer is an L1B inversion, which is "
                "not this toolbox's.")]
 story += code("""
-C = tsAOD06.backgroundErrorCov(tsAOD07, Shrink = 0.1);
+C = tsAOD06.backgroundErrorCov(tsAOD07, Shrinkage = 0.1);
 [tsK, out] = tsGrace.regionalKalman(B, ModelSeries = tsESM, AddNoiseCov = C);
 """)
 
@@ -2273,7 +2273,7 @@ story += code("""
 idx = shLowLevel.shIndex(96, Nmin=2);
 % full read (monthly solutions to ~30 MB): covariance in idx order
 snx = shLowLevel.readSINEX("ITSG-..._n96_2008-04.snx.gz", ...
-                    Output="covariance", Index=idx);
+                    Output="covariance", Idx=idx);
 N   = snx.M;                                % noise shape for tvANS
 [tsF, op] = ts.filter("tvANS", NoiseCov=N, Blocks="off");
 
@@ -2291,7 +2291,7 @@ story += code("""
 mas = shLowLevel.readMascon("GRCTellus.JPL...MSCNv03CRI.nc");
 % mascon lats are GEODETIC -> one switch avoids the 21-km bias (v2.2)
 kn = readmatrix("loadLoveNumbers.txt");
-k  = find(abs(mas.epoch - 2010.29) < 0.05, 1);     % match an epoch
+k  = find(abs(mas.epochs - 2010.29) < 0.05, 1);    % match an epoch
 ewhSH = tsF.at(k).synthesis(mas.lat', mas.lon', ...
           Quantity="ewh", kn=kn, LatType="geodetic");  % [m]
 d = 100*ewhSH - mas.ewh(:,:,k);                    % mascon units: cm
@@ -2452,7 +2452,7 @@ story += [para("G11. Designing your own anisotropic filter", "h2")]
 story += code("""
 % a DDK-class filter built from YOUR error covariance
 g  = shCoefficients.read("ITSG-Grace2018_n60_2008-04.gfc");
-W  = shLowLevel.designFilter(g.sigmaC, g.sigmaS, Kaula = 1e-5);
+W  = shLowLevel.designFilter(g.sigmaC, g.sigmaS, KaulaRMS = 1e-5);
 [Cf, Sf] = shLowLevel.applyDDK(g.C, g.S, W);   % same block format as readDDK
 """)
 story += [para("The released DDK filters are built from a specific "
@@ -3063,7 +3063,7 @@ story += [para("<b>VDK decorrelation - the reason the SINEX product "
                "output, the signal model is cached, and the paper's "
                "closed-form identity runs as a built-in self-test.")]
 story += code("""idx = shLowLevel.shIndex(96, Nmin= 2);
-snx = shLowLevel.readSINEX(f, Index = idx);        % N + x, idx order
+snx = shLowLevel.readSINEX(f, Idx = idx);          % N + x, idx order
 [ab, ~] = shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs);
 xf = shLowLevel.vdkApply(snx.x, snx.M, idx.n, ab(mo, :), Alpha = 1);""")
 story += [para("<b>Flood and drought indices per cell or basin.</b> "

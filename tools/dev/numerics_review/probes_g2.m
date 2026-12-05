@@ -242,7 +242,7 @@ classdef probes_g2 < matlab.unittest.TestCase
             % diagonal N, diagonal S: M = diag( s^-2 / (s^-2 + a / dv) ),
             % Kaula dv = (K/n^2)^2. Tolerance 1e-14 relative.
             L = 20; sig = 1e-11 * (1 + rand(L+1));
-            [W, info] = shLowLevel.designFilter(sig, sig, Alpha = 2, Kaula = 1e-5);
+            [W, info] = shLowLevel.designFilter(sig, sig, Alpha = 2, KaulaRMS = 1e-5);
             worst = 0;
             for k = 1:numel(W.blocks)
                 b = W.blocks(k); n = b.n(:);
@@ -265,7 +265,7 @@ classdef probes_g2 < matlab.unittest.TestCase
             L = 8; idx = shLowLevel.shIndex(L, Nmin = 2);
             A = randn(idx.P); Nc = 1e-22 * (A * A' + idx.P * eye(idx.P));
             sig = 1e-11 * ones(L+1);
-            [W, info] = shLowLevel.designFilter(sig, sig, Noise = Nc, Idx = idx, Kaula = 1e-9);
+            [W, info] = shLowLevel.designFilter(sig, sig, Noise = Nc, Idx = idx, KaulaRMS = 1e-9);
             ev = [];
             for k = 1:numel(W.blocks), ev = [ev; real(eig(W.blocks(k).M))]; end %#ok<AGROW>
             tc.verifyEqual(info.gainRange, [min(ev), max(ev)], 'RelTol', 1e-10);

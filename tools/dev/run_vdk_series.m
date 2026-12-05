@@ -10,7 +10,7 @@
 %
 %   Pipeline per month (Horvath et al. 2018):
 %     <SinexDir>/*_n<Nmax>_<yyyy-mm>.snx* (downloaded by hand, see
-%     setup_shAnalysis) -> readSINEX(NEQ, Index = idx) -> N ->
+%     setup_shAnalysis) -> readSINEX(NEQ, Idx = idx) -> N ->
 %     vdkApply(x, N, idx.n, ab(calendar month), Alpha) -> writeGFC
 %
 %   The signal model ab (cyclostationary Kaula a*l^b) is estimated ONCE
@@ -79,7 +79,7 @@ for mm = cfg.Months
             fprintf('%s: not in %s (download it first)\n', mm, cfg.SinexDir);
             continue
         end
-        snx = shLowLevel.readSINEX(fullfile(L(1).folder, L(1).name), Index = idx);
+        snx = shLowLevel.readSINEX(fullfile(L(1).folder, L(1).name), Idx = idx);
         mo = str2double(extractAfter(mm, "-"));
         xf = shLowLevel.vdkApply(snx.x, snx.M, idx.n, ab(mo, :), ...
             Alpha = cfg.Alpha);
