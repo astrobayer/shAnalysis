@@ -335,7 +335,8 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
 %       der Satellitenmission GRACE, DGK C-683, Sec. 3.3.
 %     Kvas, A. (2019), Estimation of high-frequency mass variations from
-%       satellite gravimetry, PhD thesis, TU Graz, Sec. 2.3.
+%       satellite data in near real-time, PhD thesis, TU Graz
+%       (Verlag der TU Graz 2020, doi:10.3217/978-3-85125-771-7), Sec. 2.3.
 %     Woehnke, V., Eicker, A., Weigelt, M., et al. (2025), Kalman filter
 %       framework for a regional mass change model from GRACE satellite
 %       gravity, GEM - Int. J. Geomath. 16:2.

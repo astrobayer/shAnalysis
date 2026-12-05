@@ -33,8 +33,8 @@ function out = readSHM(filename, opts)
 %                transparently
 %
 %   Options
-%     Nmax (NaN)  truncate while reading (NaN: the file's own maximum
-%             degree). A GIA model at degree 256 against a solution at
+%     Nmax (NaN)  truncate while reading ([] or NaN: the file's own
+%             maximum degree). A GIA model at degree 256 against a solution at
 %             96 wastes memory and time
 %
 %   Outputs
@@ -74,7 +74,10 @@ function out = readSHM(filename, opts)
 %   2026-08-11 (v3.3.0).
 arguments
     filename {mustBeTextScalar}
-    opts.Nmax (1,1) double = NaN
+    opts.Nmax double {mustBeScalarOrEmpty} = NaN
+end
+if isempty(opts.Nmax)
+    opts.Nmax = NaN;                   % []: no truncation, like NaN (10.6.1)
 end
 filename = char(filename);
 if ~isfile(filename)

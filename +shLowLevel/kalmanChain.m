@@ -267,7 +267,8 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
 %       der Satellitenmission GRACE, DGK C-683.
 %     Kvas, A. (2019), Estimation of high-frequency mass variations from
-%       satellite gravimetry, PhD thesis, TU Graz.
+%       satellite data in near real-time, PhD thesis, TU Graz
+%       (Verlag der TU Graz 2020, doi:10.3217/978-3-85125-771-7).
 %
 %   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
 %
@@ -358,7 +359,7 @@ if opts.Smoother
     smo = shLowLevel.rtsSmoother(filt);
     xs = smo.xs; sig = smo.sig;
 else
-    xs = filt.xf(1:P, :); sig = sqrt(max(filt.dPf(1:P, :), 0));
+    xs = filt.xf(1:P, :); sig = sqrt(max(filteredVariances(filt, P), 0));
 end
 if store == "matfile" && isfile(filt.covFile)
     delete(filt.covFile);                      % chain-internal temp, never left behind
@@ -544,6 +545,24 @@ for kS = find(dS < opts.SecondTolerance).'
         by(t) = "both";
     else
         by(t) = "second";
+    end
+end
+end
+
+function dPf = filteredVariances(filt, P)
+%FILTEREDVARIANCES The filtered variances of the first P states per epoch.
+%   kalmanFilter keeps the diagonals as dPf for StoreCov "diag" and
+%   "matfile", and the full matrices Pf for "full"; diag(Pf(:,:,t)) is
+%   the same vector dPf(:,t) holds, element for element (10.6.1: "full"
+%   without the smoother used to read the missing dPf).
+if isfield(filt, 'dPf')
+    dPf = filt.dPf(1:P, :);
+else
+    T = size(filt.Pf, 3);
+    dPf = zeros(P, T);
+    for t = 1:T
+        d = diag(filt.Pf(:, :, t));
+        dPf(:, t) = d(1:P);
     end
 end
 end

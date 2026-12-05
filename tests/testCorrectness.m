@@ -2274,6 +2274,11 @@ G4 = shLowLevel.readSHM(fullfile(dd, ...
     'GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm'), Nmax = 4);
 verifyEqual(testCase, G4.nmax, 4);
 verifyEqual(testCase, G4.C, G.C(1:5, 1:5));
+% [] and NaN both mean the file's own maximum degree (10.6.1; readDDK and
+% readLoveNumbers take both since 10.6.0)
+Ge = shLowLevel.readSHM(fullfile(dd, ...
+    'GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm'), Nmax = []);
+verifyEqual(testCase, Ge, G);
 
 % a gfc is not an SHM file and must say so rather than return nonsense
 verifyError(testCase, @() shLowLevel.readSHM(fullfile(dd, ...
@@ -7873,6 +7878,34 @@ for t = 1:200
 end
 % the same two means as the lane's, in the same order, and s_n = 1: exact
 verifyEqual(testCase, oc, mean(Xb, 2) - mean(Xo, 2));
+end
+
+function testKalmanChainFilterOnlyStoresAnyWay(testCase)
+%TESTKALMANCHAINFILTERONLYSTORESANYWAY 10.6.1: without the smoother the
+%   sigmas are the diagonals of the filtered covariances, wherever the
+%   filter keeps them. StoreCov = "full" used to read the missing dPf
+%   (MATLAB:nonExistentField); it now reads diag(Pf), which is the vector
+%   "auto" (kalmanFilter's "diag") and "matfile" keep - so all three give
+%   the same series to the last bit, not merely within a tolerance.
+rng(1061);
+idx = shLowLevel.shIndex(3);
+P = idx.P;
+a = (idx.n / 2) .^ -2;
+sR = 0.3 * a;
+ep = 2005 + ((1:24)' - 0.5) / 12;
+tsObs = vecSeries(a .* randn(P, 24) + sR .* randn(P, 24), ep, idx, sR);
+tsm = vecSeries(a .* randn(P, 60), 2000 + ((1:60)' - 0.5) / 12, idx, []);
+run = @(store) shLowLevel.kalmanChain(tsObs, ModelSeries = tsm, ...
+    Structure = "diagonal", Climatology = false, Smoother = false, ...
+    StoreCov = store);
+ref = run("auto");
+for store = ["full", "matfile"]
+    got = run(store);
+    verifyEqual(testCase, got.Cs, ref.Cs, store);
+    verifyEqual(testCase, got.sigmaCs, ref.sigmaCs, store);
+    verifyEqual(testCase, got.sigmaSs, ref.sigmaSs, store);
+end
+verifyTrue(testCase, ~isempty(ref.sigmaCs) && all(ref.sigmaCs(:) >= 0));
 end
 
 function testKalmanChainSecondSeriesBridgesAGap(testCase)
