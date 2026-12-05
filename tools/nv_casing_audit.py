@@ -110,6 +110,10 @@ PREFIX_BASELINE = {
     ("f", "Flattening"),
     # WP28 (10.6.0): the same, for downloadData's Pause -> PauseSec.
     ("Pause", "PauseSec"),
+    # WP28 D-004 (10.6.0): obpChain/oceanChain gained the GM and R options,
+    # so R now sits beside their RefPeriod and RemoveLandLeakage.
+    ("R", "RefPeriod"),
+    ("R", "RemoveLandLeakage"),
 }
 
 
