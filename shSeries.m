@@ -2201,7 +2201,7 @@ methods
         %   (g.synthesis, geocentric, Quantity "ewh" unless told otherwise)
         %   and runs shLowLevel.leakageDataDriven on the stack with the
         %   series' GM and R - Vishwakarma's method of deviation, or with
-        %   Method = "scale" the method of scale; both repair the
+        %   Variant = "scale" the method of scale; both repair the
         %   catchment average from the filtered fields alone.
         %   FHAT is the corrected catchment mean, one value per epoch.
         %   shLowLevel.leakageDataDriven documents the method, the
@@ -2211,7 +2211,7 @@ methods
         %   Filter is REQUIRED here, although the function defaults it: a
         %   series does not know which filter its data saw, and the wrong
         %   one mis-estimates both corrections without any error. Mask,
-        %   Nmax, Method and Algorithm go to shLowLevel.leakageDataDriven
+        %   Nmax, Variant and Algorithm go to shLowLevel.leakageDataDriven
         %   only when given; "(lane default)" below is that function's.
         %
         %   Inputs
@@ -2233,13 +2233,19 @@ methods
         %     Mask (lane default)  the catchment function, 1 inside and
         %         0 outside; required in practice
         %     Nmax (lane default)  degree of the analysis/synthesis chain
-        %     Method (lane default)  the method of deviation, or of scale
+        %     Variant (lane default)  "deviation" | "scale": the method of
+        %         deviation, or of scale
+        %     Method (unset)  DEPRECATED since 10.6.0: use Variant; removed
+        %         in 11.0.0
         %     Algorithm (lane default)  "auto" | "operator" | "chain", how
         %         the chain is applied
         %
         %   Error identifiers
         %     shSeries:leakageDataDriven:noFilter
         %         Filter was not given
+        %     shSeries:leakageDataDriven:deprecatedName
+        %         warning - Method was given; its value is used as Variant,
+        %         which replaces it
         %
         %   Example
         %     [f, info] = ts.leakageDataDriven(lat, lon, Mask = basin, ...
@@ -2253,8 +2259,16 @@ methods
             opts.kn double = []
             opts.Mask
             opts.Nmax
+            opts.Variant
             opts.Method
             opts.Algorithm
+        end
+        if isfield(opts, 'Method')
+            warning('shSeries:leakageDataDriven:deprecatedName', ...
+                ['Method is deprecated since 10.6.0 and will be ' ...
+                 'removed in 11.0.0; pass Variant instead.']);
+            opts.Variant = opts.Method;
+            opts = rmfield(opts, 'Method');
         end
         if ~isfield(opts, 'Filter')
             error('shSeries:leakageDataDriven:noFilter', ...
