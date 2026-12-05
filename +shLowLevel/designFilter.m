@@ -23,14 +23,17 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 %   Options
 %     Alpha (1)        regularization weight: larger = stronger
 %                      smoothing (DDK1-like), smaller = weaker (DDK7+)
-%     Kaula (1e-5)     signal RMS per coefficient K / n^2 (ignored when
-%                      DegVar or Signal is given)
+%     KaulaRMS (1e-5)  the Kaula constant K itself: signal RMS per
+%                      coefficient K / n^2 (ignored when DegVar or Signal
+%                      is given). NOT shAnalysisGrid's Kaula, which is a
+%                      multiplier of 1e-5
+%     Kaula (unset)  DEPRECATED since 10.5.0: use KaulaRMS; removed in 11.0.0.
 %     DegVar ([])      (nmax+1 x 1) double  per-coefficient signal
-%                      VARIANCE per degree (overrides Kaula)
+%                      VARIANCE per degree (overrides KaulaRMS)
 %     Noise ([])       (P x P) double  full noise covariance in
 %                      shLowLevel.shIndex ordering (overrides sigmas)
 %     Signal ([])      (P x P) double  full signal covariance, same
-%                      ordering (overrides Kaula/DegVar)
+%                      ordering (overrides KaulaRMS/DegVar)
 %     Idx ([])         shLowLevel.shIndex struct, required with
 %                      Noise/Signal
 %     Nmin (2)         first filtered degree; below it W passes
@@ -70,6 +73,9 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 %         Noise= or Signal= was given without the matching Idx=
 %     shLowLevel:designFilter:sizeMismatch
 %         SigmaC and SigmaS differ in size
+%     shLowLevel:designFilter:deprecatedName
+%         warning - Kaula was given; its value is used as KaulaRMS, which
+%         replaces it
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-10 (v3.1.0).
@@ -77,13 +83,20 @@ arguments
     SigmaC double
     SigmaS double
     opts.Alpha (1,1) double {mustBePositive} = 1
-    opts.Kaula (1,1) double {mustBePositive} = 1e-5
+    opts.KaulaRMS (1,1) double {mustBePositive} = 1e-5
     opts.DegVar double = []
     opts.Noise double = []
     opts.Signal double = []
     opts.Idx = []
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Name (1,1) string = "designFilter"
+    opts.Kaula (1,1) double {mustBePositive}
+end
+if isfield(opts, 'Kaula')
+    warning('shLowLevel:designFilter:deprecatedName', ...
+        ['Kaula is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass KaulaRMS instead.']);
+    opts.KaulaRMS = opts.Kaula;
 end
 fullcov = ~isempty(opts.Noise) || ~isempty(opts.Signal);
 if fullcov && isempty(opts.Idx)
@@ -105,7 +118,7 @@ if ~isempty(opts.DegVar)
     end
 else
     nn = (0:nmax)';
-    dv = (opts.Kaula ./ max(nn, 1).^2).^2;      % per-coefficient variance
+    dv = (opts.KaulaRMS ./ max(nn, 1).^2).^2;      % per-coefficient variance
 end
 blocks = struct('m', {}, 'cs', {}, 'n', {}, 'M', {});
 evmin = inf; evmax = -inf;
