@@ -12,10 +12,16 @@ function tn = readTN13(filename)
 %     filename  char/string  path (.txt, or .gz which is gunzipped)
 %   Outputs
 %     tn  (1,1) struct  fields
-%       epoch  (K,1) double  interval mid-points [decimal years]
 %       C10, C11, S11        (K,1) double  degree-1 Stokes coefficients
-%       sigC10, sigC11, sigS11 (K,1) double 1-sigma
-%       t0, t1 (K,1) double  interval bounds [decimal years]
+%       epochStart, epochStop (K,1) double  interval bounds [decimal
+%                            years] (readTN14's names)
+%       epochs (K,1) double  interval mid-points [decimal years]
+%       sigmaC10, sigmaC11, sigmaS11 (K,1) double  1-sigma
+%       t0, t1  DEPRECATED since 10.5.0: use epochStart, epochStop;
+%               removed in 11.0.0
+%       epoch   DEPRECATED since 10.5.0: use epochs; removed in 11.0.0
+%       sigC10, sigC11, sigS11  DEPRECATED since 10.5.0: use sigmaC10,
+%               sigmaC11, sigmaS11; removed in 11.0.0
 %
 %   Format assumption (documented): columns are whitespace-separated in
 %   the order above; header lines (anything not starting with GRCOF2)
@@ -84,4 +90,10 @@ for j = 1:numel(rec)
         tn.S11(i) = rec(j).S;    tn.sigS11(i) = rec(j).sS;
     end
 end
+tn.epochStart = tn.t0;
+tn.epochStop = tn.t1;
+tn.epochs = tn.epoch;
+tn.sigmaC10 = tn.sigC10;
+tn.sigmaC11 = tn.sigC11;
+tn.sigmaS11 = tn.sigS11;
 end
