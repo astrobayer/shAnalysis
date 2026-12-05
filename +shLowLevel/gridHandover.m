@@ -1,9 +1,7 @@
-function b = gridHandover(Z, lat, lon, units, latType, quantity, ...
-    productType, name, epoch, c00, history, nmax, nmin)
+function b = gridHandover(Z, lat, lon, meta)
 %GRIDHANDOVER Assemble the metadata that travels with a synthesized grid.
 %
-%   B = shLowLevel.gridHandover(Z, LAT, LON, UNITS, LATTYPE, QUANTITY,
-%       PRODUCTTYPE, NAME, EPOCH, C00, HISTORY, NMAX, NMIN) packs a
+%   B = shLowLevel.gridHandover(Z, LAT, LON, META) packs a
 %   synthesized field together with what it is, for handover to a
 %   cartographic toolbox. Called by shCoefficients.toGrid and
 %   shSeries.toGrid; it exists so the two bridges cannot describe the
@@ -11,8 +9,9 @@ function b = gridHandover(Z, lat, lon, units, latType, quantity, ...
 %   prevent in the first place.
 %
 %   INTERNAL HELPER of those two toGrid bridges: call toGrid instead. It
-%   is public only so both classes can reach it, and its 13 positional
-%   arguments are not a stable interface.
+%   is public only so both classes can reach it, and its signature is not
+%   a stable interface. Changed in 11.0.0: before, the ten fields of META
+%   were ten positional arguments after LON, in the order listed below.
 %
 %   THE FIELD KIND IS READ OFF AN IDENTITY. C00 = C(1,1) is the degree-0
 %   coefficient: exactly 1 for a field normalised by GM/R that carries
@@ -33,15 +32,17 @@ function b = gridHandover(Z, lat, lon, units, latType, quantity, ...
 %     Z           (nlat,nlon[,T]) double  synthesized values
 %     lat         (1,nlat) double [deg]   as given by the caller
 %     lon         (1,nlon) double [deg]
-%     units       (1,1) string            from shLowLevel.kernelFactors
-%     latType     (1,1) string            "geodetic" | "geocentric"
-%     quantity    (1,1) string
-%     productType (1,1) string            e.g. "GSM", "GAD", "unknown"
-%     name        (1,1) string            model label, may be ""
-%     epoch       (:,1) double            decimal year(s), NaN if unset
-%     c00         (:,1) double            degree-0 coefficient per epoch
-%     history     (:,1) string            processing history
-%     nmax, nmin  (1,1) double            degree range actually used
+%     meta        (1,1) struct  exactly these ten fields, every one
+%                 required:
+%       units       (1,1) string          from shLowLevel.kernelFactors
+%       latType     (1,1) string          "geodetic" | "geocentric"
+%       quantity    (1,1) string
+%       productType (1,1) string          e.g. "GSM", "GAD", "unknown"
+%       name        (1,1) string          model label, may be ""
+%       epoch       (:,1) double          decimal year(s), NaN if unset
+%       c00         (:,1) double          degree-0 coefficient per epoch
+%       history     (:,1) string          processing history
+%       nmax, nmin  (1,1) double          degree range actually used
 %
 %   Outputs
 %     b  (1,1) struct  Z, lat (nlat x 1) double, lon (1 x nlon) double,
@@ -51,13 +52,18 @@ function b = gridHandover(Z, lat, lon, units, latType, quantity, ...
 %        (: x 1) string
 %
 %   Example
-%     b = shLowLevel.gridHandover(Z, lat, lon, "m", "geodetic", "ewh", ...
-%             "GSM", "ITSG-Grace2018", 2008.29, 0, string.empty(0,1), 60, 0);
+%     meta = struct("units", "m", "latType", "geodetic", ...
+%         "quantity", "ewh", "productType", "GSM", ...
+%         "name", "ITSG-Grace2018", "epoch", 2008.29, "c00", 0, ...
+%         "history", string.empty(0,1), "nmax", 60, "nmin", 0);
+%     b = shLowLevel.gridHandover(Z, lat, lon, meta);
 %     b.FieldKind        % "anomaly"
 %
 %   See also shCoefficients.toGrid, shSeries.toGrid, shLowLevel.kernelFactors.
 %
 %   Error identifiers
+%     shLowLevel:gridHandover:badMeta
+%         META lacks one of the ten fields or carries another one
 %     shLowLevel:gridHandover:fullFieldAsMass
 %         warning: a mass quantity was synthesized from a FULL field
 %         (C00 = 1), so the result is the static field expressed as mass
@@ -68,18 +74,24 @@ arguments
     Z double
     lat (1,:) double
     lon (1,:) double
-    units (1,1) string
-    latType (1,1) string
-    quantity (1,1) string
-    productType (1,1) string
-    name (1,1) string
-    epoch (:,1) double
-    c00 (:,1) double
-    history string
-    nmax (1,1) double
-    nmin (1,1) double
+    meta (1,1) struct
 end
 
+wanted = ["units", "latType", "quantity", "productType", "name", ...
+    "epoch", "c00", "history", "nmax", "nmin"];
+given = string(fieldnames(meta))';
+missing = setdiff(wanted, given, 'stable');
+extra = setdiff(given, wanted, 'stable');
+if ~isempty(missing) || ~isempty(extra)
+    listOf = @(x) strjoin([x, repmat("none", 1, isempty(x))], ", ");
+    error('shLowLevel:gridHandover:badMeta', ...
+        'META must have exactly the fields %s; missing: %s; not known: %s.', ...
+        strjoin(wanted, ", "), listOf(missing), listOf(extra));
+end
+[units, latType, quantity, productType, name, epoch, c00, history, ...
+    nmax, nmin] = checkMeta(meta.units, meta.latType, meta.quantity, ...
+    meta.productType, meta.name, meta.epoch, meta.c00, meta.history, ...
+    meta.nmax, meta.nmin);
 history = history(:);      % a row history must not fail the handover
 kinds = strings(numel(c00), 1);
 for k = 1:numel(c00)
@@ -158,5 +170,25 @@ if kind == "full" && ismember(quantity, ...
          'is the static field expressed as mass, not a mass change ' ...
          '(range %.4g to %.4g %s). Remove a mean field first.'], ...
         quantity, c00(1), zmin, zmax, units);
+end
+end
+
+
+function [units, latType, quantity, productType, name, epoch, c00, ...
+    history, nmax, nmin] = checkMeta(units, latType, quantity, ...
+    productType, name, epoch, c00, history, nmax, nmin)
+%CHECKMETA Validate and convert META's fields, as the positional
+%   arguments before 11.0.0 were.
+arguments
+    units (1,1) string
+    latType (1,1) string
+    quantity (1,1) string
+    productType (1,1) string
+    name (1,1) string
+    epoch (:,1) double
+    c00 (:,1) double
+    history string
+    nmax (1,1) double
+    nmin (1,1) double
 end
 end

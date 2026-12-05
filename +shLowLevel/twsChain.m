@@ -59,7 +59,8 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %          epochs     (T,1) double  the epoch grid [decimal years]
 %          series     (K x T) double  basin means [cm EWH]
 %          trend      (K,1) double  per-basin trend [cm/yr]
-%          annualAmp  (K,1) double  annual amplitude [cm]
+%          annualAmp  (K,1) double  annual amplitude [cm]. Removed in
+%                     11.0.0: amplitude (use annualAmp)
 %          annualPhaseDay (K,1) double  day of year of the annual
 %                     maximum, in [0, 365.25): with the fitted annual
 %                     term a*cos(2*pi*t) + b*sin(2*pi*t), t in decimal
@@ -68,22 +69,18 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %                     at the maximum times 365.25 days, counted from 0 at
 %                     the start of the year - seaLevelBudget's convention
 %                     (its T0 = 2000.0 shifts the cosine by whole years
-%                     only)
-%          amplitude  DEPRECATED since 10.5.0: use annualAmp; removed in
-%                     11.0.0
-%          phase      DEPRECATED since 10.5.0: use annualPhaseDay; the
-%                     same phase atan2(b, a) in [rad], (-pi, pi]; removed
-%                     in 11.0.0
+%                     only). Removed in 11.0.0: phase, the same phase
+%                     in [rad] (use annualPhaseDay)
 %     rep  (1,1) struct  fields
 %          steps    (1,K) string  the stages applied, with parameters
-%                   - a row, as in gravisRegionChain and standardChain
-%                   (obpChain and oceanChain return a column)
+%                   - a row, as in gravisRegionChain, obpChain,
+%                   oceanChain and standardChain
 %          filter   (1,1) string  the filter actually used
 %          l2b      (1,1) struct  the shLowLevel.gravisL2B report
 %          version  (1,1) struct  shLowLevel.version() at run time
 %                   (Name, Version, Date, Root, Provenance) - a struct,
-%                   as in gravisRegionChain and oceanChain (standardChain
-%                   and obpChain return the string "<Name> <Version>")
+%                   as in gravisRegionChain, obpChain, oceanChain and
+%                   standardChain
 %          created  (1,1) string  when the run happened
 %
 %   Example
@@ -272,8 +269,7 @@ if ~opts.Quiet
     end
 end
 out = struct('name', want(:), 'epochs', ep, 'series', series, ...
-    'trend', trend, 'amplitude', amplitude, 'phase', phase, ...
-    'annualAmp', amplitude, ...
+    'trend', trend, 'annualAmp', amplitude, ...
     'annualPhaseDay', mod(phase / (2 * pi) * 365.25, 365.25));
 rep = struct('steps', steps, 'filter', filtName, 'l2b', l2b, ...
     'version', shLowLevel.version(), 'created', string(datetime('now')));
