@@ -155,8 +155,8 @@ methods
     function g = evalAt(obj, epoch)
         %EVALAT Evaluate the full climatology at an epoch -> shCoefficients.
         %   G = clim.evalAt(EPOCH) sums every fitted component at EPOCH. The
-        %   name is shCoefficients.evalAt's; it replaces eval (10.6.0), which
-        %   shadowed MATLAB's built-in.
+        %   name is shCoefficients.evalAt's. Removed in 11.0.0: eval (use
+        %   evalAt), which shadowed MATLAB's built-in.
         %
         %   Inputs
         %     epoch  (1,1) double  decimal year, on the scale of t0 (a
@@ -188,31 +188,6 @@ methods
         g = shCoefficients(C, S, GM = obj.GM, R = obj.R, Epoch = epoch, ...
             ProductType = "climatology", Name = "climatology", ...
             History = [obj.history; sprintf("evaluated at %.4f", epoch)]);
-    end
-
-    function g = eval(obj, epoch)
-        %EVAL DEPRECATED since 10.6.0: use evalAt; removed in 11.0.0.
-        %   G = clim.eval(EPOCH) warns and returns clim.evalAt(EPOCH), the
-        %   identical field.
-        %
-        %   Inputs
-        %     epoch  (1,1) double  decimal year, as for evalAt
-        %   Outputs
-        %     g          (1 x 1) shCoefficients   model field evaluated at the epoch
-        %
-        %   Error identifiers
-        %     shClimatology:eval:deprecatedName
-        %         warning - eval was called; it returns evalAt's result,
-        %         and evalAt replaces it
-        %
-        arguments
-            obj
-            epoch (1,1) double
-        end
-        warning('shClimatology:eval:deprecatedName', ...
-            ['eval is deprecated since 10.6.0 and will be removed in ' ...
-             '11.0.0; call evalAt instead.']);
-        g = obj.evalAt(epoch);
     end
 
     function g = bias(obj)

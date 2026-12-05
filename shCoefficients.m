@@ -434,7 +434,10 @@ methods
         %
         %   Inputs
         %     tn  (1,1) struct | string  the TN-14 table as returned by
-        %         shLowLevel.readTN14, or the name of a TN-14 file
+        %         shLowLevel.readTN14, or the name of a TN-14 file. Its
+        %         field epochs is read. Removed in 11.0.0: the fallback to
+        %         epoch; a struct with only that fails with MATLAB's
+        %         unknown-field error
         %   Outputs
         %     out        (1 x 1) shCoefficients   C20 (and C30 when available) replaced by
         %                the SLR values, sigmas updated
@@ -469,7 +472,7 @@ methods
             error('shCoefficients:applyTN14:noEpoch', ...
                 'applyTN14 requires a finite epoch (set via read/constructor).');
         end
-        tnEpochs = shCoefficients.tableField(tn, 'epochs', 'epoch');
+        tnEpochs = tn.epochs;
         [dmin, k] = min(abs(tnEpochs - obj.epoch));
         if dmin > opts.Tolerance
             error('shCoefficients:applyTN14:epochNotInTable', ...
@@ -504,9 +507,9 @@ methods
         %     tn  (1,1) struct | string  the TN-13 table as returned by
         %         shLowLevel.readTN13 (or shLowLevel.estimateDegree1), or
         %         the name of a TN-13 file. Its fields epochs, sigmaC10,
-        %         sigmaC11 and sigmaS11 are read; a struct that has only
-        %         the deprecated epoch, sigC10, sigC11 and sigS11 is still
-        %         accepted in 10.5.x
+        %         sigmaC11 and sigmaS11 are read. Removed in 11.0.0: the
+        %         fallback to epoch, sigC10, sigC11 and sigS11; a struct
+        %         with only those fails with MATLAB's unknown-field error
         %   Outputs
         %     out        (1 x 1) shCoefficients   degree-1 row set from the TN-13 record
         %                nearest to obj.epoch
@@ -538,19 +541,16 @@ methods
             error('shCoefficients:addDegree1:badIndex', ...
                 'Model has nmax < 1; cannot hold degree-1 coefficients.');
         end
-        tnEpochs = shCoefficients.tableField(tn, 'epochs', 'epoch');
+        tnEpochs = tn.epochs;
         [dmin, k] = min(abs(tnEpochs - obj.epoch));
         if dmin > opts.Tolerance
             error('shCoefficients:addDegree1:epochNotInTable', ...
                 'No TN-13 entry within %.3f yr of epoch %.4f.', ...
                 opts.Tolerance, obj.epoch);
         end
-        sigC10 = shCoefficients.tableField(tn, 'sigmaC10', 'sigC10');
-        sigC11 = shCoefficients.tableField(tn, 'sigmaC11', 'sigC11');
-        sigS11 = shCoefficients.tableField(tn, 'sigmaS11', 'sigS11');
-        out = obj.setCoefficient(1, 0, tn.C10(k), NaN, SigmaC = sigC10(k));
+        out = obj.setCoefficient(1, 0, tn.C10(k), NaN, SigmaC = tn.sigmaC10(k));
         out = out.setCoefficient(1, 1, tn.C11(k), tn.S11(k), ...
-            SigmaC = sigC11(k), SigmaS = sigS11(k));
+            SigmaC = tn.sigmaC11(k), SigmaS = tn.sigmaS11(k));
         out.history(end) = sprintf( ...
             "TN-13 degree-1 inserted (table epoch %.4f)", tnEpochs(k));
     end
@@ -764,9 +764,7 @@ methods
         %         shLowLevel.legendreCached
         %     RhoEarth (5517)  mean Earth density [kg/m^3] in the EWH kernel
         %     RhoWater (1000)  water density [kg/m^3] in the EWH kernel
-        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
-        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: rho_ave, rho_water (use RhoEarth, RhoWater).
         %     Method ("auto")  "auto" | "direct" | "fft": FFT along
         %         longitude applies to uniform full-circle longitude
         %         vectors and "auto" uses it whenever it is applicable;
@@ -783,11 +781,6 @@ methods
         %     MaxMemGB (4)  memory budget [GB]; above it the synthesis
         %         streams in latitude bands instead of allocating the full
         %         design matrix (this is what makes nmax 2190 tractable)
-        %
-        %   Error identifiers
-        %     shCoefficients:synthesis:deprecatedName
-        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
-        %         or RhoWater, which replace them
         arguments
             obj
             latDeg (1,:) double
@@ -803,8 +796,6 @@ methods
             opts.Nmax (1,1) double = NaN
             opts.RhoEarth (1,1) double = 5517
             opts.RhoWater (1,1) double = 1000
-            opts.rho_ave (1,1) double
-            opts.rho_water (1,1) double
             opts.UseCache (1,1) logical = true
             opts.Method (1,1) string ...
                 {mustBeMember(opts.Method, ["auto","direct","fft"])} = "auto"
@@ -812,18 +803,6 @@ methods
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
             opts.Flattening (1,1) double = 1/298.257223563
             opts.MaxMemGB (1,1) double {mustBePositive} = 4
-        end
-        if isfield(opts, 'rho_ave')
-            warning('shCoefficients:synthesis:deprecatedName', ...
-                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoEarth instead.']);
-            opts.RhoEarth = opts.rho_ave;
-        end
-        if isfield(opts, 'rho_water')
-            warning('shCoefficients:synthesis:deprecatedName', ...
-                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoWater instead.']);
-            opts.RhoWater = opts.rho_water;
         end
         latOut = latDeg;        % the convention the CALLER asked for
         if opts.LatType == "geodetic"
@@ -920,17 +899,15 @@ methods
         %         AngularVelocity together to define your own)
         %     AngularVelocity (NaN)  angular velocity [rad/s] of the normal
         %         field
-        %     a (unset)  DEPRECATED since 10.5.0: use SemiMajorAxis; removed in
-        %         11.0.0
-        %     f (unset)  DEPRECATED since 10.5.0: use Flattening; removed in
-        %         11.0.0
-        %     omega (unset)  DEPRECATED since 10.5.0: use AngularVelocity;
-        %         removed in 11.0.0
+        %     Removed in 11.0.0: a, f, omega (use SemiMajorAxis, Flattening,
+        %         AngularVelocity). a and f stay declared only to raise
+        %         removedName: MATLAB would take them as prefixes of
+        %         AngularVelocity and Flattening
         %
         %   Error identifiers
-        %     shCoefficients:subtractNormalField:deprecatedName
-        %         warning - a, f or omega was given; its value is used as SemiMajorAxis,
-        %         Flattening or AngularVelocity, which replace them
+        %     shCoefficients:subtractNormalField:removedName
+        %         a or f was given; they were removed in 11.0.0 (use
+        %         SemiMajorAxis or Flattening)
         %
         arguments
             obj
@@ -940,27 +917,16 @@ methods
             opts.SemiMajorAxis (1,1) double = NaN
             opts.Flattening (1,1) double = NaN
             opts.AngularVelocity (1,1) double = NaN
-            opts.a (1,1) double
-            opts.f (1,1) double
-            opts.omega (1,1) double
+            opts.a
+            opts.f
         end
         if isfield(opts, 'a')
-            warning('shCoefficients:subtractNormalField:deprecatedName', ...
-                ['a is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass SemiMajorAxis instead.']);
-            opts.SemiMajorAxis = opts.a;
+            error('shCoefficients:subtractNormalField:removedName', ...
+                'a was removed in 11.0.0; use SemiMajorAxis.');
         end
         if isfield(opts, 'f')
-            warning('shCoefficients:subtractNormalField:deprecatedName', ...
-                ['f is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass Flattening instead.']);
-            opts.Flattening = opts.f;
-        end
-        if isfield(opts, 'omega')
-            warning('shCoefficients:subtractNormalField:deprecatedName', ...
-                ['omega is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass AngularVelocity instead.']);
-            opts.AngularVelocity = opts.omega;
+            error('shCoefficients:subtractNormalField:removedName', ...
+                'f was removed in 11.0.0; use Flattening.');
         end
         [CnEll, infoN] = shLowLevel.normalFieldCS(obj.nmax, ...
             System = opts.System, GM = opts.GM, ...
@@ -1023,9 +989,7 @@ methods
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
         %     RhoEarth (5517)  mean Earth density [kg/m^3]
         %     RhoWater (1000)  water density [kg/m^3]
-        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
-        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: rho_ave, rho_water (use RhoEarth, RhoWater).
         %     LatType ("geodetic")  "geodetic" | "geocentric"; coastlines
         %         are geodetic, so a map wants geodetic
         %     Flattening (1/298.257223563)  ellipsoid flattening (WGS84),
@@ -1037,11 +1001,6 @@ methods
         %         [Zmin, Zmax] otherwise - and Divergent is set true for
         %         "anomaly" only
         %     GeoArgs ({})  name-value pairs forwarded to geo.map verbatim
-        %
-        %   Error identifiers
-        %     shCoefficients:map:deprecatedName
-        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
-        %         or RhoWater, which replace them
         %
         %   Example
         %     H = g.map(-89.5:89.5, 0.5:359.5, Quantity = "ewh", kn = kn, ...
@@ -1058,8 +1017,6 @@ methods
             opts.Height (1,1) double = 0
             opts.RhoEarth (1,1) double = 5517
             opts.RhoWater (1,1) double = 1000
-            opts.rho_ave (1,1) double
-            opts.rho_water (1,1) double
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
             opts.Flattening (1,1) double = 1/298.257223563
@@ -1069,18 +1026,6 @@ methods
             opts.CRS (1,1) string = "equirectangular"
             opts.Basemap (1,1) struct = struct()
             opts.GeoArgs cell = {}
-        end
-        if isfield(opts, 'rho_ave')
-            warning('shCoefficients:map:deprecatedName', ...
-                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoEarth instead.']);
-            opts.RhoEarth = opts.rho_ave;
-        end
-        if isfield(opts, 'rho_water')
-            warning('shCoefficients:map:deprecatedName', ...
-                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoWater instead.']);
-            opts.RhoWater = opts.rho_water;
         end
         shLowLevel.requireGeoMap();
         b = obj.toGrid(latDeg, lonDeg, Quantity = opts.Quantity, ...
@@ -1232,9 +1177,7 @@ methods
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
         %     RhoEarth (5517)  mean Earth density [kg/m^3]
         %     RhoWater (1000)  water density [kg/m^3]
-        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
-        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: rho_ave, rho_water (use RhoEarth, RhoWater).
         %     Mode ("grid")  "grid" | "points" (pairwise LAT/LON)
         %     Units ("perMeter")  "perMeter" | "perRadian" (= r x perMeter)
         %     MaxMemGB (4)  Legendre memory budget [GB]
@@ -1247,11 +1190,6 @@ methods
         %     Flattening (1/298.257223563)  ellipsoid flattening for that
         %         conversion and for Surface = "ellipsoid" (WGS84;
         %         overridable, never silently assumed)
-        %
-        %   Error identifiers
-        %     shCoefficients:gradient:deprecatedName
-        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
-        %         or RhoWater, which replace them
         %
         %   Example
         %     lat = -89:2:89; lon = 0:2:358;
@@ -1272,8 +1210,6 @@ methods
             opts.SemiMajorAxis (1,1) double = 6378137
             opts.RhoEarth (1,1) double = 5517
             opts.RhoWater (1,1) double = 1000
-            opts.rho_ave (1,1) double
-            opts.rho_water (1,1) double
             opts.Mode (1,1) string ...
                 {mustBeMember(opts.Mode, ["grid","points"])} = "grid"
             opts.Units (1,1) string ...
@@ -1282,18 +1218,6 @@ methods
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
             opts.Flattening (1,1) double = 1/298.257223563
-        end
-        if isfield(opts, 'rho_ave')
-            warning('shCoefficients:gradient:deprecatedName', ...
-                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoEarth instead.']);
-            opts.RhoEarth = opts.rho_ave;
-        end
-        if isfield(opts, 'rho_water')
-            warning('shCoefficients:gradient:deprecatedName', ...
-                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoWater instead.']);
-            opts.RhoWater = opts.rho_water;
         end
         latOut = latDeg;        % the convention the CALLER asked for
         if opts.LatType == "geodetic"
@@ -1378,19 +1302,12 @@ methods
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
         %     RhoEarth (5517)  mean Earth density [kg/m^3]
         %     RhoWater (1000)  water density [kg/m^3]
-        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
-        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: rho_ave, rho_water (use RhoEarth, RhoWater).
         %     LatType ("geodetic")  "geodetic" | "geocentric"
         %     Flattening (1/298.257223563)  ellipsoid flattening (WGS84),
         %         for LatType and for Surface = "ellipsoid"
         %     Method ("auto")  "auto" | "direct" | "fft"
         %     MaxMemGB (4)  synthesis memory budget [GB]
-        %
-        %   Error identifiers
-        %     shCoefficients:toGrid:deprecatedName
-        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
-        %         or RhoWater, which replace them
         %
         %   Example
         %     b = g.toGrid(-89.5:89.5, 0.5:359.5, Quantity = "ewh", kn = kn);
@@ -1408,8 +1325,6 @@ methods
             opts.Height (1,1) double = 0
             opts.RhoEarth (1,1) double = 5517
             opts.RhoWater (1,1) double = 1000
-            opts.rho_ave (1,1) double
-            opts.rho_water (1,1) double
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
             opts.Flattening (1,1) double = 1/298.257223563
@@ -1419,18 +1334,6 @@ methods
             opts.Method (1,1) string ...
                 {mustBeMember(opts.Method, ["auto","direct","fft"])} = "auto"
             opts.MaxMemGB (1,1) double {mustBePositive} = 4
-        end
-        if isfield(opts, 'rho_ave')
-            warning('shCoefficients:toGrid:deprecatedName', ...
-                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoEarth instead.']);
-            opts.RhoEarth = opts.rho_ave;
-        end
-        if isfield(opts, 'rho_water')
-            warning('shCoefficients:toGrid:deprecatedName', ...
-                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoWater instead.']);
-            opts.RhoWater = opts.rho_water;
         end
         nmaxEff = opts.Nmax;
         if isnan(nmaxEff), nmaxEff = obj.nmax; end
@@ -1517,10 +1420,7 @@ methods
         %         builds diag(sigma.^2) from sigmaC and sigmaS
         %     Idx ([])  shLowLevel.shIndex struct Cov is ordered by; []
         %         uses shLowLevel.shIndex(nmax)
-        %     Covariance (unset)  DEPRECATED since 10.5.0: use Cov; removed in
-        %         11.0.0
-        %     Index (unset)  DEPRECATED since 10.5.0: use Idx; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: Covariance, Index (use Cov, Idx).
         %     Quantity (lane default)  the quantity whose error is mapped
         %     kn (lane default)  load Love numbers, for mass quantities
         %     hn (lane default)  vertical-deformation Love numbers
@@ -1530,9 +1430,6 @@ methods
         %     shCoefficients:errorMap:noCovariance
         %         Cov is empty and G carries no formal sigmas - there is no
         %         error to propagate
-        %     shCoefficients:errorMap:deprecatedName
-        %         warning - Covariance or Index was given; its value is used as Cov or
-        %         Idx, which replace them
         %
         %   Example
         %     sig = g.errorMap(-89:2:89, 0:2:358, Quantity = "ewh", kn = kn);
@@ -1546,22 +1443,6 @@ methods
             opts.kn
             opts.hn
             opts.Height
-            opts.Covariance double
-            opts.Index
-        end
-        if isfield(opts, 'Covariance')
-            warning('shCoefficients:errorMap:deprecatedName', ...
-                ['Covariance is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass Cov instead.']);
-            opts.Cov = opts.Covariance;
-            opts = rmfield(opts, 'Covariance');
-        end
-        if isfield(opts, 'Index')
-            warning('shCoefficients:errorMap:deprecatedName', ...
-                ['Index is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass Idx instead.']);
-            opts.Idx = opts.Index;
-            opts = rmfield(opts, 'Index');
         end
         idx = opts.Idx;
         if isempty(idx), idx = shLowLevel.shIndex(obj.nmax); end
@@ -1699,12 +1580,7 @@ methods
         %     Idx ([])  shLowLevel.shIndex struct N is ordered by; []
         %         uses shLowLevel.shIndex(nmax, Nmin = 2)
         %     Alpha (lane default)  filter strength
-        %     Index (unset)  DEPRECATED since 10.5.0: use Idx; removed in
-        %         11.0.0
-        %
-        %   Error identifiers
-        %     shCoefficients:vdkApply:deprecatedName
-        %         warning - Index was given; its value is used as Idx, which replaces it
+        %     Removed in 11.0.0: Index (use Idx).
         %
         %   Example
         %     % a synthetic month: noise sigma growing as n^2, Kaula-type signal
@@ -1722,14 +1598,6 @@ methods
             sigM double
             opts.Idx = []
             opts.Alpha
-            opts.Index
-        end
-        if isfield(opts, 'Index')
-            warning('shCoefficients:vdkApply:deprecatedName', ...
-                ['Index is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass Idx instead.']);
-            opts.Idx = opts.Index;
-            opts = rmfield(opts, 'Index');
         end
         idx = opts.Idx;
         if isempty(idx), idx = shLowLevel.shIndex(obj.nmax, Nmin = 2); end
@@ -2207,13 +2075,13 @@ methods
         %     Idx (lane default)  shLowLevel.shIndex struct of Noise/Signal
         %     Nmin (lane default)  first filtered degree
         %     Name (lane default)  label stored in W.name
-        %     Kaula (unset)  DEPRECATED since 10.5.0: use KaulaRMS; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: Kaula (use KaulaRMS). It stays declared
+        %         only to raise removedName: MATLAB would take it as a
+        %         prefix of KaulaRMS
         %
         %   Error identifiers
-        %     shCoefficients:designFilter:deprecatedName
-        %         warning - Kaula was given; its value is used as KaulaRMS, which replaces
-        %         it
+        %     shCoefficients:designFilter:removedName
+        %         Kaula was given; it was removed in 11.0.0 (use KaulaRMS)
         %
         %   Example
         %     W = g.designFilter(Alpha = 1);
@@ -2231,11 +2099,8 @@ methods
             opts.Kaula
         end
         if isfield(opts, 'Kaula')
-            warning('shCoefficients:designFilter:deprecatedName', ...
-                ['Kaula is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass KaulaRMS instead.']);
-            opts.KaulaRMS = opts.Kaula;
-            opts = rmfield(opts, 'Kaula');
+            error('shCoefficients:designFilter:removedName', ...
+                'Kaula was removed in 11.0.0; use KaulaRMS.');
         end
         sc = obj.sigmaC; ss = obj.sigmaS;
         if isempty(sc), sc = nan(size(obj.C)); end
@@ -2422,9 +2287,7 @@ methods (Static)
         %     hn ([])  vertical-deformation Love numbers, degrees 0..nmax
         %     RhoEarth (5517)  mean Earth density [kg/m^3] in the EWH kernel
         %     RhoWater (1000)  water density [kg/m^3] in the EWH kernel
-        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
-        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: rho_ave, rho_water (use RhoEarth, RhoWater).
         %     LatType ("geocentric")  "geocentric" | "geodetic": how latDeg
         %         is interpreted; geodetic values are converted with
         %         Flattening before evaluation
@@ -2448,9 +2311,6 @@ methods (Static)
         %   Error identifiers
         %     shCoefficients:analysis:nanInGrid
         %         GRID holds NaN and no Fill was given
-        %     shCoefficients:analysis:deprecatedName
-        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
-        %         or RhoWater, which replace them
         %
         arguments
             grid double
@@ -2466,8 +2326,6 @@ methods (Static)
             opts.hn double = []
             opts.RhoEarth (1,1) double = 5517
             opts.RhoWater (1,1) double = 1000
-            opts.rho_ave (1,1) double
-            opts.rho_water (1,1) double
             opts.GM (1,1) double = 3.986004415e14
             opts.R (1,1) double = 6378136.3
             opts.Epoch (1,1) double = NaN
@@ -2476,18 +2334,6 @@ methods (Static)
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
             opts.Flattening (1,1) double = 1/298.257223563
             opts.Fill (1,1) double = NaN
-        end
-        if isfield(opts, 'rho_ave')
-            warning('shCoefficients:analysis:deprecatedName', ...
-                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoEarth instead.']);
-            opts.RhoEarth = opts.rho_ave;
-        end
-        if isfield(opts, 'rho_water')
-            warning('shCoefficients:analysis:deprecatedName', ...
-                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoWater instead.']);
-            opts.RhoWater = opts.rho_water;
         end
         nNaN = nnz(isnan(grid));
         if nNaN > 0
@@ -2567,16 +2413,6 @@ methods (Static, Access = private)
         end
     end
 
-    function v = tableField(tn, newName, oldName)
-        % A TN-13/TN-14 table field under its 10.5.0 name, else under the
-        % deprecated one: a struct built by hand before 10.5.0 still
-        % works for this release (a struct field cannot warn on read).
-        if isfield(tn, newName)
-            v = tn.(newName);
-        else
-            v = tn.(oldName);
-        end
-    end
 end
 
 methods (Access = private)

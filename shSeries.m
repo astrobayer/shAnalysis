@@ -101,13 +101,16 @@ methods
         %         operation appends one line
         %
         %   The options apply to the raw-stack form only. The object-array
-        %   form ignores them: it takes the constants, tide system, names,
-        %   sigmas and epochs from the shCoefficients elements.
+        %   form refuses them (shSeries:shSeries:badInput): it takes the
+        %   constants, tide system, names, sigmas and epochs from the
+        %   shCoefficients elements. Changed in 11.0.0: before, the
+        %   object-array form ignored them.
         %
         %   Error identifiers
         %     shSeries:shSeries:badInput
         %         the raw-stack form needs a square Cs, a matching Ss=, and one
-        %         Epochs= entry per layer
+        %         Epochs= entry per layer; the object-array form was given a
+        %         name-value option
         %     shSeries:shSeries:badNames
         %         Names= is neither empty nor one name per layer of Cs
         %     shSeries:shSeries:badSigma
@@ -123,23 +126,31 @@ methods
         %         eq. 6.13: their C20 differ by the permanent tide).
         %         Elements stating none ("unknown" or "") pass; the series
         %         carries the one system the others state
+        % The options carry no default here, so that a field of OPTS means
+        % the caller gave it; stackDefaults declares the defaults.
         arguments
             in
-            opts.Ss double = []
-            opts.Epochs (:,1) double = []
-            opts.GM (1,1) double = 3.986004415e14
-            opts.R (1,1) double = 6378136.3
-            opts.ProductType (1,1) string = "unknown"
-            opts.TideSystem (1,1) string = "unknown"
-            opts.Names (:,1) string = string.empty(0,1)
-            opts.SigmaCs double = []
-            opts.SigmaSs double = []
-            opts.History string = string.empty(0,1)
+            opts.Ss double
+            opts.Epochs (:,1) double
+            opts.GM (1,1) double
+            opts.R (1,1) double
+            opts.ProductType (1,1) string
+            opts.TideSystem (1,1) string
+            opts.Names (:,1) string
+            opts.SigmaCs double
+            opts.SigmaSs double
+            opts.History string
         end
         if isa(in, 'shCoefficients')
+            if ~isempty(fieldnames(opts))
+                error('shSeries:shSeries:badInput', ...
+                    ['The object-array form takes no name-value options; ' ...
+                     'they apply to the raw-stack form only.']);
+            end
             obj = fromCoefficientArray(obj, in(:));
         else
-            obj = fromStacks(obj, in, opts);
+            given = namedargs2cell(opts);
+            obj = fromStacks(obj, in, stackDefaults(given{:}));
         end
     end
 
@@ -520,9 +531,8 @@ methods
         %                              p-value per sine coefficient
         %          FC, pValueC         (n1 x n1) double  the same for the
         %                              cosine coefficients
-        %          F, pValue           DEPRECATED since 10.6.0: use FC,
-        %                              pValueC (the same values); removed
-        %                              in 11.0.0
+        %
+        %   Removed in 11.0.0: the fields F, pValue (use FC, pValueC).
         %
         %   Error identifiers
         %     shSeries:stack:nanInSeries
@@ -586,20 +596,17 @@ methods
             'trendNoBreakC', reshape(c1(2, 1:Nc), n1, n1), ...
             'sigmaTrendNoBreakC', reshape(cs1(2, 1:Nc), n1, n1), ...
             'hingeC', zeros(n1, n1, K), 'hingeS', zeros(n1, n1, K), ...
-            'sigmaHingeC', zeros(n1, n1, K), 'sigmaHingeS', zeros(n1, n1, K), ...
-            'F', zeros(n1, n1), 'pValue', zeros(n1, n1));
+            'sigmaHingeC', zeros(n1, n1, K), 'sigmaHingeS', zeros(n1, n1, K));
         for k = 1:K
             out.hingeC(:, :, k) = reshape(cB(rowH(k), 1:Nc), n1, n1);
             out.hingeS(:, :, k) = reshape(cB(rowH(k), Nc+1:end), n1, n1);
             out.sigmaHingeC(:, :, k) = reshape(csB(rowH(k), 1:Nc), n1, n1);
             out.sigmaHingeS(:, :, k) = reshape(csB(rowH(k), Nc+1:end), n1, n1);
         end
-        out.F = reshape(F(1:Nc), n1, n1);
-        out.pValue = reshape(pv(1:Nc), n1, n1);
         out.FS = reshape(F(Nc+1:end), n1, n1);
         out.pValueS = reshape(pv(Nc+1:end), n1, n1);
-        out.FC = out.F;
-        out.pValueC = out.pValue;
+        out.FC = reshape(F(1:Nc), n1, n1);
+        out.pValueC = reshape(pv(1:Nc), n1, n1);
     end
 
     function out = fan(obj, rDegKm, rOrdKm)
@@ -986,8 +993,7 @@ methods
         %   Options
         %     Names (lane default)  one name per series, OBJ first
         %     Tolerance (lane default)  epoch matching tolerance [yr]
-        %     MatchTolerance (unset)  DEPRECATED since 10.6.0: use Tolerance;
-        %         removed in 11.0.0
+        %     Removed in 11.0.0: MatchTolerance (use Tolerance).
         %     Basin (lane default)  basin vector of the comparison series
         %     Idx (lane default)  the shLowLevel.shIndex struct of Basin
         %     LatDeg, LonDeg (lane default)  synthesis grid without Basin
@@ -996,18 +1002,12 @@ methods
         %     Mask (lane default)  grid mask without Basin
         %     Plot (lane default)  true opens a new figure
         %
-        %   Error identifiers
-        %     shSeries:compare:deprecatedName
-        %         warning - MatchTolerance was given; its value is used as
-        %         Tolerance, which replaces it
-        %
         %   See also shLowLevel.compareSolutions (rescales GM/R instead).
         arguments
             obj
             others
             opts.Names
             opts.Tolerance
-            opts.MatchTolerance
             opts.Basin
             opts.Idx
             opts.LatDeg
@@ -1016,13 +1016,6 @@ methods
             opts.kn
             opts.Mask
             opts.Plot
-        end
-        if isfield(opts, 'MatchTolerance')
-            warning('shSeries:compare:deprecatedName', ...
-                ['MatchTolerance is deprecated since 10.6.0 and will be ' ...
-                 'removed in 11.0.0; pass Tolerance instead.']);
-            opts.Tolerance = opts.MatchTolerance;
-            opts = rmfield(opts, 'MatchTolerance');
         end
         if ~iscell(others), others = {others}; end
         args = namedargs2cell(opts);
@@ -1658,9 +1651,7 @@ methods
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
         %     RhoEarth (5517)  mean Earth density [kg/m^3]
         %     RhoWater (1000)  water density [kg/m^3]
-        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
-        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: rho_ave, rho_water (use RhoEarth, RhoWater).
         %     LatType ("geodetic")  "geodetic" | "geocentric"
         %     Flattening (1/298.257223563)  ellipsoid flattening (WGS84),
         %         for LatType and for Surface = "ellipsoid"
@@ -1677,9 +1668,6 @@ methods
         %     shSeries:toGrid:tooLarge
         %         the grid stack would exceed MaxMemGB; raise it or grid fewer
         %         epochs
-        %     shSeries:toGrid:deprecatedName
-        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
-        %         or RhoWater, which replace them
         arguments
             obj
             latDeg (1,:) double
@@ -1692,8 +1680,6 @@ methods
             opts.Height (1,1) double = 0
             opts.RhoEarth (1,1) double = 5517
             opts.RhoWater (1,1) double = 1000
-            opts.rho_ave (1,1) double
-            opts.rho_water (1,1) double
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
             opts.Flattening (1,1) double = 1/298.257223563
@@ -1701,18 +1687,6 @@ methods
                 {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
             opts.SemiMajorAxis (1,1) double = 6378137
             opts.MaxMemGB (1,1) double {mustBePositive} = 4
-        end
-        if isfield(opts, 'rho_ave')
-            warning('shSeries:toGrid:deprecatedName', ...
-                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoEarth instead.']);
-            opts.RhoEarth = opts.rho_ave;
-        end
-        if isfield(opts, 'rho_water')
-            warning('shSeries:toGrid:deprecatedName', ...
-                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoWater instead.']);
-            opts.RhoWater = opts.rho_water;
         end
         T = obj.nEpochs;
         assert(T > 0, 'shSeries:toGrid:empty', 'The series has no epochs.');
@@ -1802,17 +1776,11 @@ methods
         %         not given, nothing changes
         %     SecondSigma (lane default)  sigmas of the second series' noise:
         %         "overlap" (calibrated) | one per degree
-        %     SecondNoise (unset)  DEPRECATED since 10.6.0: use SecondSigma;
-        %         removed in 11.0.0
+        %     Removed in 11.0.0: SecondNoise (use SecondSigma).
         %     SecondScale (lane default)  calibrate the per-degree scale
         %     SecondTolerance (lane default)  epoch matching of the second
         %         series [yr]
         %     MinOverlap (lane default)  fewest matched months
-        %
-        %   Error identifiers
-        %     shSeries:kalman:deprecatedName
-        %         warning - SecondNoise was given; its value is used as
-        %         SecondSigma, which replaces it
         %
         %   Example
         %     [tsk, info] = ts.kalman(ModelSeries = tsm, Order = 1);
@@ -1836,17 +1804,9 @@ methods
             opts.StoreCov
             opts.SecondSeries
             opts.SecondSigma
-            opts.SecondNoise
             opts.SecondScale
             opts.SecondTolerance
             opts.MinOverlap
-        end
-        if isfield(opts, 'SecondNoise')
-            warning('shSeries:kalman:deprecatedName', ...
-                ['SecondNoise is deprecated since 10.6.0 and will be removed ' ...
-                 'in 11.0.0; pass SecondSigma instead.']);
-            opts.SecondSigma = opts.SecondNoise;
-            opts = rmfield(opts, 'SecondNoise');
         end
         fwd = namedargs2cell(opts);
         [out, info] = shLowLevel.kalmanChain(obj, fwd{:});
@@ -2028,14 +1988,7 @@ methods
         %     MaxMemGB (method default)  Legendre memory budget [GB]
         %     LatType (method default)  how the latitudes are read
         %     Flattening (method default)  ellipsoid flattening
-        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
-        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
-        %         11.0.0
-        %
-        %   Error identifiers
-        %     shSeries:gradient:deprecatedName
-        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
-        %         or RhoWater, which replace them
+        %     Removed in 11.0.0: rho_ave, rho_water (use RhoEarth, RhoWater).
         %
         %   Example
         %     [dq, info] = ts.gradient(-89:2:89, 0:2:358, Quantity = "ewh", kn = kn);
@@ -2059,22 +2012,6 @@ methods
             opts.MaxMemGB
             opts.LatType
             opts.Flattening
-            opts.rho_ave
-            opts.rho_water
-        end
-        if isfield(opts, 'rho_ave')
-            warning('shSeries:gradient:deprecatedName', ...
-                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoEarth instead.']);
-            opts.RhoEarth = opts.rho_ave;
-            opts = rmfield(opts, 'rho_ave');
-        end
-        if isfield(opts, 'rho_water')
-            warning('shSeries:gradient:deprecatedName', ...
-                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass RhoWater instead.']);
-            opts.RhoWater = opts.rho_water;
-            opts = rmfield(opts, 'rho_water');
         end
         fwd = namedargs2cell(opts);
         T = obj.nEpochs;
@@ -2235,17 +2172,13 @@ methods
         %     Nmax (lane default)  degree of the analysis/synthesis chain
         %     Variant (lane default)  "deviation" | "scale": the method of
         %         deviation, or of scale
-        %     Method (unset)  DEPRECATED since 10.6.0: use Variant; removed
-        %         in 11.0.0
+        %     Removed in 11.0.0: Method (use Variant).
         %     Algorithm (lane default)  "auto" | "operator" | "chain", how
         %         the chain is applied
         %
         %   Error identifiers
         %     shSeries:leakageDataDriven:noFilter
         %         Filter was not given
-        %     shSeries:leakageDataDriven:deprecatedName
-        %         warning - Method was given; its value is used as Variant,
-        %         which replaces it
         %
         %   Example
         %     [f, info] = ts.leakageDataDriven(lat, lon, Mask = basin, ...
@@ -2260,15 +2193,7 @@ methods
             opts.Mask
             opts.Nmax
             opts.Variant
-            opts.Method
             opts.Algorithm
-        end
-        if isfield(opts, 'Method')
-            warning('shSeries:leakageDataDriven:deprecatedName', ...
-                ['Method is deprecated since 10.6.0 and will be ' ...
-                 'removed in 11.0.0; pass Variant instead.']);
-            opts.Variant = opts.Method;
-            opts = rmfield(opts, 'Method');
         end
         if ~isfield(opts, 'Filter')
             error('shSeries:leakageDataDriven:noFilter', ...
@@ -2729,13 +2654,13 @@ methods
         %     RemoveMean (lane default)  remove the mean difference
         %     Nmin (lane default)  first degree of the index
         %     Tolerance (lane default)  epoch matching tolerance [yr]
-        %     Shrink (unset)  DEPRECATED since 10.5.0: use Shrinkage; removed in
-        %         11.0.0
+        %     Removed in 11.0.0: Shrink (use Shrinkage). It stays declared
+        %         only to raise removedName: MATLAB would take it as a
+        %         prefix of Shrinkage
         %
         %   Error identifiers
-        %     shSeries:backgroundErrorCov:deprecatedName
-        %         warning - Shrink was given; its value is used as Shrinkage, which
-        %         replaces it
+        %     shSeries:backgroundErrorCov:removedName
+        %         Shrink was given; it was removed in 11.0.0 (use Shrinkage)
         %
         %   Example
         %     C = tsAOD06.backgroundErrorCov(tsAOD07, Shrinkage = 0.1);
@@ -2751,11 +2676,8 @@ methods
             opts.Shrink
         end
         if isfield(opts, 'Shrink')
-            warning('shSeries:backgroundErrorCov:deprecatedName', ...
-                ['Shrink is deprecated since 10.5.0 and will be removed in ' ...
-                 '11.0.0; pass Shrinkage instead.']);
-            opts.Shrinkage = opts.Shrink;
-            opts = rmfield(opts, 'Shrink');
+            error('shSeries:backgroundErrorCov:removedName', ...
+                'Shrink was removed in 11.0.0; use Shrinkage.');
         end
         args = namedargs2cell(opts);
         [C, info] = shLowLevel.backgroundErrorCov(obj, other, args{:});
@@ -3088,7 +3010,7 @@ methods
         %     AxialFactor (lane default)  the 0.753 of eq. (1)
         %     DayLength (lane default)  L0 [s], the nominal length of day
         %         dLOD scales with (86400)
-        %     Omega ([])  DEPRECATED since 10.4.0; see the lane
+        %     Removed in 11.0.0: Omega (use DayLength).
         %
         %   Example
         %     tbl = ts.excitation(kn = kn, TN14 = tnFile);
@@ -3102,7 +3024,6 @@ methods
             opts.PolarFactor
             opts.AxialFactor
             opts.DayLength
-            opts.Omega
         end
         src = obj;
         fwd = rmfield(opts, intersect(fieldnames(opts), {'TN14', 'Tolerance'}));
@@ -3336,6 +3257,23 @@ for k = 1:T
     end
 end
 obj.history = sprintf("series from %d shCoefficients (Nmax=%d)", T, nm);
+end
+
+function opts = stackDefaults(opts)
+%STACKDEFAULTS The shSeries constructor's raw-stack options, with the
+%   defaults filled in for those the caller did not give.
+arguments
+    opts.Ss double = []
+    opts.Epochs (:,1) double = []
+    opts.GM (1,1) double = 3.986004415e14
+    opts.R (1,1) double = 6378136.3
+    opts.ProductType (1,1) string = "unknown"
+    opts.TideSystem (1,1) string = "unknown"
+    opts.Names (:,1) string = string.empty(0,1)
+    opts.SigmaCs double = []
+    opts.SigmaSs double = []
+    opts.History string = string.empty(0,1)
+end
 end
 
 function obj = fromStacks(obj, in, opts)
