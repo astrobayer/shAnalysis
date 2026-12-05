@@ -198,13 +198,13 @@ fprintf(fid, 'GRCOF2    1    1 -4.1e-10  2.6e-10  3.1e-11  3.2e-11  20080501.000
 fclose(fid);
 cleanup = onCleanup(@() delete(f)); %#ok<NASGU>
 tn = shLowLevel.readTN13(f);
-verifyEqual(tc, numel(tn.epoch), 2);
+verifyEqual(tc, numel(tn.epochs), 2);
 verifyEqual(tc, tn.C10(1), 1.2e-10);
 verifyEqual(tc, tn.S11(2), 2.6e-10);
-verifyGreaterThan(tc, tn.epoch(1), 2008.2);
-verifyLessThan(tc, tn.epoch(1), 2008.4);
+verifyGreaterThan(tc, tn.epochs(1), 2008.2);
+verifyLessThan(tc, tn.epochs(1), 2008.4);
 % apply to a coefficient set with a matching epoch
-g = shCoefficients(zeros(4), zeros(4), Epoch = tn.epoch(1));
+g = shCoefficients(zeros(4), zeros(4), Epoch = tn.epochs(1));
 g1 = g.addDegree1(tn);
 verifyEqual(tc, g1.C(2,1), 1.2e-10);
 verifyEqual(tc, g1.C(2,2), -4.0e-10);
@@ -249,7 +249,7 @@ fprintf(fid, '-SOLUTION/NORMAL_EQUATION_MATRIX U\n%%ENDSNX\n');
 fclose(fid);
 cleanup = onCleanup(@() delete(f)); %#ok<NASGU>
 idx = struct('n', [2;2;2], 'm', [0;1;1], 'cs', [0;0;1], 'P', 3);
-snx = shLowLevel.readSINEX(f, Output = "covariance", Index = idx);
+snx = shLowLevel.readSINEX(f, Output = "covariance", Idx = idx);
 verifyEqual(tc, snx.kind, 'COVA');
 verifyEqual(tc, snx.x, [-4.84e-04; 2.03e-06; 1.40e-06], 'AbsTol', 0);
 % covariance must be inv(NEQ) reordered: check against direct computation
@@ -356,7 +356,7 @@ verifyEqual(tc, sd(2), 2.87455389e-12, 'RelTol', 1e-6);
 verifyEqual(tc, sd(3), 3.04963470e-12, 'RelTol', 1e-6);
 % Index reorder into an explicit target ordering
 idx = struct('n', [3;2;2], 'm', [0;0;1], 'cs', [0;0;1], 'P', 3);
-snxR = shLowLevel.readSINEX(f, Index = idx);
+snxR = shLowLevel.readSINEX(f, Idx = idx);
 verifyEqual(tc, snxR.x(1), 9.57262594695377e-07, 'AbsTol', 0);   % C30
 verifyEqual(tc, snxR.x(2), -4.84169356322812e-04, 'AbsTol', 0);  % C20
 verifyEqual(tc, snxR.x(3), 1.44480342951435e-09, 'AbsTol', 0);   % S21
@@ -408,7 +408,7 @@ function testRealTN14GSFC(tc)
 f = fullfile(tc.TestData.dataDir, 'TN-14_C30_C20_SLR_GSFC.txt');
 verifyTrue(tc, isfile(f), 'real TN-14 file not present');
 tn = shLowLevel.readTN14(f);
-verifyGreaterThanOrEqual(tc, numel(tn.epoch), 258);
+verifyGreaterThanOrEqual(tc, numel(tn.epochs), 258);
 verifyEqual(tc, tn.C20(1), -4.8416934147454e-04, 'AbsTol', 0);
 verifyEqual(tc, tn.sigmaC20(1), 0.1628e-10, 'AbsTol', 1e-16);
 verifyEqual(tc, tn.epochStart(1), 2002 + 93/365, 'AbsTol', 1e-12);
@@ -435,12 +435,12 @@ verifyTrue(tc, isfile(fC) && isfile(fJ), 'CSR/JPL TN-13 not present');
 tnC = shLowLevel.readTN13(fC);
 tnJ = shLowLevel.readTN13(fJ);
 for tn = [tnC, tnJ]
-    verifyEqual(tc, numel(tn.epoch), 256);
+    verifyEqual(tc, numel(tn.epochs), 256);
     verifyTrue(tc, all(isfinite(tn.C10) & isfinite(tn.C11) & ...
         isfinite(tn.S11)));
-    verifyTrue(tc, all(tn.sigC10 > 0 & tn.sigC11 > 0 & tn.sigS11 > 0));
-    verifyTrue(tc, all(diff(tn.epoch) > 0));
-    verifyGreaterThan(tc, max(diff(tn.epoch)), 1.0);   % mission gap
+    verifyTrue(tc, all(tn.sigmaC10 > 0 & tn.sigmaC11 > 0 & tn.sigmaS11 > 0));
+    verifyTrue(tc, all(diff(tn.epochs) > 0));
+    verifyGreaterThan(tc, max(diff(tn.epochs)), 1.0);   % mission gap
 end
 verifyEqual(tc, tnC.C10(1), 5.120437146e-10, 'AbsTol', 0);
 verifyEqual(tc, tnJ.C10(1), 4.839777801e-10, 'AbsTol', 0);
@@ -450,7 +450,7 @@ verifyEqual(tc, tnJ.S11(end), 2.394137498e-10, 'AbsTol', 0);
 fG = fullfile(d, 'TN-13_GEOC_GFZ_RL06_3.txt');
 if isfile(fG)
     tnG = shLowLevel.readTN13(fG);
-    [ok, iC] = ismember(round(tnG.epoch, 6), round(tnC.epoch, 6));
+    [ok, iC] = ismember(round(tnG.epochs, 6), round(tnC.epochs, 6));
     r = corrcoef(tnG.C10(ok), tnC.C10(iC(ok)));
     verifyGreaterThan(tc, r(1, 2), 0.9);
 end
@@ -516,20 +516,20 @@ function testRealTN13GFZ(tc)
 f = fullfile(tc.TestData.dataDir, 'TN-13_GEOC_GFZ_RL06_3.txt');
 verifyTrue(tc, isfile(f), 'real TN-13 file not present');
 tn = shLowLevel.readTN13(f);
-verifyEqual(tc, numel(tn.epoch), 256);
+verifyEqual(tc, numel(tn.epochs), 256);
 verifyTrue(tc, all(isfinite(tn.C10) & isfinite(tn.C11) & isfinite(tn.S11)));
-verifyTrue(tc, all(diff(tn.epoch) > 0));
+verifyTrue(tc, all(diff(tn.epochs) > 0));
 % first month (2002-04-05 .. 2002-05-01)
 verifyEqual(tc, tn.C10(1), 5.462244001e-10, 'AbsTol', 0);
-verifyEqual(tc, tn.sigC10(1), 4.4585e-11, 'AbsTol', 0);
-verifyEqual(tc, tn.t0(1), 2002.2575342465752, 'RelTol', 1e-12);
-verifyEqual(tc, tn.epoch(1), 2002.2931506849313, 'RelTol', 1e-12);
+verifyEqual(tc, tn.sigmaC10(1), 4.4585e-11, 'AbsTol', 0);
+verifyEqual(tc, tn.epochStart(1), 2002.2575342465752, 'RelTol', 1e-12);
+verifyEqual(tc, tn.epochs(1), 2002.2931506849313, 'RelTol', 1e-12);
 % last month (2026-04)
 verifyEqual(tc, tn.C11(end), 7.519802514e-11, 'AbsTol', 0);
 verifyEqual(tc, tn.S11(end), 3.085246609e-10, 'AbsTol', 0);
-verifyEqual(tc, tn.epoch(end), 2026.2876712328766, 'RelTol', 1e-12);
+verifyEqual(tc, tn.epochs(end), 2026.2876712328766, 'RelTol', 1e-12);
 % the GRACE <-> GRACE-FO gap must be visible in the sampling
-verifyGreaterThan(tc, max(diff(tn.epoch)), 1.0);
+verifyGreaterThan(tc, max(diff(tn.epochs)), 1.0);
 end
 
 function testRealTN13ChainWithITSG(tc)
@@ -560,7 +560,7 @@ cleanup = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
 gz = gzip(f, tmp);
 tn  = shLowLevel.readTN13(f);
 tnZ = shLowLevel.readTN13(gz{1});
-verifyEqual(tc, tnZ.epoch, tn.epoch, 'AbsTol', 0);
+verifyEqual(tc, tnZ.epochs, tn.epochs, 'AbsTol', 0);
 verifyEqual(tc, tnZ.C10, tn.C10, 'AbsTol', 0);
 verifyEqual(tc, tnZ.S11, tn.S11, 'AbsTol', 0);
 end
@@ -834,7 +834,7 @@ ncwrite(f, 'lwe_thickness', E);
 mas = shLowLevel.readMascon(f);
 verifySize(tc, mas.ewh, [numel(lat), numel(lon), 2]);   % permuted to lat x lon
 verifyEqual(tc, mas.ewh(:, :, 1), E(:, :, 1)', 'AbsTol', 0);
-verifyEqual(tc, mas.epoch(1), 2002 + 100/365, 'AbsTol', 1e-3);
+verifyEqual(tc, mas.epochs(1), 2002 + 100/365, 'AbsTol', 1e-3);
 verifyEqual(tc, mas.units, "cm");
 verifyEqual(tc, mas.lon(1), 0.25, 'AbsTol', 0);
 end
@@ -862,7 +862,7 @@ assumeTrue(tc, isfile(f), sprintf('not a file: %s', f));
 mas = shLowLevel.readMascon(f);
 verifyTrue(tc, isfield(mas, 'ewh') && isfield(mas, 'lat') && ...
     isfield(mas, 'lon') && isfield(mas, 'epoch'));
-verifySize(tc, mas.ewh, [numel(mas.lat), numel(mas.lon), numel(mas.epoch)]);
+verifySize(tc, mas.ewh, [numel(mas.lat), numel(mas.lon), numel(mas.epochs)]);
 
 % a global mascon grid, longitudes wrapped into [0, 360)
 verifyGreaterThanOrEqual(tc, min(mas.lon), 0);
@@ -871,16 +871,16 @@ verifyGreaterThanOrEqual(tc, min(mas.lat), -90);
 verifyLessThanOrEqual(tc, max(mas.lat), 90);
 
 % epochs inside the GRACE/GRACE-FO era and increasing
-verifyGreaterThan(tc, mas.epoch(1), 2001);
-verifyLessThan(tc, mas.epoch(1), 2010);
-verifyTrue(tc, all(diff(mas.epoch) > 0), 'epochs must be sorted');
+verifyGreaterThan(tc, mas.epochs(1), 2001);
+verifyLessThan(tc, mas.epochs(1), 2010);
+verifyTrue(tc, all(diff(mas.epochs) > 0), 'epochs must be sorted');
 
 % GEOGRAPHY: the permutation must survive. Greenland loses mass over the
 % GRACE era - a transposed or flipped grid puts that signal somewhere
 % else, which no dimension check would catch.
-assumeGreaterThan(tc, numel(mas.epoch), 24);
-[~, i1] = min(abs(mas.epoch - (mas.epoch(1) + 1)));
-[~, i2] = min(abs(mas.epoch - (mas.epoch(end) - 1)));
+assumeGreaterThan(tc, numel(mas.epochs), 24);
+[~, i1] = min(abs(mas.epochs - (mas.epochs(1) + 1)));
+[~, i2] = min(abs(mas.epochs - (mas.epochs(end) - 1)));
 D = mas.ewh(:, :, i2) - mas.ewh(:, :, i1);
 [LO, LA] = meshgrid(mas.lon, mas.lat);
 lonW = mod(LO + 180, 360) - 180;
@@ -910,8 +910,8 @@ verifyEqual(tc, est.sig, full_.sig, 'AbsTol', 0);
 verifyEqual(tc, est.sigma, est.sig, 'AbsTol', 0);
 rev = struct('n', flipud(full_.n), 'm', flipud(full_.m), ...
     'cs', flipud(full_.cs), 'P', numel(full_.n));
-estI = shLowLevel.readSINEX(f, Only = "estimate", Index = rev);
-fullI = shLowLevel.readSINEX(f, Index = rev);
+estI = shLowLevel.readSINEX(f, Only = "estimate", Idx = rev);
+fullI = shLowLevel.readSINEX(f, Idx = rev);
 verifyEqual(tc, estI.x, fullI.x, 'AbsTol', 0);
 verifyEqual(tc, estI.sig, fullI.sig, 'AbsTol', 0);
 verifyEqual(tc, estI.n, rev.n);
@@ -1130,7 +1130,7 @@ ncwrite(f, 'lwe_thickness', E);
 ncwriteatt(f, 'time', 'Units', 'days since 2002-01-01T00:00:00Z');  % capital U
 ncwriteatt(f, 'lwe_thickness', 'Units', 'cm');
 mas = shLowLevel.readMascon(f);
-verifyEqual(tc, mas.epoch(1), 2002 + 100/365, 'AbsTol', 1e-3, ...
+verifyEqual(tc, mas.epochs(1), 2002 + 100/365, 'AbsTol', 1e-3, ...
     'capital-U Units must still convert days to decimal years');
 verifyEqual(tc, mas.units, "cm");
 verifySize(tc, mas.ewh, [numel(lat), numel(lon), numel(tt)]);
