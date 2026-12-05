@@ -101,38 +101,10 @@ arguments
     opts.Nmax double {mustBeScalarOrEmpty, mustBeInteger, ...
         mustBeNonnegative} = []
 end
-if (ischar(source) || isstring(source)) && isscalar(string(source)) && ...
-        ~isempty(regexp(char(source), '^[Dd][Dd][Kk]\d+$', 'once')) && ...
-        isempty(regexp(char(source), '^[Dd][Dd][Kk][1-8]$', 'once')) && ...
-        ~isfile(source)
-    error('shLowLevel:readDDK:badSource', ...
-        'There is no filter "%s": the DDK names are DDK1 to DDK8.', char(source));
-end
+rejectUnknownDDKName(source);
 if (ischar(source) || isstring(source)) && ...
         ~isempty(regexp(char(source), '^[Dd][Dd][Kk][1-8]$', 'once'))
-    % name form "DDK<n>" (v2.4.1): resolved in the DDK location only
-    % (v8.0.0; shLowLevel.dataLocation("DDKFolder"), default
-    % <dataFolder>/DDK). The committed test excerpt is cut to degree 30
-    % and is never a fallback: a named filter is the released one or an
-    % error, not a truncated one.
-    sc = char(source);
-    k = str2double(sc(4));
-    fn = shLowLevel.ddkNames(); fn = fn(k);
-    dd = shLowLevel.dataLocation("DDKFolder");
-    cand = strings(0, 1);
-    if strlength(dd) > 0
-        cand = string(fullfile(char(dd), fn));
-    end
-    hit = cand(arrayfun(@isfile, cand));
-    if isempty(hit)
-        error('shLowLevel:readDDK:notInPool', ...
-            ['%s (%s) is not in the DDK folder (%s).\nFetch it with ' ...
-             'shLowLevel.downloadData("ddk", %d) (source: ' ...
-             'github.com/strawpants/GRACE-filter, data/DDK).'], ...
-            upper(sc), char(fn), ...
-            char(ternary(strlength(dd) > 0, dd, "no data pool set")), k);
-    end
-    W = shLowLevel.readDDK(hit(1), Nmax = opts.Nmax);
+    W = readDDKByName(char(source), opts.Nmax);
     return
 end
 if isstruct(source)
@@ -146,57 +118,105 @@ elseif (ischar(source) || isstring(source)) && endsWith(source, '.mat')
 elseif (ischar(source) || isstring(source)) && isWbdBinary(source)
     W = readWbdBinary(char(source));
 elseif ischar(source) || isstring(source)
-    assert(isfile(source), 'shLowLevel:readDDK:fileNotFound', 'File not found: %s', source);
-    lines = readlines(source);
+    % the container layout of the help, filled block by block
     W = struct('nmax', 0, 'blocks', struct('m', {}, 'cs', {}, 'n', {}, 'M', {}), ...
         'name', string(source));
-    k = 1;
-    while k <= numel(lines)
-        L = strtrim(lines(k)); k = k + 1;
-        if L == "" || startsWith(L, "#"), continue; end
-        p = split(L);
-        if p(1) ~= "block" || numel(p) < 5
-            error('shLowLevel:readDDK:badLine', 'Expected "block m cs n1 n2", got: %s', L);
-        end
-        m = str2double(p(2)); cs = str2double(p(3));
-        n1 = str2double(p(4)); n2 = str2double(p(5));
-        hv = [m, cs, n1, n2];
-        if ~all(isfinite(hv)) || any(hv ~= round(hv)) || n1 > n2
-            error('shLowLevel:readDDK:badLine', ...
-                'Block header needs integers with n1 <= n2, got: %s', L);
-        end
-        nd = n2 - n1 + 1;
-        M = zeros(nd);
-        for r = 1:nd
-            v = str2double(split(strtrim(lines(k)))); k = k + 1;
-            v = v(~isnan(v));
-            assert(numel(v) == nd, 'shLowLevel:readDDK:badMatrixRow', ...
-                'Block (m=%d,cs=%d): row %d has %d of %d values.', m, cs, r, numel(v), nd);
-            M(r, :) = v;
-        end
-        W.blocks(end+1) = struct('m', m, 'cs', cs, 'n', n1:n2, 'M', M); %#ok<AGROW>
-        W.nmax = max(W.nmax, n2);
-    end
-    assert(~isempty(W.blocks), 'shLowLevel:readDDK:noData', 'No blocks found in %s.', source);
+    W = readDDKAscii(source, W);
 else
     error('shLowLevel:readDDK:badSource', 'SOURCE must be a struct, .mat file, or ASCII file.');
 end
 assert(isfield(W, 'blocks') && isfield(W, 'nmax'), 'shLowLevel:readDDK:badContainer', ...
     'W must carry fields nmax and blocks(m, cs, n, M).');
 if ~isempty(opts.Nmax)
-    keepB = true(1, numel(W.blocks));
-    for k = 1:numel(W.blocks)
-        keep = W.blocks(k).n <= opts.Nmax;
-        if ~any(keep)
-            keepB(k) = false;
-            continue;
-        end
-        W.blocks(k).n = W.blocks(k).n(keep);
-        W.blocks(k).M = W.blocks(k).M(keep, keep);   % leading submatrix
-    end
-    W.blocks = W.blocks(keepB);
-    W.nmax = min(W.nmax, opts.Nmax);
+    W = truncateFilter(W, opts.Nmax);
 end
+end
+
+function rejectUnknownDDKName(source)
+%REJECTUNKNOWNDDKNAME Refuse a "DDK<n>" name outside DDK1..DDK8 that is not a file.
+if (ischar(source) || isstring(source)) && isscalar(string(source)) && ...
+        ~isempty(regexp(char(source), '^[Dd][Dd][Kk]\d+$', 'once')) && ...
+        isempty(regexp(char(source), '^[Dd][Dd][Kk][1-8]$', 'once')) && ...
+        ~isfile(source)
+    error('shLowLevel:readDDK:badSource', ...
+        'There is no filter "%s": the DDK names are DDK1 to DDK8.', char(source));
+end
+end
+
+function W = readDDKByName(sc, nmax)
+%READDDKBYNAME Read the named filter "DDK<n>" (n = 1..8) from the DDK folder.
+%   Name form (v2.4.1): resolved in the DDK location only (v8.0.0;
+%   shLowLevel.dataLocation("DDKFolder"), default <dataFolder>/DDK). The
+%   committed test excerpt is cut to degree 30 and is never a fallback: a
+%   named filter is the released one or an error, not a truncated one.
+k = str2double(sc(4));
+fn = shLowLevel.ddkNames(); fn = fn(k);
+dd = shLowLevel.dataLocation("DDKFolder");
+cand = strings(0, 1);
+if strlength(dd) > 0
+    cand = string(fullfile(char(dd), fn));
+end
+hit = cand(arrayfun(@isfile, cand));
+if isempty(hit)
+    error('shLowLevel:readDDK:notInPool', ...
+        ['%s (%s) is not in the DDK folder (%s).\nFetch it with ' ...
+         'shLowLevel.downloadData("ddk", %d) (source: ' ...
+         'github.com/strawpants/GRACE-filter, data/DDK).'], ...
+        upper(sc), char(fn), ...
+        char(ternary(strlength(dd) > 0, dd, "no data pool set")), k);
+end
+W = shLowLevel.readDDK(hit(1), Nmax = nmax);
+end
+
+function W = readDDKAscii(source, W)
+%READDDKASCII Parse the plain-text "block m cs n1 n2" exchange layout into W.
+%   W is the empty container; its blocks and nmax are filled from the file.
+assert(isfile(source), 'shLowLevel:readDDK:fileNotFound', 'File not found: %s', source);
+lines = readlines(source);
+k = 1;
+while k <= numel(lines)
+    L = strtrim(lines(k)); k = k + 1;
+    if L == "" || startsWith(L, "#"), continue; end
+    p = split(L);
+    if p(1) ~= "block" || numel(p) < 5
+        error('shLowLevel:readDDK:badLine', 'Expected "block m cs n1 n2", got: %s', L);
+    end
+    m = str2double(p(2)); cs = str2double(p(3));
+    n1 = str2double(p(4)); n2 = str2double(p(5));
+    hv = [m, cs, n1, n2];
+    if ~all(isfinite(hv)) || any(hv ~= round(hv)) || n1 > n2
+        error('shLowLevel:readDDK:badLine', ...
+            'Block header needs integers with n1 <= n2, got: %s', L);
+    end
+    nd = n2 - n1 + 1;
+    M = zeros(nd);
+    for r = 1:nd
+        v = str2double(split(strtrim(lines(k)))); k = k + 1;
+        v = v(~isnan(v));
+        assert(numel(v) == nd, 'shLowLevel:readDDK:badMatrixRow', ...
+            'Block (m=%d,cs=%d): row %d has %d of %d values.', m, cs, r, numel(v), nd);
+        M(r, :) = v;
+    end
+    W.blocks(end+1) = struct('m', m, 'cs', cs, 'n', n1:n2, 'M', M); %#ok<AGROW>
+    W.nmax = max(W.nmax, n2);
+end
+assert(~isempty(W.blocks), 'shLowLevel:readDDK:noData', 'No blocks found in %s.', source);
+end
+
+function W = truncateFilter(W, nmax)
+%TRUNCATEFILTER Cut every block to degrees <= NMAX (leading submatrix); drop empty blocks.
+keepB = true(1, numel(W.blocks));
+for k = 1:numel(W.blocks)
+    keep = W.blocks(k).n <= nmax;
+    if ~any(keep)
+        keepB(k) = false;
+        continue;
+    end
+    W.blocks(k).n = W.blocks(k).n(keep);
+    W.blocks(k).M = W.blocks(k).M(keep, keep);   % leading submatrix
+end
+W.blocks = W.blocks(keepB);
+W.nmax = min(W.nmax, nmax);
 end
 
 function tf = isWbdBinary(filename)

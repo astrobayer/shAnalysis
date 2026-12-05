@@ -125,8 +125,34 @@ if endsWith(filename, '.gz')
 end
 lines = readlines(filename);
 
-% ---- locate blocks
-inEst = false; inMat = false; inStat = false; inCom = false; kind = ''; %#ok<NASGU>
+[est, ijvC, kind, hdr, statKeys, statVals] = scanSinexBlocks(lines);
+Q = numel(est.n);
+if Q == 0
+    error('shLowLevel:readSINEX:noData', 'No SOLUTION/ESTIMATE block found in %s.', filename);
+end
+M = assembleMatrix(ijvC, Q);
+
+snx = struct('n', est.n, 'm', est.m, 'cs', est.cs, 'x', est.x, 'sig', est.sig, 'M', M, ...
+    'kind', kind, 'epoch', est.epoch);
+snx.GM = hdr.GM; snx.R = hdr.R; snx.tideSystem = hdr.tideSystem;
+snx.stats = parseStatistics(statKeys, statVals);
+
+% ---- optional inversion NEQ -> covariance
+if opts.Output == "covariance" && strcmp(kind, 'NEQ') && ~isempty(M)
+    snx = neqToCovariance(snx, M);
+end
+
+% ---- optional reordering to a shIndex ordering
+snx = reorderToIndex(snx, opts.Index);
+end
+
+% ---------------------------------------------------------------- local
+function [est, ijvC, kind, hdr, statKeys, statVals] = scanSinexBlocks(lines)
+%SCANSINEXBLOCKS One pass over the lines: estimates, matrix chunks, header, statistics.
+%   EST holds the parameter list n, m, cs, x, sig (columns) and epoch;
+%   IJVC the matrix lines as [i j v] chunks, to be stacked once; KIND
+%   'COVA', 'NEQ' or ''.
+inEst = false; inMat = false; inStat = false; inCom = false;
 hdr = struct('GM', NaN, 'R', NaN, 'tideSystem', "unknown");
 statKeys = strings(0, 1); statVals = zeros(0, 1);
 refEpoch = NaN;
@@ -170,110 +196,122 @@ for k = 1:numel(lines)
         continue
     end
     if inEst
-        tok = split(L);
-        it = find(tok == "CN" | tok == "SN", 1);
-        if isempty(it) || numel(tok) < it + 2
-            error('shLowLevel:readSINEX:badEstimateLine', ...
-                'No CN/SN parameter on SOLUTION/ESTIMATE line: %s', L);
-        end
-        nums = str2double(tok);
-        % Degree/order extraction robust to real-world column layouts:
-        % ITSG/COST-G write "CN  2 --    0 08:107:00000 ---- 2 val sig"
-        % (CODE = degree, PT = '--', SOLN = order; verified against a real
-        % ITSG-Grace2018 n96 SINEX). Other producers put the order directly
-        % after the degree. Rule: degree = first integer-valued token after
-        % the type; order = next integer-valued token <= degree.
-        isInt = ~isnan(nums) & nums == round(nums) & nums >= 0;
-        cand = find(isInt);
-        cand = cand(cand > it);
-        nn = NaN; mm = NaN;
-        if ~isempty(cand)
-            nn = nums(cand(1));
-            for r = cand(2:end)'
-                if nums(r) <= nn, mm = nums(r); break; end
-            end
-        end
-        vi = find(~isnan(nums));
-        if numel(vi) < 2 || isnan(nn) || isnan(mm)
-            error('shLowLevel:readSINEX:badEstimateLine', ...
-                'Unparseable SOLUTION/ESTIMATE line: %s', L);
-        end
-        et = tok(~cellfun('isempty', regexp(cellstr(tok), ...
-            '^(\d{2}|\d{4}):\d{3}:\d{5}$', 'once')));
+        [nn, mm, csValue, xv, sv, et] = parseEstimateLine(L);
         if ~isempty(et) && isnan(refEpoch)
             refEpoch = sinexEpoch2Year(et(1));
         end
         n(end+1,1)  = nn; %#ok<AGROW>
         m(end+1,1)  = mm; %#ok<AGROW>
-        cs(end+1,1) = double(tok(it) == "SN"); %#ok<AGROW>
-        x(end+1,1)   = nums(vi(end-1)); %#ok<AGROW>
-        sig(end+1,1) = nums(vi(end));   %#ok<AGROW>
+        cs(end+1,1) = csValue; %#ok<AGROW>
+        x(end+1,1)   = xv; %#ok<AGROW>
+        sig(end+1,1) = sv;   %#ok<AGROW>
     elseif inMat
-        v = str2double(split(L));
-        v = v(~isnan(v));
-        if numel(v) < 3
-            error('shLowLevel:readSINEX:badMatrixLine', ...
-                'Unparseable matrix line: %s', L);
-        end
-        nv = numel(v) - 2;
-        ijvC{end+1} = [repmat(v(1), nv, 1), v(2) + (0:nv-1)', v(3:end)]; %#ok<AGROW>
+        ijvC{end+1} = matrixLineTriplets(L); %#ok<AGROW>
     end
 end
-Q = numel(n);
-if Q == 0
-    error('shLowLevel:readSINEX:noData', 'No SOLUTION/ESTIMATE block found in %s.', filename);
+est = struct('n', n, 'm', m, 'cs', cs, 'x', x, 'sig', sig, 'epoch', refEpoch);
 end
 
+function [nn, mm, csValue, xv, sv, et] = parseEstimateLine(L)
+%PARSEESTIMATELINE Degree, order, C/S, value, sigma and epoch tokens of one estimate line.
+%   CSVALUE is 1 for an SN parameter, 0 for CN; ET the YY(YY):DDD:SSSSS
+%   tokens of the line (possibly none).
+tok = split(L);
+it = find(tok == "CN" | tok == "SN", 1);
+if isempty(it) || numel(tok) < it + 2
+    error('shLowLevel:readSINEX:badEstimateLine', ...
+        'No CN/SN parameter on SOLUTION/ESTIMATE line: %s', L);
+end
+nums = str2double(tok);
+% Degree/order extraction robust to real-world column layouts:
+% ITSG/COST-G write "CN  2 --    0 08:107:00000 ---- 2 val sig"
+% (CODE = degree, PT = '--', SOLN = order; verified against a real
+% ITSG-Grace2018 n96 SINEX). Other producers put the order directly
+% after the degree. Rule: degree = first integer-valued token after
+% the type; order = next integer-valued token <= degree.
+isInt = ~isnan(nums) & nums == round(nums) & nums >= 0;
+cand = find(isInt);
+cand = cand(cand > it);
+nn = NaN; mm = NaN;
+if ~isempty(cand)
+    nn = nums(cand(1));
+    for r = cand(2:end)'
+        if nums(r) <= nn, mm = nums(r); break; end
+    end
+end
+vi = find(~isnan(nums));
+if numel(vi) < 2 || isnan(nn) || isnan(mm)
+    error('shLowLevel:readSINEX:badEstimateLine', ...
+        'Unparseable SOLUTION/ESTIMATE line: %s', L);
+end
+et = tok(~cellfun('isempty', regexp(cellstr(tok), ...
+    '^(\d{2}|\d{4}):\d{3}:\d{5}$', 'once')));
+csValue = double(tok(it) == "SN");
+xv = nums(vi(end-1));
+sv = nums(vi(end));
+end
+
+function ijv = matrixLineTriplets(L)
+%MATRIXLINETRIPLETS One matrix line "i j v1 [v2 v3]" as rows [i j+c vc].
+v = str2double(split(L));
+v = v(~isnan(v));
+if numel(v) < 3
+    error('shLowLevel:readSINEX:badMatrixLine', ...
+        'Unparseable matrix line: %s', L);
+end
+nv = numel(v) - 2;
+ijv = [repmat(v(1), nv, 1), v(2) + (0:nv-1)', v(3:end)];
+end
+
+function M = assembleMatrix(ijvC, Q)
+%ASSEMBLEMATRIX The symmetric Q x Q matrix from the L/U triplet chunks; [] for none.
 M = [];
-if ~isempty(ijvC)
-    ijv = vertcat(ijvC{:});
-    bad = max(max(ijv(:,1)), max(ijv(:,2)));
-    if bad > Q
-        error('shLowLevel:readSINEX:badMatrixIndex', ...
-            ['Matrix references parameter %d but SOLUTION/ESTIMATE holds ' ...
-             'only %d parameters - truncated or inconsistent file.'], bad, Q);
-    end
-    M = zeros(Q);
-    li = sub2ind([Q Q], ijv(:,1), ijv(:,2));
-    M(li) = ijv(:,3);
-    M = M + M' - diag(diag(M));                 % symmetrize L/U storage
+if isempty(ijvC)
+    return
+end
+ijv = vertcat(ijvC{:});
+bad = max(max(ijv(:,1)), max(ijv(:,2)));
+if bad > Q
+    error('shLowLevel:readSINEX:badMatrixIndex', ...
+        ['Matrix references parameter %d but SOLUTION/ESTIMATE holds ' ...
+         'only %d parameters - truncated or inconsistent file.'], bad, Q);
+end
+M = zeros(Q);
+li = sub2ind([Q Q], ijv(:,1), ijv(:,2));
+M(li) = ijv(:,3);
+M = M + M' - diag(diag(M));                 % symmetrize L/U storage
 end
 
-snx = struct('n', n, 'm', m, 'cs', cs, 'x', x, 'sig', sig, 'M', M, ...
-    'kind', kind, 'epoch', refEpoch);
-snx.GM = hdr.GM; snx.R = hdr.R; snx.tideSystem = hdr.tideSystem;
-snx.stats = struct([]);
-if ~isempty(statKeys)
-    st = struct('keys', statKeys, 'values', statVals);
-    pick = @(pat) statVals(find(contains(statKeys, pat), 1));
-    v = pick("NUMBER OF OBSERVATIONS");        if ~isempty(v), st.nobs = v; end
-    v = pick("NUMBER OF UNKNOWNS");            if ~isempty(v), st.nunk = v; end
-    v = pick("NUMBER OF DEGREES OF FREEDOM");  if ~isempty(v), st.dof = v; end
-    v = pick("WEIGHTED SQUARE SUM OF O-C");    if ~isempty(v), st.wsos = v; end
-    if ~isfield(st, 'wsos')
-        v = pick("SQUARE SUM OF RESIDUALS");   if ~isempty(v), st.wsos = v; end
-    end
-    v = pick("VARIANCE FACTOR");               if ~isempty(v), st.vfactor = v; end
-    snx.stats = st;
+function st = parseStatistics(statKeys, statVals)
+%PARSESTATISTICS The STATISTICS struct with nobs, nunk, dof, wsos, vfactor; struct([]) for none.
+st = struct([]);
+if isempty(statKeys)
+    return
+end
+st = struct('keys', statKeys, 'values', statVals);
+pick = @(pat) statVals(find(contains(statKeys, pat), 1));
+v = pick("NUMBER OF OBSERVATIONS");        if ~isempty(v), st.nobs = v; end
+v = pick("NUMBER OF UNKNOWNS");            if ~isempty(v), st.nunk = v; end
+v = pick("NUMBER OF DEGREES OF FREEDOM");  if ~isempty(v), st.dof = v; end
+v = pick("WEIGHTED SQUARE SUM OF O-C");    if ~isempty(v), st.wsos = v; end
+if ~isfield(st, 'wsos')
+    v = pick("SQUARE SUM OF RESIDUALS");   if ~isempty(v), st.wsos = v; end
+end
+v = pick("VARIANCE FACTOR");               if ~isempty(v), st.vfactor = v; end
 end
 
-% ---- optional inversion NEQ -> covariance
-if opts.Output == "covariance" && strcmp(kind, 'NEQ') && ~isempty(M)
-    [R, flag] = chol((M + M')/2);
-    if flag ~= 0
-        error('shLowLevel:readSINEX:neqNotPD', ...
-            'Normal-equation matrix is not positive definite; cannot invert.');
-    end
-    Ri = inv(R);
-    snx.M = Ri * Ri';
-    snx.kind = 'COVA';
+function snx = neqToCovariance(snx, M)
+%NEQTOCOVARIANCE Replace the normal-equation matrix M by its inverse, kind 'COVA'.
+[R, flag] = chol((M + M')/2);
+if flag ~= 0
+    error('shLowLevel:readSINEX:neqNotPD', ...
+        'Normal-equation matrix is not positive definite; cannot invert.');
+end
+Ri = inv(R);
+snx.M = Ri * Ri';
+snx.kind = 'COVA';
 end
 
-% ---- optional reordering to a shIndex ordering
-snx = reorderToIndex(snx, opts.Index);
-end
-
-% ---------------------------------------------------------------- local
 function snx = reorderToIndex(snx, idx)
 %REORDERTOINDEX Reorder a parsed solution into a shIndex ordering.
 %   One home for both read paths; a no-op for an empty Index.
