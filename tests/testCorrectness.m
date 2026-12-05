@@ -6008,7 +6008,9 @@ rec = shLowLevel.regionalNEQ(B, "neq", NEQ = struct('N', Nsh, 'b', bsh, ...
 verifyTrue(testCase, isequal(rec.N, Nsh) && isequal(rec.b, bsh));
 verifyEqual(testCase, [rec.ltpl, rec.nobs], [3, 100]);
 verifyEqual(testCase, rec.name, "neq");
-snx = struct('M', Nsh, 'x', Nsh \ bsh, 'stats', struct('wsos', 3, 'nobs', 100));
+% 10.7.0 (C-018): kind 'NEQ' added - an M without it is no longer read as a normal matrix.
+snx = struct('M', Nsh, 'x', Nsh \ bsh, 'kind', 'NEQ', ...
+    'stats', struct('wsos', 3, 'nobs', 100));
 r2 = shLowLevel.regionalNEQ(B, "neq", NEQ = snx);
 verifyTrue(testCase, isequal(r2.N, Nsh));
 verifyEqual(testCase, r2.b, bsh, 'RelTol', 1e-9);

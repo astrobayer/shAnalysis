@@ -24,10 +24,15 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                 fields N and b (and optionally ltpl, nobs) - or a
 %                 shLowLevel.readSINEX result of kind 'NEQ' read with
 %                 Index = B.idx (fields M, x, stats: N = M, b = M x,
-%                 ltpl and nobs from the STATISTICS block). M is taken
-%                 as the normal matrix whatever the result's kind: a
-%                 covariance (kind 'COVA', or Output = "covariance") is
-%                 NOT converted, so pass a normal matrix. ltpl passes
+%                 ltpl and nobs from the STATISTICS block). A readSINEX
+%                 NEQ with a non-empty M wins over N and b; N and b are
+%                 used only when both are non-empty; ltpl and nobs are
+%                 each NaN when absent or empty. An M without kind 'NEQ'
+%                 (kind 'COVA', or Output = "covariance") is never read
+%                 as a normal matrix: missingInput. Changed in 10.7.0:
+%                 before, M was taken as the normal matrix whatever the
+%                 result's kind, and empty N and b were refused only by
+%                 the size check (sizeMismatch). ltpl passes
 %                 through unchanged: the basis does not change the data,
 %                 only the parameters. GNSS loading and other groups built
 %                 OUTSIDE shAnalysis enter here.
@@ -156,7 +161,9 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %     shLowLevel:regionalNEQ:badBasis
 %         B is not a basis from shLowLevel.regionalBasis
 %     shLowLevel:regionalNEQ:missingInput
-%         an option the kind needs was not given
+%         an option the kind needs was not given, or NEQ carries neither
+%         non-empty N and b nor a readSINEX NEQ's M and x (an M without
+%         kind 'NEQ', e.g. a covariance, included)
 %     shLowLevel:regionalNEQ:sizeMismatch
 %         the data, covariance, NEQ, points, directions or combinations do
 %         not fit each other or the basis
@@ -460,7 +467,15 @@ if isempty(e)
     error('shLowLevel:regionalNEQ:missingInput', ...
         'Kind "neq" needs NEQ (fields N and b, or a readSINEX NEQ result).');
 end
-[Nsh, bsh, ltpl, nobs] = neqFields(e);
+[Nsh, bsh, ltpl, nobs, form] = normalEquation(e);
+if form == "notNEQ"
+    error('shLowLevel:regionalNEQ:missingInput', ...
+        ['NEQ carries an M without kind ''NEQ'' (a covariance?) and no N ' ...
+         'and b; pass a normal matrix.']);
+elseif form == "none"
+    error('shLowLevel:regionalNEQ:missingInput', ...
+        'NEQ carries neither N and b nor a readSINEX M and x.');
+end
 if ~isequal(size(Nsh), [P P]) || numel(bsh) ~= P
     error('shLowLevel:regionalNEQ:sizeMismatch', ...
         ['The SH normal equation is %s with %d right-hand sides; the ' ...
@@ -470,27 +485,4 @@ end
 N = full(B.T' * Nsh * B.T);
 N = (N + N') / 2;
 b = full(B.T' * bsh);
-end
-
-function [Nsh, bsh, ltpl, nobs] = neqFields(e)
-%NEQFIELDS The SH normal matrix, right-hand side, l'Pl and observation
-%   count of E, from N and b or from a readSINEX M and x (NaN when absent).
-ltpl = NaN;
-nobs = NaN;
-if isfield(e, 'M') && isfield(e, 'x') && ~isempty(e.M)
-    Nsh = e.M;
-    bsh = e.M * e.x(:);
-    if isfield(e, 'stats') && ~isempty(e.stats)
-        if isfield(e.stats, 'wsos'), ltpl = e.stats.wsos; end
-        if isfield(e.stats, 'nobs'), nobs = e.stats.nobs; end
-    end
-elseif isfield(e, 'N') && isfield(e, 'b')
-    Nsh = e.N;
-    bsh = e.b(:);
-    if isfield(e, 'ltpl') && ~isempty(e.ltpl), ltpl = e.ltpl; end
-    if isfield(e, 'nobs') && ~isempty(e.nobs), nobs = e.nobs; end
-else
-    error('shLowLevel:regionalNEQ:missingInput', ...
-        'NEQ carries neither N and b nor a readSINEX M and x.');
-end
 end
