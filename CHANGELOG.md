@@ -1,5 +1,45 @@
 # Changelog
 
+## [10.7.0] - 2026-12-05 - one behaviour where three copies differed
+
+A MINOR release: the three copied blocks the readability review of
+10.4.0 found behaving differently (C-018, C-019, C-021) now behave
+alike, as ruled 2026-12-05 (CLAUDE.md 6.1). Each changes behaviour
+only where its copies disagreed.
+
+### Changed
+- **One day-of-year convention (C-021).** Day d of year y spans
+  [y + (d-1)/D, y + d/D], D = 365 or 366 (private `dayOfYearToYear`).
+  parseGraceFilename's GRACE names now give `epochStart`/`epochStop`
+  at the start of the first and the end of the last day (before: their
+  middles, half a day inside); ITSG daily names span their day (before:
+  the middle +- 0.5/365.25). The mid-epoch is
+  (epochStart + epochStop)/2 in parseGraceFilename and gravisL2B alike,
+  so a GSM file and GravIS agree on it to the bit. Mid-epochs move by
+  rounding only, except for spans across a leap/common year end:
+  +-1.87e-6 yr (59 s). Monthly names are unchanged.
+- **One normal-equation reader (C-018)** for neqCombine,
+  neqAddCoefficients and regionalNEQ (private `normalEquation`): a
+  readSINEX result of kind "NEQ" wins over fields N/b (neqCombine
+  preferred N/b); wsos and nobs are read each on its own and are NaN
+  when absent or empty (neqAddCoefficients took them only in pairs); an
+  M without kind "NEQ", e.g. a COVA covariance, is never read as a
+  normal matrix (regionalNEQ accepted it; it now raises
+  `missingInput`).
+- **One fetch-verify-swap (C-019)** for the six download lanes
+  (private `fetchVerifySwap`): a file on disk is skipped and not read
+  unless Update; a missing mirror file warns `mirrorMissing` in every
+  lane; failure entries read "NAME (identifier): message" and warnings
+  "NAME: message"; a failed refresh keeps the old file, checks it again
+  and warns `updateFailed` (now also in the TN and ITSG lanes); every
+  lane prints "fetching|updating NAME ..." before a transfer. TN no
+  longer re-reads a skipped file.
+
+### Tests
+- 12 `testU107*` tests (C-018 4, C-019 5, C-021 3), each failing on
+  10.6.1; testRobustness' TN download test and one regionalNEQ test
+  follow the new behaviour (fast tier 606 -> 618).
+
 ## [10.6.1] - 2026-12-05 - the open items of the readability review
 
 A PATCH release: the three items the readability review of 10.4.0
