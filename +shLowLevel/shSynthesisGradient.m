@@ -88,8 +88,10 @@ function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, opts)
 %                   only with Surface = "ellipsoid"
 %     Flattening (1/298.257223563)  ellipsoid flattening, WGS84; used only
 %                   with Surface = "ellipsoid"
-%     rho_ave (5517)    mean Earth density [kg/m^3] (mass kernels)
-%     rho_water (1000)  water density [kg/m^3] (ewh kernel)
+%     RhoEarth (5517)   mean Earth density [kg/m^3] (mass kernels)
+%     RhoWater (1000)   water density [kg/m^3] (ewh kernel)
+%     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0.
+%     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in 11.0.0.
 %     Mode ("grid")   "grid" evaluates the nlat x nlon outer product;
 %         "points" takes equal-length LAT/LON and evaluates pairwise -
 %         the mode a particle advection needs when it steps tracers at
@@ -168,6 +170,9 @@ function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, opts)
 %         Surface="ellipsoid" for a quantity with no radial law - a
 %         surface quantity cannot be moved off the sphere; see
 %         shLowLevel.shSynthesis
+%     shLowLevel:shSynthesisGradient:deprecatedName
+%         warning - rho_ave or rho_water was given; its value is used as
+%         RhoEarth or RhoWater, which replace them
 %
 %   Claude (Opus 5), 2026-08-22 (v3.30.0); ellipsoidal surface 2026-09-10
 %   (v5.5.0).
@@ -188,12 +193,26 @@ arguments
     opts.Surface (1,1) string {mustBeMember(opts.Surface, ["sphere", "ellipsoid"])} = "sphere"
     opts.SemiMajorAxis (1,1) double {mustBePositive} = 6378137
     opts.Flattening (1,1) double {mustBeNonnegative, mustBeLessThan(opts.Flattening, 1)} = 1/298.257223563
-    opts.rho_ave (1,1) double = 5517
-    opts.rho_water (1,1) double = 1000
+    opts.RhoEarth (1,1) double = 5517
+    opts.RhoWater (1,1) double = 1000
     opts.Mode (1,1) string {mustBeMember(opts.Mode, ["grid", "points"])} = "grid"
     opts.Units (1,1) string ...
         {mustBeMember(opts.Units, ["perMeter", "perRadian"])} = "perMeter"
     opts.MaxMemGB (1,1) double {mustBePositive} = 4
+    opts.rho_ave (1,1) double
+    opts.rho_water (1,1) double
+end
+if isfield(opts, 'rho_ave')
+    warning('shLowLevel:shSynthesisGradient:deprecatedName', ...
+        ['rho_ave is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass RhoEarth instead.']);
+    opts.RhoEarth = opts.rho_ave;
+end
+if isfield(opts, 'rho_water')
+    warning('shLowLevel:shSynthesisGradient:deprecatedName', ...
+        ['rho_water is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass RhoWater instead.']);
+    opts.RhoWater = opts.rho_water;
 end
 
 assert(isequal(size(C), size(S)) && size(C, 1) == size(C, 2), ...
@@ -222,7 +241,7 @@ else
 end
 [f, radialExp] = shLowLevel.kernelFactors(char(opts.Quantity), nmax, GM, R, ...
     kn = opts.kn, hn = opts.hn, Height = hK, ...
-    rho_ave = opts.rho_ave, rho_water = opts.rho_water);
+    RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
 if opts.Nmin > 0
     f(1:min(opts.Nmin, N1)) = 0;
 end

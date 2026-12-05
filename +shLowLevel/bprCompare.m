@@ -35,7 +35,8 @@ function rep = bprCompare(obp, station, opts)
 %     Tolerance (0.05)    (1,1) double  max |epoch difference| [yr];
 %                         pairs are one-to-one
 %     RhoWater (1000)     (1,1) double  [kg/m^3]
-%     G (9.80665)         (1,1) double  gravity [m/s^2] for the conversion
+%     Gravity (9.80665)   (1,1) double  gravity [m/s^2] for the conversion
+%     G (unset)  DEPRECATED since 10.5.0: use Gravity; removed in 11.0.0.
 %
 %   Outputs
 %     rep  (1,1) struct  fields
@@ -70,6 +71,9 @@ function rep = bprCompare(obp, station, opts)
 %         an epoch of one series lies within Tolerance of two of the other
 %     shLowLevel:bprCompare:tooFewEpochs
 %         fewer than 8 epochs are common to the recorder and the grid
+%     shLowLevel:bprCompare:deprecatedName
+%         warning - G was given; its value is used as Gravity, which
+%         replaces it
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-12 (WP9 9j).
@@ -79,7 +83,14 @@ arguments
     opts.Units (1,1) string {mustBeMember(opts.Units, ["hPa", "cm"])} = "hPa"
     opts.Tolerance (1,1) double {mustBePositive} = 0.05
     opts.RhoWater (1,1) double {mustBePositive} = 1000
-    opts.G (1,1) double {mustBePositive} = 9.80665
+    opts.Gravity (1,1) double {mustBePositive} = 9.80665
+    opts.G (1,1) double {mustBePositive}
+end
+if isfield(opts, 'G')
+    warning('shLowLevel:bprCompare:deprecatedName', ...
+        ['G is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass Gravity instead.']);
+    opts.Gravity = opts.G;
 end
 if ~all(isfield(obp, {'grid', 'lat', 'lon', 'epochs'})) || ...
         ~all(isfield(station, {'lat', 'lon', 'epochs', 'value'}))
@@ -109,7 +120,7 @@ gser = squeeze(obp.grid(i, j, :));
 % the recorder in cm EWH
 v = double(station.value(:));
 if opts.Units == "hPa"
-    v = v * 100 / (opts.RhoWater * opts.G) * 100;
+    v = v * 100 / (opts.RhoWater * opts.Gravity) * 100;
 end
 ts = double(station.epochs(:));
 k = NaN(numel(ts), 1);

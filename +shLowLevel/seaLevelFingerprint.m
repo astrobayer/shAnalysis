@@ -29,7 +29,11 @@ function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
 %   Options
 %     kn, hn (REQUIRED)    load Love numbers k'_n, h'_n (user-supplied)
 %     LoadValue (1)        kg/m^2 for polygon loads
-%     rho_water (1000), rho_ave (5517), R (6378136.3)
+%     RhoWater (1000)      water density [kg/m^3]
+%     RhoEarth (5517)      mean Earth density [kg/m^3]
+%     R (6378136.3)        sphere radius [m]
+%     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in 11.0.0.
+%     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0.
 %     OverSample (2)       quadrature refinement (mask fidelity)
 %     MaxIter (50)  maximum sea-level-equation iterations
 %     Tol (1e-8)  convergence threshold on max|dS|, RELATIVE to
@@ -71,6 +75,9 @@ function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
 %         LOADREGION is not a function handle, polygon or Ngrid x 1 vector
 %     shLowLevel:seaLevelFingerprint:missingLoveNumbers
 %         the supplied Love numbers do not cover degrees 0..nmax
+%     shLowLevel:seaLevelFingerprint:deprecatedName
+%         warning - rho_water or rho_ave was given; its value is used as
+%         RhoWater or RhoEarth, which replace them
 %
 %   Claude (Fable 5), 2026-08-07 (v2.4).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
@@ -81,12 +88,26 @@ arguments
     opts.kn double
     opts.hn double
     opts.LoadValue (1,1) double = 1
-    opts.rho_water (1,1) double = 1000
-    opts.rho_ave (1,1) double = 5517
+    opts.RhoWater (1,1) double = 1000
+    opts.RhoEarth (1,1) double = 5517
     opts.R (1,1) double = 6378136.3
     opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
     opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 50
     opts.Tol (1,1) double = 1e-8
+    opts.rho_water (1,1) double
+    opts.rho_ave (1,1) double
+end
+if isfield(opts, 'rho_water')
+    warning('shLowLevel:seaLevelFingerprint:deprecatedName', ...
+        ['rho_water is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass RhoWater instead.']);
+    opts.RhoWater = opts.rho_water;
+end
+if isfield(opts, 'rho_ave')
+    warning('shLowLevel:seaLevelFingerprint:deprecatedName', ...
+        ['rho_ave is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass RhoEarth instead.']);
+    opts.RhoEarth = opts.rho_ave;
 end
 assert(idx.minDegree == 0, 'shLowLevel:seaLevelFingerprint:badIndex', ...
     'idx must use Nmin = 0 (mass conservation needs degrees 0-1).');
@@ -122,18 +143,18 @@ end
 sigL = sigL .* (1 - O);                            % land only
 
 nn = (0:idx.Lmax)';
-fSD = opts.R * opts.rho_ave / 3 * (2*nn + 1) ./ (1 + opts.kn(1:n1));
+fSD = opts.R * opts.RhoEarth / 3 * (2*nn + 1) ./ (1 + opts.kn(1:n1));
 fN  = opts.R * ones(n1, 1);
 fU  = opts.R * opts.hn(1:n1) ./ (1 + opts.kn(1:n1));
 fSDr = fSD(idx.n + 1); fNr = fN(idx.n + 1); fUr = fU(idx.n + 1);
 
 Aoc = w' * O;
 Mland = w' * sigL;                                 % sphere-mean kg/m^2
-eust = -Mland / (opts.rho_water * Aoc);
+eust = -Mland / (opts.RhoWater * Aoc);
 % the one solver of the sea-level equation (private sleSolve, v6.0.6)
 [S, it, dS, kap, conv] = sleSolve(sigL, O, Y, w, fSDr, fNr - fUr, ...
-    opts.rho_water, opts.Tol, opts.MaxIter);
-massRes = w' * (sigL + opts.rho_water * S);
+    opts.RhoWater, opts.Tol, opts.MaxIter);
+massRes = w' * (sigL + opts.RhoWater * S);
 S2D = reshape(S, numel(grid.lonDeg), numel(grid.latDeg))';
 info = struct('iterations', it, 'dS', dS, 'massResidual', massRes, ...
     'eustatic', eust, 'kappa', kap, 'areaFractionOcean', Aoc, ...
