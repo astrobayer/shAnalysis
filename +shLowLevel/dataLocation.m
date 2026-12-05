@@ -10,7 +10,9 @@ function [p, source] = dataLocation(name, opts)
 %     3. the default below shLowLevel.dataFolder, if it exists:
 %          "SeriesFolder"    SHX_SERIES_FOLDER    <dataFolder>/series/itsg/monthly
 %          "DDKFolder"       SHX_DDK_FOLDER       <dataFolder>/DDK
-%          "GravisFolder"    SHX_GRAVIS_FOLDER    <dataFolder>/GravIS
+%          "GravisFolder"    SHX_GRAVIS_FOLDER    <dataFolder>/GravIS (the
+%                                                 pool's, not the frozen copies
+%                                                 shippedGravisFolder returns)
 %          "MasconFile"      SHX_MASCON_FILE      the first *.nc, by name,
 %                                                 in <dataFolder>/mascon
 %        The names are the data pool's (docs/DATA_POOL.md section 6.1),

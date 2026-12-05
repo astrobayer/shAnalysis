@@ -19,7 +19,8 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %     folder        (1,1) string  monthly GSM-2_*.gfc folder
 %     gravisFolder  (1,1) string  GravIS aux folder; "" (default) uses
 %                   the frozen data/gravis copies shipped with the
-%                   toolbox (see gravisL2B), which also hold BasinFile
+%                   toolbox (see gravisL2B), which also hold BasinFile;
+%                   GravisFolder= is the same input by name
 %
 %   Options
 %     kn            ([])  load Love numbers (degree,kn) or column
@@ -58,6 +59,9 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %                   the synthesis/fit stage for sensitivity studies
 %     GM            (3.986004415e14), R (6378136.3)
 %     Quiet         (false)
+%     GravisFolder  ("")  the GravIS aux folder as a name-value argument,
+%                   as obpChain and oceanChain take it (v10.6.0); the
+%                   same input as GRAVISFOLDER
 %
 %   Outputs
 %     gt   (1,1) double  ice-mass trend over the basin mask [Gt/yr]
@@ -66,6 +70,11 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %          field: trendGrid, lat, lon, sigTrend, residRMS, mask,
 %          unionMask, m, iterations, stoppedBy, steps, l2b, version,
 %          created
+%
+%   Error identifiers
+%     shLowLevel:greenlandChain:twoGravisFolders
+%         GRAVISFOLDER and GravisFolder= are both given and differ
+%     (the engine's identifiers: see shLowLevel.gravisRegionChain)
 %
 %   Example
 %     kn = readmatrix("loadLoveNumbers_Gegout97.txt", FileType="text", ...
@@ -93,6 +102,18 @@ arguments
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
     opts.Quiet (1,1) logical = false
+    opts.GravisFolder (1,1) string = ""
 end
+% GravisFolder= is the positional GRAVISFOLDER by name (D-001, v10.6.0);
+% the engine takes the folder positionally, so the option leaves OPTS
+if strlength(opts.GravisFolder) > 0
+    if strlength(gravisFolder) > 0 && gravisFolder ~= opts.GravisFolder
+        error('shLowLevel:greenlandChain:twoGravisFolders', ...
+            ['GRAVISFOLDER (%s) and GravisFolder= (%s) differ; give the ' ...
+             'GravIS folder once.'], gravisFolder, opts.GravisFolder);
+    end
+    gravisFolder = opts.GravisFolder;
+end
+opts = rmfield(opts, 'GravisFolder');
 [gt, rep] = shLowLevel.gravisRegionChain("greenland", folder, gravisFolder, opts);
 end

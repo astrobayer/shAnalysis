@@ -38,8 +38,9 @@ function [region, info] = readBasin(name, opts)
 %   Options
 %     File ("basins_rivbas.json")  (1,1) string  a GeoJSON file: a path,
 %           or a name looked up in the toolbox's data/gravis folder
-%           (basins_rivbas.json, basins_GIS.json, basins_AIS.json ship
-%           there; https://gravis.gfz.de/basins for more)
+%           (shLowLevel.shippedGravisFolder, not the pool's GravIS
+%           folder; basins_rivbas.json, basins_GIS.json, basins_AIS.json
+%           ship there; https://gravis.gfz.de/basins for more)
 %
 %   Outputs
 %     region  function handle  m = region(latDeg, lonDeg): equal-size

@@ -13,7 +13,11 @@ function [b, info] = basinKernel(idx, region, opts)
 %   Options
 %     BufferKm (0)   grow (>0) / shrink (<0) the region by great-circle
 %                    distance before quadrature - counters leakage by
-%                    matching the kernel to the filter's resolution
+%                    matching the kernel to the filter's resolution.
+%                    evalMask's BufferKm, passed on; the same quantity as
+%                    erodeMask's BUFFERKM, oceanChain's CoastBufferKm and
+%                    oceanRMS's MinDistanceKm with the OPPOSITE sign:
+%                    there a positive value shrinks
 %     TaperKm  (0)   >0: multiply the kernel spectrally by Jekeli
 %                    Gaussian weights of this radius (shLowLevel.shGaussianWeights)
 %                    - soft edges reduce ringing/leakage of the truncated

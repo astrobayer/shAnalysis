@@ -51,7 +51,7 @@ function folder = dataFolder(removedArg, opts)
 %   tests/data/excerpts (v8.0.0; shLowLevel.testDataDir). One
 %   resolver reads the locations: shLowLevel.dataLocation. Files
 %   committed to the repository (data/gravis,
-%   shLowLevel.gravisDataFolder) are not looked up here.
+%   shLowLevel.shippedGravisFolder) are not looked up here.
 %
 %   Claude (Fable 5), 2026-08-07 (v2.4.1); the data-pool resolution by
 %   Claude (Opus 5.5), 2026-11-08 (v6.0.0), the shared pool root

@@ -24,12 +24,16 @@ function [ts, rep] = gravisL2B(folder, gravisFolder, opts)
 %                   or of the series' .zip as downloaded (v9.3.0)
 %     gravisFolder  (1,1) string  folder holding the GravIS aux files.
 %                   "" (default) uses the frozen copies shipped in
-%                   data/gravis (see shLowLevel.gravisDataFolder). The
+%                   data/gravis (see shLowLevel.shippedGravisFolder). The
 %                   tables trail the solutions: for epochs after the
 %                   freeze fetch fresh files from https://isdc-data.
-%                   gfz.de/grace/GravIS/COST-G/Level-2B/aux_data/
+%                   gfz.de/grace/GravIS/COST-G/Level-2B/aux_data/.
+%                   GravisFolder= is the same input by name
 %
 %   Options
+%     GravisFolder  ("")     the GravIS aux folder as a name-value
+%                    argument, as obpChain and oceanChain take it (v10.6.0);
+%                    the same input as GRAVISFOLDER
 %     LowDegreeFile ("GRAVIS-2B_COSTG_0200_GRACE+SLR_LOW_DEGREES_0001.dat")
 %     GeocenterFile ("GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat")
 %     MeanFile      ("GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz")
@@ -64,6 +68,8 @@ function [ts, rep] = gravisL2B(folder, gravisFolder, opts)
 %         GIAFile = "GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz");
 %
 %   Error identifiers
+%     shLowLevel:gravisL2B:twoGravisFolders
+%         GRAVISFOLDER and GravisFolder= are both given and differ
 %     shLowLevel:gravisL2B:badTable
 %         an auxiliary table has fewer columns than the reader needs
 %     shLowLevel:gravisL2B:epochMismatch
@@ -81,6 +87,7 @@ function [ts, rep] = gravisL2B(folder, gravisFolder, opts)
 arguments
     folder (1,1) string
     gravisFolder (1,1) string = ""
+    opts.GravisFolder (1,1) string = ""
     opts.LowDegreeFile (1,1) string = "GRAVIS-2B_COSTG_0200_GRACE+SLR_LOW_DEGREES_0001.dat"
     opts.GeocenterFile (1,1) string = "GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat"
     opts.MeanFile (1,1) string = "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"
@@ -93,8 +100,17 @@ arguments
     opts.SpanEnd (1,1) double = Inf
     opts.Quiet (1,1) logical = false
 end
+% GravisFolder= is the positional GRAVISFOLDER by name (D-001, v10.6.0)
+if strlength(opts.GravisFolder) > 0
+    if strlength(gravisFolder) > 0 && gravisFolder ~= opts.GravisFolder
+        error('shLowLevel:gravisL2B:twoGravisFolders', ...
+            ['GRAVISFOLDER (%s) and GravisFolder= (%s) differ; give the ' ...
+             'GravIS folder once.'], gravisFolder, opts.GravisFolder);
+    end
+    gravisFolder = opts.GravisFolder;
+end
 if strlength(gravisFolder) == 0
-    gravisFolder = shLowLevel.gravisDataFolder();
+    gravisFolder = shLowLevel.shippedGravisFolder();
 end
 steps = strings(1, 0);
 resolve = @(f) local_resolve(gravisFolder, f);

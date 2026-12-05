@@ -9,7 +9,10 @@ function [mk2, dmin] = erodeMask(mk, lat, lon, bufferKm, opts)
 %     mk       (nLat x nLon) logical  region mask (true = keep)
 %     lat, lon (nLat x 1), (nLon x 1) grid vectors [deg]
 %     bufferKm (1 x 1) double  buffer distance [km]; <= 0 returns mk
-%              unchanged (and dmin = [])
+%              unchanged (and dmin = []). The same quantity as
+%              oceanChain's CoastBufferKm and oceanRMS's MinDistanceKm:
+%              positive SHRINKS the mask (the opposite sign of evalMask's
+%              and basinKernel's BufferKm, where a shrink is negative)
 %
 %   Options
 %     R (6378136.3)  (1,1) double  sphere radius [m] of the distances,

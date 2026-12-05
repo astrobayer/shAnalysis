@@ -41,10 +41,15 @@ function [gt, rep] = gravisRegionChain(region, folder, gravisFolder, opts)
 %                      present for antarctica only - for greenland the
 %                      field does not exist
 %          steps       (1,K) string  the stages applied, with parameters
+%                      - a row, as in twsChain and standardChain
+%                      (obpChain and oceanChain return a column)
 %          l2b         (1,1) struct  the shLowLevel.gravisL2B report;
 %                      absent when TrendGrid= was given
 %          version     (1,1) struct  shLowLevel.version() at run time
-%                      (Name, Version, Date, Root, Provenance)
+%                      (Name, Version, Date, Root, Provenance) - a
+%                      struct, as in twsChain and oceanChain
+%                      (standardChain and obpChain return the string
+%                      "<Name> <Version>")
 %          created     (1,1) string  when the run happened
 %
 %   Example
@@ -91,7 +96,7 @@ say = @(s) fprintf('  %s\n', s);
 if opts.Quiet, say = @(s) []; end
 % ---- basin polygons (GeoJSON -> readBasin regions -> masks, A33)
 if strlength(gravisFolder) == 0
-    gravisFolder = shLowLevel.gravisDataFolder();
+    gravisFolder = shLowLevel.shippedGravisFolder();
 end
 % a path, else GRAVISFOLDER, else the shipped data/gravis copy (v5.31.3)
 bf = resolveBasinFile(opts.BasinFile, gravisFolder);

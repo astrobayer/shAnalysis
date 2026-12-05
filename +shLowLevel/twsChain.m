@@ -19,7 +19,8 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %     gravisFolder  (1,1) string  GravIS aux folder; "" (default) uses
 %                   the shipped data/gravis copies (see gravisL2B);
 %                   must also hold BasinFile and, for the default
-%                   filter, the DDK binary unless full paths are given
+%                   filter, the DDK binary unless full paths are given;
+%                   GravisFolder= is the same input by name
 %
 %   Options
 %     kn         ([])  load Love numbers k'_n, one column for degrees
@@ -48,6 +49,9 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %     GridStep   (1)    basin-box synthesis step [deg]
 %     GM         (3.986004415e14), R (6378136.3)
 %     Quiet      (false)
+%     GravisFolder ("")  the GravIS aux folder as a name-value argument,
+%                as obpChain and oceanChain take it (v10.6.0); the same
+%                input as GRAVISFOLDER
 %
 %   Outputs
 %     out  (1,1) struct  fields
@@ -72,9 +76,14 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %                     in 11.0.0
 %     rep  (1,1) struct  fields
 %          steps    (1,K) string  the stages applied, with parameters
+%                   - a row, as in gravisRegionChain and standardChain
+%                   (obpChain and oceanChain return a column)
 %          filter   (1,1) string  the filter actually used
 %          l2b      (1,1) struct  the shLowLevel.gravisL2B report
 %          version  (1,1) struct  shLowLevel.version() at run time
+%                   (Name, Version, Date, Root, Provenance) - a struct,
+%                   as in gravisRegionChain and oceanChain (standardChain
+%                   and obpChain return the string "<Name> <Version>")
 %          created  (1,1) string  when the run happened
 %
 %   Example
@@ -85,6 +94,8 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %     plot(out.epochs, out.series); legend(out.name)
 %
 %   Error identifiers
+%     shLowLevel:twsChain:twoGravisFolders
+%         GRAVISFOLDER and GravisFolder= are both given and differ
 %     shLowLevel:twsChain:badFilter
 %         Filter is refused by shLowLevel.filterSpec: it is not a W
 %         struct, "none", "gauss<radiusKm>" or "DDK1" to "DDK8"
@@ -116,6 +127,7 @@ arguments
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
     opts.Quiet (1,1) logical = false
+    opts.GravisFolder (1,1) string = ""
 end
 % the Filter spec is read FIRST, by the one parser of the vocabulary,
 % so a malformed spec fails before any data is touched (A25)
@@ -128,8 +140,17 @@ if isempty(opts.kn)
         ['Load Love numbers are required (kn=). The chain will not ' ...
          'assume a reference frame for you - see readLoveNumbers.']);
 end
+% GravisFolder= is the positional GRAVISFOLDER by name (D-001, v10.6.0)
+if strlength(opts.GravisFolder) > 0
+    if strlength(gravisFolder) > 0 && gravisFolder ~= opts.GravisFolder
+        error('shLowLevel:twsChain:twoGravisFolders', ...
+            ['GRAVISFOLDER (%s) and GravisFolder= (%s) differ; give the ' ...
+             'GravIS folder once.'], gravisFolder, opts.GravisFolder);
+    end
+    gravisFolder = opts.GravisFolder;
+end
 if strlength(gravisFolder) == 0
-    gravisFolder = shLowLevel.gravisDataFolder();
+    gravisFolder = shLowLevel.shippedGravisFolder();
 end
 steps = strings(1, 0);
 % ---- corrected series (GIA on by default: guide V8)

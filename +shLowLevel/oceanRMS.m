@@ -30,7 +30,10 @@ function [rmsVal, info] = oceanRMS(grid, latDeg, lonDeg, ocean, opts)
 %             distance, i.e. keep only points farther than this from any
 %             non-ocean point. 1000 km is the common convention; 0 uses
 %             the whole ocean and will be contaminated by leakage from
-%             the continents
+%             the continents. The same quantity as oceanChain's
+%             CoastBufferKm and erodeMask's BUFFERKM: positive SHRINKS
+%             the ocean (the opposite sign of evalMask's and
+%             basinKernel's BufferKm, where a shrink is negative)
 %     Weighted (true)  weight by cos(latitude). Grid cells are not equal
 %             in area, and an unweighted RMS over a lat/lon grid
 %             over-counts the polar rows. On white noise the two agree,
