@@ -2274,6 +2274,11 @@ G4 = shLowLevel.readSHM(fullfile(dd, ...
     'GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm'), Nmax = 4);
 verifyEqual(testCase, G4.nmax, 4);
 verifyEqual(testCase, G4.C, G.C(1:5, 1:5));
+% [] and NaN both mean the file's own maximum degree (10.6.1; readDDK and
+% readLoveNumbers take both since 10.6.0)
+Ge = shLowLevel.readSHM(fullfile(dd, ...
+    'GRAVIS-2B_GIA_ICE-6G_D_VM5a_n10_trimmed.shm'), Nmax = []);
+verifyEqual(testCase, Ge, G);
 
 % a gfc is not an SHM file and must say so rather than return nonsense
 verifyError(testCase, @() shLowLevel.readSHM(fullfile(dd, ...
