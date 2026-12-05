@@ -108,6 +108,8 @@ PREFIX_BASELINE = {
     ("Shrink", "Shrinkage"),
     ("a", "AngularVelocity"),
     ("f", "Flattening"),
+    # WP28 (10.6.0): the same, for downloadData's Pause -> PauseSec.
+    ("Pause", "PauseSec"),
 }
 
 

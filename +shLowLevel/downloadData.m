@@ -175,11 +175,15 @@ function [files, info] = downloadData(product, selection, opts)
 %                      instead of reading them (a url holding
 %                      "GAX_products/<product>/" belongs to that product).
 %                      A url that is a local file is copied
-%     Pause (NaN)      (1,1) double  [s] wait between downloads, which the
+%     PauseSec (NaN)   (1,1) double  [s] wait between downloads, which the
 %                      ICGEM rate limit needs; NaN = 3 for "icgem", 1.5
 %                      for "gax"
-%     Retries (3)      (1,1) double  "icgem": retries after a rate limit
-%                      or a timeout, waiting 30, 60, 120 s
+%     RateLimitRetries (3)  (1,1) double  "icgem": retries (not attempts)
+%                      after a rate limit or a timeout, waiting 30, 60,
+%                      120 s; unlike MaxTries, which counts attempts
+%     Pause (unset)    DEPRECATED since 10.6.0: use PauseSec; removed in 11.0.0.
+%     Retries (unset)  DEPRECATED since 10.6.0: use RateLimitRetries; removed
+%                      in 11.0.0.
 %     MaxFailures (5)  (1,1) double  "gax": failures after which a
 %                      product stops, with a warning
 %     GAXSeries (["01_GRACE/GFZ/GFZ Release 06", "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"])
@@ -307,6 +311,9 @@ function [files, info] = downloadData(product, selection, opts)
 %         a request still failed after MaxTries; caught per file
 %     shLowLevel:downloadData:proxyHttpError
 %         a request through Proxy answered other than 200; caught per file
+%     shLowLevel:downloadData:deprecatedName
+%         warning - Pause or Retries was given; its value is used as
+%         PauseSec or RateLimitRetries, which replace them
 %
 %   See also shLowLevel.dataCatalogue, shLowLevel.dataFolder,
 %   setup_shAnalysis, shSeries.fromFolder, shLowLevel.seriesFiles,
@@ -341,11 +348,25 @@ arguments
     opts.Files (1,1) string = "*.gfc*"
     opts.Catalogue table = table()
     opts.FileList table = table()
-    opts.Pause (1,1) double = NaN
-    opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
+    opts.PauseSec (1,1) double = NaN
+    opts.RateLimitRetries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
     opts.MaxFailures (1,1) double {mustBePositive} = 5
     opts.GAXSeries (1,:) string = ["01_GRACE/GFZ/GFZ Release 06", ...
         "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"]
+    opts.Pause (1,1) double
+    opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative}
+end
+if isfield(opts, 'Pause')
+    warning('shLowLevel:downloadData:deprecatedName', ...
+        ['Pause is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
+         'pass PauseSec instead.']);
+    opts.PauseSec = opts.Pause;
+end
+if isfield(opts, 'Retries')
+    warning('shLowLevel:downloadData:deprecatedName', ...
+        ['Retries is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
+         'pass RateLimitRetries instead.']);
+    opts.RateLimitRetries = opts.Retries;
 end
 if strlength(opts.Dest) > 0 && insideToolbox(opts.Dest)
     error('shLowLevel:downloadData:destInToolbox', ...
@@ -391,11 +412,11 @@ switch product
                  'shLowLevel.downloadData("icgem", List = true).']);
         end
         if ischar(selection), selection = string(selection); end
-        pause0 = opts.Pause;
+        pause0 = opts.PauseSec;
         if isnan(pause0), pause0 = 3; end
         o = {'Dest', opts.Dest, 'Timeout', timeoutOr(opts, 300), ...
             'Proxy', opts.Proxy, 'Update', opts.Update, ...
-            'Quiet', opts.Quiet, 'PauseSec', pause0, 'Retries', opts.Retries, ...
+            'Quiet', opts.Quiet, 'PauseSec', pause0, 'Retries', opts.RateLimitRetries, ...
             'Type', "temporal", 'Files', opts.Files, 'Mode', opts.Mode, ...
             'Catalogue', opts.Catalogue, 'FileList', opts.FileList};
         [files, r] = fetchICGEM(selection, o{:}, hopt{:});
@@ -442,7 +463,7 @@ switch product
     case "gax"
         prods = ["GAD", "GAA"];
         if ~isempty(selection), prods = string(selection); end
-        pause0 = opts.Pause;
+        pause0 = opts.PauseSec;
         if isnan(pause0), pause0 = 1.5; end
         [files, r] = fetchGAX(opts.Dest, Products = prods, ...
             Series = opts.GAXSeries, Update = opts.Update, ...
@@ -594,14 +615,14 @@ for p = prods
         case "icgem"
             calls(end+1) = struct('product', p, 'selection', "all", ...
                 'extra', {{'Mode', opts.Mode, 'Files', opts.Files, ...
-                'Pause', opts.Pause, 'Retries', opts.Retries, ...
+                'PauseSec', opts.PauseSec, 'RateLimitRetries', opts.RateLimitRetries, ...
                 'Update', opts.Update}}); %#ok<AGROW>
         case "tn"       % grows every month under the same file name
             calls(end+1) = struct('product', p, 'selection', [], ...
                 'extra', {[{'TN14', opts.TN14, 'Update', true}, mir]}); %#ok<AGROW>
         case "gax"
             calls(end+1) = struct('product', p, 'selection', [], ...
-                'extra', {{'Pause', opts.Pause, 'Update', opts.Update, ...
+                'extra', {{'PauseSec', opts.PauseSec, 'Update', opts.Update, ...
                 'MaxFailures', opts.MaxFailures, 'GAXSeries', opts.GAXSeries}}); %#ok<AGROW>
         case "gravis"   % the correction tables trail the solutions
             calls(end+1) = struct('product', p, 'selection', "aux", ...
