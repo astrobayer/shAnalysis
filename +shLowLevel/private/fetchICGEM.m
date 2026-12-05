@@ -199,7 +199,8 @@ try
         shLowLevel.shReadGFC(tmpf);                    % verify BEFORE swap
     else
         d = dir(tmpf);
-        assert(~isempty(d) && d.bytes > 0, 'empty download');
+        assert(~isempty(d) && d.bytes > 0, 'shLowLevel:downloadData:badFile', ...
+            'empty download');
     end
 catch err
     if isfile(tmpf), delete(tmpf); end

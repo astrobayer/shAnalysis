@@ -59,7 +59,7 @@ function [up, north, east] = shSynthesisDeformation(C, S, R, latDeg, lonDeg, opt
 %         1+kn is zero or not finite at a degree >= Nmin - the factors
 %         divide by it (a CM-frame set with k1 = -1 needs Nmin = 2)
 %     shLowLevel:shSynthesisDeformation:missingLoveNumbers
-%         kn, hn or ln does not cover degrees 0..nmax
+%         kn, hn or ln is not given, or does not cover degrees 0..nmax
 %
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
@@ -81,6 +81,11 @@ assert(isequal(size(C), size(S)), ...
     'shLowLevel:shSynthesisDeformation:badInput', ...
     'C and S must be equally sized square matrices.');
 for fld = ["kn", "hn", "ln"]
+    if ~isfield(opts, fld)
+        error('shLowLevel:shSynthesisDeformation:missingLoveNumbers', ...
+            ['Love numbers %s are required (kn, hn and ln, degrees ' ...
+             '0..%d); none are assumed.'], fld, nmax);
+    end
     v = opts.(fld);
     assert(numel(v) >= n1, ...
         'shLowLevel:shSynthesisDeformation:missingLoveNumbers', ...

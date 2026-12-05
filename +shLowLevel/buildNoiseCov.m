@@ -44,6 +44,8 @@ function [noiseCov, info] = buildNoiseCov(Xres, idx, opts)
 %           shrinkage  (1,1) double  the gamma applied; 'empirical' only
 %
 %   Error identifiers
+%     shLowLevel:buildNoiseCov:badFullCov
+%         Mode = 'full' and FullCov is empty or not P x P (P = IDX.P)
 %     shLowLevel:buildNoiseCov:allZeroVariance
 %         every coefficient residual series is exactly constant - there is
 %         no noise to estimate
@@ -55,6 +57,8 @@ function [noiseCov, info] = buildNoiseCov(Xres, idx, opts)
 %     shLowLevel:buildNoiseCov:notFinite
 %         Mode = 'empirical' and XRES holds a NaN or Inf; gap months are
 %         not handled here, drop them first
+%     shLowLevel:buildNoiseCov:sizeMismatch
+%         Mode = 'empirical' and XRES does not have IDX.P rows
 %     shLowLevel:buildNoiseCov:tooFewEpochs
 %         Mode = 'empirical' with fewer than 2 epochs: one epoch has no
 %         covariance across time
@@ -72,6 +76,7 @@ end
 
 if strcmp(opts.Mode, 'full')
     assert(~isempty(opts.FullCov) && isequal(size(opts.FullCov), [idx.P idx.P]), ...
+        'shLowLevel:buildNoiseCov:badFullCov', ...
         'opts.FullCov must be P x P in idx ordering.');
     Nf = (opts.FullCov + opts.FullCov') / 2;
     if strcmp(opts.Assemble, 'full')
@@ -92,7 +97,8 @@ if strcmp(opts.Mode, 'full')
 end
 
 T = size(Xres, 2);
-assert(size(Xres,1) == idx.P, 'Xres must be P x T.');
+assert(size(Xres,1) == idx.P, 'shLowLevel:buildNoiseCov:sizeMismatch', ...
+    'Xres must be P x T.');
 if ~all(isfinite(Xres), 'all')
     error('shLowLevel:buildNoiseCov:notFinite', ...
         'Xres holds NaN or Inf in month(s) %s - drop gap months first.', ...

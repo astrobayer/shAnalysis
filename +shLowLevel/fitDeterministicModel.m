@@ -74,6 +74,11 @@ function [model, Xres, coef, A, coefSigma, resVar, ar1] = fitDeterministicModel(
 %                               T <= ncol + 2)
 %
 %   Error identifiers
+%     shLowLevel:fitDeterministicModel:sizeMismatch
+%         X does not have numel(TYEARS) columns
+%     shLowLevel:fitDeterministicModel:badWeights
+%         Weights is not T x 1 (T = numel(TYEARS)) or holds a negative
+%         value
 %     shLowLevel:fitDeterministicModel:fewEpochs
 %         warning - fewer epochs with w > 0 than model parameters, so the fit has no
 %         redundancy and the sigmas come back NaN
@@ -106,7 +111,8 @@ arguments
 end
 
 T = numel(tYears);
-assert(size(X,2) == T, 'X must be P x T with T = numel(tYears).');
+assert(size(X,2) == T, 'shLowLevel:fitDeterministicModel:sizeMismatch', ...
+    'X must be P x T with T = numel(tYears).');
 
 t0 = opts.T0;
 if isnan(t0), t0 = mean(tYears); end
@@ -122,7 +128,8 @@ ncol = size(A, 2);
 
 w = opts.Weights;
 if isempty(w), w = ones(T,1); end
-assert(numel(w) == T && all(w >= 0), 'Weights must be T x 1, nonnegative.');
+assert(numel(w) == T && all(w >= 0), 'shLowLevel:fitDeterministicModel:badWeights', ...
+    'Weights must be T x 1, nonnegative.');
 if nnz(w > 0) <= ncol
     warning('shLowLevel:fitDeterministicModel:fewEpochs', ...
         'Only %d weighted epochs for %d parameters; sigmas will be NaN.', ...

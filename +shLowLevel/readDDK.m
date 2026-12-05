@@ -35,7 +35,7 @@ function W = readDDK(source, opts)
 %
 %   Options
 %     Nmax ([]) non-negative integer: truncate the filter to degrees
-%               <= Nmax (leading
+%               <= Nmax ([] or NaN: no truncation) (leading
 %               submatrix per block - identical to the reference
 %               filterSH behavior for inputs with nmax below the
 %               filter's Lmax). Required to apply an Lmax-120 DDK to
@@ -98,8 +98,10 @@ function W = readDDK(source, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
     source
-    opts.Nmax double {mustBeScalarOrEmpty, mustBeInteger, ...
-        mustBeNonnegative} = []
+    opts.Nmax double {mustBeScalarOrEmpty, mustBeNmaxOrNone} = []
+end
+if isscalar(opts.Nmax) && isnan(opts.Nmax)
+    opts.Nmax = [];                    % NaN: no truncation, like []
 end
 rejectUnknownDDKName(source);
 if (ischar(source) || isstring(source)) && ...
@@ -323,4 +325,11 @@ for iblk = 1:nblocks
 end
 assert(idx0 == pval1, 'shLowLevel:readDDK:badBinary', ...
     'Pack vector not fully consumed (%d of %d).', idx0, pval1);
+end
+
+function mustBeNmaxOrNone(nmax)
+%MUSTBENMAXORNONE [] or NaN (no truncation), else a non-negative integer.
+if isempty(nmax) || isnan(nmax), return; end
+mustBeInteger(nmax);
+mustBeNonnegative(nmax);
 end

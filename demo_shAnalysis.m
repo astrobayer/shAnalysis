@@ -70,8 +70,8 @@ function reg = demo_shAnalysis(cases, opts)
 %         are only printed: the returned registry carries no status. Set
 %         StopOnError=true to catch the first failure as an error
 %     shAnalysis:demo:unknownCase
-%         the requested case id is not in the registry; demo_shAnalysis("list")
-%         names them
+%         a requested case id is not in the registry; demo_shAnalysis("list")
+%         names them. Checked before the first case runs
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
@@ -90,6 +90,12 @@ if any(cases == "list")
 end
 if any(cases == "core"), cases = ["D01" "D02" "D04" "D05" "D15"]; end
 if any(cases == "all"),  cases = [reg.id]; end
+% every id is checked before the first case runs, so a typo does not
+% surface only after the earlier cases have run
+unknown = setdiff(cases, [reg.id], 'stable');
+if ~isempty(unknown)
+    error('shAnalysis:demo:unknownCase', 'Unknown case %s (try "list").', unknown(1));
+end
 % "" is a fresh folder under tempdir, never the current folder (v5.23.4:
 % it reached D16's fullfile as '' and wrote the exports into pwd)
 outDir = opts.OutDir;
@@ -100,7 +106,6 @@ end
 okList = strings(1, 0); failList = strings(1, 0);
 for c = cases
     k = find([reg.id] == c, 1);
-    assert(~isempty(k), 'shAnalysis:demo:unknownCase', 'Unknown case %s (try "list").', c);
     fprintf('\n=== %s: %s ===\n', reg(k).id, reg(k).title);
     try
         reg(k).run(opts.Visible, char(outDir));

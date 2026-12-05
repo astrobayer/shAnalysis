@@ -50,6 +50,9 @@ function varargout = poleTideConvert(varargin)
 %     SolidCoef (1,1) double = -1.333e-9    solid-tide constant, C21 and S21
 %     OceanCoefC (1,1) double = -2.1778e-10 ocean-tide constant of C21
 %     OceanCoefS (1,1) double = -1.7232e-10 ocean-tide constant of S21
+%   Both call forms are validated by the arguments block of the local
+%   function doConvert, so an invalid option or EPOCH raises MATLAB's
+%   validation error naming `doConvert`, not poleTideConvert.
 %
 %   Outputs
 %     G2         (1,1) shCoefficients  converted object (object input;
