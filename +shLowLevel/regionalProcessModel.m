@@ -182,10 +182,7 @@ L = idx.Lmax;
 os = B.region.overSample;
 [~, w, qgrid] = shLowLevel.synthesisMatrix(idx, NLat = os * (L + 1), ...
     NLon = os * (2 * L + 2), GridOnly = true);
-nLon = numel(qgrid.lonDeg);
-im = find(B.region.mask > 0);
-latRow = qgrid.latDeg(ceil(im / nLon));
-lonRow = qgrid.lonDeg(mod(im - 1, nLon) + 1);
+[im, latRow, lonRow] = maskGridPoints(B.region.mask, qgrid);
 Ym = shLowLevel.ylm(deg2rad(latRow(:)), deg2rad(lonRow(:)), idx);
 wm = w(im) .* B.region.mask(im);
 n1 = size(resid.Cs, 1);

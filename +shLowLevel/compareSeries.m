@@ -115,16 +115,7 @@ if numel(names) ~= N
 end
 % ---- common epochs: match every series to the reference
 tRef = tsList{1}.epochs(:);
-sel = false(numel(tRef), N); pick = zeros(numel(tRef), N);
-for k = 1:N
-    tk = tsList{k}.epochs(:);
-    for i = 1:numel(tRef)
-        [dmin, j] = min(abs(tk - tRef(i)));
-        if dmin <= opts.MatchTolerance
-            sel(i, k) = true; pick(i, k) = j;
-        end
-    end
-end
+[sel, pick] = matchEpochs(tsList, tRef, opts.MatchTolerance);
 common = all(sel, 2);
 nDropped = sum(~sel, 1);                        % per series vs full ref
 if nnz(common) < 12
@@ -149,30 +140,7 @@ if useBasin && isempty(opts.Idx)
     error('shLowLevel:compareSeries:basinNeedsIdx', ...
         'Basin= requires the matching Idx= (shLowLevel.shIndex struct).');
 end
-y = nan(T, N);
-if useBasin
-    b = opts.Basin(:);
-    for k = 1:N
-        tk = tsList{k};
-        for t = 1:T
-            g = tk.at(t);
-            y(t, k) = b' * shLowLevel.vecFromCS(g.C, g.S, opts.Idx);
-        end
-    end
-else
-    w = cosd(opts.LatDeg(:)) * ones(1, numel(opts.LonDeg));
-    if ~isempty(opts.Mask), w(~logical(opts.Mask)) = 0; end
-    w = w / sum(w(:));
-    for k = 1:N
-        tk = tsList{k};
-        for t = 1:T
-            g = tk.at(t);
-            G = g.synthesis(opts.LatDeg, opts.LonDeg, ...
-                Quantity = opts.Quantity, kn = opts.kn);
-            y(t, k) = sum(w(:) .* G(:));
-        end
-    end
-end
+y = comparisonSeries(tsList, T, useBasin, opts);
 % ---- temporal metrics vs the reference
 nse = nan(1, N); r = nan(1, N); pcorr = nan(1, N); neff = nan(1, N);
 trendDiff = nan(1, N); trendSigma = nan(1, N); trendZ = nan(1, N);
@@ -199,23 +167,7 @@ for k = 2:N
     phaseLagDays(k) = 365.25 * dph;
 end
 % ---- error realism: coefficient-domain chi2 vs combined sigmas
-idx = shLowLevel.shIndex(nmax);
-hasSig = cellfun(@(t) ~isempty(t.sigmaCs), tsList);
-if hasSig(1)
-    for k = 2:N
-        if ~hasSig(k), continue, end
-        acc = 0; nn = 0;
-        for t = 1:T
-            gr = tsList{1}.at(t); gk = tsList{k}.at(t);
-            d = shLowLevel.vecFromCS(gr.C - gk.C, gr.S - gk.S, idx);
-            s2 = shLowLevel.vecFromCS(gr.sigmaC, gr.sigmaS, idx).^2 + ...
-                 shLowLevel.vecFromCS(gk.sigmaC, gk.sigmaS, idx).^2;
-            use = isfinite(d) & isfinite(s2) & s2 > 0;
-            acc = acc + sum(d(use).^2 ./ s2(use)); nn = nn + nnz(use);
-        end
-        if nn > 0, chi2(k) = acc / nn; end
-    end
-end
+chi2 = coefficientChi2(chi2, tsList, nmax, T);
 % ---- component fields: trend difference vs reference
 climRef = tsList{1}.climatology();
 gTrRef = climRef.trend();
@@ -237,39 +189,115 @@ rep = struct('names', names, 'epochs', tC, 'nDropped', nDropped, ...
 % ---- visualization
 h = gobjects(0);
 if opts.Plot
-    h = figure('Color', 'w');
-    tiledlayout(h, 2, 2, 'Padding', 'compact');
-    cols = lines(N);
-    nexttile; hold on;
-    for k = 1:N
-        plot(tC, y(:, k), '.-', 'Color', cols(k, :));
-    end
-    hold off; grid on; xlabel('epoch [yr]'); legend(names, 'Location', 'best');
-    title('comparison series');
-    nexttile;
-    y0 = y(:, 1) - mean(y(:, 1));
-    stds = zeros(1, N - 1); cors = zeros(1, N - 1);
-    for k = 2:N
-        yk = y(:, k) - mean(y(:, k));
-        stds(k-1) = std(yk);
-        cors(k-1) = (y0' * yk) / (norm(y0) * norm(yk));
-    end
-    shLowLevel.taylorDiagram(std(y0), stds, cors, Labels = names(2:end), ...
-        Title = "temporal Taylor vs " + names(1));
-    nexttile; hold on;
-    for k = 2:N
-        gd = trendDiffFields{k};
-        sp = shLowLevel.shDegreeRMS(gd.C, gd.S);
-        semilogy(sp.degree, sp.degAmplitude, '.-', 'Color', cols(k, :));
-    end
-    hold off; grid on; set(gca, 'YScale', 'log');
-    xlabel('degree n'); ylabel('trend diff amplitude');
-    legend(names(2:end), 'Location', 'best'); title('trend difference spectra');
-    nexttile; hold on;
-    for k = 2:N
-        plot(tC, abs(y(:, k) - y(:, 1)), '.-', 'Color', cols(k, :));
-    end
-    hold off; grid on; xlabel('epoch [yr]'); ylabel('|y_k - y_{ref}|');
-    title('difference series');
+    h = plotComparison(tC, y, names, trendDiffFields);
 end
+end
+
+function [sel, pick] = matchEpochs(tsList, tRef, tol)
+%MATCHEPOCHS For every reference epoch and series, whether a series epoch lies
+%   within TOL of it (SEL) and which one is nearest (PICK).
+N = numel(tsList);
+sel = false(numel(tRef), N); pick = zeros(numel(tRef), N);
+for k = 1:N
+    tk = tsList{k}.epochs(:);
+    for i = 1:numel(tRef)
+        [dmin, j] = min(abs(tk - tRef(i)));
+        if dmin <= tol
+            sel(i, k) = true; pick(i, k) = j;
+        end
+    end
+end
+end
+
+function y = comparisonSeries(tsList, T, useBasin, opts)
+%COMPARISONSERIES The compared scalar per epoch and series (T x N): the Basin
+%   functional, or the cos(lat)-weighted grid mean of the synthesized Quantity.
+N = numel(tsList);
+y = nan(T, N);
+if useBasin
+    b = opts.Basin(:);
+    for k = 1:N
+        tk = tsList{k};
+        for t = 1:T
+            g = tk.at(t);
+            y(t, k) = b' * shLowLevel.vecFromCS(g.C, g.S, opts.Idx);
+        end
+    end
+else
+    w = cosd(opts.LatDeg(:)) * ones(1, numel(opts.LonDeg));
+    if ~isempty(opts.Mask), w(~logical(opts.Mask)) = 0; end
+    w = w / sum(w(:));
+    for k = 1:N
+        tk = tsList{k};
+        for t = 1:T
+            g = tk.at(t);
+            G = g.synthesis(opts.LatDeg, opts.LonDeg, ...
+                Quantity = opts.Quantity, kn = opts.kn);
+            y(t, k) = sum(w(:) .* G(:));
+        end
+    end
+end
+end
+
+function chi2 = coefficientChi2(chi2, tsList, nmax, T)
+%COEFFICIENTCHI2 Coefficient-domain chi2 per degree of freedom of every series
+%   against the reference, over the combined sigmas; left as given without them.
+N = numel(tsList);
+idx = shLowLevel.shIndex(nmax);
+hasSig = cellfun(@(t) ~isempty(t.sigmaCs), tsList);
+if hasSig(1)
+    for k = 2:N
+        if ~hasSig(k), continue, end
+        acc = 0; nn = 0;
+        for t = 1:T
+            gr = tsList{1}.at(t); gk = tsList{k}.at(t);
+            d = shLowLevel.vecFromCS(gr.C - gk.C, gr.S - gk.S, idx);
+            s2 = shLowLevel.vecFromCS(gr.sigmaC, gr.sigmaS, idx).^2 + ...
+                 shLowLevel.vecFromCS(gk.sigmaC, gk.sigmaS, idx).^2;
+            use = isfinite(d) & isfinite(s2) & s2 > 0;
+            acc = acc + sum(d(use).^2 ./ s2(use)); nn = nn + nnz(use);
+        end
+        if nn > 0, chi2(k) = acc / nn; end
+    end
+end
+end
+
+function h = plotComparison(tC, y, names, trendDiffFields)
+%PLOTCOMPARISON The four-panel comparison figure: the series, the temporal Taylor
+%   diagram, the trend-difference spectra and the difference series.
+N = size(y, 2);
+h = figure('Color', 'w');
+tiledlayout(h, 2, 2, 'Padding', 'compact');
+cols = lines(N);
+nexttile; hold on;
+for k = 1:N
+    plot(tC, y(:, k), '.-', 'Color', cols(k, :));
+end
+hold off; grid on; xlabel('epoch [yr]'); legend(names, 'Location', 'best');
+title('comparison series');
+nexttile;
+y0 = y(:, 1) - mean(y(:, 1));
+stds = zeros(1, N - 1); cors = zeros(1, N - 1);
+for k = 2:N
+    yk = y(:, k) - mean(y(:, k));
+    stds(k-1) = std(yk);
+    cors(k-1) = (y0' * yk) / (norm(y0) * norm(yk));
+end
+shLowLevel.taylorDiagram(std(y0), stds, cors, Labels = names(2:end), ...
+    Title = "temporal Taylor vs " + names(1));
+nexttile; hold on;
+for k = 2:N
+    gd = trendDiffFields{k};
+    sp = shLowLevel.shDegreeRMS(gd.C, gd.S);
+    semilogy(sp.degree, sp.degAmplitude, '.-', 'Color', cols(k, :));
+end
+hold off; grid on; set(gca, 'YScale', 'log');
+xlabel('degree n'); ylabel('trend diff amplitude');
+legend(names(2:end), 'Location', 'best'); title('trend difference spectra');
+nexttile; hold on;
+for k = 2:N
+    plot(tC, abs(y(:, k) - y(:, 1)), '.-', 'Color', cols(k, :));
+end
+hold off; grid on; xlabel('epoch [yr]'); ylabel('|y_k - y_{ref}|');
+title('difference series');
 end

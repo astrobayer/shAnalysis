@@ -119,12 +119,59 @@ arguments
 end
 
 % ---- the months
+[Ns, bs, ep, idx, opts.Nmax] = readMonths(neqs, opts);
+T = numel(ep);
+if ~isempty(idx)                % an empty list of SINEX files leaves no index
+    P = idx.P;
+end
+[ep, ord] = sort(ep);
+Ns = Ns(ord);
+bs = bs(ord);
+t0 = opts.T0;
+if isnan(t0), t0 = mean(ep); end
+
+% ---- the deviation covariance
+Sd = deviationCov(opts.DeviationCov, P);
+noDev = ~any(Sd(:));
+
+% ---- assemble N_theta and b_theta
+K = 6;
+memGB = 3 * (K * P)^2 * 8 / 1e9;
+if memGB > opts.MaxMemGB
+    error('shLowLevel:neqClimatology:tooLarge', ...
+        ['The solve needs %.2f GB at nmax %d, more than ' ...
+         'MaxMemGB = %g: truncate with Nmax.'], memGB, opts.Nmax, opts.MaxMemGB);
+end
+[Nth, bth, singularMonth] = assembleTheta(Ns, bs, ep, t0, Sd, noDev, K, P);
+[Rc, flag] = chol(Nth);
+if flag ~= 0
+    error('shLowLevel:neqClimatology:singular', ...
+        ['N_theta is not positive definite (%d months for %d terms): too ' ...
+         'few months, or a coefficient no month observes.'], T, K);
+end
+clear Nth
+theta = Rc \ (Rc' \ bth);
+Ri = Rc \ eye(K * P);
+sig = sqrt(sum(Ri .^ 2, 2));
+
+% ---- repack as an shClimatology
+clim = toClimatology(theta, sig, idx, ep, t0, noDev, opts);
+info = struct('epochs', ep, 'nEpochs', T, 't0', t0, 'nmax', opts.Nmax, ...
+    'P', P, 'memGB', memGB, 'singular', singularMonth);
+end
+
+% ---------------------------------------------------------------- local
+function [Ns, bs, ep, idx, nmax] = readMonths(neqs, opts)
+%READMONTHS every month's N, b and epoch, from records or SINEX files, with the
+%   index they are in; NMAX is opts.Nmax, or the first file's when that is [].
+nmax = opts.Nmax;
+idx = [];
 if isstruct(neqs)
-    if isempty(opts.Nmax)
+    if isempty(nmax)
         error('shLowLevel:neqClimatology:noNmax', ...
             'Records need Nmax: their coefficient order is shIndex(Nmax).');
     end
-    idx = shLowLevel.shIndex(opts.Nmax);
+    idx = shLowLevel.shIndex(nmax);
     P = idx.P;
     T = numel(neqs);
     Ns = cell(1, T);
@@ -136,7 +183,7 @@ if isstruct(neqs)
                 || numel(rk.b) ~= P || ~isscalar(rk.epoch)
             error('shLowLevel:neqClimatology:badRecord', ...
                 ['Record %d needs N (%d x %d), b (%d x 1) and a scalar ' ...
-                 'epoch, in shIndex(%d) order.'], k, P, P, P, opts.Nmax);
+                 'epoch, in shIndex(%d) order.'], k, P, P, P, nmax);
         end
         Ns{k} = rk.N;
         bs{k} = rk.b(:);
@@ -150,12 +197,11 @@ else
     ep = zeros(T, 1);
     for k = 1:T
         if k == 1
-            if isempty(opts.Nmax)
+            if isempty(nmax)
                 s0 = shLowLevel.readSINEX(files(k), Only = "estimate");
-                opts.Nmax = max(s0.n);
+                nmax = max(s0.n);
             end
-            idx = shLowLevel.shIndex(opts.Nmax);
-            P = idx.P;
+            idx = shLowLevel.shIndex(nmax);
         end
         s = shLowLevel.readSINEX(files(k), Index = idx);
         if ~strcmp(s.kind, 'NEQ')
@@ -168,14 +214,10 @@ else
         ep(k) = s.epoch;
     end
 end
-[ep, ord] = sort(ep);
-Ns = Ns(ord);
-bs = bs(ord);
-t0 = opts.T0;
-if isnan(t0), t0 = mean(ep); end
+end
 
-% ---- the deviation covariance
-Sd = opts.DeviationCov;
+function Sd = deviationCov(Sd, P)
+%DEVIATIONCOV Sigma_d as a P x P matrix: zeros for [], the diagonal for a vector.
 if isempty(Sd)
     Sd = zeros(P);
 elseif isvector(Sd) && numel(Sd) == P && all(isfinite(Sd))
@@ -184,16 +226,12 @@ elseif ~isequal(size(Sd), [P P]) || ~all(isfinite(Sd(:)))
     error('shLowLevel:neqClimatology:badDeviationCov', ...
         'DeviationCov must be %d x 1 or %d x %d and finite.', P, P, P);
 end
-noDev = ~any(Sd(:));
-
-% ---- assemble N_theta and b_theta
-K = 6;
-memGB = 3 * (K * P)^2 * 8 / 1e9;
-if memGB > opts.MaxMemGB
-    error('shLowLevel:neqClimatology:tooLarge', ...
-        ['The solve needs %.2f GB at nmax %d, more than ' ...
-         'MaxMemGB = %g: truncate with Nmax.'], memGB, opts.Nmax, opts.MaxMemGB);
 end
+
+function [Nth, bth, singularMonth] = assembleTheta(Ns, bs, ep, t0, Sd, noDev, K, P)
+%ASSEMBLETHETA N_theta and b_theta summed over the months, each month reduced by
+%   Sigma_d, and which months' N is not positive definite.
+T = numel(Ns);
 Nth = zeros(K * P);
 bth = zeros(K * P, 1);
 I = eye(P);
@@ -222,19 +260,14 @@ for k = 1:T
     end
 end
 Nth = (Nth + Nth') / 2;
-[Rc, flag] = chol(Nth);
-if flag ~= 0
-    error('shLowLevel:neqClimatology:singular', ...
-        ['N_theta is not positive definite (%d months for %d terms): too ' ...
-         'few months, or a coefficient no month observes.'], T, K);
 end
-clear Nth
-theta = Rc \ (Rc' \ bth);
-Ri = Rc \ eye(K * P);
-sig = sqrt(sum(Ri .^ 2, 2));
 
-% ---- repack as an shClimatology (rows: bias, trend, cos/sin annual,
-%      cos/sin semi-annual over the flattened [C(:); S(:)] stack)
+function clim = toClimatology(theta, sig, idx, ep, t0, noDev, opts)
+%TOCLIMATOLOGY repack theta and its sigmas as an shClimatology (rows: bias, trend,
+%   cos/sin annual, cos/sin semi-annual over the flattened [C(:); S(:)] stack).
+P = idx.P;
+K = numel(theta) / P;           % the six terms
+T = numel(ep);
 n1 = opts.Nmax + 1;
 Nc = n1^2;
 coef = zeros(K, 2 * Nc);
@@ -249,13 +282,10 @@ end
 tmpl = shSeries(zeros(n1, n1, T), Ss = zeros(n1, n1, T), Epochs = ep, ...
     GM = opts.GM, R = opts.R, History = sprintf( ...
     "neqClimatology: %d monthly normal equations, nmax %d, Sigma_d %s", ...
-    T, opts.Nmax, tern(noDev, "zero", "given")));
+    T, opts.Nmax, ternary(noDev, "zero", "given")));
 clim = shClimatology.fromCoef(coef, t0, tmpl, CoefSigma = coefSig);
-info = struct('epochs', ep, 'nEpochs', T, 't0', t0, 'nmax', opts.Nmax, ...
-    'P', P, 'memGB', memGB, 'singular', singularMonth);
 end
 
-% ---------------------------------------------------------------- local
 function d = timeFunctions(t, t0)
 %TIMEFUNCTIONS the six climatology terms at epoch t, shClimatology's order.
 u = t - t0;
@@ -277,8 +307,4 @@ for p = paths(:).'
         files(end + 1, 1) = p; %#ok<AGROW>
     end
 end
-end
-
-function out = tern(c, a, b)
-if c, out = a; else, out = b; end
 end

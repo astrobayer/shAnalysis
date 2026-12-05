@@ -150,7 +150,10 @@ if nBad > 0
          'fill the gaps first. A land-only model has no ocean, and 0 ' ...
          'there is a choice to make explicitly.'], nBad);
 end
-[wFilt, fname] = resolveFilter(opts.Filter, nmax);
+[wFilt, fname, msg] = resolveLeakageFilter(opts.Filter, nmax);
+if msg ~= ""
+    error('shLowLevel:gridScaling:badFilter', '%s', msg);
+end
 % the chain the data saw, built once for all epochs (the private
 % leakageChain, shared with leakageCorrect and leakageDataDriven)
 [F, algorithm, method] = leakageChain(opts.Algorithm, [nLat, nLon], ...
@@ -219,24 +222,4 @@ end
 
 function v = maxOr(x)
 if isempty(x), v = NaN; else, v = max(x); end
-end
-
-function [w, name] = resolveFilter(F, nmax)
-%RESOLVEFILTER Build the filter a spec names - shLowLevel.filterSpec
-%   reads the spec, so the vocabulary has one parser (A25).
-[spec, msg] = shLowLevel.filterSpec(F);
-if msg ~= ""
-    error('shLowLevel:gridScaling:badFilter', '%s', msg);
-end
-name = spec.name;
-switch spec.kind
-    case "W"
-        w = spec.W;
-    case "none"
-        w = [];
-    case "gauss"
-        w = shLowLevel.shGaussianWeights(nmax, spec.radiusKm);
-    otherwise
-        w = shLowLevel.readDDK(char(spec.name), Nmax = nmax);
-end
 end

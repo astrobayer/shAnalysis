@@ -35,76 +35,7 @@ end
 % list of names fetch multiple models in one call
 if isnumeric(model) || ...
         (isstring(model) && (numel(model) > 1 || model == "all"))
-    if isempty(opts.Catalogue), T = listICGEM(Type = opts.Type); else, T = opts.Catalogue; end
-    if isnumeric(model)
-        sel = model(:)';
-        assert(all(sel >= 1 & sel <= height(T) & sel == round(sel)), ...
-            'shLowLevel:downloadData:badIdx', ...
-            'Numeric selection must be catalogue rows 1..%d (see shLowLevel.downloadData("icgem", List = true)).', ...
-            height(T));
-        rows = T(sel, :);
-    elseif isscalar(model) && model == "all"
-        rows = T;
-    else
-        rows = T(1, []); %#ok<NASGU>
-        % a temporal catalogue names its rows in `series`, not `name`
-        % (v5.23.4: T.name raised a table error there)
-        lab = catalogueLabels(T);
-        idxs = zeros(1, numel(model));
-        for k = 1:numel(model)
-            h = find(strcmpi(lab, model(k)), 1);
-            assert(~isempty(h), 'shLowLevel:downloadData:notFound', ...
-                'Model "%s" not found (see shLowLevel.downloadData("icgem", List = true)).', model(k));
-            idxs(k) = h;
-        end
-        rows = T(idxs, :);
-    end
-    K = height(rows);
-    hopt = retryOptions(opts);
-    if ~opts.Quiet
-        fprintf(['fetching %d ICGEM models (large fields exceed 100 MB ' ...
-            'each;\npresent files are skipped, so an interrupted run ' ...
-            'simply resumes)\n'], K);
-    end
-    fileC = repmat({strings(1, 0)}, 1, K);
-    infos = cell(1, K); failed = strings(1, 0);
-    for k = 1:K
-        if ~opts.Quiet, fprintf('[%d/%d] ', k, K); end
-        try
-            [fk, infos{k}] = fetchICGEM(rows(k, :), hopt{:}, ...
-                Dest = opts.Dest, Timeout = opts.Timeout, ...
-                Proxy = opts.Proxy, Update = opts.Update, ...
-                Quiet = opts.Quiet, Retries = opts.Retries, ...
-                Type = opts.Type, Files = opts.Files, ...
-                Mode = opts.Mode, Catalogue = T);
-            fileC{k} = reshape(fk, 1, []);      % series return many files
-            if k < K && ~infos{k}.skipped
-                pause(opts.PauseSec);              % ICGEM rate limit
-            end
-        catch err
-            if ismember('name', rows.Properties.VariableNames)
-                nm = rows.name(k);
-            elseif ismember('series', rows.Properties.VariableNames)
-                nm = rows.series(k);
-            else
-                nm = rows.url(k);
-            end
-            failed(end+1) = nm + ": " + err.message; %#ok<AGROW>
-            infos{k} = struct('url', rows.url(k), 'skipped', false, ...
-                'updated', false, 'failed', true, 'mode', "", ...
-                'fetched', strings(1, 0), 'refreshed', strings(1, 0));
-            if ~opts.Quiet
-                fprintf('  FAILED %s (%s)\n', nm, err.message);
-            end
-        end
-    end
-    info = [infos{:}];
-    file = [fileC{:}];
-    if ~opts.Quiet
-        fprintf('done: %d of %d selections ok (%d files), %d failed.\n', ...
-            K - numel(failed), K, numel(file), numel(failed));
-        if ~isempty(failed), fprintf('  %s\n', failed); end
-    end
+    [file, info] = fetchSelections(model, opts);
     return
 end
 if istable(model)
@@ -116,39 +47,132 @@ if istable(model)
         return
     end
 else
-    name = string(model);
-    if isempty(opts.Catalogue)
-        T = listICGEM(Type = opts.Type);
-    else
-        T = opts.Catalogue;
-    end
-    if ismember('name', T.Properties.VariableNames)
-        hit = find(strcmpi(T.name, name));
-    else
-        hit = find(strcmpi(T.series, name));
-        if isempty(hit)
-            hit = find(contains(T.series, name, 'IgnoreCase', true));
-            if numel(hit) > 1
-                error('shLowLevel:downloadData:ambiguous', ...
-                    '"%s" matches %d series - be more specific.', ...
-                    name, numel(hit));
-            end
+    row = resolveCatalogueRow(model, opts);
+end
+[file, info] = fetchModel(row, opts);
+end
+
+function [file, info] = fetchSelections(model, opts)
+%FETCHSELECTIONS Several models in one call (catalogue rows, "all", or a list
+%   of names): each through fetchICGEM, a failure reported and skipped.
+if isempty(opts.Catalogue), T = listICGEM(Type = opts.Type); else, T = opts.Catalogue; end
+rows = selectRows(model, T);
+K = height(rows);
+hopt = retryOptions(opts);
+if ~opts.Quiet
+    fprintf(['fetching %d ICGEM models (large fields exceed 100 MB ' ...
+        'each;\npresent files are skipped, so an interrupted run ' ...
+        'simply resumes)\n'], K);
+end
+fileC = repmat({strings(1, 0)}, 1, K);
+infos = cell(1, K); failed = strings(1, 0);
+for k = 1:K
+    if ~opts.Quiet, fprintf('[%d/%d] ', k, K); end
+    try
+        [fk, infos{k}] = fetchICGEM(rows(k, :), hopt{:}, ...
+            Dest = opts.Dest, Timeout = opts.Timeout, ...
+            Proxy = opts.Proxy, Update = opts.Update, ...
+            Quiet = opts.Quiet, Retries = opts.Retries, ...
+            Type = opts.Type, Files = opts.Files, ...
+            Mode = opts.Mode, Catalogue = T);
+        fileC{k} = reshape(fk, 1, []);      % series return many files
+        if k < K && ~infos{k}.skipped
+            pause(opts.PauseSec);              % ICGEM rate limit
+        end
+    catch err
+        if ismember('name', rows.Properties.VariableNames)
+            nm = rows.name(k);
+        elseif ismember('series', rows.Properties.VariableNames)
+            nm = rows.series(k);
+        else
+            nm = rows.url(k);
+        end
+        failed(end+1) = nm + ": " + err.message; %#ok<AGROW>
+        infos{k} = struct('url', rows.url(k), 'skipped', false, ...
+            'updated', false, 'failed', true, 'mode', "", ...
+            'fetched', strings(1, 0), 'refreshed', strings(1, 0));
+        if ~opts.Quiet
+            fprintf('  FAILED %s (%s)\n', nm, err.message);
         end
     end
-    % the prefix rule is the static catalogue's; a temporal one has no
-    % `name` column, and reading it there raised a table error instead
-    % of notFound (v5.23.4)
-    if isempty(hit) && ismember('name', T.Properties.VariableNames)
-        hit = find(startsWith(lower(T.name), lower(name)));
-    end
-    assert(~isempty(hit), 'shLowLevel:downloadData:notFound', ...
-        'Model "%s" not found at ICGEM (see shLowLevel.downloadData("icgem", List = true)).', name);
-    lab = catalogueLabels(T);
-    assert(isscalar(hit), 'shLowLevel:downloadData:ambiguous', ...
-        '"%s" matches %d models: %s', name, numel(hit), ...
-        strjoin(lab(hit(1:min(5, end))), ', '));
-    row = T(hit, :);
 end
+info = [infos{:}];
+file = [fileC{:}];
+if ~opts.Quiet
+    fprintf('done: %d of %d selections ok (%d files), %d failed.\n', ...
+        K - numel(failed), K, numel(file), numel(failed));
+    if ~isempty(failed), fprintf('  %s\n', failed); end
+end
+end
+
+function rows = selectRows(model, T)
+%SELECTROWS The catalogue rows a multiple selection names: row numbers,
+%   "all", or a list of names (each matched to a label, ignoring case).
+if isnumeric(model)
+    sel = model(:)';
+    assert(all(sel >= 1 & sel <= height(T) & sel == round(sel)), ...
+        'shLowLevel:downloadData:badIdx', ...
+        'Numeric selection must be catalogue rows 1..%d (see shLowLevel.downloadData("icgem", List = true)).', ...
+        height(T));
+    rows = T(sel, :);
+elseif isscalar(model) && model == "all"
+    rows = T;
+else
+    rows = T(1, []); %#ok<NASGU>
+    % a temporal catalogue names its rows in `series`, not `name`
+    % (v5.23.4: T.name raised a table error there)
+    lab = catalogueLabels(T);
+    idxs = zeros(1, numel(model));
+    for k = 1:numel(model)
+        h = find(strcmpi(lab, model(k)), 1);
+        assert(~isempty(h), 'shLowLevel:downloadData:notFound', ...
+            'Model "%s" not found (see shLowLevel.downloadData("icgem", List = true)).', model(k));
+        idxs(k) = h;
+    end
+    rows = T(idxs, :);
+end
+end
+
+function row = resolveCatalogueRow(model, opts)
+%RESOLVECATALOGUEROW The one catalogue row a model or series name selects:
+%   exact, then (temporal) a unique substring, then (static) a prefix.
+name = string(model);
+if isempty(opts.Catalogue)
+    T = listICGEM(Type = opts.Type);
+else
+    T = opts.Catalogue;
+end
+if ismember('name', T.Properties.VariableNames)
+    hit = find(strcmpi(T.name, name));
+else
+    hit = find(strcmpi(T.series, name));
+    if isempty(hit)
+        hit = find(contains(T.series, name, 'IgnoreCase', true));
+        if numel(hit) > 1
+            error('shLowLevel:downloadData:ambiguous', ...
+                '"%s" matches %d series - be more specific.', ...
+                name, numel(hit));
+        end
+    end
+end
+% the prefix rule is the static catalogue's; a temporal one has no
+% `name` column, and reading it there raised a table error instead
+% of notFound (v5.23.4)
+if isempty(hit) && ismember('name', T.Properties.VariableNames)
+    hit = find(startsWith(lower(T.name), lower(name)));
+end
+assert(~isempty(hit), 'shLowLevel:downloadData:notFound', ...
+    'Model "%s" not found at ICGEM (see shLowLevel.downloadData("icgem", List = true)).', name);
+lab = catalogueLabels(T);
+assert(isscalar(hit), 'shLowLevel:downloadData:ambiguous', ...
+    '"%s" matches %d models: %s', name, numel(hit), ...
+    strjoin(lab(hit(1:min(5, end))), ', '));
+row = T(hit, :);
+end
+
+function [file, info] = fetchModel(row, opts)
+%FETCHMODEL One static-catalogue model into Dest (or the pool's static
+%   folder): skipped when present, verified before the swap.
 dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'static'));
@@ -195,10 +219,6 @@ if ~opts.Quiet
     d = dir(char(file));
     fprintf('  done: %.1f MB in %.0f s\n', d.bytes / 1e6, toc(tDl));
 end
-end
-
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
 end
 
 function name = fetchWithBackoff(url, tmpf, opts)
@@ -453,18 +473,6 @@ warning('shLowLevel:downloadData:rateLimited', ...
     ['ICGEM rate-limited series %s (HTTP 429): %s; %d files on disk. ' ...
     'Call shLowLevel.downloadData again later: it fetches only what is missing.'], ...
     row.series, what, numel(files));
-end
-
-function c = retryOptions(opts)
-%RETRYOPTIONS The retry options the caller gave, as name-value pairs for
-%   httpFetch; an option not given is not forwarded, so
-%   httpFetch's own default is the only one.
-c = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm)
-        c = [c, {char(nm), opts.(nm)}]; %#ok<AGROW>
-    end
-end
 end
 
 function lab = catalogueLabels(T)

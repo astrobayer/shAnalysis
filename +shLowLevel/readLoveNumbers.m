@@ -143,20 +143,49 @@ end
 
 lines = readlines(filename);
 [isGroops, G] = groopsMatrix(lines, opts.Format, filename);
-vals = {}; header = "";
 if isGroops
-    % one row per degree from 0; k' alone, or h' l' (deformation)
-    nG = (0:size(G, 1) - 1)';
-    if size(G, 2) == 1
-        M = [nG, G];
-        map = struct('n', 1, 'k', 2, 'h', 0, 'l', 0, 'names', {{'n', 'k'}});
-    else
-        M = [nG, nan(size(nG)), G];
-        map = struct('n', 1, 'k', 0, 'h', 3, 'l', 4, ...
-            'names', {{'n', 'h', 'l'}});
-    end
-    lines = strings(0, 1);
+    [M, map] = groopsColumns(G);
+else
+    [M, header] = parseLoveTable(lines, filename);
+    map = resolveColumns(opts.Columns, header, size(M, 2), filename);
 end
+[n, kn, hn, ln] = loveColumns(M, map);
+
+interpolated = false(size(n));
+if ~isempty(opts.Nmax)
+    [n, kn, hn, ln, interpolated] = applyDegreeCoverage(n, kn, hn, ln, map, ...
+        opts.Nmax, opts.Interp);
+end
+
+frameNote = "as-in-file";
+if strlength(opts.OutFrame) > 0 && opts.InFrame ~= opts.OutFrame
+    [kn, hn, ln, frameNote] = shiftDegree1Frame(n, kn, hn, ln, map, ...
+        opts.InFrame, opts.OutFrame);
+end
+
+LN = struct('n', n, 'kn', kn, 'hn', hn, 'ln', ln);
+info = struct('source', string(filename), ...
+    'columns', strjoin(map.names, ' '), ...
+    'frame', frameNote, 'interpolated', interpolated);
+end
+
+function [M, map] = groopsColumns(G)
+%GROOPSCOLUMNS The table [n ...] and column map of a GROOPS matrix.
+%   One row per degree from 0; k' alone, or h' l' (deformation).
+nG = (0:size(G, 1) - 1)';
+if size(G, 2) == 1
+    M = [nG, G];
+    map = struct('n', 1, 'k', 2, 'h', 0, 'l', 0, 'names', {{'n', 'k'}});
+else
+    M = [nG, nan(size(nG)), G];
+    map = struct('n', 1, 'k', 0, 'h', 3, 'l', 4, ...
+        'names', {{'n', 'h', 'l'}});
+end
+end
+
+function [M, header] = parseLoveTable(lines, filename)
+%PARSELOVETABLE The numeric rows of a column table, and its header line ("" if none).
+vals = {}; header = "";
 for k = 1:numel(lines)
     L = strtrim(lines(k));
     if L == "", continue; end
@@ -178,21 +207,20 @@ for k = 1:numel(lines)
     end
     vals{end+1} = q(:)'; %#ok<AGROW>
 end
-if ~isGroops
-    if isempty(vals)
-        error('shLowLevel:readLoveNumbers:noData', ...
-            'No numeric rows found in %s.', filename);
-    end
-    ncol = numel(vals{1});
-    if any(cellfun(@numel, vals) ~= ncol)
-        error('shLowLevel:readLoveNumbers:noData', ...
-            'Inconsistent column count in %s.', filename);
-    end
-    M = vertcat(vals{:});
-
-    % --------------------------------------------------- column mapping
-    map = resolveColumns(opts.Columns, header, ncol, filename);
+if isempty(vals)
+    error('shLowLevel:readLoveNumbers:noData', ...
+        'No numeric rows found in %s.', filename);
 end
+ncol = numel(vals{1});
+if any(cellfun(@numel, vals) ~= ncol)
+    error('shLowLevel:readLoveNumbers:noData', ...
+        'Inconsistent column count in %s.', filename);
+end
+M = vertcat(vals{:});
+end
+
+function [n, kn, hn, ln] = loveColumns(M, map)
+%LOVECOLUMNS Unique ascending degrees and their k, h, l columns (NaN where absent).
 n = M(:, map.n);
 if any(n < 0 | n ~= round(n))
     error('shLowLevel:readLoveNumbers:badColumns', ...
@@ -204,78 +232,70 @@ kn = nan(size(n)); hn = nan(size(n)); ln = nan(size(n));
 if map.k > 0, kn = M(iu, map.k); end
 if map.h > 0, hn = M(iu, map.h); end
 if map.l > 0, ln = M(iu, map.l); end
-
-% ----------------------------------------------- coverage/interpolation
-interpolated = false(size(n));
-if ~isempty(opts.Nmax)
-    N = opts.Nmax;
-    if n(1) > 0 || n(end) < N
-        error('shLowLevel:readLoveNumbers:degreeGap', ...
-            ['Table spans degrees %d..%d but 0..%d requested - ' ...
-             'interpolation cannot extrapolate.'], n(1), n(end), N);
-    end
-    want = (0:N)';
-    miss = ~ismember(want, n);
-    if any(miss) && opts.Interp == "none"
-        error('shLowLevel:readLoveNumbers:degreeGap', ...
-            ['Degrees missing from the table (first gap at n=%d). ' ...
-             'Sparse Farrell-style tables need Interp="pchip".'], ...
-            want(find(miss, 1)));
-    end
-    if any(miss)
-        x = log1p(n);  xi = log1p(want);
-        knI = interp1(x, kn, xi, 'pchip');
-        hnI = nan(size(want)); lnI = hnI;
-        if map.h > 0, hnI = interp1(x, hn, xi, 'pchip'); end
-        if map.l > 0, lnI = interp1(x, ln, xi, 'pchip'); end
-        interpolated = miss;
-        n = want; kn = knI; hn = hnI; ln = lnI;
-    else
-        keep = ismember(n, want);
-        n = n(keep); kn = kn(keep); hn = hn(keep); ln = ln(keep);
-        interpolated = false(size(n));
-    end
 end
 
-% -------------------------------------------------- degree-1 frame shift
-frameNote = "as-in-file";
-if strlength(opts.OutFrame) > 0 && opts.InFrame ~= opts.OutFrame
-    i1 = find(n == 1, 1);
-    if isempty(i1)
-        error('shLowLevel:readLoveNumbers:needsDegree1', ...
-            'Frame conversion needs degree 1 in the table.');
-    end
-    pairKey = opts.InFrame + ">" + opts.OutFrame;
-    switch pairKey
-        case "CE>CF"
-            needHL(map, pairKey);
-            d = (hn(i1) + 2 * ln(i1)) / 3;
-        case "CE>CM"
-            needK(map, pairKey);
-            d = 1 + kn(i1);
-        case "CF>CM"
-            needK(map, pairKey);
-            d = 1 + kn(i1);
-        case "CM>CF"
-            needHL(map, pairKey);
-            d = (hn(i1) + 2 * ln(i1)) / 3;
-        otherwise   % "CF>CE", "CM>CE"
-            error('shLowLevel:readLoveNumbers:frameNotRecoverable', ...
-                ['%s: the CE-frame values are not recoverable from ' ...
-                 '%s-frame numbers alone (the defining shift is ' ...
-                 'expressed in CE values; Blewitt 2003).'], ...
-                pairKey, opts.InFrame);
-    end
-    if map.k > 0, kn(i1) = kn(i1) - d; end
-    if map.h > 0, hn(i1) = hn(i1) - d; end
-    if map.l > 0, ln(i1) = ln(i1) - d; end
-    frameNote = pairKey + sprintf(" (degree-1 shift %+.6g)", d);
+function [n, kn, hn, ln, interpolated] = applyDegreeCoverage(n, kn, hn, ln, map, N, interp)
+%APPLYDEGREECOVERAGE Check 0..N is covered, fill gaps by pchip if asked, cut at N.
+if n(1) > 0 || n(end) < N
+    error('shLowLevel:readLoveNumbers:degreeGap', ...
+        ['Table spans degrees %d..%d but 0..%d requested - ' ...
+         'interpolation cannot extrapolate.'], n(1), n(end), N);
+end
+want = (0:N)';
+miss = ~ismember(want, n);
+if any(miss) && interp == "none"
+    error('shLowLevel:readLoveNumbers:degreeGap', ...
+        ['Degrees missing from the table (first gap at n=%d). ' ...
+         'Sparse Farrell-style tables need Interp="pchip".'], ...
+        want(find(miss, 1)));
+end
+if any(miss)
+    x = log1p(n);  xi = log1p(want);
+    knI = interp1(x, kn, xi, 'pchip');
+    hnI = nan(size(want)); lnI = hnI;
+    if map.h > 0, hnI = interp1(x, hn, xi, 'pchip'); end
+    if map.l > 0, lnI = interp1(x, ln, xi, 'pchip'); end
+    interpolated = miss;
+    n = want; kn = knI; hn = hnI; ln = lnI;
+else
+    keep = ismember(n, want);
+    n = n(keep); kn = kn(keep); hn = hn(keep); ln = ln(keep);
+    interpolated = false(size(n));
+end
 end
 
-LN = struct('n', n, 'kn', kn, 'hn', hn, 'ln', ln);
-info = struct('source', string(filename), ...
-    'columns', strjoin(map.names, ' '), ...
-    'frame', frameNote, 'interpolated', interpolated);
+function [kn, hn, ln, frameNote] = shiftDegree1Frame(n, kn, hn, ln, map, inFrame, outFrame)
+%SHIFTDEGREE1FRAME Shift the degree-1 numbers from INFRAME to OUTFRAME (Blewitt 2003).
+i1 = find(n == 1, 1);
+if isempty(i1)
+    error('shLowLevel:readLoveNumbers:needsDegree1', ...
+        'Frame conversion needs degree 1 in the table.');
+end
+pairKey = inFrame + ">" + outFrame;
+switch pairKey
+    case "CE>CF"
+        needHL(map, pairKey);
+        d = (hn(i1) + 2 * ln(i1)) / 3;
+    case "CE>CM"
+        needK(map, pairKey);
+        d = 1 + kn(i1);
+    case "CF>CM"
+        needK(map, pairKey);
+        d = 1 + kn(i1);
+    case "CM>CF"
+        needHL(map, pairKey);
+        d = (hn(i1) + 2 * ln(i1)) / 3;
+    otherwise   % "CF>CE", "CM>CE"
+        error('shLowLevel:readLoveNumbers:frameNotRecoverable', ...
+            ['%s: the CE-frame values are not recoverable from ' ...
+             '%s-frame numbers alone (the defining shift is ' ...
+             'expressed in CE values; Blewitt 2003).'], ...
+            pairKey, inFrame);
+end
+if map.k > 0, kn(i1) = kn(i1) - d; end
+if map.h > 0, hn(i1) = hn(i1) - d; end
+if map.l > 0, ln(i1) = ln(i1) - d; end
+frameNote = pairKey + sprintf(" (degree-1 shift %+.6g)", d);
 end
 
 function needHL(map, key)

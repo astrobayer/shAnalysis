@@ -224,27 +224,8 @@ if strlength(opts.GADFolder) > 0            % optional GAD restore
         nGad, T, opts.GADFolder);
 end
 if opts.RemoveLandLeakage
-    kn1 = opts.kn; if size(kn1, 2) > 1, kn1 = kn1(:, 2); end
-    nmaxC = size(Cs, 1) - 1;
-    for k = 1:T
-        Lc = zeros(size(Cs, 1)); Ls = Lc; Oc = Lc; Os = Lc;
-        for it = 1:opts.LandLeakIter
-            EL = shLowLevel.shSynthesis(Cs(:,:,k) - Oc, Ss(:,:,k) - Os, ...
-                GM, R, lat, lon, 'Quantity','ewh', 'kn',kn1, 'Nmin',0);
-            EL(mk) = 0;
-            gL = shCoefficients.analysis(EL, lat, lon, nmaxC, ...
-                kn = kn1, Quantity = "ewh");
-            Lc = gL.C; Ls = gL.S;
-            EO = shLowLevel.shSynthesis(Cs(:,:,k) - Lc, Ss(:,:,k) - Ls, ...
-                GM, R, lat, lon, 'Quantity','ewh', 'kn',kn1, 'Nmin',0);
-            EO(~mk) = 0;
-            gO = shCoefficients.analysis(EO, lat, lon, nmaxC, ...
-                kn = kn1, Quantity = "ewh");
-            Oc = gO.C; Os = gO.S;
-        end
-        Cs(:,:,k) = Cs(:,:,k) - Lc;
-        Ss(:,:,k) = Ss(:,:,k) - Ls;
-    end
+    [Cs, Ss] = local_separateLandLeakage(Cs, Ss, opts.kn, mk, lat, lon, GM, R, ...
+        opts.LandLeakIter);
     steps(end+1) = sprintf(...
         "iterative land-leakage separation (%d sweeps) for %d epochs", ...
         opts.LandLeakIter, T);
@@ -265,16 +246,7 @@ if fspec.kind == "gauss"
     end
     steps(end+1) = "filter " + opts.Filter + " applied before synthesis";
 end
-E = zeros(numel(lat), numel(lon), T); Pl = [];
-for k = 1:T
-    if isempty(Pl)
-        [E(:,:,k), ~, ~, Pl] = shLowLevel.shSynthesis(Cs(:,:,k), ...
-            Ss(:,:,k), GM, R, lat, lon, 'Quantity','ewh', 'kn',kn, 'Nmin',0);
-    else
-        E(:,:,k) = shLowLevel.shSynthesis(Cs(:,:,k), Ss(:,:,k), ...
-            GM, R, lat, lon, 'Quantity','ewh', 'kn',kn, 'Nmin',0, 'P',Pl);
-    end
-end
+E = synthesizeEwhStack(Cs, Ss, GM, R, lat, lon, kn);
 steps(end+1) = sprintf("EWH synthesis %d epochs, %g-deg grid, nmax %d", ...
     T, st, nmaxS);
 % ---- ocean-mean series + fits
@@ -286,8 +258,7 @@ Apix = (R^2) * cosd(LA2) * dphi * dlam;
 wA = Apix(mk); oceanArea = sum(wA);
 X = reshape(E, [], T);
 om = (wA' * X(mk(:), :))' / oceanArea * 100;              % cm
-A6 = [ones(T,1), ep-mean(ep), cos(2*pi*ep), sin(2*pi*ep), ...
-      cos(4*pi*ep), sin(4*pi*ep)];
+A6 = harmonicDesign(ep, T);
 nGaa = 0;
 if strlength(opts.GAAFolder) > 0
     [gaaM, nGaa] = local_gaaOceanMean(opts.GAAFolder, ep, GM, R, lat, lon, ...
@@ -369,5 +340,31 @@ for k = 1:T
     end
     gaaM(k) = (wA' * E(mk)) / oceanArea * 100;
     nGaa = nGaa + 1;
+end
+end
+
+function [Cs, Ss] = local_separateLandLeakage(Cs, Ss, kn1, mk, lat, lon, GM, R, nIter)
+%LOCAL_SEPARATELANDLEAKAGE Per epoch, split the field into its land part (outside
+%   the ocean mask MK) and ocean part in NITER sweeps, and remove the land part.
+if size(kn1, 2) > 1, kn1 = kn1(:, 2); end
+nmaxC = size(Cs, 1) - 1;
+for k = 1:size(Cs, 3)
+    Lc = zeros(size(Cs, 1)); Ls = Lc; Oc = Lc; Os = Lc;
+    for it = 1:nIter
+        EL = shLowLevel.shSynthesis(Cs(:,:,k) - Oc, Ss(:,:,k) - Os, ...
+            GM, R, lat, lon, 'Quantity','ewh', 'kn',kn1, 'Nmin',0);
+        EL(mk) = 0;
+        gL = shCoefficients.analysis(EL, lat, lon, nmaxC, ...
+            kn = kn1, Quantity = "ewh");
+        Lc = gL.C; Ls = gL.S;
+        EO = shLowLevel.shSynthesis(Cs(:,:,k) - Lc, Ss(:,:,k) - Ls, ...
+            GM, R, lat, lon, 'Quantity','ewh', 'kn',kn1, 'Nmin',0);
+        EO(~mk) = 0;
+        gO = shCoefficients.analysis(EO, lat, lon, nmaxC, ...
+            kn = kn1, Quantity = "ewh");
+        Oc = gO.C; Os = gO.S;
+    end
+    Cs(:,:,k) = Cs(:,:,k) - Lc;
+    Ss(:,:,k) = Ss(:,:,k) - Ls;
 end
 end

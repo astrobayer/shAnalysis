@@ -235,38 +235,7 @@ switch kind
         [N, b, ltpl] = weighted(B.T, y, opts.Cov);
         nobs = P;
     case "neq"
-        if isempty(opts.NEQ)
-            error('shLowLevel:regionalNEQ:missingInput', ...
-                'Kind "neq" needs NEQ (fields N and b, or a readSINEX NEQ result).');
-        end
-        e = opts.NEQ;
-        ltpl = NaN;
-        nobs = NaN;
-        if isfield(e, 'M') && isfield(e, 'x') && ~isempty(e.M)
-            Nsh = e.M;
-            bsh = e.M * e.x(:);
-            if isfield(e, 'stats') && ~isempty(e.stats)
-                if isfield(e.stats, 'wsos'), ltpl = e.stats.wsos; end
-                if isfield(e.stats, 'nobs'), nobs = e.stats.nobs; end
-            end
-        elseif isfield(e, 'N') && isfield(e, 'b')
-            Nsh = e.N;
-            bsh = e.b(:);
-            if isfield(e, 'ltpl') && ~isempty(e.ltpl), ltpl = e.ltpl; end
-            if isfield(e, 'nobs') && ~isempty(e.nobs), nobs = e.nobs; end
-        else
-            error('shLowLevel:regionalNEQ:missingInput', ...
-                'NEQ carries neither N and b nor a readSINEX M and x.');
-        end
-        if ~isequal(size(Nsh), [P P]) || numel(bsh) ~= P
-            error('shLowLevel:regionalNEQ:sizeMismatch', ...
-                ['The SH normal equation is %s with %d right-hand sides; the ' ...
-                 'basis index has P = %d (read SINEX with Index = B.idx).'], ...
-                mat2str(size(Nsh)), numel(bsh), P);
-        end
-        N = full(B.T' * Nsh * B.T);
-        N = (N + N') / 2;
-        b = full(B.T' * bsh);
+        [N, b, ltpl, nobs] = neqKind(B, opts.NEQ, P);
     case "points"
         need(opts, ["Values", "LatDeg", "LonDeg", "Cov"], kind);
         A = pointDesign(B, opts);
@@ -482,4 +451,46 @@ dn = d(:, 1) .* (-sp .* cl) + d(:, 2) .* (-sp .* sl) + d(:, 3) .* cp;
 de = d(:, 1) .* (-sl) + d(:, 2) .* cl;
 du = d(:, 1) .* (cp .* cl) + d(:, 2) .* (cp .* sl) + d(:, 3) .* sp;
 A = full((dn .* north + de .* east + du .* up) * B.T);
+end
+
+function [N, b, ltpl, nobs] = neqKind(B, e, P)
+%NEQKIND The SH normal equation E (N and b, or a readSINEX M and x) mapped
+%   into the basis: N = T' Nsh T, b = T' bsh.
+if isempty(e)
+    error('shLowLevel:regionalNEQ:missingInput', ...
+        'Kind "neq" needs NEQ (fields N and b, or a readSINEX NEQ result).');
+end
+[Nsh, bsh, ltpl, nobs] = neqFields(e);
+if ~isequal(size(Nsh), [P P]) || numel(bsh) ~= P
+    error('shLowLevel:regionalNEQ:sizeMismatch', ...
+        ['The SH normal equation is %s with %d right-hand sides; the ' ...
+         'basis index has P = %d (read SINEX with Index = B.idx).'], ...
+        mat2str(size(Nsh)), numel(bsh), P);
+end
+N = full(B.T' * Nsh * B.T);
+N = (N + N') / 2;
+b = full(B.T' * bsh);
+end
+
+function [Nsh, bsh, ltpl, nobs] = neqFields(e)
+%NEQFIELDS The SH normal matrix, right-hand side, l'Pl and observation
+%   count of E, from N and b or from a readSINEX M and x (NaN when absent).
+ltpl = NaN;
+nobs = NaN;
+if isfield(e, 'M') && isfield(e, 'x') && ~isempty(e.M)
+    Nsh = e.M;
+    bsh = e.M * e.x(:);
+    if isfield(e, 'stats') && ~isempty(e.stats)
+        if isfield(e.stats, 'wsos'), ltpl = e.stats.wsos; end
+        if isfield(e.stats, 'nobs'), nobs = e.stats.nobs; end
+    end
+elseif isfield(e, 'N') && isfield(e, 'b')
+    Nsh = e.N;
+    bsh = e.b(:);
+    if isfield(e, 'ltpl') && ~isempty(e.ltpl), ltpl = e.ltpl; end
+    if isfield(e, 'nobs') && ~isempty(e.nobs), nobs = e.nobs; end
+else
+    error('shLowLevel:regionalNEQ:missingInput', ...
+        'NEQ carries neither N and b nor a readSINEX M and x.');
+end
 end

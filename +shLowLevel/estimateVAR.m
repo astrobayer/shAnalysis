@@ -172,6 +172,51 @@ if T < 3 * P && opts.Shrink == 0 && opts.Structure == "full"
 end
 
 % ---- empirical (cross-)covariances Sigma(0..p) (Kurtenbach 3.82/3.83)
+Sig = empiricalCovariances(X, p, opts);
+
+% ---- Yule-Walker solve, per structure. "full" is the dense original;
+%      "diagonal"/"orderblock" run the SAME solve on 1 x 1 / block
+%      submatrices of the Sigma(h), which is exact when the true
+%      process is (block-)decoupled and a strong regularizer when it
+%      is not (measured on the live monthly series - see help).
+blocks = solveBlocks(opts.Structure, opts.Blocks, P);
+[Phi, Q] = yuleWalker(Sig, blocks, p, P);
+PhiAll = [Phi{:}];
+
+% ---- stability diagnostic on the companion matrix
+B = zeros(p * P);
+B(1:P, :) = PhiAll;
+if p > 1
+    B(P+1:end, 1:(p-1)*P) = eye((p-1)*P);
+end
+specRadius = max(abs(eig(B)));
+if specRadius >= 1
+    warning('shLowLevel:estimateVAR:unstable', ...
+        ['Companion spectral radius %.4f >= 1: the estimated process is ' ...
+         'not stationary. Filtering will diverge over long gaps - reduce ' ...
+         'the state dimension, increase Shrink, or condition with CondFun.'], ...
+        specRadius);
+end
+
+Sig0 = (Sig{1} + Sig{1}.') / 2;
+M = [];
+if opts.Structure ~= "full"
+    M = zeros(P);
+    for b = 1:numel(blocks), M(blocks{b}, blocks{b}) = 1; end
+    Sig0 = Sig0 .* M;    % structure-consistent: B Sig0 B' + Q ~ Sig0
+end
+
+% ---- stationary covariance of the companion state [x_t; ...; x_(t-p+1)]
+Sc = companionCovariance(Sig, Sig0, M, p, P);
+model = struct('Phi', {Phi}, 'Q', Q, 'Sigma0', Sig0, ...
+    'SigmaCompanion', Sc, 'order', p, 'P', P, 'specRadius', specRadius);
+end
+
+% ---------------------------------------------------------------- local
+function Sig = empiricalCovariances(X, p, opts)
+%EMPIRICALCOVARIANCES Sigma(0..p) of X with Shrink, Sigma0Add and CondFun applied;
+%   refuses a state of zero variance.
+[P, T] = size(X);
 Sig = cell(1, p + 1);
 Sig{1} = (X * X.') / T;
 for h = 1:p
@@ -205,30 +250,33 @@ if ~isempty(zv)
          'X): the Yule-Walker solve is singular. Drop them from the ' ...
          'state or use Shrink > 0.'], mat2str(zv(:)'));
 end
+end
 
-% ---- Yule-Walker solve, per structure. "full" is the dense original;
-%      "diagonal"/"orderblock" run the SAME solve on 1 x 1 / block
-%      submatrices of the Sigma(h), which is exact when the true
-%      process is (block-)decoupled and a strong regularizer when it
-%      is not (measured on the live monthly series - see help).
-switch opts.Structure
+function blocks = solveBlocks(structure, userBlocks, P)
+%SOLVEBLOCKS the index blocks the Yule-Walker solve runs on, for Structure.
+switch structure
     case "full"
         blocks = {1:P};
     case "diagonal"
         blocks = num2cell(1:P);
     case "orderblock"
-        if isempty(opts.Blocks)
+        if isempty(userBlocks)
             error('shLowLevel:estimateVAR:needBlocks', ...
                 'Structure="orderblock" requires Blocks (e.g. one index vector per (m, C/S) pair from shIndex).');
         end
-        cover = sort(cell2mat(cellfun(@(b) b(:).', opts.Blocks, ...
+        cover = sort(cell2mat(cellfun(@(b) b(:).', userBlocks, ...
             'UniformOutput', false)));
         if ~isequal(cover, 1:P)
             error('shLowLevel:estimateVAR:badBlocks', ...
                 'Blocks must partition 1:%d exactly.', P);
         end
-        blocks = opts.Blocks;
+        blocks = userBlocks;
 end
+end
+
+function [Phi, Q] = yuleWalker(Sig, blocks, p, P)
+%YULEWALKER Phi_1..Phi_p and the symmetrized Q from the Yule-Walker equations,
+%   solved block by block.
 Phi = cell(1, p);
 for k = 1:p, Phi{k} = zeros(P); end
 Q = zeros(P);
@@ -263,36 +311,14 @@ for b = 1:numel(blocks)
     Q(ib, ib) = Qb;
 end
 Q = (Q + Q.') / 2;
-PhiAll = [Phi{:}];
-
-% ---- stability diagnostic on the companion matrix
-B = zeros(p * P);
-B(1:P, :) = PhiAll;
-if p > 1
-    B(P+1:end, 1:(p-1)*P) = eye((p-1)*P);
-end
-specRadius = max(abs(eig(B)));
-if specRadius >= 1
-    warning('shLowLevel:estimateVAR:unstable', ...
-        ['Companion spectral radius %.4f >= 1: the estimated process is ' ...
-         'not stationary. Filtering will diverge over long gaps - reduce ' ...
-         'the state dimension, increase Shrink, or condition with CondFun.'], ...
-        specRadius);
 end
 
-Sig0 = (Sig{1} + Sig{1}.') / 2;
-M = [];
-if opts.Structure ~= "full"
-    M = zeros(P);
-    for b = 1:numel(blocks), M(blocks{b}, blocks{b}) = 1; end
-    Sig0 = Sig0 .* M;    % structure-consistent: B Sig0 B' + Q ~ Sig0
-end
-
-% ---- stationary covariance of the companion state [x_t; ...; x_(t-p+1)]:
-%      the block-Toeplitz matrix of the Sigma(h) the solve used, block
-%      (i, j) = Sigma(j - i). A Yule-Walker fit reproduces Sigma(0..p)
-%      as its own autocovariances, so this solves S = Bc S Bc' + Qc
-%      (with the structure's mask on every lag).
+function Sc = companionCovariance(Sig, Sig0, M, p, P)
+%COMPANIONCOVARIANCE the stationary covariance of the companion state [x_t; ...;
+%   x_(t-p+1)]: the block-Toeplitz matrix of the Sigma(h) the solve used, block
+%   (i, j) = Sigma(j - i). A Yule-Walker fit reproduces Sigma(0..p) as its own
+%   autocovariances, so this solves S = Bc S Bc' + Qc (with the structure's
+%   mask M on every lag).
 Sc = zeros(p * P);
 for i = 1:p
     for j = 1:p
@@ -307,6 +333,4 @@ for i = 1:p
     end
 end
 Sc = (Sc + Sc.') / 2;
-model = struct('Phi', {Phi}, 'Q', Q, 'Sigma0', Sig0, ...
-    'SigmaCompanion', Sc, 'order', p, 'P', P, 'specRadius', specRadius);
 end

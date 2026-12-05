@@ -254,7 +254,10 @@ end
 assert(nmax >= 2, 'shLowLevel:leakageDataDriven:badNmax', ...
     'The grid supports nmax = %d; give at least 3 latitudes.', nmax);
 
-[wFilt, fname] = resolveFilter(opts.Filter, nmax);
+[wFilt, fname, msg] = resolveLeakageFilter(opts.Filter, nmax);
+if msg ~= ""
+    error('shLowLevel:leakageDataDriven:badFilter', '%s', msg);
+end
 
 % Quadrature weight per cell. Every integral below is a RATIO against the
 % catchment area, so the sphere radius and the longitude spacing cancel
@@ -395,24 +398,4 @@ function r = amplitudeRatio(target, source)
 A = [ones(numel(source), 1), source(:)];
 c = A \ target(:);
 r = c(2);
-end
-
-function [w, name] = resolveFilter(F, nmax)
-%RESOLVEFILTER Build the filter a spec names - shLowLevel.filterSpec
-%   reads the spec, so the vocabulary has one parser (A25).
-[spec, msg] = shLowLevel.filterSpec(F);
-if msg ~= ""
-    error('shLowLevel:leakageDataDriven:badFilter', '%s', msg);
-end
-name = spec.name;
-switch spec.kind
-    case "W"
-        w = spec.W;
-    case "none"
-        w = [];
-    case "gauss"
-        w = shLowLevel.shGaussianWeights(nmax, spec.radiusKm);
-    otherwise
-        w = shLowLevel.readDDK(char(spec.name), Nmax = nmax);
-end
 end

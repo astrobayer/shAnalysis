@@ -353,10 +353,7 @@ if strlength(opts.Dest) > 0 && insideToolbox(opts.Dest)
          'the data pool: leave Dest empty or give a folder outside it.'], ...
         opts.Dest);
 end
-hopt = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), hopt = [hopt, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+hopt = retryOptions(opts);
 none = strings(1, 0);
 info = struct('product', product, 'dest', "", 'fetched', none, ...
     'updated', none, 'skipped', none, 'failed', none, 'missing', none, ...
@@ -438,13 +435,9 @@ switch product
     case "ddk"
         lev = 1:8;
         if ~isempty(selection), lev = double(selection); end
-        o = {'Dest', opts.Dest, 'Timeout', timeoutOr(opts, 120), ...
-            'Proxy', opts.Proxy, 'Update', opts.Update, ...
-            'Quiet', opts.Quiet, 'BaseURL', opts.BaseURL};
+        o = laneOptions(opts, 120);
         [files, r] = fetchDDK(lev, o{:}, hopt{:});
-        info.dest = r.dest; info.source = r.url;
-        info.fetched = r.fetched; info.updated = r.updated;
-        info.skipped = r.skipped; info.failed = r.failed;
+        info = mergeLaneReport(info, r, r.url);
 
     case "gax"
         prods = ["GAD", "GAA"];
@@ -476,35 +469,23 @@ switch product
                 'Unknown GravIS item "%s"; the items are %s.', bad(1), ...
                 strjoin(known, ', '));
         end
-        o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
-            'Timeout', timeoutOr(opts, 300), 'Proxy', opts.Proxy, ...
-            'Update', opts.Update, 'Quiet', opts.Quiet};
+        o = laneOptions(opts, 300);
         [files, r] = fetchGravIS(items, o{:}, hopt{:});
-        info.dest = r.dest; info.source = r.source;
-        info.fetched = r.fetched; info.updated = r.updated;
-        info.skipped = r.skipped; info.failed = r.failed;
+        info = mergeLaneReport(info, r, r.source);
 
     case "loveNumbers"
         names = "all";
         if ~isempty(selection), names = reshape(string(selection), 1, []); end
-        o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
-            'Timeout', timeoutOr(opts, 60), 'Proxy', opts.Proxy, ...
-            'Update', opts.Update, 'Quiet', opts.Quiet};
+        o = laneOptions(opts, 60);
         [files, r] = fetchLoveNumbers(names, o{:}, hopt{:});
-        info.dest = r.dest; info.source = r.source;
-        info.fetched = r.fetched; info.updated = r.updated;
-        info.skipped = r.skipped; info.failed = r.failed;
+        info = mergeLaneReport(info, r, r.source);
 
     case "mascon"
         names = "CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc";
         if ~isempty(selection), names = reshape(string(selection), 1, []); end
-        o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
-            'Timeout', timeoutOr(opts, 600), 'Proxy', opts.Proxy, ...
-            'Update', opts.Update, 'Quiet', opts.Quiet};
+        o = laneOptions(opts, 600);
         [files, r] = fetchMascon(names, o{:}, hopt{:});
-        info.dest = r.dest; info.source = r.source;
-        info.fetched = r.fetched; info.updated = r.updated;
-        info.skipped = r.skipped; info.failed = r.failed;
+        info = mergeLaneReport(info, r, r.source);
 end
 files = reshape(string(files), 1, []);
 if ~opts.Quiet
@@ -518,6 +499,22 @@ end
 function t = timeoutOr(opts, dflt)
 t = opts.Timeout;
 if isnan(t), t = dflt; end
+end
+
+function o = laneOptions(opts, timeoutDefault)
+%LANEOPTIONS The name-value options the ddk, gravis, loveNumbers and mascon
+%   lanes share: Dest, BaseURL, Timeout (TIMEOUTDEFAULT when NaN), Proxy, ...
+o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
+    'Timeout', timeoutOr(opts, timeoutDefault), 'Proxy', opts.Proxy, ...
+    'Update', opts.Update, 'Quiet', opts.Quiet};
+end
+
+function info = mergeLaneReport(info, r, source)
+%MERGELANEREPORT Copy a lane's report R into INFO: dest, the fetched,
+%   updated, skipped and failed lists, and SOURCE as info.source.
+info.dest = r.dest; info.source = source;
+info.fetched = r.fetched; info.updated = r.updated;
+info.skipped = r.skipped; info.failed = r.failed;
 end
 
 function T = listCatalogue(product, selection, opts)
@@ -582,10 +579,8 @@ if ~opts.Quiet
     end
 end
 % the options every lane takes, and those of a lane, as the user gave them
-common = {'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), common = [common, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+common = [{'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy}, ...
+    retryOptions(opts)];
 calls = struct('product', {}, 'selection', {}, 'extra', {});
 for p = prods
     mir = {};

@@ -173,37 +173,7 @@ arguments
     opts.DayLength (1,1) double {mustBePositive, mustBeFinite} = 86400
     opts.Omega double {mustBeScalarOrEmpty, mustBePositive} = []
 end
-need = ["M", "R", "C", "A"];
-if (ischar(opts.Earth) || isstring(opts.Earth)) && isscalar(string(opts.Earth))
-    if string(opts.Earth) ~= "IERS2010"
-        error('shLowLevel:rotationExcitation:badEarth', ...
-            ['Earth = "%s" is not a convention this function knows; ' ...
-             'give "IERS2010" or a struct with M, R, C and A.'], ...
-            string(opts.Earth));
-    end
-    E = iers2010Earth();
-elseif ~isstruct(opts.Earth) || ~isscalar(opts.Earth) || ...
-        ~all(isfield(opts.Earth, need))
-    error('shLowLevel:rotationExcitation:noEarth', ...
-        ['Earth must be "IERS2010" or struct(''M'', .., ''R'', .., ' ...
-         '''C'', .., ''A'', ..): the Earth''s mass [kg], radius [m] and ' ...
-         'principal moments of inertia [kg m^2].']);
-else
-    E = opts.Earth;
-end
-for f = need
-    v = E.(f);
-    if ~(isnumeric(v) && isscalar(v) && isreal(v) && isfinite(v) && v > 0)
-        error('shLowLevel:rotationExcitation:badEarth', ...
-            'Earth.%s must be a positive finite scalar.', f);
-    end
-end
-if ~(E.C > E.A)
-    error('shLowLevel:rotationExcitation:badEarth', ...
-        ['Earth.C must exceed Earth.A: C - A, the difference of the ' ...
-         'principal moments, is what polar motion rests on.']);
-end
-E = struct('M', E.M, 'R', E.R, 'C', E.C, 'A', E.A);
+E = resolveEarth(opts.Earth);
 if isempty(opts.kn)
     error('shLowLevel:rotationExcitation:missingLoveNumbers', ...
         ['kn is required: load Love numbers are always user-supplied ' ...
@@ -279,4 +249,40 @@ M = GM / G;
 CminusA = J2 * M * aE^2;
 C = CminusA / H;
 E = struct('M', M, 'R', aE, 'C', C, 'A', C - CminusA);
+end
+
+function E = resolveEarth(earth)
+%RESOLVEEARTH The Earth constants M, R, C and A from "IERS2010" or a
+%   struct, each checked positive and finite, with C above A.
+need = ["M", "R", "C", "A"];
+if (ischar(earth) || isstring(earth)) && isscalar(string(earth))
+    if string(earth) ~= "IERS2010"
+        error('shLowLevel:rotationExcitation:badEarth', ...
+            ['Earth = "%s" is not a convention this function knows; ' ...
+             'give "IERS2010" or a struct with M, R, C and A.'], ...
+            string(earth));
+    end
+    E = iers2010Earth();
+elseif ~isstruct(earth) || ~isscalar(earth) || ...
+        ~all(isfield(earth, need))
+    error('shLowLevel:rotationExcitation:noEarth', ...
+        ['Earth must be "IERS2010" or struct(''M'', .., ''R'', .., ' ...
+         '''C'', .., ''A'', ..): the Earth''s mass [kg], radius [m] and ' ...
+         'principal moments of inertia [kg m^2].']);
+else
+    E = earth;
+end
+for f = need
+    v = E.(f);
+    if ~(isnumeric(v) && isscalar(v) && isreal(v) && isfinite(v) && v > 0)
+        error('shLowLevel:rotationExcitation:badEarth', ...
+            'Earth.%s must be a positive finite scalar.', f);
+    end
+end
+if ~(E.C > E.A)
+    error('shLowLevel:rotationExcitation:badEarth', ...
+        ['Earth.C must exceed Earth.A: C - A, the difference of the ' ...
+         'principal moments, is what polar motion rests on.']);
+end
+E = struct('M', E.M, 'R', E.R, 'C', E.C, 'A', E.A);
 end

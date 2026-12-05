@@ -264,7 +264,10 @@ if useMask
     assert(any(mask(:)), 'shLowLevel:leakageCorrect:emptyMask', ...
         'Mask selects no pixels - nothing to solve for.');
 end
-[wFilt, fname] = resolveFilter(opts.Filter, nmax);
+[wFilt, fname, msg] = resolveLeakageFilter(opts.Filter, nmax);
+if msg ~= ""
+    error('shLowLevel:leakageCorrect:badFilter', '%s', msg);
+end
 % Where the discrepancy principle looks. The residual must be measured
 % WHERE THE MODEL IS RESPONSIBLE. With a mask the model describes one
 % region while the data contains every other mass signal on the globe -
@@ -423,24 +426,4 @@ end
 % ------------------------------------------------------------- helpers
 function v = rmsOver(F, sel)
 v = sqrt(mean(F(sel).^2));
-end
-
-function [w, name] = resolveFilter(F, nmax)
-%RESOLVEFILTER Build the filter a spec names - shLowLevel.filterSpec
-%   reads the spec, so the vocabulary has one parser (A25).
-[spec, msg] = shLowLevel.filterSpec(F);
-if msg ~= ""
-    error('shLowLevel:leakageCorrect:badFilter', '%s', msg);
-end
-name = spec.name;
-switch spec.kind
-    case "W"
-        w = spec.W;
-    case "none"
-        w = [];
-    case "gauss"
-        w = shLowLevel.shGaussianWeights(nmax, spec.radiusKm);
-    otherwise
-        w = shLowLevel.readDDK(char(spec.name), Nmax = nmax);
-end
 end

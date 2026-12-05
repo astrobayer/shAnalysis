@@ -165,18 +165,7 @@ Pc = p * P;
 T = numel(obs);
 
 % ---- companion form (Kvas Sec. 2.3.1)
-B = zeros(Pc);
-B(1:P, :) = [model.Phi{:}];
-if p > 1
-    B(P+1:end, 1:(p-1)*P) = eye((p-1)*P);
-end
-Q = zeros(Pc);
-Q(1:P, 1:P) = model.Q;
-if p > 1 && isfield(model, 'SigmaCompanion') && ~isempty(model.SigmaCompanion)
-    S0 = model.SigmaCompanion;          % stationary companion covariance
-else
-    S0 = kron(eye(p), model.Sigma0);    % exact stationary init for p = 1
-end
+[B, Q, S0] = companionForm(model);
 
 full = opts.StoreCov == "full";
 useFile = opts.StoreCov == "matfile";
@@ -218,103 +207,26 @@ for t = 1:T
     end
 
     % ---- update
-    o = obs(t);
-    hasSol = isfield(o, 'l') && ~isempty(o.l);
-    hasNeq = isfield(o, 'N') && ~isempty(o.N);
-    if hasSol && hasNeq
-        error('shLowLevel:kalmanFilter:ambiguousObs', ...
-            'Epoch %d carries both l/R and N/b - provide one mode per epoch.', t);
-    end
-    if hasSol
-        l = o.l(:);
-        R = o.R;
-        if isvector(R), R = diag(R); end
-        if numel(l) ~= P || ~isequal(size(R), [P P])
-            error('shLowLevel:kalmanFilter:sizeMismatch', ...
-                'Epoch %d: l must be P x 1 and R P x P (or P x 1), P = %d.', t, P);
-        end
-        if ~all(isfinite(R), 'all') || any(diag(R) < 0)
-            error('shLowLevel:kalmanFilter:badR', ...
-                ['Epoch %d: R must be finite with non-negative variances ' ...
-                 '(min diagonal %g).'], t, min(diag(R)));
-        end
-        if ~all(isfinite(l))
-            error('shLowLevel:kalmanFilter:notFinite', ...
-                'Epoch %d: l holds NaN or Inf - leave a gap epoch empty.', t);
-        end
+    [xPl, PPl, qc, c, v] = updateEpoch(obs(t), xm, Pm, P, t, opts);
+    gap(t) = qc.gap;
+    rejected = qc.reject;
+    if ~qc.gap
         if doQC
-            d = l - xm(1:P);
-            S = Pm(1:P, 1:P) + R;
-            qcStat(t) = d.' * (S \ d);
-            qcDof(t) = P;
-            if opts.QC == "reject" && ...
-                    qcStat(t) > shLowLevel.chi2Quantile(1 - opts.QCAlpha, P)
-                qcReject(t) = true;
-                xf(:, t) = xm;
-                if full, Pf(:, :, t) = Pm; else, dPf(:, t) = diag(Pm); end
-                if useFile, mf.Pf(:, :, t) = Pm; end
-                xPrev = xm; PPrev = Pm;
-                continue
-            end
+            qcStat(t) = qc.stat;
+            qcDof(t) = qc.dof;
         end
-        if doLik
-            nll(t) = solutionTerm(Pm(1:P, 1:P), R, l - xm(1:P));
+        if rejected
+            qcReject(t) = true;                        % stored as predicted below
+        else
+            if doLik, nll(t) = v; end
+            if opts.Contribution, contrib(:, t) = c; end
         end
-        % observation touches the first block only: H = [I 0 ... 0]
-        PmH = Pm(:, 1:P);                              % Pm * H'
-        K = PmH / ((Pm(1:P, 1:P) + R).');              % gain, no inverse
-        xPl = xm + K * (l - xm(1:P));
-        % Joseph-stabilized update (v3.22): identical to (I-KH)Pm in
-        % exact arithmetic, but immune to the (I-K)Pm cancellation when
-        % R is small against the prior - the strong-daily-data regime.
-        % Measured (tools/dev/validate_kalman_qc.py J2, 50-digit ref):
-        % standard 1.3e-6 relative error, Joseph 1.9e-13.
-        IKH = eye(Pc);
-        IKH(:, 1:P) = IKH(:, 1:P) - K;
-        PPl = IKH * Pm * IKH.' + K * R * K.';
-        if opts.Contribution
-            contrib(:, t) = diag(K(1:P, :));
-        end
-    elseif hasNeq
-        if ~isequal(size(o.N), [P P]) || numel(o.b) ~= P
-            error('shLowLevel:kalmanFilter:sizeMismatch', ...
-                'Epoch %d: N must be P x P and b P x 1, P = %d.', t, P);
-        end
-        if ~all(isfinite(o.N), 'all') || ~all(isfinite(o.b))
-            error('shLowLevel:kalmanFilter:notFinite', ...
-                'Epoch %d: N or b holds NaN or Inf - leave a gap epoch empty.', t);
-        end
-        if doQC
-            u = o.b(:) - o.N * xm(1:P);
-            W = o.N * Pm(1:P, 1:P) * o.N + o.N;
-            qcStat(t) = u.' * lsqminnorm((W + W.') / 2, u);
-            qcDof(t) = rank(o.N);
-            if opts.QC == "reject" && ...
-                    qcStat(t) > shLowLevel.chi2Quantile(1 - opts.QCAlpha, qcDof(t))
-                qcReject(t) = true;
-                xf(:, t) = xm;
-                if full, Pf(:, :, t) = Pm; else, dPf(:, t) = diag(Pm); end
-                if useFile, mf.Pf(:, :, t) = Pm; end
-                xPrev = xm; PPrev = Pm;
-                continue
-            end
-        end
-        if doLik
-            nll(t) = neqTerm(Pm(1:P, 1:P), o.N, o.b(:), xm(1:P));
-        end
-        Nc = zeros(Pc); Nc(1:P, 1:P) = o.N;            % embed in companion space
-        bc = zeros(Pc, 1); bc(1:P) = o.b(:);
-        Jm = inv(Pm);                                  % information form
-        PPl = inv(Jm + Nc);
-        xPl = PPl * (Jm * xm + bc); %#ok<MINV>
-        if opts.Contribution
-            contrib(:, t) = diag(PPl(1:P, 1:P) * o.N);
-        end
-    else
-        gap(t) = true;                                 % prediction only
-        xPl = xm; PPl = Pm;
     end
-    PPl = (PPl + PPl.') / 2;
+    if ~rejected                                       % a rejected epoch keeps Pm as is
+        PPl = (PPl + PPl.') / 2;
+    end
+
+    % ---- store the epoch
     xf(:, t) = xPl;
     if full
         Pf(:, :, t) = PPl;
@@ -333,6 +245,142 @@ if full
     filt.Pf = Pf; filt.Pp = Pp;
 else
     filt.dPf = dPf; filt.dPp = dPp;
+end
+end
+
+function [B, Q, S0] = companionForm(model)
+%COMPANIONFORM Transition matrix B, process noise Q and start covariance S0
+%   of the VAR(p) model in companion space (Kvas Sec. 2.3.1).
+P = model.P;
+p = model.order;
+Pc = p * P;
+B = zeros(Pc);
+B(1:P, :) = [model.Phi{:}];
+if p > 1
+    B(P+1:end, 1:(p-1)*P) = eye((p-1)*P);
+end
+Q = zeros(Pc);
+Q(1:P, 1:P) = model.Q;
+if p > 1 && isfield(model, 'SigmaCompanion') && ~isempty(model.SigmaCompanion)
+    S0 = model.SigmaCompanion;          % stationary companion covariance
+else
+    S0 = kron(eye(p), model.Sigma0);    % exact stationary init for p = 1
+end
+end
+
+function [xPl, PPl, qc, c, v] = updateEpoch(o, xm, Pm, P, t, opts)
+%UPDATEEPOCH Measurement update of epoch t in the mode its record o carries;
+%   an empty record is a gap (qc.gap): the prediction passes through.
+hasSol = isfield(o, 'l') && ~isempty(o.l);
+hasNeq = isfield(o, 'N') && ~isempty(o.N);
+if hasSol && hasNeq
+    error('shLowLevel:kalmanFilter:ambiguousObs', ...
+        'Epoch %d carries both l/R and N/b - provide one mode per epoch.', t);
+end
+if hasSol
+    [xPl, PPl, qc, c, v] = solutionUpdate(o, xm, Pm, P, t, opts);
+elseif hasNeq
+    [xPl, PPl, qc, c, v] = neqUpdate(o, xm, Pm, P, t, opts);
+else
+    xPl = xm; PPl = Pm;                        % prediction only
+    qc = struct('stat', NaN, 'dof', NaN, 'reject', false, 'gap', true);
+    c = [];
+    v = 0;
+end
+end
+
+function [xPl, PPl, qc, c, v] = solutionUpdate(o, xm, Pm, P, t, opts)
+%SOLUTIONUPDATE Gain-form update of epoch t by a solution l = x + v, v ~ N(0, R).
+%   A QC-rejected epoch returns the prediction unchanged, qc.reject true.
+Pc = numel(xm);
+qc = struct('stat', NaN, 'dof', NaN, 'reject', false, 'gap', false);
+c = [];
+v = 0;
+l = o.l(:);
+R = o.R;
+if isvector(R), R = diag(R); end
+if numel(l) ~= P || ~isequal(size(R), [P P])
+    error('shLowLevel:kalmanFilter:sizeMismatch', ...
+        'Epoch %d: l must be P x 1 and R P x P (or P x 1), P = %d.', t, P);
+end
+if ~all(isfinite(R), 'all') || any(diag(R) < 0)
+    error('shLowLevel:kalmanFilter:badR', ...
+        ['Epoch %d: R must be finite with non-negative variances ' ...
+         '(min diagonal %g).'], t, min(diag(R)));
+end
+if ~all(isfinite(l))
+    error('shLowLevel:kalmanFilter:notFinite', ...
+        'Epoch %d: l holds NaN or Inf - leave a gap epoch empty.', t);
+end
+if opts.QC ~= "none"
+    d = l - xm(1:P);
+    S = Pm(1:P, 1:P) + R;
+    qc.stat = d.' * (S \ d);
+    qc.dof = P;
+    if opts.QC == "reject" && ...
+            qc.stat > shLowLevel.chi2Quantile(1 - opts.QCAlpha, P)
+        qc.reject = true;
+        xPl = xm; PPl = Pm;
+        return
+    end
+end
+if opts.Likelihood
+    v = solutionTerm(Pm(1:P, 1:P), R, l - xm(1:P));
+end
+% observation touches the first block only: H = [I 0 ... 0]
+PmH = Pm(:, 1:P);                              % Pm * H'
+K = PmH / ((Pm(1:P, 1:P) + R).');              % gain, no inverse
+xPl = xm + K * (l - xm(1:P));
+% Joseph-stabilized update (v3.22): identical to (I-KH)Pm in
+% exact arithmetic, but immune to the (I-K)Pm cancellation when
+% R is small against the prior - the strong-daily-data regime.
+% Measured (tools/dev/validate_kalman_qc.py J2, 50-digit ref):
+% standard 1.3e-6 relative error, Joseph 1.9e-13.
+IKH = eye(Pc);
+IKH(:, 1:P) = IKH(:, 1:P) - K;
+PPl = IKH * Pm * IKH.' + K * R * K.';
+if opts.Contribution
+    c = diag(K(1:P, :));
+end
+end
+
+function [xPl, PPl, qc, c, v] = neqUpdate(o, xm, Pm, P, t, opts)
+%NEQUPDATE Information-form update of epoch t by a normal equation N x = b.
+%   A QC-rejected epoch returns the prediction unchanged, qc.reject true.
+Pc = numel(xm);
+qc = struct('stat', NaN, 'dof', NaN, 'reject', false, 'gap', false);
+c = [];
+v = 0;
+if ~isequal(size(o.N), [P P]) || numel(o.b) ~= P
+    error('shLowLevel:kalmanFilter:sizeMismatch', ...
+        'Epoch %d: N must be P x P and b P x 1, P = %d.', t, P);
+end
+if ~all(isfinite(o.N), 'all') || ~all(isfinite(o.b))
+    error('shLowLevel:kalmanFilter:notFinite', ...
+        'Epoch %d: N or b holds NaN or Inf - leave a gap epoch empty.', t);
+end
+if opts.QC ~= "none"
+    u = o.b(:) - o.N * xm(1:P);
+    W = o.N * Pm(1:P, 1:P) * o.N + o.N;
+    qc.stat = u.' * lsqminnorm((W + W.') / 2, u);
+    qc.dof = rank(o.N);
+    if opts.QC == "reject" && ...
+            qc.stat > shLowLevel.chi2Quantile(1 - opts.QCAlpha, qc.dof)
+        qc.reject = true;
+        xPl = xm; PPl = Pm;
+        return
+    end
+end
+if opts.Likelihood
+    v = neqTerm(Pm(1:P, 1:P), o.N, o.b(:), xm(1:P));
+end
+Nc = zeros(Pc); Nc(1:P, 1:P) = o.N;            % embed in companion space
+bc = zeros(Pc, 1); bc(1:P) = o.b(:);
+Jm = inv(Pm);                                  % information form
+PPl = inv(Jm + Nc);
+xPl = PPl * (Jm * xm + bc); %#ok<MINV>
+if opts.Contribution
+    c = diag(PPl(1:P, 1:P) * o.N);
 end
 end
 

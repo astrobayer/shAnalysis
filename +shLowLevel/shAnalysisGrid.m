@@ -182,118 +182,138 @@ if ~all(isfinite(grid(:)))
 end
 
 latRad = deg2rad(lat); lonRad = deg2rad(lon);
-C = zeros(nmax+1); S = zeros(nmax+1);
 info = struct('method', char(method), 'nPoints', numel(grid), ...
     'unobservedDegrees', unobs(:)', 'regularized', opts.Kaula > 0);
 
+% rings and ls have always appended condEst and residRMS to info in
+% opposite orders; the field order is kept
 if method == "rings"
-    nlat = numel(lat); nlon = numel(lon);
-    dl = diff(lonRad);
-    if nlon < 2 || any(abs(dl - dl(1)) > 1e-9) || dl(1) <= 0 ...
-            || abs(nlon*dl(1) - 2*pi) > 1e-6
-        error('shLowLevel:shAnalysisGrid:badGrid', ...
-            'rings method requires a uniform full-circle longitude vector.');
-    end
-    if nlon <= 2*nmax
-        error('shLowLevel:shAnalysisGrid:badGrid', ...
-            'nlon=%d aliases orders for nmax=%d; need nlon > 2*nmax (or Method="ls").', ...
-            nlon, nmax);
-    end
-    w = ones(nlat, 1);
-    if opts.Weights == "coslat", w = sqrt(max(cos(latRad), 0)); end
-    % The per-order design matrices, their rank checks and condition
-    % numbers depend on the latitudes, nmax, the kernel, the weights and
-    % Kaula only - never on GRID. They are built once per such set and
-    % kept (ringOrders); a call with the same set only does the FFT and
-    % the solves. Every solve is still A \ b on the same A, so C, S and
-    % info are bitwise those of the per-call build (v6.1.2, WP10).
-    ord = ringOrders(nmax, latRad, kernel, w, opts.Weights, opts.Kaula, ...
-        opts.NoiseSigma);
-    % FFT across longitude; account for the grid's first longitude
-    G = fft(grid, [], 2) / nlon;               % nlat x nlon complex
-    condMax = 0; res0 = 0; resM = 0;
-    for m = 0:nmax
-        ph = exp(-1i * m * lonRad(1));
-        gm = G(:, m+1) * ph;
-        if m == 0
-            am = real(gm); bm = [];
-        else
-            am = 2*real(gm); bm = -2*imag(gm);
-        end
-        o = ord(m+1);
-        xc = solveOrder(o, w .* am, opts.Kaula);
-        C(o.idx, m+1) = xc;
-        condMax = max(condMax, o.cnd);
-        if m == 0
-            res0 = sum((am - o.A * xc).^2);
-        else
-            resM = resM + sum((am - o.A * xc).^2);
-            xs = solveOrder(o, w .* bm, opts.Kaula);
-            S(o.idx, m+1) = xs;
-            resM = resM + sum((bm - o.A * xs).^2);
-        end
-    end
-    info.condEst = condMax;
-    % Parseval: sum_j f_j^2 = nlon*sum_k |G_k|^2, where the fitted orders
-    % give nlon*(a0^2 + sum_{0<m<=nmax}(am^2+bm^2)/2). The orders the
-    % model cannot represent, m = nmax+1 .. nlon-1-nmax (both halves of
-    % the spectrum, the Nyquist bin of an even nlon once), are residual
-    % in full (N-009, numerics review 9.3.1)
-    resH = sum(abs(G(:, nmax+2:nlon-nmax)).^2, 'all');
-    info.residRMS = sqrt((nlon*(res0 + resM/2 + resH)) / max(nlat*nlon, 1));
+    [C, S, condEst, residRMS] = analyseRings(grid, latRad, lonRad, nmax, kernel, opts);
+    info.condEst = condEst;
+    info.residRMS = residRMS;
 else
-    % ---- scattered least squares via chunked normal equations
-    if nmax < 1
-        error('shLowLevel:shAnalysisGrid:badInput', ...
-            'Method="ls" requires nmax >= 1 (use "rings" for nmax=0).');
-    end
-    idx = shLowLevel.shIndex(nmax, Nmin = 0);
-    est = kernel(idx.n + 1) ~= 0;
-    Pn = nnz(est);
-    ATA = zeros(Pn); ATb = zeros(Pn, 1);
-    w2 = ones(numel(grid), 1);
-    if opts.Weights == "coslat", w2 = max(cos(latRad), 0); end
-    npts = numel(grid);
-    for i0 = 1:opts.ChunkSize:npts
-        ii = i0:min(i0 + opts.ChunkSize - 1, npts);
-        Y = shLowLevel.ylm(latRad(ii), lonRad(ii), idx);       % npts_chunk x P
-        Y = Y .* kernel(idx.n + 1)';
-        Y = Y(:, est);
-        ATA = ATA + Y' * (w2(ii) .* Y);
-        ATb = ATb + Y' * (w2(ii) .* grid(ii));
-    end
-    if opts.Kaula > 0
-        sigK = opts.Kaula * 1e-5 ./ max(idx.n(est), 1).^2;
-        % the prior relative to the data sigma: A'A/s^2 + 1/sigK^2 times
-        % s^2 (N-023); [] keeps the implied s = 1 grid unit, bitwise
-        if ~isempty(opts.NoiseSigma), sigK = sigK / opts.NoiseSigma; end
-        ATA = ATA + diag(1 ./ sigK.^2);
-    end
-    [R_, flag] = chol(ATA);
-    if flag ~= 0
-        error('shLowLevel:shAnalysisGrid:rankDeficient', ...
-            ['Normal equations are singular: the sampling does not ' ...
-             'determine all %d coefficients. Reduce nmax or set Kaula>0.'], Pn);
-    end
-    rc = rcond(ATA);
-    if rc < 1e-13 && opts.Kaula == 0
-        error('shLowLevel:shAnalysisGrid:rankDeficient', ...
-            ['Normal equations numerically singular (rcond=%.1e). ' ...
-             'Reduce nmax or set Kaula>0.'], rc);
-    end
-    x = R_ \ (R_' \ ATb);
-    xf = zeros(idx.P, 1); xf(est) = x;
-    [C, S] = shLowLevel.csFromVec(xf, idx);
-    % residual RMS (second pass, chunked)
-    residSS = 0;
-    for i0 = 1:opts.ChunkSize:npts
-        ii = i0:min(i0 + opts.ChunkSize - 1, npts);
-        Y = shLowLevel.ylm(latRad(ii), lonRad(ii), idx) .* kernel(idx.n + 1)';
-        residSS = residSS + sum((grid(ii) - Y * xf).^2);
-    end
-    info.residRMS = sqrt(residSS / npts);
-    info.condEst = 1 / rc;
+    [C, S, condEst, residRMS] = analyseScattered(grid, latRad, lonRad, nmax, ...
+        kernel, opts);
+    info.residRMS = residRMS;
+    info.condEst = condEst;
 end
+end
+
+function [C, S, condEst, residRMS] = analyseRings(grid, latRad, lonRad, nmax, kernel, opts)
+%ANALYSERINGS The rings method: FFT along each latitude ring, then one
+%   least-squares solve per order over the latitudes.
+C = zeros(nmax+1); S = zeros(nmax+1);
+nlat = numel(latRad); nlon = numel(lonRad);
+dl = diff(lonRad);
+if nlon < 2 || any(abs(dl - dl(1)) > 1e-9) || dl(1) <= 0 ...
+        || abs(nlon*dl(1) - 2*pi) > 1e-6
+    error('shLowLevel:shAnalysisGrid:badGrid', ...
+        'rings method requires a uniform full-circle longitude vector.');
+end
+if nlon <= 2*nmax
+    error('shLowLevel:shAnalysisGrid:badGrid', ...
+        'nlon=%d aliases orders for nmax=%d; need nlon > 2*nmax (or Method="ls").', ...
+        nlon, nmax);
+end
+w = ones(nlat, 1);
+if opts.Weights == "coslat", w = sqrt(max(cos(latRad), 0)); end
+% The per-order design matrices, their rank checks and condition
+% numbers depend on the latitudes, nmax, the kernel, the weights and
+% Kaula only - never on GRID. They are built once per such set and
+% kept (ringOrders); a call with the same set only does the FFT and
+% the solves. Every solve is still A \ b on the same A, so C, S and
+% info are bitwise those of the per-call build (v6.1.2, WP10).
+ord = ringOrders(nmax, latRad, kernel, w, opts.Weights, opts.Kaula, ...
+    opts.NoiseSigma);
+% FFT across longitude; account for the grid's first longitude
+G = fft(grid, [], 2) / nlon;               % nlat x nlon complex
+condMax = 0; res0 = 0; resM = 0;
+for m = 0:nmax
+    ph = exp(-1i * m * lonRad(1));
+    gm = G(:, m+1) * ph;
+    if m == 0
+        am = real(gm); bm = [];
+    else
+        am = 2*real(gm); bm = -2*imag(gm);
+    end
+    o = ord(m+1);
+    xc = solveOrder(o, w .* am, opts.Kaula);
+    C(o.idx, m+1) = xc;
+    condMax = max(condMax, o.cnd);
+    if m == 0
+        res0 = sum((am - o.A * xc).^2);
+    else
+        resM = resM + sum((am - o.A * xc).^2);
+        xs = solveOrder(o, w .* bm, opts.Kaula);
+        S(o.idx, m+1) = xs;
+        resM = resM + sum((bm - o.A * xs).^2);
+    end
+end
+condEst = condMax;
+% Parseval: sum_j f_j^2 = nlon*sum_k |G_k|^2, where the fitted orders
+% give nlon*(a0^2 + sum_{0<m<=nmax}(am^2+bm^2)/2). The orders the
+% model cannot represent, m = nmax+1 .. nlon-1-nmax (both halves of
+% the spectrum, the Nyquist bin of an even nlon once), are residual
+% in full (N-009, numerics review 9.3.1)
+resH = sum(abs(G(:, nmax+2:nlon-nmax)).^2, 'all');
+residRMS = sqrt((nlon*(res0 + resM/2 + resH)) / max(nlat*nlon, 1));
+end
+
+function [C, S, condEst, residRMS] = analyseScattered(grid, latRad, lonRad, nmax, ...
+    kernel, opts)
+%ANALYSESCATTERED Scattered least squares through chunked normal equations,
+%   optionally Kaula-regularised.
+% ---- scattered least squares via chunked normal equations
+if nmax < 1
+    error('shLowLevel:shAnalysisGrid:badInput', ...
+        'Method="ls" requires nmax >= 1 (use "rings" for nmax=0).');
+end
+idx = shLowLevel.shIndex(nmax, Nmin = 0);
+est = kernel(idx.n + 1) ~= 0;
+Pn = nnz(est);
+ATA = zeros(Pn); ATb = zeros(Pn, 1);
+w2 = ones(numel(grid), 1);
+if opts.Weights == "coslat", w2 = max(cos(latRad), 0); end
+npts = numel(grid);
+for i0 = 1:opts.ChunkSize:npts
+    ii = i0:min(i0 + opts.ChunkSize - 1, npts);
+    Y = shLowLevel.ylm(latRad(ii), lonRad(ii), idx);       % npts_chunk x P
+    Y = Y .* kernel(idx.n + 1)';
+    Y = Y(:, est);
+    ATA = ATA + Y' * (w2(ii) .* Y);
+    ATb = ATb + Y' * (w2(ii) .* grid(ii));
+end
+if opts.Kaula > 0
+    sigK = opts.Kaula * 1e-5 ./ max(idx.n(est), 1).^2;
+    % the prior relative to the data sigma: A'A/s^2 + 1/sigK^2 times
+    % s^2 (N-023); [] keeps the implied s = 1 grid unit, bitwise
+    if ~isempty(opts.NoiseSigma), sigK = sigK / opts.NoiseSigma; end
+    ATA = ATA + diag(1 ./ sigK.^2);
+end
+[R_, flag] = chol(ATA);
+if flag ~= 0
+    error('shLowLevel:shAnalysisGrid:rankDeficient', ...
+        ['Normal equations are singular: the sampling does not ' ...
+         'determine all %d coefficients. Reduce nmax or set Kaula>0.'], Pn);
+end
+rc = rcond(ATA);
+if rc < 1e-13 && opts.Kaula == 0
+    error('shLowLevel:shAnalysisGrid:rankDeficient', ...
+        ['Normal equations numerically singular (rcond=%.1e). ' ...
+         'Reduce nmax or set Kaula>0.'], rc);
+end
+x = R_ \ (R_' \ ATb);
+xf = zeros(idx.P, 1); xf(est) = x;
+[C, S] = shLowLevel.csFromVec(xf, idx);
+% residual RMS (second pass, chunked)
+residSS = 0;
+for i0 = 1:opts.ChunkSize:npts
+    ii = i0:min(i0 + opts.ChunkSize - 1, npts);
+    Y = shLowLevel.ylm(latRad(ii), lonRad(ii), idx) .* kernel(idx.n + 1)';
+    residSS = residSS + sum((grid(ii) - Y * xf).^2);
+end
+residRMS = sqrt(residSS / npts);
+condEst = 1 / rc;
 end
 
 function ord = ringOrders(nmax, latRad, kernel, w, weights, kaula, noiseSigma)

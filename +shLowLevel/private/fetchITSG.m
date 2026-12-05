@@ -47,57 +47,7 @@ end
 hopt = retryOptions(opts);
 base = opts.BaseURL;
 localBase = isfolder(base);
-% ---- months = "all": enumerate every .gfc in the release folder(s)
-if (isstring(months) || ischar(months)) && isscalar(string(months)) ...
-        && string(months) == "all"
-    if daily
-        error('shLowLevel:downloadData:allDaily', ...
-            'months = "all" with the daily product would fetch tens of GB; give explicit months/years.');
-    end
-    rels = opts.Release;
-    if strlength(rels) == 0
-        rels = ["ITSG-Grace2018", "ITSG-Grace_operational"];
-    end
-    names = strings(1, 0);
-    for rr = rels
-        folder = sprintf("%s/%s/monthly/monthly_n%d", base, rr, opts.Nmax);
-        if localBase
-            dd = dir(fullfile(char(folder), '*.gfc'));
-            names = [names, string({dd.name})]; %#ok<AGROW>
-        else
-            html = "";
-            for wfTry = 1:4
-                try
-                    html = webread(folder + "/", weboptions('Timeout', opts.Timeout));
-                    break
-                catch wfME
-                    if wfTry == 4, rethrow(wfME); end
-                    pause(httpRetryDelay(wfTry, NaN));
-                end
-            end
-            tok = regexp(html, 'href="([^"]+\.gfc)"', 'tokens');
-            names = [names, string(cellfun(@(t) t{1}, tok, ...
-                'UniformOutput', false))]; %#ok<AGROW>
-        end
-    end
-    names = unique(names, 'stable');
-    assert(~isempty(names), 'shLowLevel:downloadData:emptyFolder', ...
-        'No .gfc files found (release/nmax combination present on server?).');
-    mm = extractBetween(names, "_n" + string(opts.Nmax) + "_", ".gfc");
-    mm = unique(mm(:)', 'stable');
-elseif isnumeric(months)
-    mm = strings(1, 0);
-    for y = months(:)'
-        assert(y >= 2002 && y <= 2100, 'shLowLevel:downloadData:badMonth', ...
-            'Year %g outside 2002..2100.', y);
-        mm = [mm, compose("%04d-%02d", y, (1:12)')']; %#ok<AGROW>
-    end
-else
-    mm = string(months(:)');
-    ok = ~cellfun('isempty', regexp(cellstr(mm), '^\d{4}-\d{2}$', 'once'));
-    assert(all(ok), 'shLowLevel:downloadData:badMonth', ...
-        'Months must be numeric years or "YYYY-MM" strings.');
-end
+mm = resolveMonths(months, opts, daily, base, localBase);
 dest = opts.Dest;
 if strlength(dest) == 0
     sub = 'monthly';
@@ -150,16 +100,7 @@ for m = mm
             skipped(end+1) = string(fp); files(end+1) = string(fp); %#ok<AGROW>
             continue
         end
-        tmpf = fp + ".part";
-        try
-            if localBase
-                copyfile(char(url), char(tmpf));
-            else
-                webFetch(url, tmpf, hopt{:}, ...
-                    Timeout = opts.Timeout, Proxy = opts.Proxy);
-            end
-            shLowLevel.shReadGFC(tmpf);                % verify BEFORE swap
-            shLowLevel.safeMove(tmpf, fp);
+        if fetchOneFile(url, fp, localBase, hopt, opts)
             files(end+1) = string(fp); %#ok<AGROW>
             if present
                 updated(end+1) = string(fp); %#ok<AGROW>
@@ -171,16 +112,13 @@ for m = mm
                     ternary(present, 'updated', 'fetched'), fn, ...
                     ternary(daily, ' (and following days...)', ''));
             end
-        catch
-            if isfile(tmpf), delete(tmpf); end  % partial download
-            if present
-                % failed refresh: the existing file stays authoritative
-                skipped(end+1) = string(fp); files(end+1) = string(fp); %#ok<AGROW>
-            else
-                missing(end+1) = tag; %#ok<AGROW>
-                if ~opts.Quiet && ~daily
-                    fprintf('  missing %s (gap or dropout)\n', m);
-                end
+        elseif present
+            % failed refresh: the existing file stays authoritative
+            skipped(end+1) = string(fp); files(end+1) = string(fp); %#ok<AGROW>
+        else
+            missing(end+1) = tag; %#ok<AGROW>
+            if ~opts.Quiet && ~daily
+                fprintf('  missing %s (gap or dropout)\n', m);
             end
         end
     end
@@ -193,18 +131,77 @@ info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
     'missing', missing, 'dest', dest, 'base', base);
 end
 
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
+function mm = resolveMonths(months, opts, daily, base, localBase)
+%RESOLVEMONTHS The requested months as "YYYY-MM" strings: every .gfc of the
+%   release folder(s) for "all", twelve per numeric year, or the strings given.
+if (isstring(months) || ischar(months)) && isscalar(string(months)) ...
+        && string(months) == "all"
+    if daily
+        error('shLowLevel:downloadData:allDaily', ...
+            'months = "all" with the daily product would fetch tens of GB; give explicit months/years.');
+    end
+    rels = opts.Release;
+    if strlength(rels) == 0
+        rels = ["ITSG-Grace2018", "ITSG-Grace_operational"];
+    end
+    names = strings(1, 0);
+    for rr = rels
+        folder = sprintf("%s/%s/monthly/monthly_n%d", base, rr, opts.Nmax);
+        if localBase
+            dd = dir(fullfile(char(folder), '*.gfc'));
+            names = [names, string({dd.name})]; %#ok<AGROW>
+        else
+            html = "";
+            for wfTry = 1:4
+                try
+                    html = webread(folder + "/", weboptions('Timeout', opts.Timeout));
+                    break
+                catch wfME
+                    if wfTry == 4, rethrow(wfME); end
+                    pause(httpRetryDelay(wfTry, NaN));
+                end
+            end
+            tok = regexp(html, 'href="([^"]+\.gfc)"', 'tokens');
+            names = [names, string(cellfun(@(t) t{1}, tok, ...
+                'UniformOutput', false))]; %#ok<AGROW>
+        end
+    end
+    names = unique(names, 'stable');
+    assert(~isempty(names), 'shLowLevel:downloadData:emptyFolder', ...
+        'No .gfc files found (release/nmax combination present on server?).');
+    mm = extractBetween(names, "_n" + string(opts.Nmax) + "_", ".gfc");
+    mm = unique(mm(:)', 'stable');
+elseif isnumeric(months)
+    mm = strings(1, 0);
+    for y = months(:)'
+        assert(y >= 2002 && y <= 2100, 'shLowLevel:downloadData:badMonth', ...
+            'Year %g outside 2002..2100.', y);
+        mm = [mm, compose("%04d-%02d", y, (1:12)')']; %#ok<AGROW>
+    end
+else
+    mm = string(months(:)');
+    ok = ~cellfun('isempty', regexp(cellstr(mm), '^\d{4}-\d{2}$', 'once'));
+    assert(all(ok), 'shLowLevel:downloadData:badMonth', ...
+        'Months must be numeric years or "YYYY-MM" strings.');
+end
 end
 
-function c = retryOptions(opts)
-%RETRYOPTIONS The retry options the caller gave, as name-value pairs for
-%   httpFetch; an option not given is not forwarded, so httpFetch's own
-%   default is the only one.
-c = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm)
-        c = [c, {char(nm), opts.(nm)}]; %#ok<AGROW>
+function ok = fetchOneFile(url, fp, localBase, hopt, opts)
+%FETCHONEFILE Copy or download one .gfc to FP through a .part file, verify it
+%   before the swap; false (and no .part left) when any step fails.
+tmpf = fp + ".part";
+try
+    if localBase
+        copyfile(char(url), char(tmpf));
+    else
+        webFetch(url, tmpf, hopt{:}, ...
+            Timeout = opts.Timeout, Proxy = opts.Proxy);
     end
+    shLowLevel.shReadGFC(tmpf);                % verify BEFORE swap
+    shLowLevel.safeMove(tmpf, fp);
+    ok = true;
+catch
+    if isfile(tmpf), delete(tmpf); end  % partial download
+    ok = false;
 end
 end

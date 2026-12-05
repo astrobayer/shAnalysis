@@ -310,6 +310,84 @@ idx = shLowLevel.shIndex(nmax);
 P = idx.P;
 
 % ---- 1./2. process model from the model series residuals
+model = chainProcessModel(tsm, idx, opts);
+
+% ---- 3. observation records
+solMode = isa(obsIn, 'shSeries');
+if solMode
+    [obsEpochs, getObs, climObs] = solutionObservations(obsIn, idx, nmax, opts);
+    sigma2Ep = [];
+elseif isstring(obsIn) || ischar(obsIn)
+    [obsEpochs, getObs, sigma2Ep, folders] = neqObservations(obsIn, idx, tsm, opts);
+    climObs = [];
+else
+    error('shLowLevel:kalmanChain:badInput', ...
+        'OBSIN must be an shSeries or a SINEX folder path.');
+end
+
+sec = [];
+by = [];
+if hasSecond
+    sec = secondCalibration(opts.SecondSeries, obsIn, idx, opts);
+end
+epGrid = epochGrid(obsEpochs, sec, opts);
+T = numel(epGrid);
+[obs, sigma2Ep] = gridRecords(epGrid, obsEpochs, opts.Tolerance, getObs, sigma2Ep);
+if hasSecond
+    [obs, by] = addSecondObservations(obs, epGrid, sec, climObs, idx, opts);
+end
+
+% ---- 4./5. filter and smooth
+store = filterStore(opts);
+filt = shLowLevel.kalmanFilter(model, obs, StoreCov=store, ...
+    QC=opts.QC, QCAlpha=opts.QCAlpha);
+if opts.Smoother
+    smo = shLowLevel.rtsSmoother(filt);
+    xs = smo.xs; sig = smo.sig;
+else
+    xs = filt.xf(1:P, :); sig = sqrt(max(filt.dPf(1:P, :), 0));
+end
+if store == "matfile" && isfile(filt.covFile)
+    delete(filt.covFile);                      % chain-internal temp, never left behind
+end
+
+% ---- 6. repack (restore the observation climatology on the grid first)
+[Cs, Ss, sC, sS] = gridStacks(xs, sig, idx, epGrid, climObs, ...
+    solMode && opts.Climatology);
+hist = chainHistory(solMode, opts, T, filt, hasSecond, by);
+if solMode
+    ts = shSeries(Cs, Ss=Ss, Epochs=epGrid, SigmaCs=sC, SigmaSs=sS, ...
+        ProductType="KALMAN", History=hist);
+else
+    % v6.3.0: the files are in ModelSeries' GM and R (checked or converted)
+    ts = shSeries(Cs, Ss=Ss, Epochs=epGrid, SigmaCs=sC, SigmaSs=sS, ...
+        ProductType="KALMAN", History=hist, GM=tsm.GM, R=tsm.R);
+end
+
+memGB = 8 * numel(epGrid) * (model.order * P)^2 * 2 * double(opts.Smoother) / 1e9;
+rep = struct('mode', ternary(solMode, "solution", "neq"), ...
+    'order', opts.Order, 'nEpochs', T, 'nGaps', nnz(filt.gap), ...
+    'qcStat', filt.qcStat, 'nRejected', nnz(filt.qcReject), ...
+    'specRadius', model.specRadius, ...
+    'meanContribution', mean(filt.contrib, 1), ...
+    'epochs', epGrid, 'gap', filt.gap, 'model', model, 'memGB', memGB);
+if ~solMode
+    rep.centers = folders(:);
+    rep.sigma2 = sigma2Ep;
+end
+if hasSecond
+    [oc, os] = shLowLevel.csFromVec(sec.off, idx);
+    rep.observedBy = by;
+    rep.second = struct('scale', sec.scale, 'sigma', sec.sigma, ...
+        'offsetC', oc, 'offsetS', os, 'overlap', sec.overlap);
+end
+end
+
+% ---------------------------------------------------------------- local
+function model = chainProcessModel(tsm, idx, opts)
+%CHAINPROCESSMODEL The VAR(Order) process model from the residuals of the
+%   model series about its own climatology (steps 1 and 2).
+P = idx.P;
 [~, resid] = tsm.climatology;
 X = zeros(P, resid.nEpochs);
 for k = 1:resid.nEpochs
@@ -333,94 +411,94 @@ else
         Shrink=opts.Shrink, CondFun=opts.CondFun, ...
         Structure=opts.Structure);
 end
+end
 
-% ---- 3. observation records
-solMode = isa(obsIn, 'shSeries');
-if solMode
-    tsObs = obsIn;
-    if tsObs.nmax ~= nmax
-        error('shLowLevel:kalmanChain:nmaxMismatch', ...
-            'Observation nmax %d ~= model nmax %d - truncate first.', ...
-            tsObs.nmax, nmax);
-    end
-    if opts.Climatology && opts.FitClimatology == "filtered"
-        % A34: fit the climatology to a first pass without one
-        o1 = opts;
-        o1.Climatology = false;
-        o1.FitClimatology = "observations";
-        a1 = namedargs2cell(o1);
-        ts1 = shLowLevel.kalmanChain(obsIn, a1{:});
-        climObs = ts1.climatology;
-        tsObs = tsObs - climatologySeries(climObs, tsObs);
-    elseif opts.Climatology
-        [climObs, tsObs] = tsObs.climatology;
-    else
-        climObs = [];
-    end
-    obsEpochs = tsObs.epochs(:);
-    getObs = @(k) solutionRecord(tsObs, k, idx, opts.NoiseCov);
-    sigma2Ep = [];
-elseif isstring(obsIn) || ischar(obsIn)
-    folders = string(obsIn); folders = folders(:).';
-    F = numel(folders);
-    snxAll = {}; epAll = []; ctrAll = [];
-    for c = 1:F
-        files = dir(fullfile(char(folders(c)), char(opts.Pattern)));
-        if isempty(files)
-            error('shLowLevel:kalmanChain:noFiles', ...
-                'No files matching %s in %s.', opts.Pattern, folders(c));
-        end
-        for k = 1:numel(files)
-            s = shLowLevel.readSINEX( ...
-                fullfile(files(k).folder, files(k).name), Index=idx);
-            if ~strcmp(s.kind, 'NEQ')
-                error('shLowLevel:kalmanChain:notNEQ', ...
-                    '%s carries no normal-equation block (kind = ''%s'').', ...
-                    files(k).name, s.kind);
-            end
-            snxAll{end+1} = s; %#ok<AGROW>
-            epAll(end+1, 1) = s.epoch; %#ok<AGROW>
-            ctrAll(end+1, 1) = c; %#ok<AGROW>
-        end
-    end
-    snxAll = harmoniseConventions(snxAll, tsm, opts);
-    if F > 1 && ~isempty(opts.NeqWeights) && numel(opts.NeqWeights) ~= F
-        error('shLowLevel:kalmanChain:badNeqWeights', ...
-            'NeqWeights has %d entries for %d centers.', ...
-            numel(opts.NeqWeights), F);
-    end
-    % ---- cluster files into epoch groups within Tolerance
-    [epS, ordS] = sort(epAll);
-    snxAll = snxAll(ordS); ctrAll = ctrAll(ordS);
-    grpOf = zeros(numel(epS), 1); g = 0;
-    for k = 1:numel(epS)
-        if k == 1 || epS(k) - epS(k-1) > opts.Tolerance
-            g = g + 1;
-        end
-        grpOf(k) = g;
-    end
-    nGrp = g;
-    obsEpochs = zeros(nGrp, 1);
-    groups = cell(1, nGrp); groupCtr = cell(1, nGrp);
-    for g = 1:nGrp
-        mem = find(grpOf == g);
-        obsEpochs(g) = mean(epS(mem));
-        groups{g} = snxAll(mem); groupCtr{g} = ctrAll(mem);
-    end
-    sigma2Ep = NaN(F, nGrp);
-    climObs = [];
-    getObs = @(g) neqGroupRecord(groups{g}, opts.NeqWeights, groupCtr{g});
+function [obsEpochs, getObs, climObs] = solutionObservations(obsIn, idx, nmax, opts)
+%SOLUTIONOBSERVATIONS Solution mode: the series reduced by its climatology
+%   (fitted as FitClimatology says) and its per-epoch record function.
+tsObs = obsIn;
+if tsObs.nmax ~= nmax
+    error('shLowLevel:kalmanChain:nmaxMismatch', ...
+        'Observation nmax %d ~= model nmax %d - truncate first.', ...
+        tsObs.nmax, nmax);
+end
+if opts.Climatology && opts.FitClimatology == "filtered"
+    % A34: fit the climatology to a first pass without one
+    o1 = opts;
+    o1.Climatology = false;
+    o1.FitClimatology = "observations";
+    a1 = namedargs2cell(o1);
+    ts1 = shLowLevel.kalmanChain(obsIn, a1{:});
+    climObs = ts1.climatology;
+    tsObs = tsObs - climatologySeries(climObs, tsObs);
+elseif opts.Climatology
+    [climObs, tsObs] = tsObs.climatology;
 else
-    error('shLowLevel:kalmanChain:badInput', ...
-        'OBSIN must be an shSeries or a SINEX folder path.');
+    climObs = [];
+end
+obsEpochs = tsObs.epochs(:);
+getObs = @(k) solutionRecord(tsObs, k, idx, opts.NoiseCov);
 end
 
-if hasSecond
-    sec = secondCalibration(opts.SecondSeries, obsIn, idx, opts);
+function [obsEpochs, getObs, sigma2Ep, folders] = neqObservations(obsIn, idx, tsm, opts)
+%NEQOBSERVATIONS Neq mode: read the SINEX folder(s), harmonise conventions,
+%   cluster the files into epoch groups and return the group record function.
+folders = string(obsIn); folders = folders(:).';
+F = numel(folders);
+snxAll = {}; epAll = []; ctrAll = [];
+for c = 1:F
+    files = dir(fullfile(char(folders(c)), char(opts.Pattern)));
+    if isempty(files)
+        error('shLowLevel:kalmanChain:noFiles', ...
+            'No files matching %s in %s.', opts.Pattern, folders(c));
+    end
+    for k = 1:numel(files)
+        s = shLowLevel.readSINEX( ...
+            fullfile(files(k).folder, files(k).name), Index=idx);
+        if ~strcmp(s.kind, 'NEQ')
+            error('shLowLevel:kalmanChain:notNEQ', ...
+                '%s carries no normal-equation block (kind = ''%s'').', ...
+                files(k).name, s.kind);
+        end
+        snxAll{end+1} = s; %#ok<AGROW>
+        epAll(end+1, 1) = s.epoch; %#ok<AGROW>
+        ctrAll(end+1, 1) = c; %#ok<AGROW>
+    end
 end
+snxAll = harmoniseConventions(snxAll, tsm, opts);
+if F > 1 && ~isempty(opts.NeqWeights) && numel(opts.NeqWeights) ~= F
+    error('shLowLevel:kalmanChain:badNeqWeights', ...
+        'NeqWeights has %d entries for %d centers.', ...
+        numel(opts.NeqWeights), F);
+end
+% ---- cluster files into epoch groups within Tolerance
+[epS, ordS] = sort(epAll);
+snxAll = snxAll(ordS); ctrAll = ctrAll(ordS);
+grpOf = zeros(numel(epS), 1); g = 0;
+for k = 1:numel(epS)
+    if k == 1 || epS(k) - epS(k-1) > opts.Tolerance
+        g = g + 1;
+    end
+    grpOf(k) = g;
+end
+nGrp = g;
+obsEpochs = zeros(nGrp, 1);
+groups = cell(1, nGrp); groupCtr = cell(1, nGrp);
+for g = 1:nGrp
+    mem = find(grpOf == g);
+    obsEpochs(g) = mean(epS(mem));
+    groups{g} = snxAll(mem); groupCtr{g} = ctrAll(mem);
+end
+sigma2Ep = NaN(F, nGrp);
+getObs = @(g) neqGroupRecord(groups{g}, opts.NeqWeights, groupCtr{g});
+end
+
+function epGrid = epochGrid(obsEpochs, sec, opts)
+%EPOCHGRID The output epochs: Epochs if given, else the observation epochs
+%   plus every SecondSeries epoch inside their span that they lack.
 if isempty(opts.Epochs)
     epGrid = obsEpochs;
-    if hasSecond
+    if ~isempty(sec)
         dS = min(abs(sec.t - obsEpochs.'), [], 2);
         add = sec.t(dS >= opts.SecondTolerance & sec.t >= min(obsEpochs) & ...
             sec.t <= max(obsEpochs));
@@ -429,111 +507,75 @@ if isempty(opts.Epochs)
 else
     epGrid = sort(opts.Epochs(:));
 end
-T = numel(epGrid);
-obs = repmat(struct('l', [], 'R', [], 'N', [], 'b', []), 1, T);
-for t = 1:T
-    [d, k] = min(abs(obsEpochs - epGrid(t)));
-    if d <= opts.Tolerance
-        [obs(t), s2k, ck] = getObs(k);
-        if ~solMode && ~isempty(s2k)
-            sigma2Ep(ck, k) = s2k;
-        end
-    end
-end
-if hasSecond
-    % each epoch of the second series observes the grid epoch nearest it
-    by = repmat("none", 1, T);
-    for t = 1:T
-        if ~isempty(obs(t).l), by(t) = "primary"; end
-    end
-    [dS, tS] = min(abs(epGrid.' - sec.t), [], 2);
-    for kS = find(dS < opts.SecondTolerance).'
-        t = tS(kS);
-        c = zeros(P, 1);
-        if opts.Climatology
-            gc = climObs.eval(sec.t(kS));
-            c = shLowLevel.vecFromCS(gc.C, gc.S, idx);
-        end
-        obs(t) = addSecond(obs(t), sec, kS, idx, c);
-        if any(by(t) == ["primary", "both"])
-            by(t) = "both";
-        else
-            by(t) = "second";
-        end
-    end
 end
 
-% ---- 4./5. filter and smooth
+function [obs, by] = addSecondObservations(obs, epGrid, sec, climObs, idx, opts)
+%ADDSECONDOBSERVATIONS Add every SecondSeries epoch to the grid epoch nearest
+%   it, and label each epoch by who observes it.
+P = idx.P;
+T = numel(epGrid);
+by = repmat("none", 1, T);
+for t = 1:T
+    if ~isempty(obs(t).l), by(t) = "primary"; end
+end
+[dS, tS] = min(abs(epGrid.' - sec.t), [], 2);
+for kS = find(dS < opts.SecondTolerance).'
+    t = tS(kS);
+    c = zeros(P, 1);
+    if opts.Climatology
+        gc = climObs.eval(sec.t(kS));
+        c = shLowLevel.vecFromCS(gc.C, gc.S, idx);
+    end
+    obs(t) = addSecond(obs(t), sec, kS, idx, c);
+    if any(by(t) == ["primary", "both"])
+        by(t) = "both";
+    else
+        by(t) = "second";
+    end
+end
+end
+
+function store = filterStore(opts)
+%FILTERSTORE kalmanFilter's StoreCov for this run: "auto" is "full" with the
+%   smoother and "diag" without it.
 if opts.StoreCov == "auto"
     store = "full"; if ~opts.Smoother, store = "diag"; end
 else
     store = opts.StoreCov;
 end
-filt = shLowLevel.kalmanFilter(model, obs, StoreCov=store, ...
-    QC=opts.QC, QCAlpha=opts.QCAlpha);
-if opts.Smoother
-    smo = shLowLevel.rtsSmoother(filt);
-    xs = smo.xs; sig = smo.sig;
-    if store == "matfile" && isfile(filt.covFile)
-        delete(filt.covFile);                  % chain-internal temp
-    end
-else
-    xs = filt.xf(1:P, :); sig = sqrt(max(filt.dPf(1:P, :), 0));
-    if store == "matfile" && isfile(filt.covFile)
-        delete(filt.covFile);                  % never read: no leak
-    end
 end
 
-% ---- 6. repack (restore the observation climatology on the grid first)
+function [Cs, Ss, sC, sS] = gridStacks(xs, sig, idx, epGrid, climObs, restore)
+%GRIDSTACKS Coefficient and sigma stacks of the states xs and sigmas sig on
+%   the grid, with the observation climatology added back when RESTORE.
+nmax = idx.Lmax;
+T = numel(epGrid);
 L1 = nmax + 1;
 Cs = zeros(L1, L1, T); Ss = zeros(L1, L1, T);
 sC = zeros(L1, L1, T); sS = zeros(L1, L1, T);
 for t = 1:T
     [Cs(:,:,t), Ss(:,:,t)] = shLowLevel.csFromVec(xs(:, t), idx);
     [sC(:,:,t), sS(:,:,t)] = shLowLevel.csFromVec(sig(:, t), idx);
-    if solMode && opts.Climatology
+    if restore
         gc = climObs.eval(epGrid(t));
         Cs(:,:,t) = Cs(:,:,t) + gc.C;
         Ss(:,:,t) = Ss(:,:,t) + gc.S;
     end
 end
+end
+
+function hist = chainHistory(solMode, opts, T, filt, hasSecond, by)
+%CHAINHISTORY The history line of the output series.
 hist = sprintf( ...
     "kalmanChain: %s mode, VAR(%d), %d epochs (%d gaps), smoother=%d", ...
-    tern(solMode, "solution", "neq"), opts.Order, T, nnz(filt.gap), ...
+    ternary(solMode, "solution", "neq"), opts.Order, T, nnz(filt.gap), ...
     opts.Smoother);
 if hasSecond
     hist = [hist, sprintf(", second series: %d epochs, %d of them alone", ...
         nnz(by == "second" | by == "both"), nnz(by == "second"))];
 end
-if solMode
-    ts = shSeries(Cs, Ss=Ss, Epochs=epGrid, SigmaCs=sC, SigmaSs=sS, ...
-        ProductType="KALMAN", History=hist);
-else
-    % v6.3.0: the files are in ModelSeries' GM and R (checked or converted)
-    ts = shSeries(Cs, Ss=Ss, Epochs=epGrid, SigmaCs=sC, SigmaSs=sS, ...
-        ProductType="KALMAN", History=hist, GM=tsm.GM, R=tsm.R);
 end
 
-memGB = 8 * numel(epGrid) * (model.order * P)^2 * 2 * double(opts.Smoother) / 1e9;
-rep = struct('mode', tern(solMode, "solution", "neq"), ...
-    'order', opts.Order, 'nEpochs', T, 'nGaps', nnz(filt.gap), ...
-    'qcStat', filt.qcStat, 'nRejected', nnz(filt.qcReject), ...
-    'specRadius', model.specRadius, ...
-    'meanContribution', mean(filt.contrib, 1), ...
-    'epochs', epGrid, 'gap', filt.gap, 'model', model, 'memGB', memGB);
-if ~solMode
-    rep.centers = folders(:);
-    rep.sigma2 = sigma2Ep;
-end
-if hasSecond
-    [oc, os] = shLowLevel.csFromVec(sec.off, idx);
-    rep.observedBy = by;
-    rep.second = struct('scale', sec.scale, 'sigma', sec.sigma, ...
-        'offsetC', oc, 'offsetS', os, 'overlap', sec.overlap);
-end
-end
-
-% ---------------------------------------------------------------- local
 function [o, s2, ctr] = solutionRecord(tsObs, k, idx, noiseCov)
 s2 = []; ctr = []; %#ok<NASGU> % uniform 3-output record contract
 g = tsObs.at(k);
@@ -619,18 +661,7 @@ if ~all(isfinite(tsB.Cs(:))) || ~all(isfinite(tsB.Ss(:)))
     error('shLowLevel:kalmanChain:secondNotFinite', ...
         'SecondSeries holds NaN or Inf: drop those epochs first (ts.dropNaN).');
 end
-n1 = nmax + 1;
-given = ~(isstring(opts.SecondNoise) || ischar(opts.SecondNoise));
-if given
-    g = opts.SecondNoise;
-    if ~isnumeric(g) || numel(g) ~= n1 || ~all(isfinite(g(:))) || any(g(:) <= 0)
-        error('shLowLevel:kalmanChain:badSecondNoise', ...
-            'SecondNoise must be "overlap" or %d positive finite sigmas, one per degree.', n1);
-    end
-elseif string(opts.SecondNoise) ~= "overlap"
-    error('shLowLevel:kalmanChain:badSecondNoise', ...
-        'SecondNoise must be "overlap" or %d positive finite sigmas, one per degree.', n1);
-end
+given = checkSecondNoise(opts.SecondNoise, nmax + 1);
 tB = tsB.epochs(:);
 tR = tsR.epochs(:);
 XB = zeros(P, numel(tB));
@@ -660,14 +691,45 @@ for j = 1:M
         VR(:, j) = diag(rec.R);
     end
 end
+[s, sig] = calibrateByDegree(XR, VR, XB(:, iB), idx, opts.SecondScale);
+if given
+    sig = opts.SecondNoise(:);
+    sig(setdiff(0:nmax, unique(idx.n)) + 1) = 0;
+end
+off = mean(XB(:, iB), 2) - s(idx.n + 1) .* mean(XR, 2);
+sec = struct('t', tB, 'X', XB, 'scale', s, 'sigma', sig, 'off', off, ...
+    'overlap', M);
+end
+
+function given = checkSecondNoise(secondNoise, n1)
+%CHECKSECONDNOISE Whether SecondNoise gives the sigmas (else "overlap"
+%   calibrates them); errors on anything else.
+given = ~(isstring(secondNoise) || ischar(secondNoise));
+if given
+    g = secondNoise;
+    if ~isnumeric(g) || numel(g) ~= n1 || ~all(isfinite(g(:))) || any(g(:) <= 0)
+        error('shLowLevel:kalmanChain:badSecondNoise', ...
+            'SecondNoise must be "overlap" or %d positive finite sigmas, one per degree.', n1);
+    end
+elseif string(secondNoise) ~= "overlap"
+    error('shLowLevel:kalmanChain:badSecondNoise', ...
+        'SecondNoise must be "overlap" or %d positive finite sigmas, one per degree.', n1);
+end
+end
+
+function [s, sig] = calibrateByDegree(XR, VR, XBm, idx, fitScale)
+%CALIBRATEBYDEGREE Per-degree scale s_n (errors in variables) and noise
+%   sigma_n of the matched second-series epochs XBm against XR (variances VR).
+nmax = idx.Lmax;
+n1 = nmax + 1;
 dR = XR - mean(XR, 2);
-dB = XB(:, iB) - mean(XB(:, iB), 2);
+dB = XBm - mean(XBm, 2);
 s = zeros(n1, 1);
 sig = zeros(n1, 1);
 for n = 0:nmax
     k = idx.n == n;
     if ~any(k), continue; end
-    if opts.SecondScale
+    if fitScale
         den = sum(dR(k, :).^2, 'all') - sum(VR(k, :), 'all');
         if den > 0
             s(n + 1) = max(sum(dB(k, :) .* dR(k, :), 'all') / den, 0);
@@ -679,13 +741,6 @@ for n = 0:nmax
     v = mean((dB(k, :) - s(n + 1) * dR(k, :)).^2, 'all') - fl;
     sig(n + 1) = sqrt(max(v, fl));
 end
-if given
-    sig = opts.SecondNoise(:);
-    sig(setdiff(0:nmax, unique(idx.n)) + 1) = 0;
-end
-off = mean(XB(:, iB), 2) - s(idx.n + 1) .* mean(XR, 2);
-sec = struct('t', tB, 'X', XB, 'scale', s, 'sigma', sig, 'off', off, ...
-    'overlap', M);
 end
 
 function o = addSecond(o, sec, kS, idx, c)
@@ -716,23 +771,4 @@ elseif ~isempty(o.l)
 else
     o = struct('l', [], 'R', [], 'N', diag(w), 'b', bb);
 end
-end
-
-function out = tern(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function s = climatologySeries(clim, ts)
-%CLIMATOLOGYSERIES The climatology CLIM evaluated at the epochs of TS, as
-%   an shSeries with TS's constants, so that TS - s is epoch-matched.
-n1 = ts.nmax + 1;
-nT = ts.nEpochs;
-C = zeros(n1, n1, nT);
-S = C;
-for k = 1:nT
-    g = clim.eval(ts.epochs(k));
-    C(:, :, k) = g.C;
-    S(:, :, k) = g.S;
-end
-s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
 end

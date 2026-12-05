@@ -131,91 +131,106 @@ end
 sw = sqrt(w);
 Aw = A .* sw;
 
-P = size(X,1);
+Wfin = [];
 if ~opts.Robust
     coef = Aw \ (sw .* X');                     % ncol x P
-    Nw = Aw' * Aw;
 else
-    coef = zeros(ncol, P);
-    Wfin = ones(T, P);
-    for p = 1:P
-        y = X(p,:)';
-        c = Aw \ (sw .* y);
-        wr = w;
-        for it = 1:opts.MaxIter
-            r = y - A*c;
-            s = 1.4826 * median(abs(r - median(r)));
-            if s <= 0, break; end
-            hub = min(1, opts.HuberK ./ max(abs(r)/s, eps));
-            wr = w .* hub;
-            swr = sqrt(wr);
-            cNew = (A .* swr) \ (y .* swr);
-            if norm(cNew - c) <= 1e-12 * max(norm(c), 1), c = cNew; break; end
-            c = cNew;
-        end
-        coef(:,p) = c;
-        Wfin(:,p) = wr;
-    end
+    [coef, Wfin] = huberFit(X, A, Aw, sw, w, opts);
 end
 
 model = (A * coef)';                            % P x T
 Xres  = X - model;
 
-ar1 = zeros(1, P);
 if nargout >= 5
-    nPos = nnz(w > 0);                          % zero-weight epochs carry no
-    dof = max(nPos - ncol, 1);                  % information (N-006)
-    coefSigma = nan(ncol, P);
-    resVar = nan(1, P);
-    if nPos > ncol
+    [coefSigma, resVar, ar1] = coefficientSigmas(Xres, A, Aw, sw, w, Wfin, opts);
+end
+end
+
+function [coef, Wfin] = huberFit(X, A, Aw, sw, w, opts)
+%HUBERFIT Huber IRLS per coefficient: the coefficients and the final IRLS weights.
+[T, ncol] = size(A);
+P = size(X,1);
+coef = zeros(ncol, P);
+Wfin = ones(T, P);
+for p = 1:P
+    y = X(p,:)';
+    c = Aw \ (sw .* y);
+    wr = w;
+    for it = 1:opts.MaxIter
+        r = y - A*c;
+        s = 1.4826 * median(abs(r - median(r)));
+        if s <= 0, break; end
+        hub = min(1, opts.HuberK ./ max(abs(r)/s, eps));
+        wr = w .* hub;
+        swr = sqrt(wr);
+        cNew = (A .* swr) \ (y .* swr);
+        if norm(cNew - c) <= 1e-12 * max(norm(c), 1), c = cNew; break; end
+        c = cNew;
+    end
+    coef(:,p) = c;
+    Wfin(:,p) = wr;
+end
+end
+
+function [coefSigma, resVar, ar1] = coefficientSigmas(Xres, A, Aw, sw, w, Wfin, opts)
+%COEFFICIENTSIGMAS the 1-sigma of every coefficient, the residual variances and the
+%   AR(1) correlations applied; WFIN holds the final IRLS weights under Robust.
+[T, ncol] = size(A);
+P = size(Xres, 1);
+ar1 = zeros(1, P);
+nPos = nnz(w > 0);                          % zero-weight epochs carry no
+dof = max(nPos - ncol, 1);                  % information (N-006)
+coefSigma = nan(ncol, P);
+resVar = nan(1, P);
+if nPos > ncol
+    if ~opts.Robust
+        Nw = Aw' * Aw;
+        Ni = inv(Nw);
+        dN = diag(Ni);                      % shared across coefficients
+        rw = Xres .* (sw');                 % weighted residuals, P x T
+        resVar = sum(rw.^2, 2)' / dof;
+        coefSigma = sqrt(dN * resVar);      % ncol x P
+    else
+        for p = 1:P
+            swr = sqrt(Wfin(:,p));
+            Awp = A .* swr;
+            rw = swr .* Xres(p,:)';
+            resVar(p) = sum(rw.^2) / dof;
+            coefSigma(:,p) = sqrt(diag(inv(Awp'*Awp)) * resVar(p));
+        end
+    end
+    if opts.ARCorrect && T > ncol + 2
+        for p = 1:P
+            r = Xres(p, :)';
+            den = sum(r.^2);
+            if den > 0
+                ar1(p) = min(max(sum(r(1:end-1) .* r(2:end)) / den, 0), 0.99);
+            end
+        end
+        % Kendall/Marriott-Pope first-order bias correction (v2.5):
+        % the sample r1 is biased low by ~(1+3r1)/T.
+        ar1 = min(max(ar1 + (1 + 3 * ar1) / T, 0), 0.99);
+        % Sandwich covariance under AR(1) noise (N-005): the weighted
+        % noise sqrt(w_i)*e_i has covariance s2 * r^|i-j|, lag in
+        % sample order, so Cov = s2 * Ni * G * Ni with
+        % G = Aw' * R(r) * Aw and Ni = inv(Aw' * Aw). s2 is the
+        % unbiased estimate under that model, rss / tr(M R) with
+        % M = I - Aw*Ni*Aw' over the nPos weighted epochs, so
+        % tr(M R) = nPos - tr(Ni * G). With r = 0 both reduce to the
+        % white-noise sigma above.
         if ~opts.Robust
-            Ni = inv(Nw);
-            dN = diag(Ni);                      % shared across coefficients
-            rw = Xres .* (sw');                 % weighted residuals, P x T
-            resVar = sum(rw.^2, 2)' / dof;
-            coefSigma = sqrt(dN * resVar);      % ncol x P
+            rss = sum(rw.^2, 2)';               % 1 x P
+            G = arLagSum(Aw, ar1);              % ncol^2 x P, vec(G)
+            coefSigma = arSandwichSigma(Ni, G, rss, nPos);
         else
             for p = 1:P
                 swr = sqrt(Wfin(:,p));
                 Awp = A .* swr;
-                rw = swr .* Xres(p,:)';
-                resVar(p) = sum(rw.^2) / dof;
-                coefSigma(:,p) = sqrt(diag(inv(Awp'*Awp)) * resVar(p));
-            end
-        end
-        if opts.ARCorrect && T > ncol + 2
-            for p = 1:P
-                r = Xres(p, :)';
-                den = sum(r.^2);
-                if den > 0
-                    ar1(p) = min(max(sum(r(1:end-1) .* r(2:end)) / den, 0), 0.99);
-                end
-            end
-            % Kendall/Marriott-Pope first-order bias correction (v2.5):
-            % the sample r1 is biased low by ~(1+3r1)/T.
-            ar1 = min(max(ar1 + (1 + 3 * ar1) / T, 0), 0.99);
-            % Sandwich covariance under AR(1) noise (N-005): the weighted
-            % noise sqrt(w_i)*e_i has covariance s2 * r^|i-j|, lag in
-            % sample order, so Cov = s2 * Ni * G * Ni with
-            % G = Aw' * R(r) * Aw and Ni = inv(Aw' * Aw). s2 is the
-            % unbiased estimate under that model, rss / tr(M R) with
-            % M = I - Aw*Ni*Aw' over the nPos weighted epochs, so
-            % tr(M R) = nPos - tr(Ni * G). With r = 0 both reduce to the
-            % white-noise sigma above.
-            if ~opts.Robust
-                rss = sum(rw.^2, 2)';               % 1 x P
-                G = arLagSum(Aw, ar1);              % ncol^2 x P, vec(G)
-                coefSigma = arSandwichSigma(Ni, G, rss, nPos);
-            else
-                for p = 1:P
-                    swr = sqrt(Wfin(:,p));
-                    Awp = A .* swr;
-                    rss = sum((swr .* Xres(p,:)').^2);
-                    Nip = inv(Awp' * Awp);
-                    G = arLagSum(Awp, ar1(p));
-                    coefSigma(:,p) = arSandwichSigma(Nip, G, rss, ...
-                        nnz(Wfin(:,p) > 0));
-                end
+                rss = sum((swr .* Xres(p,:)').^2);
+                Nip = inv(Awp' * Awp);
+                G = arLagSum(Awp, ar1(p));
+                coefSigma(:,p) = arSandwichSigma(Nip, G, rss, ...
+                    nnz(Wfin(:,p) > 0));
             end
         end
     end

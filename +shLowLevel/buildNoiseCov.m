@@ -85,40 +85,9 @@ if strcmp(opts.Mode, 'full')
     % DDK-style block covariances, blockwise SINEX approximations). The
     % matrix must actually BE block-diagonal in this partition; anything
     % else errors loudly instead of silently discarding correlations.
-    rowsC = {}; matsC = {};
-    for m = 0:idx.Lmax
-        for cs = 0:double(m > 0)
-            for par = 0:1
-                nn = max(m, idx.minDegree):idx.Lmax;
-                nn = nn(mod(nn, 2) == par);
-                if isempty(nn), continue; end
-                rows = squeeze(idx.pos(nn+1, m+1, cs+1));
-                rows = rows(rows > 0);
-                if isempty(rows), continue; end
-                rowsC{end+1} = rows(:); %#ok<AGROW>
-                matsC{end+1} = Nf(rows, rows); %#ok<AGROW>
-            end
-        end
-    end
-    onMass = 0;
-    for k = 1:numel(rowsC)
-        onMass = onMass + sum(matsC{k}(:).^2);
-    end
-    offMass = sum(Nf(:).^2) - onMass;
-    assert(offMass <= 1e-24 * max(sum(Nf(:).^2), realmin), ...
-        'shLowLevel:buildNoiseCov:notBlockDiagonal', ...
-        ['The supplied covariance (FullCov here, NoiseCov in ' ...
-         'tvANSFilter) is not block-diagonal in the (order, C/S, ' ...
-         'parity) partition (off-block share %.2e of the Frobenius ' ...
-         'mass). Use Assemble = ''full'' here, or Blocks = "off" in ' ...
-         'tvANSFilter.'], ...
-        offMass / max(sum(Nf(:).^2), realmin));
-    dAll = zeros(idx.P, 1);
-    for k = 1:numel(rowsC), dAll(rowsC{k}) = diag(matsC{k}); end
-    noiseCov = struct('layout', 'blocks', 'blocks', {rowsC}, 'mats', {matsC}, ...
-        'diagN', dAll, 'P', idx.P);
+    noiseCov = sliceBlocks(Nf, idx);
     info.mode = 'full-blocks';
-    info.nBlocks = numel(rowsC);
+    info.nBlocks = numel(noiseCov.blocks);
     return
 end
 
@@ -134,24 +103,15 @@ if T < 2
         'Mode = ''empirical'' needs at least 2 epochs (got %d).', T);
 end
 
-rowsC = {}; matsC = {};
-for m = 0:idx.Lmax
-    for cs = 0:double(m > 0)
-        for par = 0:1
-            nn = max(m, idx.minDegree):idx.Lmax;
-            nn = nn(mod(nn, 2) == par);
-            if isempty(nn), continue; end
-            rows = squeeze(idx.pos(nn+1, m+1, cs+1));
-            rows = rows(rows > 0);
-            if isempty(rows), continue; end
-            C = cov(Xres(rows, :)');                    % time as samples
-            if isscalar(C), C = var(Xres(rows, :)); end
-            C = (1 - opts.Shrinkage)*C + opts.Shrinkage*diag(diag(C));
-            C = (C + C') / 2;
-            rowsC{end+1} = rows(:); %#ok<AGROW>
-            matsC{end+1} = C;       %#ok<AGROW>
-        end
-    end
+rowsC = orderParityBlocks(idx);
+matsC = {};
+for k = 1:numel(rowsC)
+    rows = rowsC{k};
+    C = cov(Xres(rows, :)');                    % time as samples
+    if isscalar(C), C = var(Xres(rows, :)); end
+    C = (1 - opts.Shrinkage)*C + opts.Shrinkage*diag(diag(C));
+    C = (C + C') / 2;
+    matsC{end+1} = C;       %#ok<AGROW>
 end
 nBlocks = numel(rowsC);
 dAll = zeros(idx.P, 1);
@@ -194,4 +154,50 @@ info.mode = 'empirical';
 info.nBlocks = nBlocks;
 info.T = T;
 info.shrinkage = opts.Shrinkage;
+end
+
+function rowsC = orderParityBlocks(idx)
+%ORDERPARITYBLOCKS The rows of each (order, C/S, parity) block of IDX, as
+%   column vectors, in the order the block container stores them.
+rowsC = {};
+for m = 0:idx.Lmax
+    for cs = 0:double(m > 0)
+        for par = 0:1
+            nn = max(m, idx.minDegree):idx.Lmax;
+            nn = nn(mod(nn, 2) == par);
+            if isempty(nn), continue; end
+            rows = squeeze(idx.pos(nn+1, m+1, cs+1));
+            rows = rows(rows > 0);
+            if isempty(rows), continue; end
+            rowsC{end+1} = rows(:); %#ok<AGROW>
+        end
+    end
+end
+end
+
+function noiseCov = sliceBlocks(Nf, idx)
+%SLICEBLOCKS The block container of the full covariance NF, after checking
+%   that NF holds no Frobenius mass outside the (order, C/S, parity) blocks.
+rowsC = orderParityBlocks(idx);
+matsC = {};
+for k = 1:numel(rowsC)
+    matsC{end+1} = Nf(rowsC{k}, rowsC{k}); %#ok<AGROW>
+end
+onMass = 0;
+for k = 1:numel(rowsC)
+    onMass = onMass + sum(matsC{k}(:).^2);
+end
+offMass = sum(Nf(:).^2) - onMass;
+assert(offMass <= 1e-24 * max(sum(Nf(:).^2), realmin), ...
+    'shLowLevel:buildNoiseCov:notBlockDiagonal', ...
+    ['The supplied covariance (FullCov here, NoiseCov in ' ...
+     'tvANSFilter) is not block-diagonal in the (order, C/S, ' ...
+     'parity) partition (off-block share %.2e of the Frobenius ' ...
+     'mass). Use Assemble = ''full'' here, or Blocks = "off" in ' ...
+     'tvANSFilter.'], ...
+    offMass / max(sum(Nf(:).^2), realmin));
+dAll = zeros(idx.P, 1);
+for k = 1:numel(rowsC), dAll(rowsC{k}) = diag(matsC{k}); end
+noiseCov = struct('layout', 'blocks', 'blocks', {rowsC}, 'mats', {matsC}, ...
+    'diagN', dAll, 'P', idx.P);
 end

@@ -179,33 +179,7 @@ switch opts.Blocks
 end
 
 % 2. noise covariance shape
-if isempty(opts.NoiseCov)
-    if useBlocks
-        [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, ...
-            Shrinkage = opts.Shrinkage, Assemble = 'blocks');
-    else
-        [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Shrinkage = opts.Shrinkage);
-    end
-else
-    if useBlocks
-        try
-            [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Mode = 'full', ...
-                FullCov = opts.NoiseCov, Assemble = 'blocks');
-        catch ME
-            if strcmp(ME.identifier, 'shLowLevel:buildNoiseCov:notBlockDiagonal') ...
-                    && strcmp(opts.Blocks, 'auto')
-                useBlocks = false;               % quiet fallback for 'auto'
-                [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Mode = 'full', ...
-                    FullCov = opts.NoiseCov);
-            else
-                rethrow(ME);
-            end
-        end
-    else
-        [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Mode = 'full', ...
-            FullCov = opts.NoiseCov);
-    end
-end
+[N, infoN, useBlocks] = noiseShape(Xres, idx, opts, useBlocks);
 
 % 3. monthly VCE factors
 s = shLowLevel.vceRescale(N, Xres, idx, Nmin = opts.VCEMinDegree);
@@ -213,27 +187,7 @@ assert(all(isfinite(s)), 'shLowLevel:tvANSFilter:nonFiniteVCE', ...
     'Non-finite VCE factors at months: %s', mat2str(find(~isfinite(s))'));
 banded = ~isempty(opts.VCEBands);
 if banded
-    assert(useBlocks, 'shLowLevel:tvANSFilter:bandsNeedBlocks', ...
-        ['VCEBands requires the block path (Blocks="on"/"auto"): band-wise ' ...
-         'noise scaling breaks the single global eigendecomposition.']);
-    edges = sort(opts.VCEBands(:)');
-    assert(numel(edges) >= 2 && edges(1) <= 0 && edges(end) > idx.Lmax, ...
-        'shLowLevel:tvANSFilter:badBands', ...
-        'VCEBands must be ascending order-edges covering 0..%d (e.g. [0 %d %d]).', ...
-        idx.Lmax, ceil(idx.Lmax/2), idx.Lmax + 1);
-    nBand = numel(edges) - 1;
-    sBand = zeros(nBand, numel(s));
-    for q = 1:nBand
-        inB = idx.m >= edges(q) & idx.m < edges(q+1);
-        if any(inB & (idx.n >= opts.VCEMinDegree))
-            sBand(q, :) = shLowLevel.vceRescale(N, Xres, idx, ...
-                Nmin = opts.VCEMinDegree, Rows = inB);
-        else
-            sBand(q, :) = s;                    % band empty above Nmin
-        end
-    end
-    assert(all(isfinite(sBand(:))), 'shLowLevel:tvANSFilter:nonFiniteVCE', ...
-        'Non-finite band VCE factors.');
+    [sBand, edges] = bandFactors(N, Xres, idx, opts, s, useBlocks);
 end
 
 % 4. signal covariance
@@ -244,31 +198,7 @@ end
 if useBlocks
     % per-(order, C/S, parity) blocks: identical to the full path
     % (Python-validated 1.8e-15), O(sum p_b^3) instead of O(P^3)
-    nb = numel(N.blocks);
-    blocks = struct('rows', cell(1, nb), 'Ut', [], 'V', [], 'lam', []);
-    for k = 1:nb
-        r  = N.blocks{k};
-        Sb = full(S(r, r));
-        [Ub, Db] = eig(Sb, N.mats{k}, 'chol');
-        blocks(k).rows = r;
-        blocks(k).lam  = max(real(diag(Db)), 0);
-        blocks(k).Ut   = Ub';
-        blocks(k).V    = inv(Ub'); %#ok<MINV>
-        if ~all(isfinite(blocks(k).lam)) || ~all(isfinite(Ub(:))) ...
-                || ~all(isfinite(blocks(k).V(:)))
-            error('shLowLevel:tvANSFilter:nonFiniteEig', ...
-                ['Non-finite eigenfactors in block %d (rows %d..%d, ' ...
-                 'n=%d..%d, m=%d, cs=%d): lam range [%.3g, %.3g], ' ...
-                 'diag(N) range [%.3g, %.3g], diag(S) range [%.3g, %.3g].'], ...
-                k, r(1), r(end), min(idx.n(r)), max(idx.n(r)), ...
-                idx.m(r(1)), idx.cs(r(1)), ...
-                min(blocks(k).lam), max(blocks(k).lam), ...
-                min(diag(N.mats{k})), max(diag(N.mats{k})), ...
-                min(diag(Sb)), max(diag(Sb)));
-        end
-    end
-    lam = zeros(P, 1);
-    for k = 1:nb, lam(blocks(k).rows) = blocks(k).lam; end
+    [blocks, lam] = blockEigen(S, N, idx, P);
     Ac = []; SA = []; M = [];
     % per-block monthly factors: the band factor of the block's order when
     % banded, else the global factor - downstream consumers (opApply,
@@ -310,29 +240,7 @@ end
 % 7. filter each month and add the model back. The posterior 1-sigma of
 % the filtered residuals is diag((I-W_t)S)
 %   = (V.^2) * (s_t*lam./(lam+s_t))   (Python-validated, 3.5e-16)
-Xfres = zeros(P, T);
-sigmaXfres = zeros(P, T);
-if strcmp(op.layout, 'blocks')
-    % all months of a block in one product: the gains lam./(lam+s_t) form
-    % a p_b x T matrix, so W_t x_t for every t is V * (G .* (Ut * Xres)),
-    % and the sigma is (V.^2) * (s_t*lam./(lam+s_t)) for every t at once.
-    % The per-month loop through opApply computed the same products one
-    % column at a time; batched, the rounding of the matrix products is
-    % reordered (3.7e-16 of max |Xfres| and 4.3e-16 of max sigma at
-    % Lmax 96, T 200) and the loops run about 6x faster, the call 2.2x to
-    % 2.6x at Lmax 60 to 120.
-    for k = 1:numel(op.blocks)
-        b = op.blocks(k);
-        sk = op.sBlocks(k, :);                   % = s' unless banded
-        Xfres(b.rows, :) = b.V * ((b.lam ./ (b.lam + sk)) ...
-            .* (b.Ut * Xres(b.rows, :)));
-        sigmaXfres(b.rows, :) = (b.V.^2) * (sk .* b.lam ./ (b.lam + sk));
-    end
-else
-    for t = 1:T
-        Xfres(:, t) = shLowLevel.opApply(op, Xres(:, t), t);
-    end
-end
+[Xfres, sigmaXfres] = filterMonths(op, Xres, P, T);
 op.Xfres = Xfres;
 Xf = Xfres + model;
 
@@ -356,24 +264,7 @@ if ~strcmp(op.layout, 'blocks')
         % unconstrained formula UNDERESTIMATED the constrained-filter
         % error (validation ratios down to ~0.72 along constrained
         % directions), not "upper bound" as documented in v2.2-v2.4.
-        Cq  = Ac' * op.V;                      % q x P
-        CqT = Cq';                             % P x q
-        Fq  = (lam .* CqT) / op.M;             % P x q (t-independent)
-        VF  = op.V * Fq;                       % P x q (t-independent)
-        for t = 1:T
-            st = s(t);
-            g  = lam ./ (lam + st);
-            w1 = (1 - g).^2 .* lam;            % D*Lam*D diagonal
-            w2 = g .* (1 - g);                 % G*E' row scale
-            A2 = Cq * (w1 .* CqT);             % q x q
-            A4 = Cq * ((1 - g).^2 .* CqT);     % q x q
-            d  = V2 * (w1 + st * g.^2) ...
-               - 2 * sum((op.V * (w1 .* CqT)) .* VF, 2) ...
-               + sum((VF * A2) .* VF, 2) ...
-               + 2 * st * sum((op.V * (w2 .* CqT)) .* VF, 2) ...
-               + st * sum((VF * A4) .* VF, 2);
-            sigmaXfres(:, t) = d;
-        end
+        sigmaXfres = constrainedSigma(sigmaXfres, Ac, op.V, op.M, lam, s, V2);
     end
 end
 sigmaXfres = sqrt(max(sigmaXfres, 0));
@@ -388,4 +279,143 @@ info.noise = infoN; info.signal = infoS; info.vce = s;
 info.lam = lam;
 info.sigmaXfres = sigmaXfres;
 info.sigmaNote = infoConstr;
+end
+
+function [N, infoN, useBlocks] = noiseShape(Xres, idx, opts, useBlocks)
+%NOISESHAPE The noise covariance shape, in blocks when USEBLOCKS; Blocks =
+%   'auto' falls back to the full path for a non-block-diagonal NoiseCov.
+if isempty(opts.NoiseCov)
+    if useBlocks
+        [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, ...
+            Shrinkage = opts.Shrinkage, Assemble = 'blocks');
+    else
+        [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Shrinkage = opts.Shrinkage);
+    end
+else
+    if useBlocks
+        try
+            [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Mode = 'full', ...
+                FullCov = opts.NoiseCov, Assemble = 'blocks');
+        catch ME
+            if strcmp(ME.identifier, 'shLowLevel:buildNoiseCov:notBlockDiagonal') ...
+                    && strcmp(opts.Blocks, 'auto')
+                useBlocks = false;               % quiet fallback for 'auto'
+                [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Mode = 'full', ...
+                    FullCov = opts.NoiseCov);
+            else
+                rethrow(ME);
+            end
+        end
+    else
+        [N, infoN] = shLowLevel.buildNoiseCov(Xres, idx, Mode = 'full', ...
+            FullCov = opts.NoiseCov);
+    end
+end
+end
+
+function [sBand, edges] = bandFactors(N, Xres, idx, opts, s, useBlocks)
+%BANDFACTORS The monthly VCE factors of each order band of VCEBands; a band
+%   with no row above VCEMinDegree takes the global factors S.
+assert(useBlocks, 'shLowLevel:tvANSFilter:bandsNeedBlocks', ...
+    ['VCEBands requires the block path (Blocks="on"/"auto"): band-wise ' ...
+     'noise scaling breaks the single global eigendecomposition.']);
+edges = sort(opts.VCEBands(:)');
+assert(numel(edges) >= 2 && edges(1) <= 0 && edges(end) > idx.Lmax, ...
+    'shLowLevel:tvANSFilter:badBands', ...
+    'VCEBands must be ascending order-edges covering 0..%d (e.g. [0 %d %d]).', ...
+    idx.Lmax, ceil(idx.Lmax/2), idx.Lmax + 1);
+nBand = numel(edges) - 1;
+sBand = zeros(nBand, numel(s));
+for q = 1:nBand
+    inB = idx.m >= edges(q) & idx.m < edges(q+1);
+    if any(inB & (idx.n >= opts.VCEMinDegree))
+        sBand(q, :) = shLowLevel.vceRescale(N, Xres, idx, ...
+            Nmin = opts.VCEMinDegree, Rows = inB);
+    else
+        sBand(q, :) = s;                    % band empty above Nmin
+    end
+end
+assert(all(isfinite(sBand(:))), 'shLowLevel:tvANSFilter:nonFiniteVCE', ...
+    'Non-finite band VCE factors.');
+end
+
+function [blocks, lam] = blockEigen(S, N, idx, P)
+%BLOCKEIGEN The generalized eigendecomposition of S against N, block by
+%   block of N, and the eigenvalues gathered into idx order.
+nb = numel(N.blocks);
+blocks = struct('rows', cell(1, nb), 'Ut', [], 'V', [], 'lam', []);
+for k = 1:nb
+    r  = N.blocks{k};
+    Sb = full(S(r, r));
+    [Ub, Db] = eig(Sb, N.mats{k}, 'chol');
+    blocks(k).rows = r;
+    blocks(k).lam  = max(real(diag(Db)), 0);
+    blocks(k).Ut   = Ub';
+    blocks(k).V    = inv(Ub'); %#ok<MINV>
+    if ~all(isfinite(blocks(k).lam)) || ~all(isfinite(Ub(:))) ...
+            || ~all(isfinite(blocks(k).V(:)))
+        error('shLowLevel:tvANSFilter:nonFiniteEig', ...
+            ['Non-finite eigenfactors in block %d (rows %d..%d, ' ...
+             'n=%d..%d, m=%d, cs=%d): lam range [%.3g, %.3g], ' ...
+             'diag(N) range [%.3g, %.3g], diag(S) range [%.3g, %.3g].'], ...
+            k, r(1), r(end), min(idx.n(r)), max(idx.n(r)), ...
+            idx.m(r(1)), idx.cs(r(1)), ...
+            min(blocks(k).lam), max(blocks(k).lam), ...
+            min(diag(N.mats{k})), max(diag(N.mats{k})), ...
+            min(diag(Sb)), max(diag(Sb)));
+    end
+end
+lam = zeros(P, 1);
+for k = 1:nb, lam(blocks(k).rows) = blocks(k).lam; end
+end
+
+function [Xfres, sigmaXfres] = filterMonths(op, Xres, P, T)
+%FILTERMONTHS The filtered residuals of every month; on the block layout
+%   also their posterior variances (zero on the full layout, filled later).
+Xfres = zeros(P, T);
+sigmaXfres = zeros(P, T);
+if strcmp(op.layout, 'blocks')
+    % all months of a block in one product: the gains lam./(lam+s_t) form
+    % a p_b x T matrix, so W_t x_t for every t is V * (G .* (Ut * Xres)),
+    % and the sigma is (V.^2) * (s_t*lam./(lam+s_t)) for every t at once.
+    % The per-month loop through opApply computed the same products one
+    % column at a time; batched, the rounding of the matrix products is
+    % reordered (3.7e-16 of max |Xfres| and 4.3e-16 of max sigma at
+    % Lmax 96, T 200) and the loops run about 6x faster, the call 2.2x to
+    % 2.6x at Lmax 60 to 120.
+    for k = 1:numel(op.blocks)
+        b = op.blocks(k);
+        sk = op.sBlocks(k, :);                   % = s' unless banded
+        Xfres(b.rows, :) = b.V * ((b.lam ./ (b.lam + sk)) ...
+            .* (b.Ut * Xres(b.rows, :)));
+        sigmaXfres(b.rows, :) = (b.V.^2) * (sk .* b.lam ./ (b.lam + sk));
+    end
+else
+    for t = 1:T
+        Xfres(:, t) = shLowLevel.opApply(op, Xres(:, t), t);
+    end
+end
+end
+
+function sigmaXfres = constrainedSigma(sigmaXfres, Ac, V, M, lam, s, V2)
+%CONSTRAINEDSIGMA The exact posterior variance of the constrained filter,
+%   month by month, in the eig basis (V, LAM) with M = Ac'*S*Ac.
+Cq  = Ac' * V;                         % q x P
+CqT = Cq';                             % P x q
+Fq  = (lam .* CqT) / M;                % P x q (t-independent)
+VF  = V * Fq;                          % P x q (t-independent)
+for t = 1:size(sigmaXfres, 2)
+    st = s(t);
+    g  = lam ./ (lam + st);
+    w1 = (1 - g).^2 .* lam;            % D*Lam*D diagonal
+    w2 = g .* (1 - g);                 % G*E' row scale
+    A2 = Cq * (w1 .* CqT);             % q x q
+    A4 = Cq * ((1 - g).^2 .* CqT);     % q x q
+    d  = V2 * (w1 + st * g.^2) ...
+       - 2 * sum((V * (w1 .* CqT)) .* VF, 2) ...
+       + sum((VF * A2) .* VF, 2) ...
+       + 2 * st * sum((V * (w2 .* CqT)) .* VF, 2) ...
+       + st * sum((VF * A4) .* VF, 2);
+    sigmaXfres(:, t) = d;
+end
 end

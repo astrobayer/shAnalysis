@@ -204,28 +204,7 @@ arguments
     opts.MovePool = []
     opts.Permanent = []
 end
-removed = ["Download", "DDK", "Providers", "Months", "Nmax", "Update", ...
-    "Proxy", "Fixtures", "FixtureFetcher", "FixtureList", "TestDataFolder"];
-given = removed(arrayfun(@(r) ~isempty(opts.(r)), removed));
-if ~isempty(given)
-    error('shAnalysis:setup:optionRemoved', ...
-        ['%s: removed in shAnalysis 8.0.0. The setup downloads nothing: ' ...
-         'download with shLowLevel.downloadData, or by hand, into the ' ...
-         'pool, and setup_shAnalysis prints where ' ...
-         '(shLowLevel.dataCatalogue). The tests read the excerpts ' ...
-         'committed in tests/data/excerpts.'], ...
-        strjoin(given, ", "));
-end
-removed9 = ["DataFolder", "MovePool", "Permanent"];
-given = removed9(arrayfun(@(r) ~isempty(opts.(r)), removed9));
-if ~isempty(given)
-    error('shAnalysis:setup:optionRemoved', ...
-        ['%s: removed in shAnalysis 9.0.0. Give the pool with DataPool ' ...
-         '(shAnalysis uses <pool>/GravityField) and the saved path with ' ...
-         'Save; files in the old fixture folders are not moved any more ' ...
-         '- place them in the product folders setup_shAnalysis prints.'], ...
-        strjoin(given, ", "));
-end
+rejectRemovedOptions(opts);
 root = string(fileparts(mfilename('fullpath')));
 if strlength(opts.DataPool) > 0 && ...
         strlength(shLowLevel.dataFolder(DataPool = opts.DataPool, ...
@@ -264,28 +243,7 @@ summary = struct('root', root, 'pathAction', "planned", ...
 
 % ---- the pool and the data folder
 if opts.DryRun
-    % read-only lookups: no folder created, "" when no pool is set
-    summary.dataPool = shLowLevel.dataPool(DataPool = opts.DataPool, ...
-        Probe = true);
-    summary.dataFolder = shLowLevel.dataFolder( ...
-        DataPool = opts.DataPool, Probe = true);
-    if strlength(opts.SeriesFolder) > 0
-        summary.testData(end+1) = "SHX_SERIES_FOLDER = " + opts.SeriesFolder;
-    end
-    if strlength(opts.MasconFile) > 0
-        summary.testData(end+1) = "SHX_MASCON_FILE = " + opts.MasconFile;
-    end
-    summary.locations = describeLocations();   % a probe: no side effect
-    [summary.catalogue, summary.data] = shLowLevel.dataCatalogue( ...
-        DataPool = summary.dataPool);
-    if ~opts.Quiet
-        fprintf('setup_shAnalysis DRY RUN - planned actions:\n');
-        fprintf('  %s\n', plan);
-        if ~isempty(summary.testData)
-            fprintf('  would set: %s\n', summary.testData);
-        end
-        fprintf('%s\n', summary.data);
-    end
+    summary = dryRunSummary(summary, opts, plan);
     return
 end
 if strlength(opts.DataPool) > 0
@@ -326,6 +284,85 @@ if ~opts.Quiet
 end
 
 % ----------------------------------------------------- data locations
+summary = setDataLocations(summary, opts);
+summary.locations = describeLocations();
+
+% ---------------------------------------------------------------- docs
+if opts.Docs
+    try
+        builddocsearchdb(char(fullfile(root, 'html')));
+        if ~opts.Quiet, fprintf('help-browser search index built.\n'); end
+    catch err
+        warning('shAnalysis:setup:docsFailed', ...
+            'builddocsearchdb failed: %s', err.message);
+    end
+end
+
+% ------------------------------------------------------ the catalogue
+[summary.catalogue, summary.data] = shLowLevel.dataCatalogue( ...
+    DataPool = summary.dataPool);
+if ~opts.Quiet
+    fprintf('%s\n', summary.data);
+end
+end
+
+function rejectRemovedOptions(opts)
+%REJECTREMOVEDOPTIONS Error shAnalysis:setup:optionRemoved when a call names
+%   an option removed in 8.0.0 (downloads, fixtures) or in 9.0.0.
+removed = ["Download", "DDK", "Providers", "Months", "Nmax", "Update", ...
+    "Proxy", "Fixtures", "FixtureFetcher", "FixtureList", "TestDataFolder"];
+given = removed(arrayfun(@(r) ~isempty(opts.(r)), removed));
+if ~isempty(given)
+    error('shAnalysis:setup:optionRemoved', ...
+        ['%s: removed in shAnalysis 8.0.0. The setup downloads nothing: ' ...
+         'download with shLowLevel.downloadData, or by hand, into the ' ...
+         'pool, and setup_shAnalysis prints where ' ...
+         '(shLowLevel.dataCatalogue). The tests read the excerpts ' ...
+         'committed in tests/data/excerpts.'], ...
+        strjoin(given, ", "));
+end
+removed9 = ["DataFolder", "MovePool", "Permanent"];
+given = removed9(arrayfun(@(r) ~isempty(opts.(r)), removed9));
+if ~isempty(given)
+    error('shAnalysis:setup:optionRemoved', ...
+        ['%s: removed in shAnalysis 9.0.0. Give the pool with DataPool ' ...
+         '(shAnalysis uses <pool>/GravityField) and the saved path with ' ...
+         'Save; files in the old fixture folders are not moved any more ' ...
+         '- place them in the product folders setup_shAnalysis prints.'], ...
+        strjoin(given, ", "));
+end
+end
+
+function summary = dryRunSummary(summary, opts, plan)
+%DRYRUNSUMMARY The dry run: the pool, the locations and the catalogue by
+%   read-only lookups, printed with the plan; nothing is created or set.
+% read-only lookups: no folder created, "" when no pool is set
+summary.dataPool = shLowLevel.dataPool(DataPool = opts.DataPool, ...
+    Probe = true);
+summary.dataFolder = shLowLevel.dataFolder( ...
+    DataPool = opts.DataPool, Probe = true);
+if strlength(opts.SeriesFolder) > 0
+    summary.testData(end+1) = "SHX_SERIES_FOLDER = " + opts.SeriesFolder;
+end
+if strlength(opts.MasconFile) > 0
+    summary.testData(end+1) = "SHX_MASCON_FILE = " + opts.MasconFile;
+end
+summary.locations = describeLocations();   % a probe: no side effect
+[summary.catalogue, summary.data] = shLowLevel.dataCatalogue( ...
+    DataPool = summary.dataPool);
+if ~opts.Quiet
+    fprintf('setup_shAnalysis DRY RUN - planned actions:\n');
+    fprintf('  %s\n', plan);
+    if ~isempty(summary.testData)
+        fprintf('  would set: %s\n', summary.testData);
+    end
+    fprintf('%s\n', summary.data);
+end
+end
+
+function summary = setDataLocations(summary, opts)
+%SETDATALOCATIONS Set each given data location with setenv (this session)
+%   and setpref (persistent), warn when it does not exist, list it.
 % setenv for this session AND setpref('shAnalysis', ...) for persistence
 % across sessions - the realdata tests and chains read both (env first)
 locs = ["SeriesFolder",   "SHX_SERIES_FOLDER",   "folder"
@@ -349,25 +386,6 @@ end
 if ~isempty(summary.testData) && ~opts.Quiet
     fprintf('data locations (session env + persistent preference):\n');
     fprintf('  %s\n', summary.testData);
-end
-summary.locations = describeLocations();
-
-% ---------------------------------------------------------------- docs
-if opts.Docs
-    try
-        builddocsearchdb(char(fullfile(root, 'html')));
-        if ~opts.Quiet, fprintf('help-browser search index built.\n'); end
-    catch err
-        warning('shAnalysis:setup:docsFailed', ...
-            'builddocsearchdb failed: %s', err.message);
-    end
-end
-
-% ------------------------------------------------------ the catalogue
-[summary.catalogue, summary.data] = shLowLevel.dataCatalogue( ...
-    DataPool = summary.dataPool);
-if ~opts.Quiet
-    fprintf('%s\n', summary.data);
 end
 end
 

@@ -382,6 +382,97 @@ arguments
     opts.StartCov double = []
     opts.Background = []
 end
+hasBg = checkKalmanInputs(obsIn, B, opts);
+tsm = opts.ModelSeries;
+idx = B.idx;
+P = idx.P;
+K = B.K;
+bg = opts.Background;
+
+% ---- 1. process model in the basis
+[model, pinfo, Q0, blocks, qs0] = basisProcessModel(tsm, B, P, K, opts);
+hasProc = ~isempty(opts.ProcessCov);
+hasStart = ~isempty(opts.StartCov);
+
+% ---- 2. observation records
+solMode = isa(obsIn, 'shSeries');
+climObs = [];
+if solMode
+    [obsEpochs, getObs, climObs] = solutionObservations(obsIn, B, opts, hasBg);
+elseif isstruct(obsIn)
+    [obsEpochs, getObs] = recordObservations(obsIn, K, opts.Tolerance);
+else
+    error('shLowLevel:regionalKalman:badInput', ...
+        'OBSIN must be an shSeries or a struct array of basis normal equations.');
+end
+if isempty(opts.Epochs)
+    epGrid = obsEpochs;
+else
+    epGrid = sort(opts.Epochs(:));
+end
+nE = numel(epGrid);
+obs = gridRecords(epGrid, obsEpochs, opts.Tolerance, getObs);
+
+% ---- 3. process-noise scales, filter and smoother; 4. the functionals
+qs = qs0;
+qEst = struct('estimated', opts.EstimateQScale, 'start', qs0, ...
+    'evaluations', 0, 'atBound', false, 'exitFlag', NaN);
+if opts.EstimateQScale
+    [qs, qEst] = estimateScales(model, Q0, blocks, qs0, obs, qEst);
+    model.Q = scaleQ(Q0, qs, blocks);
+end
+filt = shLowLevel.kalmanFilter(model, obs, StoreCov = opts.StoreCov, ...
+    QC = opts.QC, QCAlpha = opts.QCAlpha, Likelihood = true);
+rg = regionFunctionals(B, opts.kn, tsm);
+F = [B.T; rg.fB; rg.Fg];
+hasLand = isfield(B, 'fingerprint') && ~isempty(B.fingerprint);
+if hasLand                                      % 9h: land mass of the coefficients
+    F = [F; B.fingerprint.coreLandEWH];
+end
+smo = shLowLevel.rtsSmoother(filt, Lag = opts.Lag, Functionals = F);
+if opts.StoreCov == "matfile" && isfile(filt.covFile)
+    delete(filt.covFile);                      % chain-internal
+end
+a = smo.xs;
+if solMode && opts.Climatology
+    a = restoreClimatology(a, climObs, epGrid, B);
+end
+X = full(B.T * a);
+sigX = smo.sigF(1:P, :);
+
+% ---- the series
+modeName = "records";
+if solMode, modeName = "solution"; end
+hist = sprintf( ...
+    "regionalKalman: %s basis, K = %d, %s mode, VAR(%d), %d epochs (%d gaps), lag %g%s", ...
+    B.type, K, modeName, opts.Order, nE, nnz(filt.gap), opts.Lag, ...
+    ternary(hasBg, ", background removed and restored", ""));
+[ts, bC, bS] = packSeries(X, sigX, idx, epGrid, tsm, bg, hasBg, opts.Tolerance, hist);
+
+% ---- the region
+[basin, gridOut] = regionOutputs(a, smo, rg, idx, hasBg, bC, bS);
+landMean = [];
+if hasLand
+    landMean = struct('mean', B.fingerprint.coreLandEWH * a, ...
+        'sigma', smo.sigF(end, :));
+end
+memGB = 8 * nE * (model.order * K)^2 * 2 / 1e9;
+out = struct('mode', modeName, 'basisType', B.type, 'K', K, ...
+    'order', opts.Order, 'epochs', epGrid, 'nEpochs', nE, ...
+    'gap', filt.gap, 'nGaps', nnz(filt.gap), 'a', a, 'sigA', smo.sig, ...
+    'covLast', smo.PsLast, 'qcStat', filt.qcStat, ...
+    'nRejected', nnz(filt.qcReject), 'specRadius', model.specRadius, ...
+    'meanContribution', mean(filt.contrib, 1), ...
+    'representation', pinfo.representation, 'model', model, ...
+    'basin', basin, 'grid', gridOut, 'memGB', memGB, 'background', hasBg, ...
+    'negLogLik', sum(filt.negLogLik), 'qScale', qs, 'qBlocks', blocks, ...
+    'qEstimate', qEst, 'processCov', hasProc, 'startCov', hasStart, ...
+    'landMean', landMean);
+end
+
+function hasBg = checkKalmanInputs(obsIn, B, opts)
+%CHECKKALMANINPUTS The checks made before any work: basis, model series,
+%   Background, then checkCovOptions. HASBG: whether a Background was given.
 if ~all(isfield(B, {'T', 'Proj', 'idx', 'type', 'region', 'K'}))
     error('shLowLevel:regionalKalman:badBasis', ...
         'B must be a basis from shLowLevel.regionalBasis.');
@@ -392,10 +483,8 @@ if ~isfield(opts, 'ModelSeries')
          'model series, never assumed.']);
 end
 tsm = opts.ModelSeries;
-idx = B.idx;
-L = idx.Lmax;
-P = idx.P;
-K = B.K;
+L = B.idx.Lmax;
+P = B.idx.P;
 if tsm.nmax ~= L
     error('shLowLevel:regionalKalman:nmaxMismatch', ...
         'The model series reaches degree %d, the basis %d - truncate first.', ...
@@ -407,6 +496,12 @@ if hasBg && ~(isa(bg, 'shSeries') && isscalar(bg) && bg.nmax == L)
     error('shLowLevel:regionalKalman:badBackground', ...
         'Background must be an shSeries reaching degree %d, the basis'' band limit.', L);
 end
+checkCovOptions(obsIn, opts, P);
+end
+
+function checkCovOptions(obsIn, opts, P)
+%CHECKCOVOPTIONS The SH covariance options AddNoiseCov (solution mode only),
+%   ProcessCov and StartCov: P x P, finite, symmetric, non-negative diagonal.
 addC = opts.AddNoiseCov;                        % 9i, checked before any work
 if ~isempty(addC)
     if ~isa(obsIn, 'shSeries')
@@ -426,8 +521,12 @@ if (~isempty(opts.ProcessCov) && ~covOK(opts.ProcessCov, P)) || ...
         'finite, symmetric %d x %d matrices in B.idx order with a non-negative ' ...
         'diagonal.'], P, P);
 end
+end
 
-% ---- 1. process model in the basis
+function [model, pinfo, Q0, blocks, qs0] = basisProcessModel(tsm, B, P, K, opts)
+%BASISPROCESSMODEL The process model in the basis (regionalProcessModel), with
+%   ProcessCov, StartCov and the block scales QScale/QBlocks applied.
+%   Q0 is the unscaled process noise the scales act on.
 [blocks, nB] = qBlocks(opts.QBlocks, K);
 qs0 = opts.QScale(:);
 if isscalar(qs0)
@@ -459,168 +558,130 @@ if hasStart                                     % 9g: a prior as the start
     % covariance
     model = rmfield(model, 'SigmaCompanion');
 end
+end
 
-% ---- 2. observation records
-solMode = isa(obsIn, 'shSeries');
+function [obsEpochs, getObs, climObs] = solutionObservations(obsIn, B, opts, hasBg)
+%SOLUTIONOBSERVATIONS Solution mode: the series reduced by the background and
+%   by its climatology (fitted as FitClimatology says), and its record function.
+L = B.idx.Lmax;
+P = B.idx.P;
+bg = opts.Background;
+addC = opts.AddNoiseCov;
 climObs = [];
-if solMode
-    tsObs = obsIn;
-    if tsObs.nmax ~= L
-        error('shLowLevel:regionalKalman:nmaxMismatch', ...
-            'The observation series reaches degree %d, the basis %d - truncate first.', ...
-            tsObs.nmax, L);
-    end
-    if hasBg                                    % remove
-        [bC, bS] = backgroundAt(bg, tsObs.epochs, opts.Tolerance);
-        tsObs = tsObs - shSeries(bC, Ss = bS, Epochs = tsObs.epochs, ...
-            GM = tsObs.GM, R = tsObs.R);
-    end
-    if opts.Climatology && opts.FitClimatology == "filtered"
-        % A34: fit the climatology to a first pass without one (and
-        % without the background, which is already removed)
-        o1 = opts;
-        o1.Climatology = false;
-        o1.FitClimatology = "observations";
-        o1.Background = [];
-        a1 = namedargs2cell(o1);
-        ts1 = shLowLevel.regionalKalman(tsObs, B, a1{:});
-        climObs = ts1.climatology;
-        tsObs = tsObs - climatologySeries(climObs, tsObs);
-    elseif opts.Climatology
-        [climObs, tsObs] = tsObs.climatology;
-    end
-    obsEpochs = tsObs.epochs(:);
-    cache = constantNoiseCache(opts.NoiseCov, addC, B, P);
-    getObs = @(k) solutionRecord(tsObs, k, B, opts.NoiseCov, addC, cache);
-elseif isstruct(obsIn)
-    recs = obsIn(:).';
-    if ~all(isfield(recs, {'N', 'b', 'epoch'}))
-        error('shLowLevel:regionalKalman:badRecord', ...
-            'Every record needs the fields N, b and epoch.');
-    end
-    for k = 1:numel(recs)
-        if ~isequal(size(recs(k).N), [K K]) || numel(recs(k).b) ~= K ...
-                || ~isscalar(recs(k).epoch)
-            error('shLowLevel:regionalKalman:badRecord', ...
-                'Record %d: N must be %d x %d, b %d x 1 and epoch a scalar.', ...
-                k, K, K, K);
-        end
-    end
-    obsEpochs = [recs.epoch]';
-    es = sort(obsEpochs);
-    if any(diff(es) <= opts.Tolerance)
-        error('shLowLevel:regionalKalman:badRecord', ...
-            ['Two records lie within Tolerance of each other; combine the ' ...
-             'records of one epoch with shLowLevel.neqCombine first.']);
-    end
-    getObs = @(k) struct('l', [], 'R', [], 'N', recs(k).N, 'b', recs(k).b(:));
-else
-    error('shLowLevel:regionalKalman:badInput', ...
-        'OBSIN must be an shSeries or a struct array of basis normal equations.');
+tsObs = obsIn;
+if tsObs.nmax ~= L
+    error('shLowLevel:regionalKalman:nmaxMismatch', ...
+        'The observation series reaches degree %d, the basis %d - truncate first.', ...
+        tsObs.nmax, L);
 end
-if isempty(opts.Epochs)
-    epGrid = obsEpochs;
-else
-    epGrid = sort(opts.Epochs(:));
+if hasBg                                    % remove
+    [bC, bS] = backgroundAt(bg, tsObs.epochs, opts.Tolerance);
+    tsObs = tsObs - shSeries(bC, Ss = bS, Epochs = tsObs.epochs, ...
+        GM = tsObs.GM, R = tsObs.R);
 end
+if opts.Climatology && opts.FitClimatology == "filtered"
+    % A34: fit the climatology to a first pass without one (and
+    % without the background, which is already removed)
+    o1 = opts;
+    o1.Climatology = false;
+    o1.FitClimatology = "observations";
+    o1.Background = [];
+    a1 = namedargs2cell(o1);
+    ts1 = shLowLevel.regionalKalman(tsObs, B, a1{:});
+    climObs = ts1.climatology;
+    tsObs = tsObs - climatologySeries(climObs, tsObs);
+elseif opts.Climatology
+    [climObs, tsObs] = tsObs.climatology;
+end
+obsEpochs = tsObs.epochs(:);
+cache = constantNoiseCache(opts.NoiseCov, addC, B, P);
+getObs = @(k) solutionRecord(tsObs, k, B, opts.NoiseCov, addC, cache);
+end
+
+function [obsEpochs, getObs] = recordObservations(obsIn, K, tol)
+%RECORDOBSERVATIONS Record mode: check the basis normal equations and return
+%   their epochs and record function.
+recs = obsIn(:).';
+if ~all(isfield(recs, {'N', 'b', 'epoch'}))
+    error('shLowLevel:regionalKalman:badRecord', ...
+        'Every record needs the fields N, b and epoch.');
+end
+for k = 1:numel(recs)
+    if ~isequal(size(recs(k).N), [K K]) || numel(recs(k).b) ~= K ...
+            || ~isscalar(recs(k).epoch)
+        error('shLowLevel:regionalKalman:badRecord', ...
+            'Record %d: N must be %d x %d, b %d x 1 and epoch a scalar.', ...
+            k, K, K, K);
+    end
+end
+obsEpochs = [recs.epoch]';
+es = sort(obsEpochs);
+if any(diff(es) <= tol)
+    error('shLowLevel:regionalKalman:badRecord', ...
+        ['Two records lie within Tolerance of each other; combine the ' ...
+         'records of one epoch with shLowLevel.neqCombine first.']);
+end
+getObs = @(k) struct('l', [], 'R', [], 'N', recs(k).N, 'b', recs(k).b(:));
+end
+
+function a = restoreClimatology(a, climObs, epGrid, B)
+%RESTORECLIMATOLOGY Add the observation climatology, carried into the basis
+%   by Proj, to the smoothed coefficients a at every grid epoch.
+for t = 1:numel(epGrid)
+    gc = climObs.eval(epGrid(t));
+    a(:, t) = a(:, t) + B.Proj * shLowLevel.vecFromCS(gc.C, gc.S, B.idx);
+end
+end
+
+function [ts, bC, bS] = packSeries(X, sigX, idx, epGrid, tsm, bg, hasBg, tol, hist)
+%PACKSERIES The output shSeries from the SH coefficients X and sigmas sigX,
+%   the background restored; bC, bS are its coefficients ([] without one).
 nE = numel(epGrid);
-obs = repmat(struct('l', [], 'R', [], 'N', [], 'b', []), 1, nE);
-for t = 1:nE
-    [d, k] = min(abs(obsEpochs - epGrid(t)));
-    if d <= opts.Tolerance
-        obs(t) = getObs(k);
-    end
-end
-
-% ---- 3. process-noise scales, filter and smoother; 4. the functionals
-qs = qs0;
-qEst = struct('estimated', opts.EstimateQScale, 'start', qs0, ...
-    'evaluations', 0, 'atBound', false, 'exitFlag', NaN);
-if opts.EstimateQScale
-    [qs, qEst] = estimateScales(model, Q0, blocks, qs0, obs, qEst);
-    model.Q = scaleQ(Q0, qs, blocks);
-end
-filt = shLowLevel.kalmanFilter(model, obs, StoreCov = opts.StoreCov, ...
-    QC = opts.QC, QCAlpha = opts.QCAlpha, Likelihood = true);
-[fB, Fg, gLat, gLon, areaFrac, wc, fEwh] = regionFunctionals(B, opts.kn, tsm);
-F = [B.T; fB; Fg];
-hasLand = isfield(B, 'fingerprint') && ~isempty(B.fingerprint);
-if hasLand                                      % 9h: land mass of the coefficients
-    F = [F; B.fingerprint.coreLandEWH];
-end
-smo = shLowLevel.rtsSmoother(filt, Lag = opts.Lag, Functionals = F);
-if opts.StoreCov == "matfile" && isfile(filt.covFile)
-    delete(filt.covFile);                      % chain-internal
-end
-a = smo.xs;
-if solMode && opts.Climatology
-    for t = 1:nE
-        gc = climObs.eval(epGrid(t));
-        a(:, t) = a(:, t) + B.Proj * shLowLevel.vecFromCS(gc.C, gc.S, idx);
-    end
-end
-X = full(B.T * a);
-sigX = smo.sigF(1:P, :);
-
-% ---- the series
-n1 = L + 1;
+n1 = idx.Lmax + 1;
 Cs = zeros(n1, n1, nE); Ss = Cs; sC = Cs; sS = Cs;
 for t = 1:nE
     [Cs(:, :, t), Ss(:, :, t)] = shLowLevel.csFromVec(X(:, t), idx);
     [sC(:, :, t), sS(:, :, t)] = shLowLevel.csFromVec(sigX(:, t), idx);
 end
+bC = [];
+bS = [];
 if hasBg                                        % restore
-    [bC, bS] = backgroundAt(bg, epGrid, opts.Tolerance);
+    [bC, bS] = backgroundAt(bg, epGrid, tol);
     Cs = Cs + bC;
     Ss = Ss + bS;
 end
-modeName = "records";
-if solMode, modeName = "solution"; end
 ts = shSeries(Cs, Ss = Ss, Epochs = epGrid, GM = tsm.GM, R = tsm.R, ...
-    SigmaCs = sC, SigmaSs = sS, ProductType = "KALMAN", History = sprintf( ...
-    "regionalKalman: %s basis, K = %d, %s mode, VAR(%d), %d epochs (%d gaps), lag %g%s", ...
-    B.type, K, modeName, opts.Order, nE, nnz(filt.gap), opts.Lag, ...
-    tern(hasBg, ", background removed and restored", "")));
+    SigmaCs = sC, SigmaSs = sS, ProductType = "KALMAN", History = hist);
+end
 
-% ---- the region
+function [basin, gridOut] = regionOutputs(a, smo, rg, idx, hasBg, bC, bS)
+%REGIONOUTPUTS Basin mean and grid of EWH with their sigmas, the background's
+%   EWH added; both [] without kn or a region.
 basin = [];
 gridOut = [];
-if ~isempty(fB)
-    ewh = Fg * a;
-    bmean = fB * a;
-    if hasBg                                    % the background's EWH
-        idxBg = shLowLevel.shIndex(L, Nmin = min(2, idx.minDegree));
-        Ybg = shLowLevel.ylm(deg2rad(gLat), deg2rad(gLon), idxBg) .* ...
-            fEwh(idxBg.n + 1).';
-        Ebg = zeros(numel(gLat), nE);
-        for t = 1:nE
-            Ebg(:, t) = Ybg * shLowLevel.vecFromCS(bC(:, :, t), bS(:, :, t), idxBg);
-        end
-        ewh = ewh + Ebg;
-        bmean = bmean + (wc.' * Ebg) / sum(wc);
+if isempty(rg.fB)
+    return
+end
+P = idx.P;
+L = idx.Lmax;
+nE = size(a, 2);
+ewh = rg.Fg * a;
+bmean = rg.fB * a;
+if hasBg                                    % the background's EWH
+    idxBg = shLowLevel.shIndex(L, Nmin = min(2, idx.minDegree));
+    Ybg = shLowLevel.ylm(deg2rad(rg.lat), deg2rad(rg.lon), idxBg) .* ...
+        rg.f(idxBg.n + 1).';
+    Ebg = zeros(numel(rg.lat), nE);
+    for t = 1:nE
+        Ebg(:, t) = Ybg * shLowLevel.vecFromCS(bC(:, :, t), bS(:, :, t), idxBg);
     end
-    basin = struct('mean', bmean, 'sigma', smo.sigF(P + 1, :), ...
-        'areaFraction', areaFrac);
-    gridOut = struct('latDeg', gLat, 'lonDeg', gLon, 'ewh', ewh, ...
-        'sigma', smo.sigF(P + 2:end, :));
+    ewh = ewh + Ebg;
+    bmean = bmean + (rg.wc.' * Ebg) / sum(rg.wc);
 end
-landMean = [];
-if hasLand
-    landMean = struct('mean', B.fingerprint.coreLandEWH * a, ...
-        'sigma', smo.sigF(end, :));
-end
-memGB = 8 * nE * (model.order * K)^2 * 2 / 1e9;
-out = struct('mode', modeName, 'basisType', B.type, 'K', K, ...
-    'order', opts.Order, 'epochs', epGrid, 'nEpochs', nE, ...
-    'gap', filt.gap, 'nGaps', nnz(filt.gap), 'a', a, 'sigA', smo.sig, ...
-    'covLast', smo.PsLast, 'qcStat', filt.qcStat, ...
-    'nRejected', nnz(filt.qcReject), 'specRadius', model.specRadius, ...
-    'meanContribution', mean(filt.contrib, 1), ...
-    'representation', pinfo.representation, 'model', model, ...
-    'basin', basin, 'grid', gridOut, 'memGB', memGB, 'background', hasBg, ...
-    'negLogLik', sum(filt.negLogLik), 'qScale', qs, 'qBlocks', blocks, ...
-    'qEstimate', qEst, 'processCov', hasProc, 'startCov', hasStart, ...
-    'landMean', landMean);
+basin = struct('mean', bmean, 'sigma', smo.sigF(P + 1, :), ...
+    'areaFraction', rg.areaFrac);
+gridOut = struct('latDeg', rg.lat, 'lonDeg', rg.lon, 'ewh', ewh, ...
+    'sigma', smo.sigF(P + 2:end, :));
 end
 
 function Cb = basisCov(C, B, P)
@@ -771,12 +832,15 @@ end
 o = struct('l', [], 'R', [], 'N', rec.N, 'b', rec.b);
 end
 
-function [fB, Fg, lat, lon, areaFrac, wc, f] = regionFunctionals(B, kn, tsm)
+function rg = regionFunctionals(B, kn, tsm)
 % EWH at the region's quadrature points and their area-weighted mean, as
-% rows acting on the basis coefficients; empty without kn or a region. wc
-% are the area weights of the points, f the EWH kernel.
+% rows acting on the basis coefficients; empty without kn or a region. rg
+% has fields fB (basin-mean row), Fg (grid rows), lat, lon, areaFrac, wc
+% (the area weights of the points) and f (the EWH kernel).
 fB = []; Fg = []; lat = []; lon = []; areaFrac = NaN; wc = []; f = [];
 if isempty(kn) || isempty(B.region.core)
+    rg = struct('fB', fB, 'Fg', Fg, 'lat', lat, 'lon', lon, ...
+        'areaFrac', areaFrac, 'wc', wc, 'f', f);
     return
 end
 idx = B.idx;
@@ -784,12 +848,9 @@ L = idx.Lmax;
 os = B.region.overSample;
 [~, w, qgrid] = shLowLevel.synthesisMatrix(idx, NLat = os * (L + 1), ...
     NLon = os * (2 * L + 2), GridOnly = true);
-nLon = numel(qgrid.lonDeg);
 core = B.region.core;
-im = find(core > 0);
-lat = qgrid.latDeg(ceil(im / nLon));
+[im, lat, lon] = maskGridPoints(core, qgrid);
 lat = lat(:);
-lon = qgrid.lonDeg(mod(im - 1, nLon) + 1);
 lon = lon(:);
 f = shLowLevel.kernelFactors("ewh", L, tsm.GM, tsm.R, kn = kn);
 Ye = shLowLevel.ylm(deg2rad(lat), deg2rad(lon), idx) .* f(idx.n + 1).';
@@ -797,6 +858,8 @@ Fg = full(Ye * B.T);
 wc = w(im) .* core(im);
 fB = (wc.' * Fg) / sum(wc);
 areaFrac = w' * core;
+rg = struct('fB', fB, 'Fg', Fg, 'lat', lat, 'lon', lon, ...
+    'areaFrac', areaFrac, 'wc', wc, 'f', f);
 end
 
 function [bC, bS] = backgroundAt(bg, ep, tol)
@@ -813,23 +876,4 @@ for t = 1:numel(ep)
     bC(:, :, t) = bg.Cs(:, :, k);
     bS(:, :, t) = bg.Ss(:, :, k);
 end
-end
-
-function out = tern(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function s = climatologySeries(clim, ts)
-%CLIMATOLOGYSERIES The climatology CLIM evaluated at the epochs of TS, as
-%   an shSeries with TS's constants, so that TS - s is epoch-matched.
-n1 = ts.nmax + 1;
-nT = ts.nEpochs;
-C = zeros(n1, n1, nT);
-S = C;
-for k = 1:nT
-    g = clim.eval(ts.epochs(k));
-    C(:, :, k) = g.C;
-    S(:, :, k) = g.S;
-end
-s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
 end

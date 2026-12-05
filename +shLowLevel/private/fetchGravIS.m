@@ -35,10 +35,7 @@ arguments
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
 end
-hopt = {'Stream', true};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), hopt = [hopt, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+hopt = [{'Stream', true}, retryOptions(opts)];
 dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'GravIS'));
@@ -166,8 +163,4 @@ end
 
 function deleteIf(f)
 if isfile(f), delete(f); end
-end
-
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
 end

@@ -153,8 +153,6 @@ if msg ~= ""
     error('shLowLevel:standardChain:badFilter', '%s', msg);
 end
 steps = strings(1, 0);
-say = @(s) fprintf('  %s\n', s);
-if opts.Quiet, say = @(s) []; end %#ok<NASGU>
 % ---- 1. read
 ts = shSeries.fromFolder(folder, Pattern = opts.Pattern);
 if isfinite(opts.Truncate), ts = ts.truncate(opts.Truncate); end
@@ -166,49 +164,13 @@ steps(end+1) = sprintf("read %d epochs (nmax %d)", ts.nEpochs, ts.nmax);
 if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 % ---- 2. TN-14
 if opts.TN14
-    tnf = opts.TN14File;
-    if strlength(tnf) == 0
-        tnf = fullfile(shLowLevel.dataFolder(), 'TN', ...
-            'TN-14_C30_C20_SLR_GSFC.txt');
-    end
-    if ~isfile(tnf)
-        error('shLowLevel:standardChain:noTN14', ...
-            ['TN-14 file not found (%s). Run setup_shAnalysis or give ' ...
-             'TN14File= explicitly.'], tnf);
-    end
-    tn = shLowLevel.readTN14(tnf);
-    [ts, nDrop] = dropUncovered(ts, tn.epoch, opts.Tolerance, ...
-        opts.OnMissing, "TN-14");
-    if nDrop > 0
-        steps(end+1) = sprintf("dropped %d epoch(s) without a TN-14 record (table %.3f..%.3f)", nDrop, min(tn.epoch), max(tn.epoch));
-        if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
-    end
-    ts = ts.applyTN14(tn, Tolerance = opts.Tolerance);
-    steps(end+1) = "TN-14 C20/C30 (" + string(tnf) + ")";
-    if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+    [ts, steps] = applyCorrectionTable(ts, steps, "TN-14", opts.TN14File, ...
+        'TN-14_C30_C20_SLR_GSFC.txt', opts);
 end
 % ---- 3. degree 1
 if opts.Degree1 ~= "none"
-    d1f = opts.Degree1File;
-    if strlength(d1f) == 0
-        d1f = fullfile(shLowLevel.dataFolder(), 'TN', ...
-            sprintf('TN-13_GEOC_%s_RL06.3.txt', opts.Degree1));
-    end
-    if ~isfile(d1f)
-        error('shLowLevel:standardChain:noTN13', ...
-            ['TN-13 file not found (%s). Run setup_shAnalysis or give ' ...
-             'Degree1File= explicitly.'], d1f);
-    end
-    tn13 = shLowLevel.readTN13(d1f);
-    [ts, nDrop] = dropUncovered(ts, tn13.epoch, opts.Tolerance, ...
-        opts.OnMissing, "TN-13");
-    if nDrop > 0
-        steps(end+1) = sprintf("dropped %d epoch(s) without a TN-13 record (table %.3f..%.3f)", nDrop, min(tn13.epoch), max(tn13.epoch));
-        if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
-    end
-    ts = ts.addDegree1(tn13, Tolerance = opts.Tolerance);
-    steps(end+1) = "degree-1 " + opts.Degree1 + " (" + string(d1f) + ")";
-    if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+    [ts, steps] = applyCorrectionTable(ts, steps, "TN-13", opts.Degree1File, ...
+        sprintf('TN-13_GEOC_%s_RL06.3.txt', opts.Degree1), opts);
 end
 % ---- 4. the static reference (v6.4.0), then GIA
 if ~isempty(opts.Reference)
@@ -216,39 +178,11 @@ if ~isempty(opts.Reference)
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end
 if ~isempty(opts.GIA)
-    if ~isa(opts.GIA, 'shCoefficients')
-        error('shLowLevel:standardChain:badGIA', ...
-            'GIA must be an shCoefficients trend field [1/yr].');
-    end
-    t0 = opts.GIAEpoch;
-    if ~isfinite(t0), t0 = mean(ts.epochs); end
-    gT = opts.GIA;
-    if gT.nmax > ts.nmax, gT = gT.truncate(ts.nmax); end
-    n1 = ts.nmax + 1; T = ts.nEpochs;
-    Cs = zeros(n1, n1, T); Ss = zeros(n1, n1, T);
-    for k = 1:T
-        dt = ts.epochs(k) - t0;
-        Cs(:, :, k) = dt * gT.C; Ss(:, :, k) = dt * gT.S;
-    end
-    ts = ts - shSeries(Cs, Ss = Ss, Epochs = ts.epochs);
-    steps(end+1) = sprintf("GIA trend removed (t0 = %.2f)", t0);
+    [ts, steps(end+1)] = subtractGiaTrend(ts, opts.GIA, opts.GIAEpoch);
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end
 % ---- 5. filter (the spec was read before step 1)
-switch fspec.kind
-    case "W"
-        ts = ts.applyDDK(fspec.W);
-        steps(end+1) = "filter: custom W (" + fspec.name + ")";
-    case "none"
-        steps(end+1) = "filter: none";
-    case "gauss"
-        ts = ts.gaussian(fspec.radiusKm);
-        steps(end+1) = sprintf("filter: Gaussian %g km", fspec.radiusKm);
-    otherwise
-        Wf = shLowLevel.readDDK(char(fspec.name));
-        ts = ts.applyDDK(Wf);
-        steps(end+1) = "filter: " + fspec.name;
-end
+[ts, steps(end+1)] = applyFilterSpec(ts, fspec);
 if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 v = shLowLevel.version();
 rep = struct('files', files, 'steps', steps, 'nmax', ts.nmax, ...
@@ -292,6 +226,84 @@ r = ref.truncate(ts.nmax).toReference(GM = ts.GM, R = ts.R);
 ts = ts - r;
 step = "reference subtracted: " + r.name + sprintf(" (nmax %d, %s)", ts.nmax, ...
     ref.tideSystem);
+end
+
+function [ts, steps] = applyCorrectionTable(ts, steps, kind, file, defaultName, opts)
+%APPLYCORRECTIONTABLE Read the TN-14 (C20/C30) or TN-13 (degree 1) table, drop
+%   the epochs it does not reach, apply it, and record both in STEPS.
+if strlength(file) == 0
+    file = fullfile(shLowLevel.dataFolder(), 'TN', defaultName);
+end
+if ~isfile(file)
+    if kind == "TN-14"
+        error('shLowLevel:standardChain:noTN14', ...
+            ['TN-14 file not found (%s). Run setup_shAnalysis or give ' ...
+             'TN14File= explicitly.'], file);
+    else
+        error('shLowLevel:standardChain:noTN13', ...
+            ['TN-13 file not found (%s). Run setup_shAnalysis or give ' ...
+             'Degree1File= explicitly.'], file);
+    end
+end
+if kind == "TN-14"
+    tab = shLowLevel.readTN14(file);
+else
+    tab = shLowLevel.readTN13(file);
+end
+[ts, nDrop] = dropUncovered(ts, tab.epoch, opts.Tolerance, ...
+    opts.OnMissing, kind);
+if nDrop > 0
+    steps(end+1) = sprintf("dropped %d epoch(s) without a %s record (table %.3f..%.3f)", ...
+        nDrop, kind, min(tab.epoch), max(tab.epoch));
+    if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+end
+if kind == "TN-14"
+    ts = ts.applyTN14(tab, Tolerance = opts.Tolerance);
+    steps(end+1) = "TN-14 C20/C30 (" + string(file) + ")";
+else
+    ts = ts.addDegree1(tab, Tolerance = opts.Tolerance);
+    steps(end+1) = "degree-1 " + opts.Degree1 + " (" + string(file) + ")";
+end
+if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+end
+
+function [ts, step] = subtractGiaTrend(ts, gia, t0)
+%SUBTRACTGIATREND ts minus the GIA trend field times (t - T0); T0 = NaN: the
+%   series' mean epoch.
+if ~isa(gia, 'shCoefficients')
+    error('shLowLevel:standardChain:badGIA', ...
+        'GIA must be an shCoefficients trend field [1/yr].');
+end
+if ~isfinite(t0), t0 = mean(ts.epochs); end
+gT = gia;
+if gT.nmax > ts.nmax, gT = gT.truncate(ts.nmax); end
+n1 = ts.nmax + 1; T = ts.nEpochs;
+Cs = zeros(n1, n1, T); Ss = zeros(n1, n1, T);
+for k = 1:T
+    dt = ts.epochs(k) - t0;
+    Cs(:, :, k) = dt * gT.C; Ss(:, :, k) = dt * gT.S;
+end
+ts = ts - shSeries(Cs, Ss = Ss, Epochs = ts.epochs);
+step = sprintf("GIA trend removed (t0 = %.2f)", t0);
+end
+
+function [ts, step] = applyFilterSpec(ts, fspec)
+%APPLYFILTERSPEC Apply the filter shLowLevel.filterSpec read: a W struct, none,
+%   a Gaussian or a named DDK.
+switch fspec.kind
+    case "W"
+        ts = ts.applyDDK(fspec.W);
+        step = "filter: custom W (" + fspec.name + ")";
+    case "none"
+        step = "filter: none";
+    case "gauss"
+        ts = ts.gaussian(fspec.radiusKm);
+        step = sprintf("filter: Gaussian %g km", fspec.radiusKm);
+    otherwise
+        Wf = shLowLevel.readDDK(char(fspec.name));
+        ts = ts.applyDDK(Wf);
+        step = "filter: " + fspec.name;
+end
 end
 
 function [ts, nDropped] = dropUncovered(ts, tableEpochs, tol, mode, what)

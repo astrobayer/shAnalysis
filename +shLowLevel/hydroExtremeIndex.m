@@ -159,22 +159,7 @@ Xm(~fin) = NaN;
 trendPerYr = zeros(Q, 1);
 Xa = Xm;
 if opts.Detrend == "linear"
-    A = [ones(T, 1), epochs - mean(epochs)];
-    co = A \ Xm';                            % 2 x Q
-    Xa = Xm - (A * co)';
-    trendPerYr = co(2, :)';
-    % a cell with gaps is fitted on its finite epochs (>= 2), one solve
-    % per gap pattern; with fewer it stays NaN
-    gr = find(gapRow & sum(fin, 2) >= 2);
-    if ~isempty(gr)
-        [pat, ~, gid] = unique(fin(gr, :), 'rows');
-        for k = 1:size(pat, 1)
-            rk = gr(gid == k); f = pat(k, :)';
-            ck = A(f, :) \ Xm(rk, f)';
-            Xa(rk, :) = Xm(rk, :) - (A * ck)';
-            trendPerYr(rk) = ck(2, :)';
-        end
-    end
+    [Xa, trendPerYr] = linearDetrend(Xm, fin, gapRow, epochs);
 end
 useDoy = opts.Climatology == "doy" || (opts.Climatology == "auto" ...
     && median(diff(sort(epochs))) < 20 / 365.25);
@@ -191,64 +176,9 @@ switch opts.Mode
     case {"DSI", "WSDI"}
         if useDoy
             % stage 2: per-DOY climatology, window sigma on RESIDUALS
-            doy = min(365, 1 + floor(mod(epochs, 1) * 365.25));
-            clim = nan(Q, 365); sig = nan(Q, 365);
-            nPerMonth = zeros(365, 1);
-            for d = 1:365
-                sD = doy == d;
-                nPerMonth(d) = nnz(sD);
-                if any(sD)
-                    clim(:, d) = mean(Xa(:, sD), 2);
-                    clim(gapRow, d) = mean(Xa(gapRow, sD), 2, 'omitnan');
-                end
-            end
-            resid = Xa - clim(:, doy);
-            half = floor(opts.WindowDays / 2);
-            for d = 1:365
-                dist = min(abs(doy - d), 365 - abs(doy - d));
-                sW = dist <= half;
-                n = max(2, nPerMonth(d));
-                corr = sqrt(n / (n - 1));       % estimated-mean loss
-                if nPerMonth(d) < opts.MinYears, continue, end
-                V = resid(:, sW);
-                if opts.Sigma == "robust"
-                    sig(:, d) = corr * 1.4826 * ...
-                        median(abs(V - median(V, 2)), 2);
-                else
-                    sig(:, d) = corr * std(V, 0, 2);
-                end
-                if any(gapRow)
-                    sig(gapRow, d) = corr * gapSigma(V(gapRow, :), opts.Sigma);
-                end
-            end
-            Za = resid ./ sig(:, doy);
-            grp = doy; %#ok<NASGU>
+            [clim, sig, nPerMonth, Za] = doyClimatology(Xa, gapRow, epochs, opts);
         else
-            clim = nan(Q, 12); sig = nan(Q, 12); nPerMonth = zeros(12, 1);
-            Za = nan(Q, T);
-            for j = 1:12
-                s = mo == j;
-                nPerMonth(j) = nnz(s);
-                if nnz(s) < opts.MinYears, continue, end
-                V = Xa(:, s);
-                clim(:, j) = mean(V, 2);
-                if opts.Sigma == "robust"
-                    sig(:, j) = 1.4826 * median(abs(V - median(V, 2)), 2);
-                else
-                    sig(:, j) = std(V, 0, 2);
-                end
-                if any(gapRow)
-                    % gap cells: statistics over their finite epochs,
-                    % NaN where fewer than MinYears remain
-                    Vg = V(gapRow, :);
-                    cg = mean(Vg, 2, 'omitnan');
-                    sg = gapSigma(Vg, opts.Sigma);
-                    few = sum(~isnan(Vg), 2) < opts.MinYears;
-                    cg(few) = NaN; sg(few) = NaN;
-                    clim(gapRow, j) = cg; sig(gapRow, j) = sg;
-                end
-                Za(:, s) = (V - clim(:, j)) ./ sig(:, j);
-            end
+            [clim, sig, nPerMonth, Za] = monthlyClimatology(Xa, gapRow, mo, opts);
         end
         if any(nPerMonth < opts.MinYears)
             warning('shLowLevel:hydroExtremeIndex:shortMonths', ...
@@ -277,24 +207,121 @@ switch opts.Mode
                 "W0";"W1";"W2";"W3";"W4"], ...
             'nPerMonth', nPerMonth);
     case "StorageDeficit"
-        runMax = cummax(Xa, 2);
-        Sdef = [nan(Q, 1), runMax(:, 1:end-1) - Xa(:, 1:end-1)];
-        if ~isempty(opts.PrecipGrid)
-            P = reshape(opts.PrecipGrid, [], T);
-            if size(P, 1) ~= Q
-                error('shLowLevel:hydroExtremeIndex:badPrecip', ...
-                    'PrecipGrid must match X in shape.');
-            end
-            FPA = P - Sdef;
-            Z = reshape(FPA ./ max(FPA, [], 2), sz);   % Reager 2009
-            what = "FPI";
-        else
-            Z = reshape(Sdef, sz);
-            what = "StorageDeficit";
-        end
+        [Z, what] = storageDeficit(Xa, opts.PrecipGrid, sz);
         info = struct('mode', what, 'detrended', opts.Detrend, ...
             'trendPerYr', trendPerYr, 'note', ...
             "Sdef is causal (past-only), >= 0, exactly 0 at a running maximum");
+end
+end
+
+function [Xa, trendPerYr] = linearDetrend(Xm, fin, gapRow, epochs)
+%LINEARDETREND Remove a per-cell linear trend from XM (cells x time); a cell
+%   with gaps is fitted on its finite epochs (>= 2), else it stays NaN.
+T = numel(epochs);
+A = [ones(T, 1), epochs - mean(epochs)];
+co = A \ Xm';                            % 2 x Q
+Xa = Xm - (A * co)';
+trendPerYr = co(2, :)';
+% a cell with gaps is fitted on its finite epochs (>= 2), one solve
+% per gap pattern; with fewer it stays NaN
+gr = find(gapRow & sum(fin, 2) >= 2);
+if ~isempty(gr)
+    [pat, ~, gid] = unique(fin(gr, :), 'rows');
+    for k = 1:size(pat, 1)
+        rk = gr(gid == k); f = pat(k, :)';
+        ck = A(f, :) \ Xm(rk, f)';
+        Xa(rk, :) = Xm(rk, :) - (A * ck)';
+        trendPerYr(rk) = ck(2, :)';
+    end
+end
+end
+
+function [Z, what] = storageDeficit(Xa, precip, sz)
+%STORAGEDEFICIT The causal storage deficit of XA (cells x time) below its
+%   running maximum, or with PRECIP the flood potential index (Reager 2009).
+[Q, T] = size(Xa);
+runMax = cummax(Xa, 2);
+Sdef = [nan(Q, 1), runMax(:, 1:end-1) - Xa(:, 1:end-1)];
+if ~isempty(precip)
+    P = reshape(precip, [], T);
+    if size(P, 1) ~= Q
+        error('shLowLevel:hydroExtremeIndex:badPrecip', ...
+            'PrecipGrid must match X in shape.');
+    end
+    FPA = P - Sdef;
+    Z = reshape(FPA ./ max(FPA, [], 2), sz);   % Reager 2009
+    what = "FPI";
+else
+    Z = reshape(Sdef, sz);
+    what = "StorageDeficit";
+end
+end
+
+function [clim, sig, nPerDoy, Za] = doyClimatology(Xa, gapRow, epochs, opts)
+%DOYCLIMATOLOGY Per-day-of-year climatology of the detrended XA (cells x time)
+%   and the circular-window sigma of its residuals; ZA the standardized anomaly.
+Q = size(Xa, 1);
+doy = min(365, 1 + floor(mod(epochs, 1) * 365.25));
+clim = nan(Q, 365); sig = nan(Q, 365);
+nPerDoy = zeros(365, 1);
+for d = 1:365
+    sD = doy == d;
+    nPerDoy(d) = nnz(sD);
+    if any(sD)
+        clim(:, d) = mean(Xa(:, sD), 2);
+        clim(gapRow, d) = mean(Xa(gapRow, sD), 2, 'omitnan');
+    end
+end
+resid = Xa - clim(:, doy);
+half = floor(opts.WindowDays / 2);
+for d = 1:365
+    dist = min(abs(doy - d), 365 - abs(doy - d));
+    sW = dist <= half;
+    n = max(2, nPerDoy(d));
+    corr = sqrt(n / (n - 1));       % estimated-mean loss
+    if nPerDoy(d) < opts.MinYears, continue, end
+    V = resid(:, sW);
+    if opts.Sigma == "robust"
+        sig(:, d) = corr * 1.4826 * ...
+            median(abs(V - median(V, 2)), 2);
+    else
+        sig(:, d) = corr * std(V, 0, 2);
+    end
+    if any(gapRow)
+        sig(gapRow, d) = corr * gapSigma(V(gapRow, :), opts.Sigma);
+    end
+end
+Za = resid ./ sig(:, doy);
+end
+
+function [clim, sig, nPerMonth, Za] = monthlyClimatology(Xa, gapRow, mo, opts)
+%MONTHLYCLIMATOLOGY Per-calendar-month climatology and sigma of the detrended XA
+%   (cells x time), NaN below MinYears; ZA the standardized anomaly.
+[Q, T] = size(Xa);
+clim = nan(Q, 12); sig = nan(Q, 12); nPerMonth = zeros(12, 1);
+Za = nan(Q, T);
+for j = 1:12
+    s = mo == j;
+    nPerMonth(j) = nnz(s);
+    if nnz(s) < opts.MinYears, continue, end
+    V = Xa(:, s);
+    clim(:, j) = mean(V, 2);
+    if opts.Sigma == "robust"
+        sig(:, j) = 1.4826 * median(abs(V - median(V, 2)), 2);
+    else
+        sig(:, j) = std(V, 0, 2);
+    end
+    if any(gapRow)
+        % gap cells: statistics over their finite epochs,
+        % NaN where fewer than MinYears remain
+        Vg = V(gapRow, :);
+        cg = mean(Vg, 2, 'omitnan');
+        sg = gapSigma(Vg, opts.Sigma);
+        few = sum(~isnan(Vg), 2) < opts.MinYears;
+        cg(few) = NaN; sg(few) = NaN;
+        clim(gapRow, j) = cg; sig(gapRow, j) = sg;
+    end
+    Za(:, s) = (V - clim(:, j)) ./ sig(:, j);
 end
 end
 

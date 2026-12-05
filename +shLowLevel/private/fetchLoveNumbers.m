@@ -29,10 +29,7 @@ arguments
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
 end
-hopt = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), hopt = [hopt, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+hopt = retryOptions(opts);
 known = loveNumberFiles();
 if isscalar(names) && names == "all"
     names = known;

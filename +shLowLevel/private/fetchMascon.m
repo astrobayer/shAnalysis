@@ -40,10 +40,7 @@ if ~isempty(bad)
         ['"%s" is not a file name of the CSR mascon folder: give names ' ...
          'ending in .nc, without a path.'], bad(1));
 end
-hopt = {'Stream', true};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), hopt = [hopt, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+hopt = [{'Stream', true}, retryOptions(opts)];
 dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'mascon'));
@@ -103,8 +100,4 @@ for nm = unique(names, 'stable')
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
     'failed', failed, 'dest', dest, 'source', base);
-end
-
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
 end
