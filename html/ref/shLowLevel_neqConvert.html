@@ -29,14 +29,14 @@
 <h2>Name-Value Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>GM</code></td><td>1 x 1</td><td>double</td><td><code>NaN</code></td><td class="desc">target GM [m^3/s^2]; NaN keeps the solution&#x27;s</td></tr><tr><td><code>R</code></td><td>1 x 1</td><td>double</td><td><code>NaN</code></td><td class="desc">target reference radius [m]; NaN keeps the solution&#x27;s</td></tr><tr><td><code>TideSystem</code></td><td>1 x 1</td><td>string</td><td><code>&quot;&quot;</code></td><td class="desc">target tide system: &quot;&quot; keeps it | &quot;tide_free&quot; | &quot;zero_tide&quot;</td></tr><tr><td><code>PermanentTide</code></td><td>1 x 1</td><td>double</td><td><code>NaN</code></td><td class="desc">C20(zero_tide) - C20(tide_free), required when the tide system changes</td></tr></table>
 <h2>Output Arguments</h2>
-<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>out</code></td><td class="desc">(1,1) struct  SNX with x, sig, M, GM, R and tideSystem converted - and sigma, the name readSINEX&#x27;s Only=&quot;estimate&quot; path also gives the sigmas, where SNX has it; n, m, cs, kind, epoch and stats unchanged</td></tr></table>
+<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>out</code></td><td class="desc">(1,1) struct  SNX with x, sig, M, GM, R and tideSystem converted; n, m, cs, kind, epoch and stats unchanged. Removed in 11.0.0: the conversion of a sigma field (use sig)</td></tr></table>
 <h2>Error Identifiers</h2>
 <table><tr><th>Identifier</th><th>Raised when</th></tr><tr><td><code>shLowLevel:neqConvert:badInput</code></td><td class="desc">SNX lacks a field neqConvert reads (n, m, cs, x, sig, M, kind, GM, R, tideSystem)</td></tr><tr><td><code>shLowLevel:neqConvert:unknownSource</code></td><td class="desc">a conversion of GM, R or the tide system was asked, but the solution does not state its own (NaN, or &quot;unknown&quot;)</td></tr><tr><td><code>shLowLevel:neqConvert:badTide</code></td><td class="desc">a tide system other than &quot;tide_free&quot; or &quot;zero_tide&quot; on either side of a tide conversion</td></tr><tr><td><code>shLowLevel:neqConvert:noPermanentTide</code></td><td class="desc">the tide system changes and PermanentTide is not a finite number</td></tr></table>
 <h2>Version History</h2>
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a></li><li><a href="shLowLevel_neqCombine.html"><code>shLowLevel.neqCombine</code></a></li></ul>
-<p class="prov">shAnalysis v10.7.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v11.0.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

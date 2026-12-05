@@ -18,7 +18,7 @@
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>g = g.addDegree1(tn13);               % nearest epoch within 0.05 yr</code></pre></div></details>
 <h2>Input Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>tn</code></td><td>1 x 1</td><td>-</td><td><code>required</code></td><td class="desc">struct | string  the TN-13 table as returned by <a href="shLowLevel_readTN13.html"><code>shLowLevel.readTN13</code></a> (or <a href="shLowLevel_estimateDegree1.html"><code>shLowLevel.estimateDegree1</code></a>), or the name of a TN-13 file. Its fields epochs, sigmaC10, sigmaC11 and sigmaS11 are read; a struct that has only the deprecated epoch, sigC10, sigC11 and sigS11 is still accepted in 10.5.x</td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>tn</code></td><td>1 x 1</td><td>-</td><td><code>required</code></td><td class="desc">struct | string  the TN-13 table as returned by <a href="shLowLevel_readTN13.html"><code>shLowLevel.readTN13</code></a> (or <a href="shLowLevel_estimateDegree1.html"><code>shLowLevel.estimateDegree1</code></a>), or the name of a TN-13 file. Its fields epochs, sigmaC10, sigmaC11 and sigmaS11 are read. Removed in 11.0.0: the fallback to epoch, sigC10, sigC11 and sigS11; a struct with only those fails with MATLAB&#x27;s unknown-field error</td></tr></table>
 <h2>Name-Value Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>Tolerance</code></td><td>1 x 1</td><td>double</td><td><code>0.05</code></td><td class="desc">double  maximum |epoch difference| [yr] accepted when matching a table entry to this epoch</td></tr></table>
 <h2>Output Arguments</h2>
@@ -29,7 +29,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_readTN13.html"><code>shLowLevel.readTN13</code></a></li></ul>
-<p class="prov">shAnalysis v10.7.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v11.0.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

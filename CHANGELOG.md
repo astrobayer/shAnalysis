@@ -1,5 +1,160 @@
 # Changelog
 
+## [11.0.0] - 2026-12-05 - the deprecated names removed; four held-back changes
+
+A MAJOR release (CLAUDE.md 6.1, 2026-12-05 "10.7.0 merged; 11.0.0
+started"). It removes every name 10.4.0 - 10.6.0 deprecated "until
+11.0.0" - the WP27/WP28 aliases of the readability review of 10.4.0,
+`shLowLevel.gravisDataFolder`, `shClimatology.eval`,
+rotationExcitation's `Omega` - and readSINEX's `sigma` (deprecated
+since 5.23.1). With the current names every result is unchanged.
+
+### Removed
+- Every deprecated option, option value, output field, function and
+  method; the migration table below lists each with what an old call
+  does now. An old option name fails with MATLAB's unknown-argument
+  error (`MATLAB:TooManyInputs`); an old field is absent.
+- A removed name that is a prefix of a remaining option (`a`, `f`,
+  `G`, the Gaussian `R`, `Kaula`, `Shrink`, `Pause`) would be matched
+  silently to that option by MATLAB - `normalFieldCS(..., a = ...)`
+  would set AngularVelocity. These raise
+  `<package>:<function>:removedName` instead.
+- addDegree1/applyTN14 no longer fall back to the old TN-13/TN-14
+  field names.
+
+### Changed
+- Every chain returns `rep.version` as the version struct and
+  `rep.steps` as a row (obpChain and standardChain returned a string,
+  obpChain and oceanChain a column; D-002).
+- obpChain and oceanChain default to `Quiet = false` like the other
+  chains, and print only their own steps after gravisL2B's (D-003).
+- gridHandover takes its metadata as one struct,
+  `gridHandover(Z, lat, lon, meta)`, instead of 13 positionals;
+  `badMeta` names a missing or unknown field (D-007).
+- shSeries' object-array form refuses name-value options
+  (`shSeries:shSeries:badInput`); they were ignored (D-009).
+
+### Tests
+- The testWP27*/testWP28* tests pin 11.0.0: the new name works, the old
+  one fails or is absent; 15 testV11* tests pin every removedName guard
+  and badMeta (fast tier 618 -> 633).
+
+### Migration
+Built from the lane commits (6c36d1e3, e3383160, a58741a6, b2a529db, 69f5d086), the
+integration pass and `git diff bd9af738..HEAD`. Kinds: **option** (name-value
+argument), **value** (an option value), **field** (an output-struct field), **input
+field** (a field the function reads from a struct you pass), **function/method**,
+**behaviour** (the four held-back changes).
+
+What an old call does now:
+
+- **TooManyInputs**: MATLAB's own unknown-argument error, identifier
+  `MATLAB:TooManyInputs` ("Invalid argument name 'X'. Name must be ...").
+- **removedName**: the old name is a prefix of a remaining option, so MATLAB would match
+  it silently to that option. It stays declared without a default, only to raise
+  `<pkg>:<function>:removedName` with the message "X was removed in 11.0.0; use Y."
+  (any value; raised before anything else runs).
+- **absent**: the field is no longer written; reading it raises
+  `MATLAB:nonExistentField`.
+
+#### Options and option values
+
+| function | old | new | kind | what an old call does now |
+|---|---|---|---|---|
+| shLowLevel.kernelFactors | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shLowLevel.shSynthesis | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shLowLevel.shSynthesisGradient | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shLowLevel.shAnalysisGrid | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shLowLevel.seaLevelFingerprint | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shCoefficients.synthesis | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shCoefficients.map | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shCoefficients.gradient | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shCoefficients.toGrid | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shCoefficients.analysis (static) | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shSeries.toGrid | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shSeries.gradient | `rho_ave`, `rho_water` | `RhoEarth`, `RhoWater` | option | TooManyInputs |
+| shLowLevel.bprCompare | `G` | `Gravity` | option | removedName (`shLowLevel:bprCompare:removedName`) |
+| shLowLevel.normalFieldCS | `a` | `SemiMajorAxis` | option | removedName (`shLowLevel:normalFieldCS:removedName`) |
+| shLowLevel.normalFieldCS | `f` | `Flattening` | option | removedName (`shLowLevel:normalFieldCS:removedName`) |
+| shLowLevel.normalFieldCS | `omega` | `AngularVelocity` | option | TooManyInputs |
+| shCoefficients.subtractNormalField | `a` | `SemiMajorAxis` | option | removedName (`shCoefficients:subtractNormalField:removedName`) |
+| shCoefficients.subtractNormalField | `f` | `Flattening` | option | removedName (`shCoefficients:subtractNormalField:removedName`) |
+| shCoefficients.subtractNormalField | `omega` | `AngularVelocity` | option | TooManyInputs |
+| shLowLevel.shGaussianWeights | `R` [km] | `RadiusKm` | option | removedName (`shLowLevel:shGaussianWeights:removedName`) |
+| shLowLevel.shGaussianFilter | `R` [km] | `RadiusKm` | option | removedName (`shLowLevel:shGaussianFilter:removedName`, raised by the filter itself) |
+| shLowLevel.designFilter | `Kaula` | `KaulaRMS` | option | removedName (`shLowLevel:designFilter:removedName`) |
+| shCoefficients.designFilter | `Kaula` | `KaulaRMS` | option | removedName (`shCoefficients:designFilter:removedName`) |
+| shLowLevel.synthesisPoints | `Quantity = "disturbance"` | `Quantity = "gravity_disturbance"` | value | `MATLAB:validators:mustBeMember` |
+| shLowLevel.synthesisPoints | `Quantity = "anomaly"` | `Quantity = "gravity_anomaly"` | value | `MATLAB:validators:mustBeMember` |
+| shLowLevel.rotationExcitation | `Omega` (2 pi / Omega scale, deprecated in 10.4.0) | `DayLength` (L0 [s], default 86400) | option | TooManyInputs |
+| shSeries.excitation | `Omega` | `DayLength` | option | TooManyInputs |
+| shLowLevel.readSINEX | `Index` | `Idx` | option | TooManyInputs |
+| shCoefficients.errorMap | `Index` | `Idx` | option | TooManyInputs |
+| shCoefficients.errorMap | `Covariance` (matrix) | `Cov` | option | TooManyInputs |
+| shCoefficients.vdkApply | `Index` | `Idx` | option | TooManyInputs |
+| shLowLevel.neqCombine | `Covariance` (logical) | `ReturnCov` | option | TooManyInputs |
+| shLowLevel.backgroundErrorCov | `Shrink` | `Shrinkage` | option | removedName (`shLowLevel:backgroundErrorCov:removedName`) |
+| shSeries.backgroundErrorCov | `Shrink` | `Shrinkage` | option | removedName (`shSeries:backgroundErrorCov:removedName`) |
+| shLowLevel.compareSeries | `MatchTolerance` | `Tolerance` | option | TooManyInputs |
+| shSeries.compare | `MatchTolerance` | `Tolerance` | option | TooManyInputs |
+| shLowLevel.kalmanChain | `SecondNoise` | `SecondSigma` | option | TooManyInputs |
+| shSeries.kalman | `SecondNoise` | `SecondSigma` | option | TooManyInputs |
+| shLowLevel.hydroExtremeIndex | `Mode` | `Method` | option | TooManyInputs |
+| shLowLevel.leakageDataDriven | `Method` | `Variant` | option | TooManyInputs |
+| shSeries.leakageDataDriven | `Method` | `Variant` | option | TooManyInputs |
+| shLowLevel.downloadData | `Pause` | `PauseSec` | option | removedName (`shLowLevel:downloadData:removedName`, before any network or disk access) |
+| shLowLevel.downloadData | `Retries` | `RateLimitRetries` | option | TooManyInputs |
+| shLowLevel.safeMove | `Pause` | `BaseDelay` | option | TooManyInputs (safeMove has no option `Pause` prefixes) |
+
+#### Output fields
+
+| function | old | new | kind | what an old call does now |
+|---|---|---|---|---|
+| shLowLevel.readTN13 | `t0`, `t1` | `epochStart`, `epochStop` | field | absent |
+| shLowLevel.readTN13 | `epoch` | `epochs` | field | absent |
+| shLowLevel.readTN13 | `sigC10`, `sigC11`, `sigS11` | `sigmaC10`, `sigmaC11`, `sigmaS11` | field | absent |
+| shLowLevel.estimateDegree1 | `t0`, `t1`, `epoch`, `sigC10`, `sigC11`, `sigS11` | `epochStart`, `epochStop`, `epochs`, `sigmaC10`, `sigmaC11`, `sigmaS11` | field | absent |
+| shLowLevel.readTN14 | `epoch` | `epochs` | field | absent |
+| shLowLevel.readMascon | `epoch` | `epochs` | field | absent |
+| shLowLevel.readMascon | `name` | `file` | field | absent |
+| shLowLevel.readLoveNumbers | `info.source` | `info.file` | field | absent |
+| shLowLevel.readSINEX | `sigma` (Only = "estimate" path) | `sig` | field | absent |
+| shLowLevel.neqConvert | conversion of a `sigma` field | `sig` (converted as before) | field | a `sigma` field is passed through unconverted |
+| shLowLevel.gridScaling | `info.epochs` (a count) | `info.nEpochs` | field | absent |
+| shLowLevel.combineCenters | `info.s2` | `info.sigma2` | field | absent |
+| shLowLevel.combineCenters | `info.weights` | `info.w` | field | absent |
+| shLowLevel.kalmanFilter | `negLogLik` | `minus2LogLik` | field | absent |
+| shLowLevel.regionalKalman | `negLogLik` | `minus2LogLik` | field | absent |
+| shLowLevel.seaLevelBudget | `annualPhase` | `annualPhaseDay` | field | absent |
+| shLowLevel.twsChain | `amplitude` | `annualAmp` | field | absent |
+| shLowLevel.twsChain | `phase` [rad] | `annualPhaseDay` [day of year] | field | absent |
+| shLowLevel.oceanChain | `ampAnnual` | `annualAmp` | field | absent |
+| shSeries.trendBreaks | `F`, `pValue` | `FC`, `pValueC` | field | absent |
+
+#### Input fields
+
+| function | old | new | kind | what an old call does now |
+|---|---|---|---|---|
+| shCoefficients.addDegree1 | TN-13 struct with `epoch`, `sigC10`, `sigC11`, `sigS11` | `epochs`, `sigmaC10`, `sigmaC11`, `sigmaS11` (what readTN13 returns) | input field | `MATLAB:nonExistentField` (the fallback to the old fields is gone; noEpoch still fires first for an object without epoch) |
+| shCoefficients.applyTN14 | TN-14 struct with `epoch` | `epochs` (what readTN14 returns) | input field | `MATLAB:nonExistentField` |
+
+#### Functions and methods
+
+| function | old | new | kind | what an old call does now |
+|---|---|---|---|---|
+| shLowLevel | `shLowLevel.gravisDataFolder()` | `shLowLevel.shippedGravisFolder()` | function | deleted: `MATLAB:undefinedVarOrClass` |
+| shClimatology | `clim.eval(epoch)` | `clim.evalAt(epoch)` | method | deleted: `MATLAB:noSuchMethodOrField` |
+
+#### Behaviour changes (D-002, D-003, D-007, D-009)
+
+| function | old | new | kind | what an old call does now |
+|---|---|---|---|---|
+| shLowLevel.standardChain, shLowLevel.obpChain | `rep.version` the string "<Name> <Version>" | `rep.version` the `shLowLevel.version()` struct (Name, Version, Date, Root, Provenance), as gravisRegionChain/twsChain/oceanChain | behaviour (D-002) | code treating it as text fails (e.g. `contains(rep.version, ...)`: `MATLAB:string:MustBeCharCellArrayOrString`); use `rep.version.Name`, `rep.version.Version` |
+| shLowLevel.obpChain, shLowLevel.oceanChain | `rep.steps` a column (K,1) | `rep.steps` a row (1,K), as every other chain | behaviour (D-002) | same contents, transposed |
+| shLowLevel.obpChain, shLowLevel.oceanChain | `Quiet` default `true` | `Quiet` default `false`, as every other chain | behaviour (D-003) | a call without `Quiet` now prints its progress; pass `Quiet = true` for silence. `Quiet = false` prints gravisL2B's stages once (before: twice) |
+| shLowLevel.gridHandover (internal helper of the toGrid bridges) | `gridHandover(Z, lat, lon, units, latType, quantity, productType, name, epoch, c00, history, nmax, nmin)` | `gridHandover(Z, lat, lon, meta)`, `meta` a struct with exactly the fields `units`, `latType`, `quantity`, `productType`, `name`, `epoch`, `c00`, `history`, `nmax`, `nmin` | behaviour (D-007) | 13 positionals: `MATLAB:TooManyInputs`; a META with a field missing or unknown: `shLowLevel:gridHandover:badMeta`. toGrid output unchanged (isequaln vs bd9af738) |
+| shSeries (object-array form) | `shSeries(arr, Name=Value ...)` options silently ignored | options refused | behaviour (D-009) | `shSeries:shSeries:badInput`. The constants, tide system, names, sigmas, epochs and ProductType come from the shCoefficients elements; use the raw-stack form `shSeries(Cs, Ss=..., Epochs=..., ...)` to set them |
+
 ## [10.7.0] - 2026-12-05 - one behaviour where three copies differed
 
 A MINOR release: the three copied blocks the readability review of
