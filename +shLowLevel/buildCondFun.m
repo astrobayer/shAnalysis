@@ -142,16 +142,7 @@ if hasBasis
 end
 
 % ---- exact synthesis/analysis pair on the Gauss-Legendre grid
-if (~isempty(opts.NLat) && opts.NLat < idx.Lmax + 1) || ...
-        (~isempty(opts.NLon) && opts.NLon < 2 * idx.Lmax + 1)
-    error('shLowLevel:buildCondFun:badGrid', ...
-        ['NLat must be >= Lmax+1 = %d and NLon >= 2*Lmax+1 = %d for the ' ...
-         'exact inverse quadrature.'], idx.Lmax + 1, 2 * idx.Lmax + 1);
-end
-nvY = {};
-if ~isempty(opts.NLat), nvY = [nvY, {'NLat', opts.NLat}]; end
-if ~isempty(opts.NLon), nvY = [nvY, {'NLon', opts.NLon}]; end
-[Y, w, grd] = shLowLevel.synthesisMatrix(idx, nvY{:});
+[Y, w, grd] = quadratureGrid(idx, opts);
 M = size(Y, 1);
 
 % ---- per-degree EWH kernel (Love numbers user-supplied, never hardcoded)
@@ -165,33 +156,8 @@ end
 G  = Y .* d.';                                 % spectral -> EWH grid
 Fq = (Y .* (1 ./ d).').' .* w.';               % exact inverse: Fq * G = I
 
-% ---- grid point coordinates (geocentric latitudes, toolbox convention;
-%      latitude-major rows: row = (i-1)*NLon + j, as in synthesisMatrix)
-la = reshape(deg2rad(repelem(grd.latDeg(:), numel(grd.lonDeg))), 1, []);
-lo = reshape(deg2rad(repmat(grd.lonDeg(:), numel(grd.latDeg), 1)), 1, []);
-
 % ---- elementwise spatial weight W = Z .* T
-W = ones(M, 'like', Y);
-if ~isempty(opts.Regions)
-    if isa(opts.Regions, 'function_handle')
-        region = double(opts.Regions(rad2deg(la(:)), rad2deg(lo(:))));
-    else
-        region = double(opts.Regions(:));
-        if numel(region) ~= M
-            error('shLowLevel:buildCondFun:badRegions', ...
-                'Regions vector has %d entries, the grid has %d points.', ...
-                numel(region), M);
-        end
-    end
-    W = W .* double(region == region.');       % Gram of indicators: PSD
-else
-    region = [];
-end
-if isfinite(opts.Psi0Km)
-    cosPsi = sin(la.') .* sin(la) + cos(la.') .* cos(la) .* cos(lo.' - lo);
-    psiKm = acos(min(max(cosPsi, -1), 1)) * opts.R / 1000;
-    W = W .* exp(-psiKm / opts.Psi0Km);        % PD kernel on the sphere
-end
+[W, region] = spatialWeight(grd, M, Y, opts);
 
 f = @(C) applyCond(C, G, Fq, W);
 if hasBasis
@@ -213,4 +179,49 @@ function Ct = applyCond(C, G, Fq, W)
 S  = W .* (G * C * G.');
 Ct = Fq * S * Fq.';
 Ct = (Ct + Ct.') / 2;
+end
+
+function [Y, w, grd] = quadratureGrid(idx, opts)
+%QUADRATUREGRID The synthesis matrix, weights and grid of the Gauss-Legendre
+%   quadrature, NLat and NLon checked to keep it exact.
+if (~isempty(opts.NLat) && opts.NLat < idx.Lmax + 1) || ...
+        (~isempty(opts.NLon) && opts.NLon < 2 * idx.Lmax + 1)
+    error('shLowLevel:buildCondFun:badGrid', ...
+        ['NLat must be >= Lmax+1 = %d and NLon >= 2*Lmax+1 = %d for the ' ...
+         'exact inverse quadrature.'], idx.Lmax + 1, 2 * idx.Lmax + 1);
+end
+nvY = {};
+if ~isempty(opts.NLat), nvY = [nvY, {'NLat', opts.NLat}]; end
+if ~isempty(opts.NLon), nvY = [nvY, {'NLon', opts.NLon}]; end
+[Y, w, grd] = shLowLevel.synthesisMatrix(idx, nvY{:});
+end
+
+function [W, region] = spatialWeight(grd, M, Y, opts)
+%SPATIALWEIGHT The elementwise spatial weight W = Z .* T on the M grid
+%   points: the region indicator Gram Z and the distance kernel T.
+% grid point coordinates (geocentric latitudes, toolbox convention;
+% latitude-major rows: row = (i-1)*NLon + j, as in synthesisMatrix)
+la = reshape(deg2rad(repelem(grd.latDeg(:), numel(grd.lonDeg))), 1, []);
+lo = reshape(deg2rad(repmat(grd.lonDeg(:), numel(grd.latDeg), 1)), 1, []);
+W = ones(M, 'like', Y);
+if ~isempty(opts.Regions)
+    if isa(opts.Regions, 'function_handle')
+        region = double(opts.Regions(rad2deg(la(:)), rad2deg(lo(:))));
+    else
+        region = double(opts.Regions(:));
+        if numel(region) ~= M
+            error('shLowLevel:buildCondFun:badRegions', ...
+                'Regions vector has %d entries, the grid has %d points.', ...
+                numel(region), M);
+        end
+    end
+    W = W .* double(region == region.');       % Gram of indicators: PSD
+else
+    region = [];
+end
+if isfinite(opts.Psi0Km)
+    cosPsi = sin(la.') .* sin(la) + cos(la.') .* cos(la) .* cos(lo.' - lo);
+    psiKm = acos(min(max(cosPsi, -1), 1)) * opts.R / 1000;
+    W = W .* exp(-psiKm / opts.Psi0Km);        % PD kernel on the sphere
+end
 end
