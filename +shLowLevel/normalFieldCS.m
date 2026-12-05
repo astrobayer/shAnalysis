@@ -21,12 +21,18 @@ function [Cn, info] = normalFieldCS(nmax, opts)
 %   Options
 %     System ("WGS84")  "WGS84" | "GRS80": presets for the DEFINING
 %                       constants below (citable definitions, not data)
-%     GM (NaN), a (NaN), f (NaN), omega (NaN)
+%     GM (NaN)               geocentric gravitational constant [m^3/s^2]
+%     SemiMajorAxis (NaN)    semi-major axis [m]
+%     Flattening (NaN)       flattening [-]
+%     AngularVelocity (NaN)  angular velocity [rad/s]
 %                       override any defining constant (NaN keeps the
 %                       System's value). GRS80 defines
 %                       J2 rather than f; the preset carries the
 %                       standard derived 1/f = 298.257222101 (Moritz
 %                       2000) so one code path serves both.
+%     a (unset)  DEPRECATED since 10.5.0: use SemiMajorAxis; removed in 11.0.0.
+%     f (unset)  DEPRECATED since 10.5.0: use Flattening; removed in 11.0.0.
+%     omega (unset)  DEPRECATED since 10.5.0: use AngularVelocity; removed in 11.0.0.
 %   Outputs
 %     Cn    (nmax+1,1) double  Cbar_{n,0} (zero at odd/omitted degrees;
 %           Cn(1) = 1 represents the central GM/r term - subtract it
@@ -52,6 +58,11 @@ function [Cn, info] = normalFieldCS(nmax, opts)
 %   difference ~4.2e-9 in Cbar20 between zero-tide and tide-free. Not
 %   converted silently; check your model's convention.
 %
+%   Error identifiers
+%     shLowLevel:normalFieldCS:deprecatedName
+%         warning - a, f or omega was given; its value is used as
+%         SemiMajorAxis, Flattening or AngularVelocity, which replace them
+%
 %   Claude (Fable 5), 2026-08-07 (v2.4).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
@@ -59,9 +70,30 @@ arguments
     opts.System (1,1) string ...
         {mustBeMember(opts.System, ["WGS84","GRS80"])} = "WGS84"
     opts.GM (1,1) double = NaN
-    opts.a (1,1) double = NaN
-    opts.f (1,1) double = NaN
-    opts.omega (1,1) double = NaN
+    opts.SemiMajorAxis (1,1) double = NaN
+    opts.Flattening (1,1) double = NaN
+    opts.AngularVelocity (1,1) double = NaN
+    opts.a (1,1) double
+    opts.f (1,1) double
+    opts.omega (1,1) double
+end
+if isfield(opts, 'a')
+    warning('shLowLevel:normalFieldCS:deprecatedName', ...
+        ['a is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass SemiMajorAxis instead.']);
+    opts.SemiMajorAxis = opts.a;
+end
+if isfield(opts, 'f')
+    warning('shLowLevel:normalFieldCS:deprecatedName', ...
+        ['f is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass Flattening instead.']);
+    opts.Flattening = opts.f;
+end
+if isfield(opts, 'omega')
+    warning('shLowLevel:normalFieldCS:deprecatedName', ...
+        ['omega is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass AngularVelocity instead.']);
+    opts.AngularVelocity = opts.omega;
 end
 switch opts.System
     case "WGS84"   % NIMA TR8350.2 defining constants
@@ -71,8 +103,11 @@ switch opts.System
         d = struct('GM', 3.986005e14, 'a', 6378137.0, ...
             'f', 1/298.257222101, 'omega', 7.292115e-5);
 end
+% the defining constants keep their short names in d and in INFO
+given = struct('GM', opts.GM, 'a', opts.SemiMajorAxis, ...
+    'f', opts.Flattening, 'omega', opts.AngularVelocity);
 for fn = ["GM", "a", "f", "omega"]
-    if ~isnan(opts.(fn)), d.(fn) = opts.(fn); end
+    if ~isnan(given.(fn)), d.(fn) = given.(fn); end
 end
 b  = d.a * (1 - d.f);
 e2 = d.f * (2 - d.f);
