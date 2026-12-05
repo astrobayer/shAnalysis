@@ -597,8 +597,8 @@ methods
                 obj.Cs(:,:,k), obj.Ss(:,:,k), rDegKm, rOrdKm, R = obj.R);
         end
         if ~isempty(out.sigmaCs)
-            Wn = shLowLevel.shGaussianWeights(obj.nmax, rDegKm, R = obj.R/1e3);
-            Wm = shLowLevel.shGaussianWeights(obj.nmax, rOrdKm, R = obj.R/1e3);
+            Wn = shLowLevel.shGaussianWeights(obj.nmax, rDegKm, RadiusKm = obj.R/1e3);
+            Wm = shLowLevel.shGaussianWeights(obj.nmax, rOrdKm, RadiusKm = obj.R/1e3);
             Wmat = Wn(:) .* Wm(:)';
             for k = 1:obj.nEpochs
                 out.sigmaCs(:,:,k) = obj.sigmaCs(:,:,k) .* Wmat;
@@ -1178,7 +1178,7 @@ methods
             radiusKm (1,1) double {mustBePositive}
         end
         obj.assertClean('gaussian');
-        Wn = shLowLevel.shGaussianWeights(obj.nmax, radiusKm, R = obj.R / 1e3);
+        Wn = shLowLevel.shGaussianWeights(obj.nmax, radiusKm, RadiusKm = obj.R / 1e3);
         out = obj;
         out.Cs = obj.Cs .* Wn(:);
         out.Ss = obj.Ss .* Wn(:);
@@ -1582,8 +1582,11 @@ methods
         %     Height (0)  evaluation height [m] above the evaluation surface
         %     Surface ("sphere")  "sphere" | "ellipsoid", as g.synthesis
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
-        %     rho_ave (5517)  mean Earth density [kg/m^3]
-        %     rho_water (1000)  water density [kg/m^3]
+        %     RhoEarth (5517)  mean Earth density [kg/m^3]
+        %     RhoWater (1000)  water density [kg/m^3]
+        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
+        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
+        %         11.0.0
         %     LatType ("geodetic")  "geodetic" | "geocentric"
         %     Flattening (1/298.257223563)  ellipsoid flattening (WGS84),
         %         for LatType and for Surface = "ellipsoid"
@@ -1600,6 +1603,9 @@ methods
         %     shSeries:toGrid:tooLarge
         %         the grid stack would exceed MaxMemGB; raise it or grid fewer
         %         epochs
+        %     shSeries:toGrid:deprecatedName
+        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
+        %         or RhoWater, which replace them
         arguments
             obj
             latDeg (1,:) double
@@ -1610,8 +1616,10 @@ methods
             opts.Nmin (1,1) double = 0
             opts.Nmax (1,1) double = NaN
             opts.Height (1,1) double = 0
-            opts.rho_ave (1,1) double = 5517
-            opts.rho_water (1,1) double = 1000
+            opts.RhoEarth (1,1) double = 5517
+            opts.RhoWater (1,1) double = 1000
+            opts.rho_ave (1,1) double
+            opts.rho_water (1,1) double
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
             opts.Flattening (1,1) double = 1/298.257223563
@@ -1619,6 +1627,18 @@ methods
                 {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
             opts.SemiMajorAxis (1,1) double = 6378137
             opts.MaxMemGB (1,1) double {mustBePositive} = 4
+        end
+        if isfield(opts, 'rho_ave')
+            warning('shSeries:toGrid:deprecatedName', ...
+                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoEarth instead.']);
+            opts.RhoEarth = opts.rho_ave;
+        end
+        if isfield(opts, 'rho_water')
+            warning('shSeries:toGrid:deprecatedName', ...
+                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoWater instead.']);
+            opts.RhoWater = opts.rho_water;
         end
         T = obj.nEpochs;
         assert(T > 0, 'shSeries:toGrid:empty', 'The series has no epochs.');
@@ -1638,7 +1658,7 @@ methods
             [Zk, lat, lon] = g.synthesis(latDeg, lonDeg, ...
                 Quantity = opts.Quantity, kn = opts.kn, hn = opts.hn, ...
                 Nmin = opts.Nmin, Nmax = nmaxEff, Height = opts.Height, ...
-                rho_ave = opts.rho_ave, rho_water = opts.rho_water, ...
+                RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
                 LatType = opts.LatType, Flattening = opts.Flattening, ...
                 Surface = opts.Surface, SemiMajorAxis = opts.SemiMajorAxis);
             Z(:, :, k) = Zk;
@@ -1646,7 +1666,7 @@ methods
         end
         [~, ~, units] = shLowLevel.kernelFactors(char(opts.Quantity), ...
             nmaxEff, obj.GM, obj.R, kn = opts.kn, hn = opts.hn, ...
-            rho_ave = opts.rho_ave, rho_water = opts.rho_water);
+            RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
         nm = "";
         if ~isempty(obj.names), nm = obj.names(1); end
         b = shLowLevel.gridHandover(Z, lat, lon, units, opts.LatType, ...
@@ -1910,13 +1930,21 @@ methods
         %     Height (method default)  evaluation height [m]
         %     Surface (method default)  "sphere" or "ellipsoid"
         %     SemiMajorAxis (method default)  ellipsoid semi-major axis [m]
-        %     rho_ave (method default)  mean Earth density [kg/m^3]
-        %     rho_water (method default)  water density [kg/m^3]
+        %     RhoEarth (method default)  mean Earth density [kg/m^3]
+        %     RhoWater (method default)  water density [kg/m^3]
         %     Mode (method default)  a grid, or pairwise points
         %     Units (method default)  per metre or per radian
         %     MaxMemGB (method default)  Legendre memory budget [GB]
         %     LatType (method default)  how the latitudes are read
         %     Flattening (method default)  ellipsoid flattening
+        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
+        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
+        %         11.0.0
+        %
+        %   Error identifiers
+        %     shSeries:gradient:deprecatedName
+        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
+        %         or RhoWater, which replace them
         %
         %   Example
         %     [dq, info] = ts.gradient(-89:2:89, 0:2:358, Quantity = "ewh", kn = kn);
@@ -1933,13 +1961,29 @@ methods
             opts.Height
             opts.Surface
             opts.SemiMajorAxis
-            opts.rho_ave
-            opts.rho_water
+            opts.RhoEarth
+            opts.RhoWater
             opts.Mode
             opts.Units
             opts.MaxMemGB
             opts.LatType
             opts.Flattening
+            opts.rho_ave
+            opts.rho_water
+        end
+        if isfield(opts, 'rho_ave')
+            warning('shSeries:gradient:deprecatedName', ...
+                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoEarth instead.']);
+            opts.RhoEarth = opts.rho_ave;
+            opts = rmfield(opts, 'rho_ave');
+        end
+        if isfield(opts, 'rho_water')
+            warning('shSeries:gradient:deprecatedName', ...
+                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoWater instead.']);
+            opts.RhoWater = opts.rho_water;
+            opts = rmfield(opts, 'rho_water');
         end
         fwd = namedargs2cell(opts);
         T = obj.nEpochs;
@@ -2566,22 +2610,37 @@ methods
         %   Options
         %     Structure (lane default)  "full" | "diagonal" | "degree"
         %     Split (lane default)  the share of the difference variance
-        %     Shrink (lane default)  shrinkage toward the diagonal
+        %     Shrinkage (lane default)  shrinkage toward the diagonal
         %     RemoveMean (lane default)  remove the mean difference
         %     Nmin (lane default)  first degree of the index
         %     Tolerance (lane default)  epoch matching tolerance [yr]
+        %     Shrink (unset)  DEPRECATED since 10.5.0: use Shrinkage; removed in
+        %         11.0.0
+        %
+        %   Error identifiers
+        %     shSeries:backgroundErrorCov:deprecatedName
+        %         warning - Shrink was given; its value is used as Shrinkage, which
+        %         replaces it
         %
         %   Example
-        %     C = tsAOD06.backgroundErrorCov(tsAOD07, Shrink = 0.1);
+        %     C = tsAOD06.backgroundErrorCov(tsAOD07, Shrinkage = 0.1);
         arguments
             obj
             other
             opts.Structure
             opts.Split
-            opts.Shrink
+            opts.Shrinkage
             opts.RemoveMean
             opts.Nmin
             opts.Tolerance
+            opts.Shrink
+        end
+        if isfield(opts, 'Shrink')
+            warning('shSeries:backgroundErrorCov:deprecatedName', ...
+                ['Shrink is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass Shrinkage instead.']);
+            opts.Shrinkage = opts.Shrink;
+            opts = rmfield(opts, 'Shrink');
         end
         args = namedargs2cell(opts);
         [C, info] = shLowLevel.backgroundErrorCov(obj, other, args{:});
@@ -2746,7 +2805,7 @@ methods
         %
         %   Example
         %     ab = ts.applyDDK(W4).signalVarianceKaula();
-        %     gf = ts.at(k).vdkApply(N, ab(mo, :), Index = idx);
+        %     gf = ts.at(k).vdkApply(N, ab(mo, :), Idx = idx);
         arguments
             obj
             opts.LRange

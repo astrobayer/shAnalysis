@@ -69,7 +69,7 @@ function [neq, idxOut, info] = neqAddCoefficients(neq, idx, obs)
 %
 %   Example
 %     tn = shLowLevel.readTN14(tn14File);
-%     k = find(abs(tn.epoch - snx.epoch) < 1/24, 1);   % the same month
+%     k = find(abs(tn.epochs - snx.epoch) < 1/24, 1);   % the same month
 %     obs = struct('n', [2; 3], 'm', [0; 0], 'cs', [0; 0], ...
 %         'value', [tn.C20(k); tn.C30(k)], ...
 %         'sigma', [tn.sigmaC20(k); tn.sigmaC30(k)]);

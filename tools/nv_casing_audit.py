@@ -99,6 +99,7 @@ PREFIX_BASELINE = {
     # name that replaces it. The old name, spelled in full, still matches
     # exactly; these pairs go with the aliases in 11.0.0. ("R", "Rho*")
     # is the ("R", "rho_*") pair above under the new spelling and stays.
+    ("Cov", "Covariance"),     # shCoefficients.errorMap
     ("G", "Gravity"),
     ("Kaula", "KaulaRMS"),
     ("R", "RadiusKm"),
