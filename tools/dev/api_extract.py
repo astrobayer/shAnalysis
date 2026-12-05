@@ -265,8 +265,6 @@ CONVENTION_DESCS = {
     "tyears": "time stamps as decimal years, (T x 1)",
     "rhoearth": "mean Earth density [kg/m^3] (default 5517, overridable)",
     "rhowater": "water density [kg/m^3] (default 1000, overridable)",
-    "rho_ave": "DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0",
-    "rho_water": "DEPRECATED since 10.5.0: use RhoWater; removed in 11.0.0",
     "sigmac": "1-sigma uncertainties of C, same indexing",
     "sigmas": "1-sigma uncertainties of S, same indexing",
     "height": "evaluation height above the reference radius [m]",

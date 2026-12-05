@@ -40,11 +40,6 @@
   "run": true
  },
  {
-  "name": "shClimatology.eval",
-  "example": "g2020 = clim.evalAt(2020.0);           % eval is deprecated: use evalAt",
-  "run": true
- },
- {
   "name": "shClimatology.evalAt",
   "example": "g2020 = clim.evalAt(2020.0);           % model field at an epoch",
   "run": true
@@ -831,7 +826,7 @@
  },
  {
   "name": "shLowLevel.gridHandover",
-  "example": "b = shLowLevel.gridHandover(Z, lat, lon, \"m\", \"geodetic\", \"ewh\", \"GSM\", \"ITSG\", 2008.29, 0, string.empty(0,1), 60, 0);",
+  "example": "b = shLowLevel.gridHandover(Z, lat, lon, struct(\"units\", \"m\", \"latType\", \"geodetic\", \"quantity\", \"ewh\", \"productType\", \"GSM\", \"name\", \"ITSG\", \"epoch\", 2008.29, \"c00\", 0, \"history\", string.empty(0,1), \"nmax\", 60, \"nmin\", 0));",
   "run": false
  }
 ]

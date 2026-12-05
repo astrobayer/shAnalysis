@@ -1357,10 +1357,10 @@ story += eq(r"\chi_1=-\frac{1.098\,R^{2}M}{(1+k'_2)\,\sqrt{3/5}\,(C-A)}"
             r"\,\Delta C_{21},\qquad \chi_2\ \mathrm{likewise\ with}\ "
             r"\Delta S_{21}")
 story += eq(r"\chi_3=-\frac{0.753\,R^{2}M\,2\sqrt{5}}{(1+k'_2)\,3C}\,"
-            r"\Delta C_{20},\qquad \Delta\mathrm{LOD}=\frac{2\pi}{\Omega}"
-            r"\,\chi_3")
-story += [para("&Delta;LOD is the ESMGFZ convention (Dobslaw &amp; Dill "
-               "2019, eq. 2.8, read as a time). <font face='Courier'>"
+            r"\Delta C_{20},\qquad \Delta\mathrm{LOD}=L_0\,\chi_3")
+story += [para("L<sub>0</sub> = 86400 s is the nominal length of day "
+               "(IERS Conventions 2010, Glossary and eq. 7.21; DayLength "
+               "= sets another). <font face='Courier'>"
                "ts.excitation(kn = kn, TN14 = tn)</font> returns "
                "&chi;<sub>1</sub> and &chi;<sub>2</sub> in mas and, with a "
                "TN-14 table, &chi;<sub>3</sub> and &Delta;LOD in ms from "
@@ -1903,7 +1903,7 @@ story += [para("Background-model error from release differences (v5.31.0)", "h3"
                "common epochs. The difference holds both errors and none of "
                "the signal, so with the mean removed and the two errors "
                "independent and of equal size, C = S_d / 2 (Structure full, "
-               "diagonal or degree; Shrink toward the diagonal). "
+               "diagonal or degree; Shrinkage toward the diagonal). "
                "regionalKalman's AddNoiseCov adds C to every epoch's noise. "
                "Checked in tools/dev/validate_background_error.py: consistent "
                "to 0.064 with 4000 epochs. In a closed loop with a background "
@@ -3419,7 +3419,7 @@ _CATS = [
  ("Readers, writers &amp; data management",
   ["shReadGFC", "shEvalGFCT", "readTN13", "readTN14", "readSINEX",
    "readDDK", "readMascon", "readSHM", "readGrid", "readLoveNumbers",
-   "dataFolder", "dataLocation", "dataCatalogue", "shippedGravisFolder", "gravisDataFolder", "testDataDir", "ddkNames",
+   "dataFolder", "dataLocation", "dataCatalogue", "shippedGravisFolder", "testDataDir", "ddkNames",
    "parseGraceFilename", "icgemDate2Year", "writeGFC", "writeGrid",
    "writeAnimation", "writeFrames", "gridHandover", "requireGeoMap"]),
  ("Legendre, spectral tools &amp; indexing",

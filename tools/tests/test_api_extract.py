@@ -2,11 +2,11 @@
 """Unit tests for tools/dev/api_extract.py signature parsing (A17).
 
 api_extract matched the function signature on a single raw line. One
-public function - gridHandover - continues its signature with "..." , so
-the line carried no closing paren, the file parsed to nothing, and the
-entity vanished from api_data.py. With it went its reference page, while
-refpages_audit's COVER check compared the pages against that same blind
-artifact and reported zero findings.
+public function - gridHandover, until 11.0.0 took its 13 arguments as 4 -
+continued its signature with "..." , so the line carried no closing paren,
+the file parsed to nothing, and the entity vanished from api_data.py. With
+it went its reference page, while refpages_audit's COVER check compared the
+pages against that same blind artifact and reported zero findings.
 
 These tests pin the three things that went wrong:
   1. a continued signature parses, with the right name and arguments
@@ -43,7 +43,8 @@ b = struct();
 end
 """
 
-# the gridHandover shape: signature broken across two lines with "..."
+# the shape gridHandover had before 11.0.0: signature broken across two
+# lines with "..."
 CONTINUED = """\
 function b = thing(Z, lat, lon, units, latType, quantity, ...
     productType, name, epoch)
@@ -137,12 +138,13 @@ class TestRealSurface(unittest.TestCase):
         self.assertEqual(silent, [], "public files that parse to nothing")
 
     def test_gridHandover_is_in_the_extracted_surface(self):
-        """The function A17 was found on - pinned by name."""
+        """The function A17 was found on - pinned by name. Since 11.0.0
+        (D-007) it takes Z, lat, lon and one META struct."""
         e = ax.parse_function_file(
             os.path.join(ROOT, "+shLowLevel", "gridHandover.m"))
         self.assertIsNotNone(e)
         self.assertEqual(e["name"], "gridHandover")
-        self.assertEqual(len(e["inputs"]), 13)
+        self.assertEqual(e["inputs"], ["Z", "lat", "lon", "meta"])
 
 
 if __name__ == "__main__":
