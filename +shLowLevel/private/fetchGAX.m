@@ -25,7 +25,7 @@ arguments
     opts.PauseSec (1,1) double {mustBeNonnegative} = 1.5
     opts.RetryAfterCap (1,1) double {mustBePositive} = 30
     opts.Quiet (1,1) logical = false
-    opts.Listing table = table()
+    opts.FileList table = table()
 end
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'GAX'));
@@ -42,12 +42,12 @@ pinfo = struct('product', {}, 'nListed', {}, 'nDownloaded', {}, ...
     'skipped', {}, 'failed', {});
 % one listing per series page, reused for every product
 L = cell(1, numel(opts.Series));
-if isempty(opts.Listing)
+if isempty(opts.FileList)
     for si = 1:numel(opts.Series)
         L{si} = listICGEM(Type = "temporal", Series = opts.Series(si));
     end
 else
-    L = {opts.Listing};                     % a given file list (name, url)
+    L = {opts.FileList};                     % a given file list (name, url)
 end
 for pi = 1:numel(prods)
     p = prods(pi);

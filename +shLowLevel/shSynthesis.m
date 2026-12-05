@@ -1,9 +1,9 @@
-function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latVec, lonVec, opts)
+function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latDeg, lonDeg, opts)
 %SHSYNTHESIS Spherical harmonic synthesis of a global/regional grid.
 %
-%   [GRID, LAT, LON] = SHSYNTHESIS(C, S, GM, R, LATVEC, LONVEC) synthesizes
+%   [GRID, LAT, LON] = SHSYNTHESIS(C, S, GM, R, LATDEG, LONDEG) synthesizes
 %   the disturbing-potential-derived quantity (default: geoid height) on the
-%   grid LATVEC x LONVEC (degrees) from fully normalized (ICGEM) Stokes
+%   grid LATDEG x LONDEG (degrees) from fully normalized (ICGEM) Stokes
 %   coefficients C, S at the reference sphere r = R - or, with
 %   Surface = "ellipsoid", on the reference ellipsoid (v5.5.0).
 %
@@ -13,9 +13,9 @@ function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latVec, lonVec, opts)
 %   solutions), pass it back in on subsequent calls via P=P to skip
 %   the recursion entirely:
 %
-%       [grid1, lat, lon, P] = shSynthesis(C1, S1, GM, R, latVec, lonVec);
+%       [grid1, lat, lon, P] = shSynthesis(C1, S1, GM, R, latDeg, lonDeg);
 %       for k = 2:nMonths
-%           gridK = shSynthesis(Ck, Sk, GM, R, latVec, lonVec, P=P);
+%           gridK = shSynthesis(Ck, Sk, GM, R, latDeg, lonDeg, P=P);
 %       end
 %
 %   Inputs
@@ -23,12 +23,12 @@ function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latVec, lonVec, opts)
 %             C(n+1,m+1) = C_nm, square and of equal size
 %     GM      (1,1) double  geocentric gravitational constant [m^3/s^2]
 %     R       (1,1) double  reference radius of the coefficients [m]
-%     latVec  (:) double    geocentric latitudes [deg]
-%     lonVec  (:) double    longitudes [deg]
+%     latDeg  (:) double    geocentric latitudes [deg]
+%     lonDeg  (:) double    longitudes [deg]
 %
 %   Options
 %     P ([])  precomputed Legendre array from a prior call/LEGENDREALF, for
-%          the identical latVec and nmax -- skips recomputing the
+%          the identical latDeg and nmax -- skips recomputing the
 %          recursion. Only the size is checked (badP when P has fewer
 %          than Nmax+1 degrees or another latitude count); a P for other
 %          latitudes of the same count silently gives wrong results.
@@ -123,8 +123,8 @@ arguments
     S double
     GM double
     R double
-    latVec double
-    lonVec double
+    latDeg double
+    lonDeg double
     opts.Quantity = 'geoid'
     opts.Nmin = 0
     opts.Nmax = size(C,1)-1
@@ -152,8 +152,8 @@ if nmax > size(C,1)-1
         'Requested nmax (%d) exceeds available coefficients (max %d).', nmax, size(C,1)-1);
 end
 
-lat = latVec(:)';
-lon = lonVec(:)';
+lat = latDeg(:)';
+lon = lonDeg(:)';
 nlat = numel(lat);
 nlon = numel(lon);
 latRad = deg2rad(lat);
@@ -165,7 +165,7 @@ else
     P = opts.P;
     if size(P,1) < nmax+1 || size(P,3) ~= nlat
         error('shLowLevel:shSynthesis:badP', ...
-            'Supplied P is incompatible with nmax/latVec (size %s).', mat2str(size(P)));
+            'Supplied P is incompatible with nmax/latDeg (size %s).', mat2str(size(P)));
     end
     banded = false;
 end

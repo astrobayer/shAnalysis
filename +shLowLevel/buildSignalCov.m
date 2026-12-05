@@ -1,10 +1,10 @@
-function [S, info] = buildSignalCov(Xres, N, idx, opts)
+function [S, info] = buildSignalCov(Xres, noiseCov, idx, opts)
 %BUILDSIGNALCOV Iterative, data-driven signal covariance.
-%   [S, info] = shLowLevel.buildSignalCov(Xres, N, idx) estimates the signal
-%   covariance from the residual series itself - no hydrology prior.
+%   [S, info] = shLowLevel.buildSignalCov(Xres, noiseCov, idx) estimates the
+%   signal covariance from the residual series itself - no hydrology prior.
 %
 %   Iteration (default 3 passes):
-%     1. W = S (S + N)^-1 from the current S
+%     1. W = S (S + noiseCov)^-1 from the current S
 %     2. filter the series: Xf = W * Xres
 %     3. re-estimate per-degree signal variances from Xf
 %   Initialization uses the raw degree variances (noise-inflated at high
@@ -25,7 +25,7 @@ function [S, info] = buildSignalCov(Xres, N, idx, opts)
 %
 %   Inputs
 %     Xres (P x T) double  residual coefficient vectors (shIndex ordering)
-%     N    (P x P) double or (1,1) struct  noise covariance, dense or the
+%     noiseCov  (P x P) double or (1,1) struct  noise covariance, dense or the
 %         block container from buildNoiseCov(Assemble='blocks'); the block
 %         form supports Mode='isotropic' only
 %     idx  (1,1) struct    shLowLevel.shIndex matching Xres
@@ -38,7 +38,7 @@ function [S, info] = buildSignalCov(Xres, N, idx, opts)
 %
 %   Outputs
 %     S     (P x P) double  signal covariance in idx ordering; sparse
-%           diagonal when N is the block container
+%           diagonal when noiseCov is the block container
 %     info  (1,1) struct  fields
 %           c       (P x NIter+1) double  per-coefficient variances,
 %                   column 1 the initialization, one column per iteration
@@ -47,7 +47,7 @@ function [S, info] = buildSignalCov(Xres, N, idx, opts)
 %
 %   Error identifiers
 %     shLowLevel:buildSignalCov:blocksIsotropicOnly
-%         a block-form N was given with a Mode other than "isotropic"
+%         a block-form noiseCov was given with a Mode other than "isotropic"
 %
 %   References
 %     Klees, R., Revtova, E. A., Gunter, B. C., Ditmar, P., Oudman, E.,
@@ -58,7 +58,7 @@ function [S, info] = buildSignalCov(Xres, N, idx, opts)
 
 arguments
     Xres double
-    N   % (P,P) double, or block struct from buildNoiseCov(Assemble='blocks')
+    noiseCov   % (P,P) double, or block struct from buildNoiseCov(Assemble='blocks')
     idx (1,1) struct
     opts.Mode {mustBeMember(opts.Mode, {'isotropic','inhomogeneous'})} = 'isotropic'
     opts.NIter (1,1) double {mustBeInteger, mustBePositive} = 3
@@ -73,7 +73,7 @@ degVarPerCoef = @(X) accumVar(X, idx);
 
 v = degVarPerCoef(Xres);                     % init: signal + noise
 v = max(v, opts.FloorRel * max(v));
-blockN = isstruct(N);
+blockN = isstruct(noiseCov);
 if blockN
     S = [];                                  % never densified in block mode
 else
@@ -85,18 +85,18 @@ Xf = Xres;
 if blockN
     assert(strcmp(opts.Mode, 'isotropic'), ...
         'shLowLevel:buildSignalCov:blocksIsotropicOnly', ...
-        'Block-form N supports Mode=''isotropic'' only.');
+        'Block-form noiseCov supports Mode=''isotropic'' only.');
 end
 for it = 1:opts.NIter
     if blockN
         Xf = zeros(size(Xres));
-        for k = 1:numel(N.blocks)
-            r  = N.blocks{k};
+        for k = 1:numel(noiseCov.blocks)
+            r  = noiseCov.blocks{k};
             Sb = diag(v(r));
-            Xf(r, :) = (Sb / (Sb + N.mats{k})) * Xres(r, :);
+            Xf(r, :) = (Sb / (Sb + noiseCov.mats{k})) * Xres(r, :);
         end
     else
-        W  = S / (S + N);
+        W  = S / (S + noiseCov);
         Xf = W * Xres;
     end
     v  = degVarPerCoef(Xf);

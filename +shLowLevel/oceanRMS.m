@@ -102,7 +102,7 @@ end
 assert(any(isOc(:)), 'shLowLevel:oceanRMS:emptyOcean', ...
     'The ocean mask selects no points.');
 
-keep = erodeMask(isOc, LA, LO, opts.MinDistanceKm, opts.Subsample, ...
+keep = openOceanPoints(isOc, LA, LO, opts.MinDistanceKm, opts.Subsample, ...
     opts.R / 1e3);
 n = nnz(keep);
 w = cosd(LA);
@@ -123,8 +123,8 @@ info = struct('nPixels', n, 'fractionUsed', n / numel(grid), ...
 end
 
 % ------------------------------------------------------------- helpers
-function keep = erodeMask(isOc, LA, LO, dkm, sub, R)
-%ERODEMASK Ocean points farther than dkm from the nearest non-ocean point.
+function keep = openOceanPoints(isOc, LA, LO, dkm, sub, R)
+%OPENOCEANPOINTS Ocean points farther than dkm from the nearest non-ocean point.
 %   R is the sphere radius [km], the one shLowLevel.evalMask uses.
 keep = isOc;
 if dkm <= 0 || all(isOc(:))

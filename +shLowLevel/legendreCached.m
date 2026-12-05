@@ -4,7 +4,7 @@ function P = legendreCached(nmax, latRad)
 %   P = shLowLevel.legendreCached(NMAX, LATRAD) returns shLowLevel.legendreALF(NMAX,
 %   LATRAD), serving repeated requests for the same (NMAX, LATRAD) from a
 %   process-wide cache. Cache hits are verified with an EXACT isequal
-%   comparison of the stored latitude vector -- a mismatched latVec can
+%   comparison of the stored latitude vector -- a mismatched latDeg can
 %   never silently return the wrong P (this removes the documented
 %   footgun of shSynthesis' raw 'P' passthrough).
 %

@@ -84,7 +84,8 @@ for k = 1:numel(names)
             end
             copyfile(src, tmpf);
         else
-            webFetch(url, tmpf, opts.Timeout, opts.Proxy, hopt{:});
+            webFetch(url, tmpf, hopt{:}, ...
+                Timeout = opts.Timeout, Proxy = opts.Proxy);
         end
         parsers{k}(tmpf);                   % verify the FRESH copy
         ok = true;

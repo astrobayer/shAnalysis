@@ -154,50 +154,49 @@ if fastPath                                     %#ok<ALIGN>
     nSig = sigmaColumns(header);
     body = txtAll(eoh+1:end);
     body = regexprep(body, '^\s*#[^\n]*\n', '', 'lineanchors');
-    isV2f = isfield(header, 'format') && ...
-        contains(lower(char(string(header.format))), 'icgem2.0');
-    kk = {'gfc', 'gfct', 'trnd', 'acos', 'asin'};
-    Gv = cell(1, 5); Gn = cell(1, 5);           % per width-subgroup
+    isIcgem2 = isIcgem2Format(header);
+    recordKeys = {'gfc', 'gfct', 'trnd', 'acos', 'asin'};
+    groupValues = cell(1, 5); groupWidths = cell(1, 5);  % per width-subgroup
     okBulk = true;
     if ~isempty(regexp(body, '^[ \t]*dot[ \t]', 'once', 'lineanchors'))
         % ICGEM 'dot' secular lines: handled by the line parser (which
-        % maps them to 'trnd'); the bulk groups' ki semantics stay
+        % maps them to 'trnd'); the bulk groups' iKey semantics stay
         % untouched. Static models with dot terms are small enough.
         okBulk = false;
     end
-    for ki = 1:5
+    for iKey = 1:5
         % [ \t]+ after the key cannot match the 't' of gfct, so the
         % 'gfc' pattern already excludes gfct lines - no filter needed
-        L = regexp(body, ['^[ \t]*' kk{ki} '[ \t]+[^\n]*'], ...
+        L = regexp(body, ['^[ \t]*' recordKeys{iKey} '[ \t]+[^\n]*'], ...
             'match', 'lineanchors');
         if isempty(L), continue, end
-        fl = strrep(strrep(strrep(L{1}, kk{ki}, ''), 'D', 'E'), 'd', 'e');
-        nc = numel(sscanf(fl, '%f'));
-        J = sprintf('%s\n', L{:});             % strjoin: O(minutes) here
-        J = strrep(J, kk{ki}, '');              % key token only
-        J = strrep(strrep(J, 'D', 'E'), 'd', 'e');
-        [V, ~, em, ni] = sscanf(J, '%f', [nc, Inf]);
+        fl = strrep(strrep(strrep(L{1}, recordKeys{iKey}, ''), 'D', 'E'), 'd', 'e');
+        nCols = numel(sscanf(fl, '%f'));
+        groupText = sprintf('%s\n', L{:});  % strjoin: O(minutes) here
+        groupText = strrep(groupText, recordKeys{iKey}, '');  % key token only
+        groupText = strrep(strrep(groupText, 'D', 'E'), 'd', 'e');
+        [V, ~, em, ni] = sscanf(groupText, '%f', [nCols, Inf]);
         V = V';
         clean = isempty(em) && ~isempty(V) && ...
-            all(isstrprop(J(min(ni, end):end), 'wspace'));
+            all(isstrprop(groupText(min(ni, end):end), 'wspace'));
         if clean && size(V, 1) == numel(L)
             % rectangular group (the overwhelming common case)
-            Gv{ki} = {V}; Gn{ki} = nc;
+            groupValues{iKey} = {V}; groupWidths{iKey} = nCols;
             continue
         end
         % ragged group (e.g. EIGEN-5S carries ONE gfc line with a
         % trailing epoch among 11k uniform ones): split by numeric
         % width and bulk-parse each subgroup separately
-        w = cellfun(@(s) nnz(diff([false, ...
-            ~isspace(strrep(s, kk{ki}, ''))]) == 1), L);
-        uw = unique(w);
-        Vs = cell(1, numel(uw)); ok2 = true;
-        for wi = 1:numel(uw)
-            Ls = L(w == uw(wi));
+        lineWidths = cellfun(@(s) nnz(diff([false, ...
+            ~isspace(strrep(s, recordKeys{iKey}, ''))]) == 1), L);
+        uniqueWidths = unique(lineWidths);
+        Vs = cell(1, numel(uniqueWidths)); ok2 = true;
+        for wi = 1:numel(uniqueWidths)
+            Ls = L(lineWidths == uniqueWidths(wi));
             Js = sprintf('%s\n', Ls{:});
-            Js = strrep(Js, kk{ki}, '');
+            Js = strrep(Js, recordKeys{iKey}, '');
             Js = strrep(strrep(Js, 'D', 'E'), 'd', 'e');
-            [V2, ~, em2, ni2] = sscanf(Js, '%f', [uw(wi), Inf]);
+            [V2, ~, em2, ni2] = sscanf(Js, '%f', [uniqueWidths(wi), Inf]);
             V2 = V2';
             if ~isempty(em2) || size(V2, 1) ~= numel(Ls) || ...
                     ~all(isstrprop(Js(min(ni2, end):end), 'wspace'))
@@ -209,19 +208,19 @@ if fastPath                                     %#ok<ALIGN>
             okBulk = false;                     % genuinely dirty
             break
         end
-        Gv{ki} = Vs; Gn{ki} = uw;
+        groupValues{iKey} = Vs; groupWidths{iKey} = uniqueWidths;
     end
-    if okBulk && isempty(Gv{1}) && isempty(Gv{2})
+    if okBulk && isempty(groupValues{1}) && isempty(groupValues{2})
         error('shLowLevel:shReadGFC:noData', ...
             'No gfc/gfct data records found in %s', filename);
     end
     varNum = zeros(0, 7);                       % n m C S t0 t1 period
     varT = cell(0, 1);
     if okBulk
-        for ki = 1:5
-            if isempty(Gv{ki}) || ~okBulk, continue, end
-            for si = 1:numel(Gv{ki})
-                V = Gv{ki}{si}; nc = Gn{ki}(si); N2 = size(V, 1);
+        for iKey = 1:5
+            if isempty(groupValues{iKey}) || ~okBulk, continue, end
+            for si = 1:numel(groupValues{iKey})
+                V = groupValues{iKey}{si}; nCols = groupWidths{iKey}(si); nRec = size(V, 1);
                 % sanity net: n, m integer, 0 <= m <= n, n bounded -
                 % catches any aligned-but-shifted parse before it can
                 % request a (date x date) coefficient matrix
@@ -233,61 +232,61 @@ if fastPath                                     %#ok<ALIGN>
                 end
                 nmax = max(nmax, max(V(:, 1)));
                 % columns after the sigmas sit at V(:, 4 + nSig + k)
-                tc0 = 5 + nSig;
-                if ki <= 2 && ~(ki == 2 && isV2f)
+                firstEpochCol = 5 + nSig;
+                if iKey <= 2 && ~(iKey == 2 && isIcgem2)
                     % gfc, and gfct under ICGEM 1.0: the constant part.
                     % gfc keeps columns 5-6 as sigmas under every layout
                     % (files with "errors no" that carry them anyway);
                     % a gfct line without sigmas has its epoch there
-                    r = nan(N2, 6);
-                    nk = min(nc, 6);
-                    if ki == 2 && nSig == 0, nk = min(nc, 4); end
+                    r = nan(nRec, 6);
+                    nk = min(nCols, 6);
+                    if iKey == 2 && nSig == 0, nk = min(nCols, 4); end
                     r(:, 1:nk) = V(:, 1:nk);
                     rows = [rows; r]; %#ok<AGROW>
-                    if ki == 2 && nc >= tc0     % the gfct epoch
+                    if iKey == 2 && nCols >= firstEpochCol  % the gfct epoch
                         gfctT0 = [gfctT0; V(:, 1:2), ...
-                            shLowLevel.icgemDate2Year(V(:, tc0))]; %#ok<AGROW>
+                            shLowLevel.icgemDate2Year(V(:, firstEpochCol))]; %#ok<AGROW>
                     end
                     continue
                 end
-                t0 = nan(N2, 1); t1 = t0; per = t0;
-                if ki == 2                      % gfct, ICGEM 2.0 piece
-                    if nc < tc0 + 1, okBulk = false; break, end
-                    t0 = shLowLevel.icgemDate2Year(V(:, tc0));
-                    t1 = shLowLevel.icgemDate2Year(V(:, tc0 + 1));
-                elseif isV2f
+                t0 = nan(nRec, 1); t1 = t0; per = t0;
+                if iKey == 2  % gfct, ICGEM 2.0 piece
+                    if nCols < firstEpochCol + 1, okBulk = false; break, end
+                    t0 = shLowLevel.icgemDate2Year(V(:, firstEpochCol));
+                    t1 = shLowLevel.icgemDate2Year(V(:, firstEpochCol + 1));
+                elseif isIcgem2
                     % 2.0 layout: ... t0 t1 [period last]
-                    if ki == 3
-                        if nc < tc0 + 1, okBulk = false; break, end
-                        t0 = shLowLevel.icgemDate2Year(V(:, tc0));
-                        t1 = shLowLevel.icgemDate2Year(V(:, tc0 + 1));
+                    if iKey == 3
+                        if nCols < firstEpochCol + 1, okBulk = false; break, end
+                        t0 = shLowLevel.icgemDate2Year(V(:, firstEpochCol));
+                        t1 = shLowLevel.icgemDate2Year(V(:, firstEpochCol + 1));
                     else
-                        if nc < tc0 + 2, okBulk = false; break, end
-                        t0 = shLowLevel.icgemDate2Year(V(:, tc0));
-                        t1 = shLowLevel.icgemDate2Year(V(:, tc0 + 1));
-                        per = V(:, tc0 + 2);
+                        if nCols < firstEpochCol + 2, okBulk = false; break, end
+                        t0 = shLowLevel.icgemDate2Year(V(:, firstEpochCol));
+                        t1 = shLowLevel.icgemDate2Year(V(:, firstEpochCol + 1));
+                        per = V(:, firstEpochCol + 2);
                     end
                 elseif nSig ~= 2
                     % 1.0 under "errors no" / "calibrated_and_formal":
                     % the spec layout; trnd has no epoch (taken from the
                     % gfct line), acos/asin carry the period
-                    if ki > 3
-                        if nc < tc0, okBulk = false; break, end
-                        per = V(:, tc0);
+                    if iKey > 3
+                        if nCols < firstEpochCol, okBulk = false; break, end
+                        per = V(:, firstEpochCol);
                     end
                 else
                     % 1.0 disambiguation (per subgroup width, matching
                     % the line parser's per-line rules exactly)
-                    if nc >= 8
+                    if nCols >= 8
                         t0 = shLowLevel.icgemDate2Year(V(:, 7));
                         t1 = shLowLevel.icgemDate2Year(V(:, 8));
-                        if ki > 3, per = ones(N2, 1); end
-                    elseif nc == 7 && ki > 3
+                        if iKey > 3, per = ones(nRec, 1); end
+                    elseif nCols == 7 && iKey > 3
                         per = V(:, 7);
                     end
                 end
                 varNum = [varNum; V(:, 1:2), V(:, 3:4), t0, t1, per]; %#ok<AGROW>
-                varT = [varT; repmat(kk(ki), N2, 1)]; %#ok<AGROW>
+                varT = [varT; repmat(recordKeys(iKey), nRec, 1)]; %#ok<AGROW>
             end
         end
     end
@@ -334,11 +333,10 @@ while ischar(line)
             % the switch degree. Normalize numeric parts only (the key
             % 'dot' must survive).
             parts(2:end) = strrep(strrep(parts(2:end), 'D', 'E'), 'd', 'e');
-            isV2 = isfield(header, 'format') && ischar(header.format) ...
-                && contains(lower(header.format), 'icgem2.0');
+            isIcgem2 = isIcgem2Format(header);
             % parts{k0} is the first column after the sigmas
             k0 = 6 + nSig;
-            if strcmp(key, 'gfc') || (strcmp(key, 'gfct') && ~isV2)
+            if strcmp(key, 'gfc') || (strcmp(key, 'gfct') && ~isIcgem2)
                 n = str2double(parts{2});
                 m = str2double(parts{3});
                 Cnm = str2double(parts{4});
@@ -373,7 +371,7 @@ while ischar(line)
                 Cval = str2double(parts{4});
                 Sval = str2double(parts{5});
                 t0 = NaN; t1 = NaN; period = NaN;
-                if isV2
+                if isIcgem2
                     % 2.0: trnd -> ... [sigmas] t0 t1
                     %      acos/asin -> ... [sigmas] t0 t1 period[yr]
                     if strcmp(key, 'trnd')
@@ -597,6 +595,13 @@ switch lower(strtrim(char(string(header.errors))))
     case 'calibrated_and_formal'
         nSig = 4;
 end
+end
+
+function tf = isIcgem2Format(header)
+%ISICGEM2FORMAT True when the header's format keyword names ICGEM 2.0.
+%   Header values are char or numeric; a numeric format is never 2.0.
+tf = isfield(header, 'format') && ...
+    contains(lower(char(string(header.format))), 'icgem2.0');
 end
 
 function needColumns(parts, k, filename)

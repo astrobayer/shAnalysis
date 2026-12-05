@@ -653,21 +653,25 @@ methods
     end
 
     % ------------------------------------------------------------ spatial
-    function [grid, lat, lon] = synthesis(obj, latVec, lonVec, opts)
+    function [grid, lat, lon] = synthesis(obj, latDeg, lonDeg, opts)
         %SYNTHESIS Spatial synthesis (geoid, gravity, potential, EWH).
-        %   [GRID, LAT, LON] = obj.synthesis(LATVEC, LONVEC, Quantity=...,
+        %   [GRID, LAT, LON] = obj.synthesis(LATDEG, LONDEG, Quantity=...,
         %   kn=..., Nmin=..., Nmax=..., UseCache=true).
         %   The Legendre functions are served from a verified process-wide
         %   cache (shLowLevel.legendreCached), so monthly time series on a fixed
         %   grid pay the recursion only once - no manual 'P' passing.
         %   EWH requires explicitly supplied load Love numbers kn (never
         %   hardcoded).
+        %   Inputs
+        %     latDeg     (1 x nlat) double   latitudes [deg], geocentric
+        %                unless LatType = "geodetic"
+        %     lonDeg     (1 x nlon) double   longitudes [deg]
         %   Outputs
         %     grid       (nlat x nlon) double   synthesized field
-        %     lat        (1 x nlat) double   the latitudes AS GIVEN, in the
+        %     lat        (1 x nlat) double   the latitudes AS GIVEN [deg], in the
         %                convention named by LatType - not the internally
         %                converted ones (changed in v3.31.0)
-        %     lon        (1 x nlon) double   longitudes
+        %     lon        (1 x nlon) double   longitudes [deg]
         %
         %   Options
         %     Quantity ("geoid")  the quantity synthesized; the full list
@@ -706,8 +710,8 @@ methods
         %         design matrix (this is what makes nmax 2190 tractable)
         arguments
             obj
-            latVec (1,:) double
-            lonVec (1,:) double
+            latDeg (1,:) double
+            lonDeg (1,:) double
             opts.Quantity (1,1) string = "geoid"
             opts.kn double = []
             opts.hn double = []
@@ -727,10 +731,10 @@ methods
             opts.Flattening (1,1) double = 1/298.257223563
             opts.MaxMemGB (1,1) double {mustBePositive} = 4
         end
-        latOut = latVec;        % the convention the CALLER asked for
+        latOut = latDeg;        % the convention the CALLER asked for
         if opts.LatType == "geodetic"
             % map grids are usually geodetic; SH math needs geocentric
-            latVec = shLowLevel.geodetic2geocentric(latVec, ...
+            latDeg = shLowLevel.geodetic2geocentric(latDeg, ...
                 Flattening = opts.Flattening);
         end
         nmaxEff = opts.Nmax;
@@ -745,13 +749,13 @@ methods
         if ~isempty(opts.hn), args = [args, {'hn', opts.hn}]; end
         % cache only when the full Legendre stack fits the budget;
         % otherwise let shLowLevel.shSynthesis stream latitude bands (v2.2)
-        fitsMem = (nmaxEff+1)^2 * numel(latVec) * 8 <= opts.MaxMemGB * 2^30;
+        fitsMem = (nmaxEff+1)^2 * numel(latDeg) * 8 <= opts.MaxMemGB * 2^30;
         if opts.UseCache && fitsMem
-            P = shLowLevel.legendreCached(nmaxEff, deg2rad(latVec(:)'));
+            P = shLowLevel.legendreCached(nmaxEff, deg2rad(latDeg(:)'));
             args = [args, {'P', P}];
         end
         [grid, ~, lon] = shLowLevel.shSynthesis(obj.C, obj.S, obj.GM, obj.R, ...
-            latVec, lonVec, args{:});
+            latDeg, lonDeg, args{:});
         % LAT comes back in the convention that was ASKED FOR (v3.31.0).
         % It used to be the converted one, so LatType="geodetic" returned
         % geocentric latitudes - 0.1924 deg = 21.4 km at +-45, measured -
@@ -2137,7 +2141,7 @@ methods (Static)
             History = [like.history; "rebuilt from vector"]);
     end
 
-    function [obj, info] = analysis(grid, latVec, lonVec, nmax, opts)
+    function [obj, info] = analysis(grid, latDeg, lonDeg, nmax, opts)
         %ANALYSIS Spherical harmonic analysis: gridded/scattered data ->
         %   Stokes coefficients (the inverse of synthesis).
         %
@@ -2153,8 +2157,8 @@ methods (Static)
         %
         %   Inputs
         %     grid    (nlat x nlon) or (P,1) double  the values to analyse
-        %     latVec  (1,nlat) or (P,1) double  latitudes [deg, geocentric]
-        %     lonVec  (1,nlon) or (P,1) double  longitudes [deg]
+        %     latDeg  (1,nlat) or (P,1) double  latitudes [deg, geocentric]
+        %     lonDeg  (1,nlon) or (P,1) double  longitudes [deg]
         %     nmax    (1,1) double  maximum degree of the result
         %   Options
         %     Quantity ("geoid")  physical quantity of the grid values;
@@ -2170,7 +2174,7 @@ methods (Static)
         %     hn ([])  vertical-deformation Love numbers, degrees 0..nmax
         %     rho_ave (5517)  mean Earth density [kg/m^3] in the EWH kernel
         %     rho_water (1000)  water density [kg/m^3] in the EWH kernel
-        %     LatType ("geocentric")  "geocentric" | "geodetic": how latVec
+        %     LatType ("geocentric")  "geocentric" | "geodetic": how latDeg
         %         is interpreted; geodetic values are converted with
         %         Flattening before evaluation
         %     Flattening (1/298.257223563)  flattening of the reference
@@ -2196,8 +2200,8 @@ methods (Static)
         %
         arguments
             grid double
-            latVec double
-            lonVec double
+            latDeg double
+            lonDeg double
             nmax (1,1) double
             opts.Quantity (1,1) string = "geoid"
             opts.Method (1,1) string = "auto"
@@ -2228,10 +2232,10 @@ methods (Static)
             grid(isnan(grid)) = opts.Fill;
         end
         if opts.LatType == "geodetic"
-            latVec = shLowLevel.geodetic2geocentric(latVec, ...
+            latDeg = shLowLevel.geodetic2geocentric(latDeg, ...
                 Flattening = opts.Flattening);
         end
-        [C, S, info] = shLowLevel.shAnalysisGrid(grid, latVec, lonVec, nmax, ...
+        [C, S, info] = shLowLevel.shAnalysisGrid(grid, latDeg, lonDeg, nmax, ...
             Method = opts.Method, Quantity = char(opts.Quantity), ...
             GM = opts.GM, R = opts.R, kn = opts.kn, hn = opts.hn, ...
             rho_ave = opts.rho_ave, rho_water = opts.rho_water, ...

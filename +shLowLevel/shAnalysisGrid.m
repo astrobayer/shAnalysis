@@ -1,20 +1,27 @@
-function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
+function [C, S, info] = shAnalysisGrid(grid, latDeg, lonDeg, nmax, opts)
 %SHANALYSISGRID Spherical harmonic analysis: estimate Stokes coefficients
 %   from gridded or scattered data (the inverse of shLowLevel.shSynthesis).
 %
-%   [C, S, INFO] = shLowLevel.shAnalysisGrid(GRID, LATVEC, LONVEC, NMAX, ...)
+%   [C, S, INFO] = shLowLevel.shAnalysisGrid(GRID, LATDEG, LONDEG, NMAX, ...)
 %
 %   Two data layouts, auto-detected:
-%     * ring grid:  GRID is numel(LATVEC) x numel(LONVEC), LONVEC uniform
+%     * ring grid:  GRID is numel(LATDEG) x numel(LONDEG), LONDEG uniform
 %       covering the full circle. Longitude is diagonalized by FFT and one
 %       small least-squares problem is solved per order over the latitude
 %       rings ("rings" method) - fast and, for band-limited data with
 %       enough rings (> NMAX-m per order) and nlon > 2*NMAX, EXACT
 %       (round-trip validated to 8.7e-15 in Python). Any ring spacing
 %       works: equiangular, Gauss-Legendre, irregular.
-%     * scattered points: GRID, LATVEC, LONVEC equal-length vectors of
+%     * scattered points: GRID, LATDEG, LONDEG equal-length vectors of
 %       point values/positions - full least squares on (NMAX+1)^2
 %       unknowns ("ls" method), normal equations accumulated in chunks.
+%
+%   Inputs
+%     GRID    (nlat x nlon) or (P x 1) double  values of Quantity
+%     LATDEG  (1 x nlat) or (P x 1) double  latitudes [deg], geocentric
+%             unless LatType = "geodetic"
+%     LONDEG  (1 x nlon) or (P x 1) double  longitudes [deg]
+%     NMAX    (1,1) double  maximum degree to estimate
 %
 %   Options
 %     Method    "auto" (default) | "rings" | "ls"
@@ -54,7 +61,7 @@ function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
 %               positive integer
 %     hn ([])   vertical-deformation Love numbers, degrees 0..nmax
 %               (user-supplied; only reached through kernelFactors)
-%     LatType   "geocentric" (default) | "geodetic": how LATVEC is
+%     LatType   "geocentric" (default) | "geodetic": how LATDEG is
 %               interpreted; geodetic values are converted with Flattening
 %               before evaluation
 %     Flattening (1/298.257223563)  flattening of the reference ellipsoid
@@ -110,8 +117,8 @@ function [C, S, info] = shAnalysisGrid(grid, latVec, lonVec, nmax, opts)
 
 arguments
     grid double
-    latVec double
-    lonVec double
+    latDeg double
+    lonDeg double
     nmax (1,1) double {mustBeInteger, mustBeNonnegative}
     opts.Method (1,1) string {mustBeMember(opts.Method, ["auto","rings","ls"])} = "auto"
     opts.Quantity {mustBeTextScalar} = 'geoid'
@@ -132,11 +139,11 @@ end
 if opts.LatType == "geodetic"
     % user grids (maps, mascons) are typically geodetic; the estimation
     % operates in geocentric latitude like all SH math here (v2.2)
-    latVec = shLowLevel.geodetic2geocentric(latVec, Flattening = opts.Flattening);
+    latDeg = shLowLevel.geodetic2geocentric(latDeg, Flattening = opts.Flattening);
 end
 
 
-lat = latVec(:); lon = lonVec(:);
+lat = latDeg(:); lon = lonDeg(:);
 kernel = shLowLevel.kernelFactors(opts.Quantity, nmax, opts.GM, opts.R, ...
     kn = opts.kn, hn = opts.hn, rho_ave = opts.rho_ave, ...
     rho_water = opts.rho_water);

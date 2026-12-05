@@ -107,7 +107,8 @@ for it = unique(items, 'stable')
                 end
                 copyfile(urls(k), tmpf);
             else
-                webFetch(urls(k), tmpf, opts.Timeout, opts.Proxy, hopt{:});
+                webFetch(urls(k), tmpf, hopt{:}, ...
+                    Timeout = opts.Timeout, Proxy = opts.Proxy);
             end
             checkProductFile(tmpf, names(k));       % verify BEFORE swap
         catch err
@@ -154,7 +155,8 @@ if mirror
 else
     tmp = string(tempname) + ".html";
     c = onCleanup(@() deleteIf(tmp));
-    webFetch(folder + "/", tmp, opts.Timeout, opts.Proxy, hopt{:});
+    webFetch(folder + "/", tmp, hopt{:}, ...
+        Timeout = opts.Timeout, Proxy = opts.Proxy);
     tok = regexp(fileread(tmp), 'href="([^"?/][^"/]*)"', 'tokens');
     cand = string(cellfun(@(t) t{1}, tok, 'UniformOutput', false));
 end

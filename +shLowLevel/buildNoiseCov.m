@@ -1,6 +1,6 @@
-function [N, info] = buildNoiseCov(Xres, idx, opts)
+function [noiseCov, info] = buildNoiseCov(Xres, idx, opts)
 %BUILDNOISECOV Monthly-solution noise covariance (shape matrix).
-%   [N, info] = shLowLevel.buildNoiseCov(Xres, idx) estimates the noise
+%   [noiseCov, info] = shLowLevel.buildNoiseCov(Xres, idx) estimates the noise
 %   covariance from the residual coefficient series Xres (P x T, residuals
 %   about the deterministic model). Two modes:
 %
@@ -11,7 +11,7 @@ function [N, info] = buildNoiseCov(Xres, idx, opts)
 %       Cross-order and cross-parity terms are exactly zero. Shrinkage
 %       toward the diagonal regularizes small-sample blocks.
 %       Caveat: at low degrees the residual variability is signal-
-%       dominated, so N is conservative there (the Wiener weight errs
+%       dominated, so noiseCov is conservative there (the Wiener weight errs
 %       toward less filtering of strong signal - acceptable). For the
 %       rigorous path use mode 'full'.
 %
@@ -28,11 +28,11 @@ function [N, info] = buildNoiseCov(Xres, idx, opts)
 %     FullCov ([])     (P x P) double  dense covariance for Mode='full'
 %     Shrinkage (0.1)  (1 x 1) double  gamma in
 %         C <- (1-gamma)*C + gamma*diag(diag(C)); Mode='empirical' only
-%     Assemble ('full')  'full' | 'blocks'  container layout of N
+%     Assemble ('full')  'full' | 'blocks'  container layout of noiseCov
 %
 %   Outputs
-%     N     (P x P) double for Assemble='full'; for Assemble='blocks' a
-%           (1,1) struct with fields layout ('blocks'), blocks (cell of
+%     noiseCov  (P x P) double for Assemble='full'; for Assemble='blocks'
+%           a (1,1) struct with fields layout ('blocks'), blocks (cell of
 %           row index vectors), mats (cell of the dense blocks), diagN
 %           (P x 1 double) and P (1,1 double)
 %     info  (1,1) struct  which fields are present depends on the path
@@ -75,14 +75,14 @@ if strcmp(opts.Mode, 'full')
         'opts.FullCov must be P x P in idx ordering.');
     Nf = (opts.FullCov + opts.FullCov') / 2;
     if strcmp(opts.Assemble, 'full')
-        N = Nf;
+        noiseCov = Nf;
         info.mode = 'full';
         return
     end
     % Assemble='blocks' (v2.2.2): slice a user-supplied covariance into
     % the (order, C/S, parity) block container - enables the fast block
-    % path of tvANSFilter with EXTERNAL noise models (diagonal N, DDK-
-    % style block covariances, blockwise SINEX approximations). The
+    % path of tvANSFilter with EXTERNAL noise models (diagonal noiseCov,
+    % DDK-style block covariances, blockwise SINEX approximations). The
     % matrix must actually BE block-diagonal in this partition; anything
     % else errors loudly instead of silently discarding correlations.
     rowsC = {}; matsC = {};
@@ -115,7 +115,7 @@ if strcmp(opts.Mode, 'full')
         offMass / max(sum(Nf(:).^2), realmin));
     dAll = zeros(idx.P, 1);
     for k = 1:numel(rowsC), dAll(rowsC{k}) = diag(matsC{k}); end
-    N = struct('layout', 'blocks', 'blocks', {rowsC}, 'mats', {matsC}, ...
+    noiseCov = struct('layout', 'blocks', 'blocks', {rowsC}, 'mats', {matsC}, ...
         'diagN', dAll, 'P', idx.P);
     info.mode = 'full-blocks';
     info.nBlocks = numel(rowsC);
@@ -160,8 +160,8 @@ for k = 1:nBlocks, dAll(rowsC{k}) = diag(matsC{k}); end
 % variance. Coefficient rows with EXACTLY constant residuals (variance 0)
 % are legitimate - e.g. identically-zero sectoral S in synthetic data, or
 % coefficients fixed by convention - and min(dAll) = 0 would collapse the
-% old 1e-10*min guard to zero, leaving N singular and eig(S, N, 'chol')
-% returning Inf eigenvalues (diagnosed via shLowLevel:tvANSFilter:nonFiniteEig
+% old 1e-10*min guard to zero, leaving noiseCov singular and
+% eig(S, noiseCov, 'chol') returning Inf eigenvalues (diagnosed via shLowLevel:tvANSFilter:nonFiniteEig
 % on real MATLAB runs; reproduced and fix validated in the Python port).
 % With the floor, zero-variance rows get lam = S/floor >> 1, i.e. gain
 % ~ 1: they pass through the filter unchanged - the correct
@@ -180,14 +180,14 @@ dAll = dAll + floorVal;
 if strcmp(opts.Assemble, 'blocks')
     % block form: struct instead of a dense P x P matrix (memory-safe for
     % high Lmax; consumed by tvANSFilter/vceRescale/buildSignalCov)
-    N = struct('layout', 'blocks', 'blocks', {rowsC}, 'mats', {matsC}, ...
+    noiseCov = struct('layout', 'blocks', 'blocks', {rowsC}, 'mats', {matsC}, ...
         'diagN', dAll, 'P', idx.P);
 else
-    N = zeros(idx.P);
+    noiseCov = zeros(idx.P);
     for k = 1:nBlocks
-        N(rowsC{k}, rowsC{k}) = matsC{k};
+        noiseCov(rowsC{k}, rowsC{k}) = matsC{k};
     end
-    N = (N + N') / 2;
+    noiseCov = (noiseCov + noiseCov') / 2;
 end
 
 info.mode = 'empirical';
