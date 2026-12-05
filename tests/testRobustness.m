@@ -1573,6 +1573,10 @@ function testDownloadITSGFromMirror(tc)
 %   every month of the release folder; named months the server lacks are
 %   reported missing, not raised; a second call skips what is present;
 %   Daily = true reads daily_kalman/daily_n40/<year>/.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
 mir = tempname;
@@ -1703,6 +1707,10 @@ function testDownloadLoveNumbersFromMirror(tc)
 %   fetched only after readLoveNumbers read it; one the mirror lacks is
 %   reported (mirrorMissing); a file that is no GROOPS matrix is refused
 %   with readLoveNumbers' own identifier and never reaches Dest.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 nm = "loadLoveNumbers_Gegout97.txt";
 mir = tempname; mkdir(mir);
@@ -1773,6 +1781,10 @@ function testDownloadAllFromMirror(tc)
 %   reported per file; the second call fetches nothing new but refreshes
 %   the TN files and the GravIS correction tables, which change under the
 %   same name, and skips the rest.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 [df, cp] = shxTempDataPool(); %#ok<ASGLU>
 root = fileparts(which('setup_shAnalysis'));
@@ -2077,6 +2089,10 @@ function testDownloadDDKFromMirror(tc)
 %   and read back by readDDK; a level it lacks is reported with its
 %   identifier instead of stopping the call (v7.0.0 raised there); a
 %   present file is skipped, and replaced with Update.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 nm = shLowLevel.ddkNames();
 mir = tempname; mkdir(mir);
