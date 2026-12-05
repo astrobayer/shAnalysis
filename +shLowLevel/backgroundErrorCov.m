@@ -102,48 +102,12 @@ arguments
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Tolerance (1,1) double {mustBePositive} = 0.5/365.25
 end
-if ~(isa(tsA, 'shSeries') && isscalar(tsA) && isa(tsB, 'shSeries') && isscalar(tsB))
-    error('shLowLevel:backgroundErrorCov:badSeries', ...
-        'TSA and TSB must each be one shSeries.');
-end
-if tsA.nmax ~= tsB.nmax
-    error('shLowLevel:backgroundErrorCov:badSeries', ...
-        'The two series reach degree %d and %d; truncate to one nmax first.', ...
-        tsA.nmax, tsB.nmax);
-end
-if abs(tsA.GM - tsB.GM) > 1e-9 * tsA.GM || abs(tsA.R - tsB.R) > 1e-9 * tsA.R
-    error('shLowLevel:backgroundErrorCov:constantsMismatch', ...
-        ['GM and R differ (%.10g, %.10g against %.10g, %.10g): rescale one ' ...
-         'series to the other first, or the difference carries signal.'], ...
-        tsA.GM, tsA.R, tsB.GM, tsB.R);
-end
-if ~all(isfinite(tsA.Cs(:))) || ~all(isfinite(tsA.Ss(:))) || ...
-        ~all(isfinite(tsB.Cs(:))) || ~all(isfinite(tsB.Ss(:)))
-    error('shLowLevel:backgroundErrorCov:nonFinite', ...
-        'A series holds NaN or Inf coefficients; drop or fill those epochs first.');
-end
+checkSeries(tsA, tsB);
 L = tsA.nmax;
 idx = shLowLevel.shIndex(L, Nmin = opts.Nmin);
 ea = tsA.epochs(:);
 eb = tsB.epochs(:);
-ka = [];
-kb = [];
-for k = 1:numel(ea)
-    near = find(abs(eb - ea(k)) <= opts.Tolerance);
-    if numel(near) > 1
-        error('shLowLevel:backgroundErrorCov:ambiguousEpochs', ...
-            '%d epochs of TSB lie within Tolerance of TSA''s epoch %.4f.', ...
-            numel(near), ea(k));
-    end
-    if isscalar(near)
-        ka(end + 1, 1) = k; %#ok<AGROW>
-        kb(end + 1, 1) = near; %#ok<AGROW>
-    end
-end
-if numel(unique(kb)) < numel(kb)
-    error('shLowLevel:backgroundErrorCov:ambiguousEpochs', ...
-        'An epoch of TSB lies within Tolerance of two epochs of TSA.');
-end
+[ka, kb] = matchEpochs(ea, eb, opts.Tolerance);
 T = numel(ka);
 if T < 3
     error('shLowLevel:backgroundErrorCov:tooFewEpochs', ...
@@ -189,4 +153,53 @@ else
 end
 info = struct('nEpochs', T, 'epochs', ea(ka), 'structure', opts.Structure, ...
     'rank', rk, 'degreeRMS', dr, 'meanDiff', mu);
+end
+
+% ---------------------------------------------------------------- local
+function checkSeries(tsA, tsB)
+%CHECKSERIES refuse two series that are not one shSeries each, of one nmax, GM and R,
+%   with finite coefficients.
+if ~(isa(tsA, 'shSeries') && isscalar(tsA) && isa(tsB, 'shSeries') && isscalar(tsB))
+    error('shLowLevel:backgroundErrorCov:badSeries', ...
+        'TSA and TSB must each be one shSeries.');
+end
+if tsA.nmax ~= tsB.nmax
+    error('shLowLevel:backgroundErrorCov:badSeries', ...
+        'The two series reach degree %d and %d; truncate to one nmax first.', ...
+        tsA.nmax, tsB.nmax);
+end
+if abs(tsA.GM - tsB.GM) > 1e-9 * tsA.GM || abs(tsA.R - tsB.R) > 1e-9 * tsA.R
+    error('shLowLevel:backgroundErrorCov:constantsMismatch', ...
+        ['GM and R differ (%.10g, %.10g against %.10g, %.10g): rescale one ' ...
+         'series to the other first, or the difference carries signal.'], ...
+        tsA.GM, tsA.R, tsB.GM, tsB.R);
+end
+if ~all(isfinite(tsA.Cs(:))) || ~all(isfinite(tsA.Ss(:))) || ...
+        ~all(isfinite(tsB.Cs(:))) || ~all(isfinite(tsB.Ss(:)))
+    error('shLowLevel:backgroundErrorCov:nonFinite', ...
+        'A series holds NaN or Inf coefficients; drop or fill those epochs first.');
+end
+end
+
+function [ka, kb] = matchEpochs(ea, eb, tolerance)
+%MATCHEPOCHS the one-to-one pairs (ka, kb) of epochs within tolerance; refuses an
+%   epoch of either series near two of the other.
+ka = [];
+kb = [];
+for k = 1:numel(ea)
+    near = find(abs(eb - ea(k)) <= tolerance);
+    if numel(near) > 1
+        error('shLowLevel:backgroundErrorCov:ambiguousEpochs', ...
+            '%d epochs of TSB lie within Tolerance of TSA''s epoch %.4f.', ...
+            numel(near), ea(k));
+    end
+    if isscalar(near)
+        ka(end + 1, 1) = k; %#ok<AGROW>
+        kb(end + 1, 1) = near; %#ok<AGROW>
+    end
+end
+if numel(unique(kb)) < numel(kb)
+    error('shLowLevel:backgroundErrorCov:ambiguousEpochs', ...
+        'An epoch of TSB lies within Tolerance of two epochs of TSA.');
+end
 end
