@@ -26,7 +26,7 @@ tok = regexp(cellstr(regexprep(df, '^.*[\\/]', ''))', 'GAD-2_(\d{4})(\d{3})-', '
 begG = nan(numel(tok), 1);
 for k = 1:numel(tok)
     y = str2double(tok{k}{1}); d = str2double(tok{k}{2});
-    begG(k) = y + (d-1)/daysInYear(y);
+    begG(k) = dayOfYearToYear(y, d, 0);     % the start of the first day
 end
 nGad = 0; nmax = size(Cs, 1) - 1;
 for k = 1:numel(ep)

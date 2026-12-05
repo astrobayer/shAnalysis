@@ -29,6 +29,12 @@ function [x, out] = neqCombine(neqs, opts)
 %           shLowLevel.readSINEX result with kind = 'NEQ' (fields M, x,
 %           stats): then N = M, b = M*x, ltpl/nobs from stats (the
 %           +SOLUTION/STATISTICS block; v3.20 readSINEX parses it).
+%           A readSINEX NEQ with a non-empty M wins over N and b; N and
+%           b are used only when both are non-empty. ltpl and nobs are
+%           each NaN when absent or empty. An M without kind 'NEQ' (a
+%           covariance) is never read as a normal matrix. Changed in
+%           10.7.0: before, N/b won over M when both were present, and an
+%           empty wsos or nobs in stats was not read as missing.
 %           An optional field name labels the contribution.
 %
 %   Options
@@ -69,7 +75,8 @@ function [x, out] = neqCombine(neqs, opts)
 %
 %   Error identifiers
 %     shLowLevel:neqCombine:badInput
-%         a contribution carries neither N/b nor a readSINEX M/x
+%         a contribution carries neither non-empty N and b nor a readSINEX
+%         M and x
 %     shLowLevel:neqCombine:badWeights
 %         Weights does not have one entry per contribution
 %     shLowLevel:neqCombine:empty
@@ -83,7 +90,8 @@ function [x, out] = neqCombine(neqs, opts)
 %         a contribution's partial redundancy is <= 0, so its variance
 %         factor is undefined - fix nobs or pass fixed Weights
 %     shLowLevel:neqCombine:notNEQ
-%         a readSINEX struct carries no normal-equation block
+%         a contribution carries a non-empty M without kind 'NEQ' (e.g. a
+%         covariance) and no non-empty N and b
 %     shLowLevel:neqCombine:redundancyInvariant
 %         sum(redundancy) ~= sum(nobs) - P: a numerical breakdown inside
 %         the VCE iteration, checked because it is cheap
@@ -187,21 +195,11 @@ ltpl = NaN(K, 1); nobs = NaN(K, 1);
 names = strings(K, 1);
 for i = 1:K
     e = neqs(i);
-    if isfield(e, 'N') && ~isempty(e.N)
-        Nc{i} = e.N; bc{i} = e.b(:);
-        if isfield(e, 'ltpl') && ~isempty(e.ltpl), ltpl(i) = e.ltpl; end
-        if isfield(e, 'nobs') && ~isempty(e.nobs), nobs(i) = e.nobs; end
-    elseif isfield(e, 'M') && ~isempty(e.M)
-        if ~isfield(e, 'kind') || ~strcmp(e.kind, 'NEQ')
-            error('shLowLevel:neqCombine:notNEQ', ...
-                'Contribution %d: readSINEX struct without kind=''NEQ''.', i);
-        end
-        Nc{i} = e.M; bc{i} = e.M * e.x(:);
-        if isfield(e, 'stats') && ~isempty(e.stats)
-            if isfield(e.stats, 'wsos'), ltpl(i) = e.stats.wsos; end
-            if isfield(e.stats, 'nobs'), nobs(i) = e.stats.nobs; end
-        end
-    else
+    [Nc{i}, bc{i}, ltpl(i), nobs(i), form] = normalEquation(e);
+    if form == "notNEQ"
+        error('shLowLevel:neqCombine:notNEQ', ...
+            'Contribution %d: readSINEX struct without kind=''NEQ''.', i);
+    elseif form == "none"
         error('shLowLevel:neqCombine:badInput', ...
             'Contribution %d carries neither N/b nor a readSINEX M/x.', i);
     end

@@ -91,10 +91,28 @@ function [files, info] = downloadData(product, selection, opts)
 %   same selection ("all" for ITSG, the series for ICGEM) fetches only
 %   what is new upstream. Update = true downloads every selected file
 %   again; a fresh copy replaces the one on disk only after it has been
-%   read back successfully (shReadGFC, readTN13/readTN14, readDDK), so a
-%   failed or corrupt download never destroys a working file. TN-13 and
-%   TN-14 grow every month under the same file name: refresh them with
-%   Update = true.
+%   read back successfully (shReadGFC, readTN13/readTN14, readDDK,
+%   readLoveNumbers, a netCDF/gzip/GeoJSON check for GravIS and the
+%   mascons), so a failed or corrupt download never destroys a working
+%   file. TN-13 and TN-14 grow every month under the same file name:
+%   refresh them with Update = true.
+%   The "itsg", "tn", "ddk", "gravis", "loveNumbers" and "mascon" lanes
+%   take each file the same way: a file on disk is skipped and not read
+%   again; otherwise "  fetching NAME ..." (or "  updating NAME ...") is
+%   printed unless Quiet; a file that does not arrive or does not pass the
+%   check is in info.failed as "NAME (identifier): message" ("itsg": in
+%   info.missing), and warns mirrorMissing ("NAME: not in mirror: PATH")
+%   when a local mirror lacks it; a failed refresh warns updateFailed
+%   ("NAME: message") instead, keeps the file on disk and checks it again:
+%   kept (info.skipped) when it passes, in info.failed ("itsg":
+%   info.missing) when it does not. Changed in 10.7.0 (C-019): before, the
+%   lanes differed - "tn" read a skipped file again and booked a failed
+%   refresh in info.failed without warning updateFailed, "itsg" warned
+%   nothing and kept a file whose refresh failed without checking it,
+%   "ddk" and "tn" wrote failures as "NAME (identifier: message)" and "tn"
+%   a failed re-read as "NAME (parse: message)", "ddk" warned "DDKk:
+%   message", a missing mirror file warned only in "tn" (tnFailed), and
+%   each lane printed its own progress lines.
 %
 %   Inputs
 %     product    (1,1) string  "itsg" | "icgem" | "tn" | "ddk" | "gax" |
@@ -209,10 +227,10 @@ function [files, info] = downloadData(product, selection, opts)
 %            skipped  (1,:) string  files left as they were (present, or
 %                     kept after a failed refresh)
 %            failed   (1,:) string  what did not arrive, with the reason
+%                     ("NAME (identifier): message")
 %            missing  (1,:) string  "itsg": months (days) not obtained,
 %                     whether not offered or failed to download or parse;
-%                     "itsg" reports nothing in failed and warns no
-%                     updateFailed
+%                     "itsg" reports these here, not in failed
 %            modes    (1,:) string  "icgem": per selected series, the path
 %                     taken - "archive" | "files" | "present" | "model"
 %            source   (1,1) string  the server or mirror read
@@ -274,10 +292,11 @@ function [files, info] = downloadData(product, selection, opts)
 %         warning - ICGEM refused requests (HTTP 429) and the download
 %         stopped; call again later, it fetches only what is missing
 %     shLowLevel:downloadData:updateFailed
-%         warning - a refresh failed; the file on disk stays
+%         warning - a refresh failed ("NAME: message"); the file on disk
+%         stays and is checked again
 %     shLowLevel:downloadData:tnFailed
-%         warning - TN files that did not arrive or did not parse; they
-%         are in info.failed too
+%         warning - "tn" with Quiet = false: the entries of info.failed,
+%         listed once more
 %     shLowLevel:downloadData:badProduct
 %         "gax": a product other than GAA/GAB/GAC/GAD
 %     shLowLevel:downloadData:noGAXFiles
@@ -302,11 +321,14 @@ function [files, info] = downloadData(product, selection, opts)
 %         "all" with Dest, List, Release, Daily, Catalogue or FileList,
 %         or with a BaseURL that is not a local folder
 %     shLowLevel:downloadData:mirrorMissing
-%         a local mirror lacks a requested file; caught per file, so it
-%         reaches you in info.failed, not as an error
+%         warning - a local mirror lacks a requested file ("NAME: not in
+%         mirror: PATH"); the file is in info.failed under this
+%         identifier (on Update the file on disk is kept and updateFailed
+%         warns instead). "gravis": an item whose mirror folder is
+%         missing is in info.failed under it (caught per item)
 %     shLowLevel:downloadData:httpStatus
 %         a request answered with a status that is not retried (404, ...);
-%         caught per file like mirrorMissing
+%         caught per file, so it reaches you in info.failed
 %     shLowLevel:downloadData:httpFailed
 %         a request still failed after MaxTries; caught per file
 %     shLowLevel:downloadData:proxyHttpError

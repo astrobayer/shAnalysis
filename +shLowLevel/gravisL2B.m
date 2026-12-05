@@ -55,8 +55,15 @@ function [ts, rep] = gravisL2B(folder, gravisFolder, opts)
 %     ts   (1,1) shSeries  corrected anomaly series (nmax = Nmax)
 %     rep  (1,1) struct  fields
 %          steps     (1,K) string  the stages applied, with parameters
-%          epochs    (T,1) double  the epoch grid [decimal years]
-%          begins    (T,1) double  each month's interval start
+%          epochs    (T,1) double  the epoch grid [decimal years]: the
+%                    file names' mid-epochs (shLowLevel.parseGraceFilename),
+%                    the middle of [start of the first day, end of the last
+%                    day]. Changed in 10.7.0 (C-021): before, the middle of
+%                    the first and the last day's middles - the same up to
+%                    rounding, except 1.87e-6 yr (59 s) for a span from a
+%                    365-day into a 366-day year or back
+%          begins    (T,1) double  each month's interval start, the start
+%                    of its first day, year + (day - 1)/days in the year
 %          nDropped  (1,1) double  epochs dropped for lack of coverage
 %          nmax      (1,1) double  the degree read
 %          version   (1,1) struct  shLowLevel.version() at run time
@@ -135,8 +142,9 @@ nf = numel(tok); begF = zeros(nf,1); midF = zeros(nf,1);
 for k = 1:nf
     y1 = str2double(tok{k}{1}); d1 = str2double(tok{k}{2});
     y2 = str2double(tok{k}{3}); d2 = str2double(tok{k}{4});
-    begF(k) = y1 + (d1-1)/daysInYear(y1);
-    midF(k) = (begF(k) + y2 + d2/daysInYear(y2)) / 2;
+    % parseGraceFilename's span and mid-epoch expression (C-021, v10.7.0)
+    begF(k) = dayOfYearToYear(y1, d1, 0);
+    midF(k) = (begF(k) + dayOfYearToYear(y2, d2, 1)) / 2;
 end
 [midF, si2] = sort(midF); begF = begF(si2);
 keepSpan = true(nf, 1);

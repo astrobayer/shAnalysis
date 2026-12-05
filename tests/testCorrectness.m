@@ -6008,7 +6008,9 @@ rec = shLowLevel.regionalNEQ(B, "neq", NEQ = struct('N', Nsh, 'b', bsh, ...
 verifyTrue(testCase, isequal(rec.N, Nsh) && isequal(rec.b, bsh));
 verifyEqual(testCase, [rec.ltpl, rec.nobs], [3, 100]);
 verifyEqual(testCase, rec.name, "neq");
-snx = struct('M', Nsh, 'x', Nsh \ bsh, 'stats', struct('wsos', 3, 'nobs', 100));
+% 10.7.0 (C-018): kind 'NEQ' added - an M without it is no longer read as a normal matrix.
+snx = struct('M', Nsh, 'x', Nsh \ bsh, 'kind', 'NEQ', ...
+    'stats', struct('wsos', 3, 'nobs', 100));
 r2 = shLowLevel.regionalNEQ(B, "neq", NEQ = snx);
 verifyTrue(testCase, isequal(r2.N, Nsh));
 verifyEqual(testCase, r2.b, bsh, 'RelTol', 1e-9);
@@ -10393,4 +10395,69 @@ st = struct('lat', 7, 'lon', 33, 'epochs', t, 'value', randn(30, 1));
 rep = shLowLevel.bprCompare(obp, st, Units = "cm");
 verifyEqual(testCase, rep.distanceKm, hav(6378.1363, 7, 33, rep.pixel(1), ...
     rep.pixel(2)), 'AbsTol', 1e-9, 'bprCompare on R');
+end
+
+% ------------------------------------------------ 10.7.0: C-021 one day-of-year convention
+
+function testU107C021GraceSpanIsDayBounds(testCase)
+%TESTU107C021GRACESPANISDAYBOUNDS 10.7.0 (C-021): a PPP-2_YYYYDDD-YYYYDDD
+%   span runs from the start of its first day, y + (d - 1)/D, to the end of
+%   its last day, y + d/D (D = days in that year), and its epoch is the
+%   middle of the two, bit for bit. Oracle: the convention itself, exact
+%   integer numerators over 365 or 366. Before, the bounds were the days'
+%   middles, half a day inside.
+m = shLowLevel.parseGraceFilename('GSM-2_2024032-2024060_GRFO_UTCSR_BA01_0600.gfc');
+verifyEqual(testCase, m.epochStart, 2024 + 31/366);
+verifyEqual(testCase, m.epochStop, 2024 + 60/366);
+verifyEqual(testCase, m.epoch, (m.epochStart + m.epochStop) / 2);
+% across the end of a common into a leap year: each bound in its own year
+x = shLowLevel.parseGraceFilename('GSM-2_2015349-2016013_X.gfc');
+verifyEqual(testCase, x.epochStart, 2015 + 348/365);
+verifyEqual(testCase, x.epochStop, 2016 + 13/366);
+verifyEqual(testCase, x.epoch, (x.epochStart + x.epochStop) / 2);
+% the old mid-day convention lies 0.25*(1/366 - 1/365) yr (-59 s) away:
+% this is the one place the mid-epoch moves by more than rounding
+old = ((2015 + 348.5/365) + (2016 + 12.5/366)) / 2;
+verifyEqual(testCase, x.epoch - old, 0.25 * (1/366 - 1/365), AbsTol = 1e-12);
+end
+
+function testU107C021ItsgDailyIsDayBounds(testCase)
+%TESTU107C021ITSGDAILYISDAYBOUNDS 10.7.0 (C-021): an ITSG daily name
+%   ..._YYYY-MM-DD spans its day, [y + (doy - 1)/D, y + doy/D], not the
+%   middle -/+ 0.5/365.25 as before; the epoch stays the day's middle (to
+%   1 ulp of the old y + (doy - 0.5)/D). 2008-04-15 is day 106 of a leap
+%   year.
+m = shLowLevel.parseGraceFilename('ITSG-Grace2018_Kalman_n40_2008-04-15.gfc');
+verifyEqual(testCase, m.epochStart, 2008 + 105/366);
+verifyEqual(testCase, m.epochStop, 2008 + 106/366);
+verifyEqual(testCase, m.epoch, (m.epochStart + m.epochStop) / 2);
+verifyEqual(testCase, m.epoch, 2008 + 105.5/366, AbsTol = eps(2008));
+c = shLowLevel.parseGraceFilename('ITSG-Grace2018_Kalman_n40_2007-12-31.gfc');
+verifyEqual(testCase, c.epochStop, 2008);
+end
+
+function testU107C021GravisL2BEpochIsFilenameEpochToTheBit(testCase)
+%TESTU107C021GRAVISL2BEPOCHISFILENAMEEPOCHTOTHEBIT 10.7.0 (C-021):
+%   gravisL2B's begin and mid-epoch of a GSM-2 span are parseGraceFilename's
+%   epochStart and epoch, to the bit, also for a span across the end of a
+%   leap year (2004336-2005010), where the old conventions differed by
+%   1.87e-6 yr. gravisL2B's mid-epoch is (begin + end of the last day)/2,
+%   rebuilt here from rep.begins and the parser's epochStop. Synthetic
+%   months; the shipped GravIS tables cover their begins.
+d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
+n1 = 7; rng(2801);
+lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
+sp = ["2004306-2004335", "2004336-2005010", "2005032-2005059"];
+for k = 1:numel(sp)
+    C = 1e-10 * tril(randn(n1)); C(1, 1) = 1;
+    g = shCoefficients(C, 1e-10 * lowS .* randn(n1));
+    g.write(fullfile(d, "GSM-2_" + sp(k) + "_TEST.gfc"), Sidecar = false);
+end
+[ts, rep] = shLowLevel.gravisL2B(d, Quiet = true);
+verifyEqual(testCase, rep.nDropped, 0);
+meta = arrayfun(@(s) shLowLevel.parseGraceFilename("GSM-2_" + s + "_TEST.gfc"), sp);
+verifyEqual(testCase, rep.begins(:), [meta.epochStart]');
+verifyEqual(testCase, rep.epochs(:), [meta.epoch]');
+verifyEqual(testCase, ts.epochs(:), [meta.epoch]');
+verifyEqual(testCase, (rep.begins(:) + [meta.epochStop]') / 2, rep.epochs(:));
 end

@@ -9,7 +9,12 @@ function [files, info] = fetchITSG(months, opts)
 %   months  numeric years, "YYYY-MM" strings, or "all" (monthly only)
 %   files   (1,:) string  present files (new + updated + kept)
 %   info    (1,1) struct  fetched, updated, skipped (paths), missing
-%           (months or days the server did not offer), dest, base
+%           (months or days not obtained: not offered, or failed to
+%           download or parse; ITSG books them here, not as failures,
+%           because a gap in the series is expected), dest, base
+%   Each file goes through fetchVerifySwap, the per-file step every lane
+%   shares (10.7.0, C-019): skip a file on disk unless Update, fetch to
+%   .part, verify, swap; a failed refresh keeps and re-checks the file.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4); restored as a private lane by Claude (Opus 5.5),
@@ -94,32 +99,25 @@ for m = mm
             url = sprintf("%s/%s/monthly/monthly_n%d/%s", ...
                 base, rel, opts.Nmax, fn);
         end
-        fp = fullfile(dest, fn);
-        present = isfile(fp);
-        if present && ~opts.Update
-            skipped(end+1) = string(fp); files(end+1) = string(fp); %#ok<AGROW>
-            continue
+        fp = string(fullfile(dest, fn));
+        r = fetchVerifySwap(url, fp, fn, @(f) shLowLevel.shReadGFC(f), localBase, ...
+            hopt, opts);
+        if r.refreshFailed
+            warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
+        elseif r.mirrorMissing
+            warning('shLowLevel:downloadData:mirrorMissing', '%s', r.warning);
         end
-        if fetchOneFile(url, fp, localBase, hopt, opts)
-            files(end+1) = string(fp); %#ok<AGROW>
-            if present
-                updated(end+1) = string(fp); %#ok<AGROW>
-            else
-                fetched(end+1) = string(fp); %#ok<AGROW>
-            end
-            if ~opts.Quiet && (~daily || dd == 1)
-                fprintf('  %s %s%s\n', ...
-                    ternary(present, 'updated', 'fetched'), fn, ...
-                    ternary(daily, ' (and following days...)', ''));
-            end
-        elseif present
-            % failed refresh: the existing file stays authoritative
-            skipped(end+1) = string(fp); files(end+1) = string(fp); %#ok<AGROW>
-        else
-            missing(end+1) = tag; %#ok<AGROW>
-            if ~opts.Quiet && ~daily
-                fprintf('  missing %s (gap or dropout)\n', m);
-            end
+        switch r.status
+            case "fetched", fetched(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+            case "updated", updated(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+            case {"skipped", "kept"}, skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+            otherwise
+                % ITSG books the month (day) in info.missing, not in failed:
+                % a server gap is expected and is not a failure
+                missing(end+1) = tag; %#ok<AGROW>
+                if ~opts.Quiet && ~daily
+                    fprintf('  missing %s (gap or dropout)\n', m);
+                end
         end
     end
 end
@@ -183,25 +181,5 @@ else
     ok = ~cellfun('isempty', regexp(cellstr(mm), '^\d{4}-\d{2}$', 'once'));
     assert(all(ok), 'shLowLevel:downloadData:badMonth', ...
         'Months must be numeric years or "YYYY-MM" strings.');
-end
-end
-
-function ok = fetchOneFile(url, fp, localBase, hopt, opts)
-%FETCHONEFILE Copy or download one .gfc to FP through a .part file, verify it
-%   before the swap; false (and no .part left) when any step fails.
-tmpf = fp + ".part";
-try
-    if localBase
-        copyfile(char(url), char(tmpf));
-    else
-        webFetch(url, tmpf, hopt{:}, ...
-            Timeout = opts.Timeout, Proxy = opts.Proxy);
-    end
-    shLowLevel.shReadGFC(tmpf);                % verify BEFORE swap
-    shLowLevel.safeMove(tmpf, fp);
-    ok = true;
-catch
-    if isfile(tmpf), delete(tmpf); end  % partial download
-    ok = false;
 end
 end

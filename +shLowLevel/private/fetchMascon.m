@@ -21,6 +21,10 @@ function [files, info] = fetchMascon(names, opts)
 %   info  fetched, updated, skipped (paths), failed ("name (identifier):
 %   message"), dest, source.
 %
+%   Each file goes through fetchVerifySwap, the per-file step every lane
+%   shares (10.7.0, C-019): skip a file on disk unless Update, fetch to
+%   .part, verify, swap; a failed refresh keeps and re-checks the file.
+%
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-12-01 (v9.2.0).
 arguments
@@ -55,47 +59,18 @@ files = strings(1, 0); fetched = files; updated = files; skipped = files;
 failed = files;
 for nm = unique(names, 'stable')
     fp = string(fullfile(dest, nm));
-    present = isfile(fp);
-    if present && ~opts.Update
-        skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
-        continue
+    src = ternary(mirror, string(fullfile(base, nm)), base + "/" + nm);
+    r = fetchVerifySwap(src, fp, nm, @(f) checkProductFile(f, nm), mirror, hopt, opts);
+    if r.refreshFailed
+        warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
+    elseif r.mirrorMissing
+        warning('shLowLevel:downloadData:mirrorMissing', '%s', r.warning);
     end
-    if ~opts.Quiet
-        fprintf('  %s CSR mascons %s ...\n', ternary(present, 'updating', ...
-            'fetching'), nm);
-    end
-    tmpf = fp + ".part";
-    try
-        if mirror
-            src = fullfile(base, nm);
-            if ~isfile(src)
-                error('shLowLevel:downloadData:mirrorMissing', ...
-                    'not in mirror: %s', nm);
-            end
-            copyfile(src, tmpf);
-        else
-            webFetch(base + "/" + nm, tmpf, hopt{:}, ...
-                Timeout = opts.Timeout, Proxy = opts.Proxy);
-        end
-        checkProductFile(tmpf, nm);                      % verify BEFORE swap
-    catch err
-        if isfile(tmpf), delete(tmpf); end
-        if present
-            warning('shLowLevel:downloadData:updateFailed', '%s: %s', ...
-                nm, err.message);
-            skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
-        else
-            failed(end+1) = nm + " (" + string(err.identifier) + "): " ...
-                + err.message; %#ok<AGROW>
-        end
-        continue
-    end
-    shLowLevel.safeMove(tmpf, fp);
-    files(end+1) = fp; %#ok<AGROW>
-    if present
-        updated(end+1) = fp; %#ok<AGROW>
-    else
-        fetched(end+1) = fp; %#ok<AGROW>
+    switch r.status
+        case "fetched", fetched(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+        case "updated", updated(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+        case {"skipped", "kept"}, skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+        otherwise, failed(end+1) = r.entry; %#ok<AGROW>
     end
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...

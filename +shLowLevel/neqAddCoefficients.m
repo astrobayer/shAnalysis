@@ -49,7 +49,14 @@ function [neq, idxOut, info] = neqAddCoefficients(neq, idx, obs)
 %     neq  (1,1) struct  the normal equation, either with fields N (P x P)
 %          and b (P x 1), and optionally ltpl and nobs (1,1); or a
 %          shLowLevel.readSINEX result with kind 'NEQ' (N = M, b = M x,
-%          ltpl and nobs from its stats where present)
+%          ltpl = stats.wsos and nobs = stats.nobs, each where present).
+%          A readSINEX NEQ with a non-empty M wins over N and b; N and b
+%          are used only when both are non-empty; an M without kind 'NEQ'
+%          (a covariance) is never read as a normal matrix. ltpl and nobs
+%          each count as absent when missing, empty or NaN. Changed in
+%          10.7.0: before, the SINEX statistics were taken only when both
+%          wsos and nobs were present, and an empty or NaN ltpl or nobs of
+%          the N/b form was carried into the result.
 %     idx  (1,1) struct  shLowLevel.shIndex of NEQ
 %     obs  (1,1) struct  the observed coefficients, fields n, m, cs
 %          (K x 1, cs 0 for C and 1 for S), value and sigma (K x 1); the
@@ -78,8 +85,8 @@ function [neq, idxOut, info] = neqAddCoefficients(neq, idx, obs)
 %
 %   Error identifiers
 %     shLowLevel:neqAddCoefficients:badNeq
-%         NEQ lacks N and b (or M and x), or they do not match IDX, or
-%         they are not finite
+%         NEQ lacks non-empty N and b (or a readSINEX NEQ's M and x), or
+%         they do not match IDX, or they are not finite
 %     shLowLevel:neqAddCoefficients:badObs
 %         OBS lacks a field, its fields differ in length, a value is not
 %         finite, or an (n, m, cs) is not a coefficient
@@ -127,26 +134,16 @@ end
 % ---------------------------------------------------------------- local
 function [N, b, stats] = normalEquationFrom(neq, idx)
 %NORMALEQUATIONFROM N and b of NEQ (fields N/b, or a readSINEX NEQ), checked against
-%   IDX; STATS holds the ltpl and nobs NEQ carries, and no field for one it lacks.
-stats = struct();
-if isfield(neq, 'kind') && strcmp(neq.kind, 'NEQ') && isfield(neq, 'M')
-    N = neq.M;
-    b = neq.M * neq.x(:);
-    st = struct([]);
-    if isfield(neq, 'stats'), st = neq.stats; end
-    if ~isempty(st) && isfield(st, 'wsos') && isfield(st, 'nobs')
-        stats.ltpl = st.wsos;
-        stats.nobs = st.nobs;
-    end
-elseif isfield(neq, 'N') && isfield(neq, 'b')
-    N = neq.N;
-    b = neq.b(:);
-    if isfield(neq, 'ltpl'), stats.ltpl = neq.ltpl; end
-    if isfield(neq, 'nobs'), stats.nobs = neq.nobs; end
-else
+%   IDX; STATS holds the ltpl and nobs NEQ carries, and no field for one it lacks
+%   (absent, empty or NaN).
+[N, b, ltpl, nobs, form] = normalEquation(neq);
+if form == "notNEQ" || form == "none"
     error('shLowLevel:neqAddCoefficients:badNeq', ...
         'NEQ needs fields N and b, or a readSINEX result of kind ''NEQ''.');
 end
+stats = struct();
+if ~isnan(ltpl), stats.ltpl = ltpl; end
+if ~isnan(nobs), stats.nobs = nobs; end
 P = idx.P;
 if ~isequal(size(N), [P P]) || numel(b) ~= P || ~all(isfinite(N(:))) ...
         || ~all(isfinite(b))

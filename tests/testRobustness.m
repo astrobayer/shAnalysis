@@ -1493,11 +1493,11 @@ end
 function testDownloadTNSkipVerifyAndUpdate(tc)
 %TESTDOWNLOADTNSKIPVERIFYANDUPDATE v9.1.0, the TN lane of downloadData,
 %   offline through a local mirror folder (BaseURL). A present file is
-%   skipped and re-verified by parse; Update = true replaces it only after
-%   the fresh copy parsed; a file missing from the mirror keeps the present
-%   one and is reported with its identifier; a corrupt present file is
-%   reported (tnFailed warns) and left on disk. Ported from the v7.0.0
-%   tests of fetchTN.
+%   skipped; Update = true replaces it only after the fresh copy parsed; a
+%   file missing from the mirror keeps the present one, which is checked
+%   again, and warns updateFailed; a corrupt present file is skipped
+%   without being read (10.7.0, C-019: before, a skipped file was parsed
+%   again). Ported from the v7.0.0 tests of fetchTN.
 d = tc.TestData.dataDir;
 mir = tempname; mkdir(mir);
 c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
@@ -1529,13 +1529,13 @@ verifyEqual(tc, i1.updated, string(fullfile(dst, nmC)));
 verifyEmpty(tc, i1.failed);
 d1 = dir(fullfile(dst, nmC));
 verifyEqual(tc, d1.bytes, szMir);
-% (3) TN-14 absent from the mirror: the present copy stays, the failure
-% names the identifier
+% (3) TN-14 absent from the mirror: the present copy stays, is checked
+% again and kept, and the failed refresh warns
+% 10.7.0 (C-019): a failed refresh warns updateFailed; before, a mirrorMissing entry in failed
 copyfile(fullfile(d, nm14), fullfile(dst, nm14));
-[f2, i2] = shLowLevel.downloadData("tn", "CSR", Dest = dst, BaseURL = mir, ...
-    Update = true, Quiet = true);
-verifyNumElements(tc, i2.failed, 1);
-verifyTrue(tc, contains(i2.failed, "shLowLevel:downloadData:mirrorMissing"), i2.failed);
+[f2, i2] = verifyWarning(tc, @() shLowLevel.downloadData("tn", "CSR", Dest = dst, ...
+    BaseURL = mir, Update = true, Quiet = true), 'shLowLevel:downloadData:updateFailed');
+verifyEmpty(tc, i2.failed);
 verifyTrue(tc, any(i2.skipped == string(fullfile(dst, nm14))));
 verifyTrue(tc, any(f2 == string(fullfile(dst, nm14))));
 verifyTrue(tc, isfile(fullfile(dst, nm14)));
@@ -1546,17 +1546,25 @@ c3 = onCleanup(@() rmIfFolder(dst2)); %#ok<NASGU>
     TN14 = false, Quiet = true);
 verifyEqual(tc, i3.fetched, string(fullfile(dst2, nmC)));
 verifyEmpty(tc, i3.updated);
-% (5) a corrupt present file: reported, warned, kept (this call did not fetch it)
+% (5) a corrupt present file: skipped and kept, not read
+% 10.7.0 (C-019): a skipped file is not re-read; before, parsed, "(parse: ...)", tnFailed
 dst3 = tempname; mkdir(dst3);
 c4 = onCleanup(@() rmIfFolder(dst3)); %#ok<NASGU>
 bad = fullfile(dst3, nmC);
 writelines("this is not a TN-13 file", bad);
-[f4, i4] = verifyWarning(tc, @() shLowLevel.downloadData("tn", "CSR", ...
-    Dest = dst3, BaseURL = mir, TN14 = false), ...
-    'shLowLevel:downloadData:tnFailed');
-verifyEmpty(tc, f4);
-verifyTrue(tc, contains(i4.failed, "parse"));
+[f4, i4] = verifyWarningFree(tc, @() shLowLevel.downloadData("tn", "CSR", ...
+    Dest = dst3, BaseURL = mir, TN14 = false, Quiet = true));
+verifyEqual(tc, f4, string(bad));
+verifyEqual(tc, i4.skipped, string(bad));
+verifyEmpty(tc, i4.failed);
 verifyTrue(tc, isfile(bad));
+% (6) a file the mirror lacks, Quiet = false: in info.failed, and tnFailed lists it
+% 10.7.0 (C-019): it warns mirrorMissing too, as in every lane; tnFailed now pinned here
+[f5, i5] = verifyWarning(tc, @() shLowLevel.downloadData("tn", "JPL", TN14 = false, ...
+    Dest = dst3, BaseURL = mir), 'shLowLevel:downloadData:tnFailed');
+verifyEmpty(tc, f5);
+verifyTrue(tc, startsWith(i5.failed, ...
+    "TN-13_GEOC_JPL_RL06.3.txt (shLowLevel:downloadData:mirrorMissing): "), i5.failed);
 end
 
 function testDownloadITSGFromMirror(tc)
@@ -1565,6 +1573,10 @@ function testDownloadITSGFromMirror(tc)
 %   every month of the release folder; named months the server lacks are
 %   reported missing, not raised; a second call skips what is present;
 %   Daily = true reads daily_kalman/daily_n40/<year>/.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
 mir = tempname;
@@ -1695,6 +1707,10 @@ function testDownloadLoveNumbersFromMirror(tc)
 %   fetched only after readLoveNumbers read it; one the mirror lacks is
 %   reported (mirrorMissing); a file that is no GROOPS matrix is refused
 %   with readLoveNumbers' own identifier and never reaches Dest.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 nm = "loadLoveNumbers_Gegout97.txt";
 mir = tempname; mkdir(mir);
@@ -1765,6 +1781,10 @@ function testDownloadAllFromMirror(tc)
 %   reported per file; the second call fetches nothing new but refreshes
 %   the TN files and the GravIS correction tables, which change under the
 %   same name, and skips the rest.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 [df, cp] = shxTempDataPool(); %#ok<ASGLU>
 root = fileparts(which('setup_shAnalysis'));
@@ -2069,6 +2089,10 @@ function testDownloadDDKFromMirror(tc)
 %   and read back by readDDK; a level it lacks is reported with its
 %   identifier instead of stopping the call (v7.0.0 raised there); a
 %   present file is skipped, and replaced with Update.
+% 10.7.0 (C-019): this mirror lacks files on purpose; every lane now warns
+% mirrorMissing for each (pinned in testContract/testU107MirrorMissingWarnsInEveryLane)
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror));
 d = tc.TestData.dataDir;
 nm = shLowLevel.ddkNames();
 mir = tempname; mkdir(mir);

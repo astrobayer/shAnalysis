@@ -24,19 +24,30 @@ function meta = parseGraceFilename(filename)
 %                       QuantumFrontiers names included
 %           epochStart, epochStop (1,1) double  coverage span
 %                       [decimal years], NaN when no date pattern matches.
-%                       Their meaning depends on the name convention:
-%                         PPP-2_YYYYDDD-YYYYDDD  the middle of the first
-%                           and of the last day, year + (doy - 0.5) / days
-%                           in that year
+%                       Day d of the year y spans [y + (d - 1)/D, y + d/D],
+%                       D = 365 or 366 the days in that year (the toolbox's
+%                       one day-of-year convention). By name convention:
+%                         PPP-2_YYYYDDD-YYYYDDD  the start of the first day
+%                           and the end of the last day
 %                         ITSG ..._YYYY-MM-DD    the start and the end of
-%                           the day, its middle -/+ 0.5/365.25
+%                           the day
 %                         ..._YYYY-MM, ..._YYYY_MM  the month boundaries
 %                           as twelfths of the year, year + (month - 1)/12
 %                           and year + month/12
-%           epoch       (1,1) double  span mid-point [decimal years]: for
-%                       monthly names year + (month - 0.5)/12, for the
-%                       ITSG daily names the middle of the day; NaN with
-%                       the span
+%           epoch       (1,1) double  span mid-point [decimal years],
+%                       (epochStart + epochStop)/2 for the day-of-year
+%                       names (the same expression as shLowLevel.gravisL2B,
+%                       so both give one span the same epoch to the bit);
+%                       for monthly names year + (month - 0.5)/12; NaN
+%                       with the span
+%
+%   Changed in 10.7.0 (C-021): before, epochStart and epochStop of a
+%   PPP-2_YYYYDDD-YYYYDDD name were the MIDDLES of the first and the last
+%   day, year + (doy - 0.5)/D (half a day later and half a day earlier
+%   than now), and an ITSG daily name's span was its middle -/+
+%   0.5/365.25. The mid-epochs differ from the old ones by rounding only
+%   (a few ulp), except for a span from a 365-day into a 366-day year or
+%   back: 0.25*(1/D2 - 1/D1) yr, -/+1.87e-6 yr (59 s).
 %
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
@@ -64,9 +75,9 @@ if isempty(tok)
         dd = str2double(tokD{3});
         if mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31
             doy = datenum(y, mo, dd) - datenum(y, 1, 1) + 1; %#ok<DATNM>
-            meta.epochStart = decYear(y, doy) - 0.5/365.25;
-            meta.epochStop  = decYear(y, doy) + 0.5/365.25;
-            meta.epoch      = decYear(y, doy);
+            meta.epochStart = dayOfYearToYear(y, doy, 0);
+            meta.epochStop  = dayOfYearToYear(y, doy, 1);
+            meta.epoch      = (meta.epochStart + meta.epochStop) / 2;
             if startsWith(base, "ITSG"), meta.productType = "GSM"; end
             return
         end
@@ -100,12 +111,9 @@ end
 meta.productType = string(tok{1});
 y1 = str2double(tok{2}); d1 = str2double(tok{3});
 y2 = str2double(tok{4}); d2 = str2double(tok{5});
-meta.epochStart = decYear(y1, d1);
-meta.epochStop  = decYear(y2, d2);
+% the start of the first day and the end of the last (C-021, v10.7.0);
+% the mid-epoch is gravisL2B's expression
+meta.epochStart = dayOfYearToYear(y1, d1, 0);
+meta.epochStop  = dayOfYearToYear(y2, d2, 1);
 meta.epoch = (meta.epochStart + meta.epochStop) / 2;
-end
-
-function y = decYear(year, doy)
-nd = 365 + double(mod(year,4)==0 && (mod(year,100)~=0 || mod(year,400)==0));
-y = year + (doy - 0.5) / nd;
 end

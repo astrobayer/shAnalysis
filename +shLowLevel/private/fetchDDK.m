@@ -4,8 +4,12 @@ function [files, info] = fetchDDK(which, opts)
 %   Package-private: called only through shLowLevel.downloadData, which
 %   documents the behaviour, the options and the error identifiers.
 %
-%   info  fetched, updated, skipped (paths), names, url, dest. BaseURL may
-%   be a local mirror folder (offline use and tests).
+%   info  fetched, updated, skipped (paths), failed ("name (identifier):
+%   message"), names, url, dest. BaseURL may be a local mirror folder
+%   (offline use and tests).
+%   Each file goes through fetchVerifySwap, the per-file step every lane
+%   shares (10.7.0, C-019): skip a file on disk unless Update, fetch to
+%   .part, verify, swap; a failed refresh keeps and re-checks the file.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4.1).
@@ -38,48 +42,19 @@ files = strings(1, 0); fetched = files; skipped = files; updated = files;
 failed = files;
 for k = unique(which(:)')
     fn = names(k);
-    fp = fullfile(dest, fn);
-    present = isfile(fp);
-    if present && ~opts.Update
-        skipped(end+1) = string(fp); files(end+1) = string(fp); %#ok<AGROW>
-        continue
+    fp = string(fullfile(dest, fn));
+    src = ternary(mirror, string(fullfile(base, fn)), base + "/" + fn);
+    r = fetchVerifySwap(src, fp, fn, @(f) shLowLevel.readDDK(f), mirror, hopt, opts);
+    if r.refreshFailed
+        warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
+    elseif r.mirrorMissing
+        warning('shLowLevel:downloadData:mirrorMissing', '%s', r.warning);
     end
-    if ~opts.Quiet
-        fprintf('  %s DDK%d (%s, ~10 MB)...\n', ...
-            ternary(present, 'updating', 'fetching'), k, fn);
-    end
-    tmpf = fp + ".part";
-    try
-        if mirror
-            src = fullfile(base, fn);
-            if ~isfile(src)
-                error('shLowLevel:downloadData:mirrorMissing', ...
-                    'not in mirror: %s', fn);
-            end
-            copyfile(src, tmpf);
-        else
-            webFetch(base + "/" + fn, tmpf, hopt{:}, ...
-                Timeout = opts.Timeout, Proxy = opts.Proxy);
-        end
-        shLowLevel.readDDK(tmpf);                      % verify BEFORE swap
-    catch err
-        if isfile(tmpf), delete(tmpf); end
-        if present
-            % failed refresh: the existing file stays authoritative
-            warning('shLowLevel:downloadData:updateFailed', 'DDK%d: %s', k, err.message);
-            skipped(end+1) = string(fp); files(end+1) = string(fp); %#ok<AGROW>
-            continue
-        end
-        failed(end+1) = fn + " (" + string(err.identifier) + ": " ...
-            + err.message + ")"; %#ok<AGROW>
-        continue
-    end
-    shLowLevel.safeMove(tmpf, fp);
-    files(end+1) = string(fp); %#ok<AGROW>
-    if present
-        updated(end+1) = string(fp); %#ok<AGROW>
-    else
-        fetched(end+1) = string(fp); %#ok<AGROW>
+    switch r.status
+        case "fetched", fetched(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+        case "updated", updated(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+        case {"skipped", "kept"}, skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+        otherwise, failed(end+1) = r.entry; %#ok<AGROW>
     end
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...

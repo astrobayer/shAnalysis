@@ -47,10 +47,10 @@ from mlint_lite import strip_tokens  # noqa: E402
 SKIP_DIRS = {".git", "html", "docs", "test_data", "excerpts"}
 PRIV = os.path.join("+shLowLevel", "private")
 # the private lanes of shLowLevel.downloadData (v9.1.0; GravIS, Love
-# numbers and CSR mascons v9.2.0)
+# numbers and CSR mascons v9.2.0; fetchVerifySwap, their per-file step, v10.7.0)
 LANE = ["fetchITSG", "fetchICGEM", "fetchTN", "fetchDDK", "fetchGAX",
         "fetchGravIS", "fetchLoveNumbers", "fetchMascon", "fetchFileSet", "listICGEM", "listITSG", "webFetch", "httpFetch",
-        "httpRetryDelay"]
+        "httpRetryDelay", "fetchVerifySwap"]
 # the lane files that call the network themselves; nothing else may
 NETWORK_FILES = {os.path.join(PRIV, f + ".m") for f in
                  ["fetchITSG", "fetchFileSet", "listICGEM", "listITSG",

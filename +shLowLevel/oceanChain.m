@@ -344,11 +344,10 @@ if isfolder(gaaFolder)
     df = shLowLevel.seriesFiles(gaaFolder, Pattern = "GAA-2_*.gfc");
 end
 tok = regexp(cellstr(regexprep(df, '^.*[\\/]', ''))', 'GAA-2_(\d{4})(\d{3})-', 'tokens', 'once');
-yd = @(y) 365 + double(mod(y,4)==0 & (mod(y,100)~=0 | mod(y,400)==0));
 begG = nan(numel(tok), 1);
 for k = 1:numel(tok)
     y = str2double(tok{k}{1}); d = str2double(tok{k}{2});
-    begG(k) = y + (d-1)/yd(y);
+    begG(k) = dayOfYearToYear(y, d, 0);     % the start of the first day
 end
 T = numel(ep); gaaM = zeros(T, 1); nGaa = 0; Pl = [];
 for k = 1:T
