@@ -174,7 +174,7 @@ methods (Test)
         threw = probes_g6.throws(@() t2.trendBreaks(Breaks = 2006));
         if ~threw
             out = t2.trendBreaks(Breaks = 2006);
-            threw = isnan(out.F(2, 1)) && isnan(out.pValue(2, 1));
+            threw = isnan(out.FC(2, 1)) && isnan(out.pValueC(2, 1));
         end
         tc.verifyTrue(threw, 'NaN coefficient reported as F = 0, p = 1');
     end
@@ -187,7 +187,7 @@ methods (Test)
         threw = probes_g6.throws(@() ts.trendBreaks(Breaks = 2004.2));
         if ~threw
             out = ts.trendBreaks(Breaks = 2004.2);
-            threw = all(isnan(out.pValue(:)));
+            threw = all(isnan(out.pValueC(:)));
         end
         tc.verifyTrue(threw, 'p = 0 reported with zero residual degrees of freedom');
     end
@@ -239,7 +239,7 @@ methods (Test)
 
     % ================================================= CLAIM PROBES
     function climatologyModelPlusResidualIsTheSeries(tc)
-        % invariant: clim.eval(t_k) + resid_k == x_k for every k (with
+        % invariant: clim.evalAt(t_k) + resid_k == x_k for every k (with
         % Periods). Checks eval's phase/period/row conventions against the
         % lane's design. Tol 64 eps * max|x| (a 10-term sum).
         P = [161/365.25, 3.66];
@@ -247,7 +247,7 @@ methods (Test)
         [clim, res] = ts.climatology(Periods = P);
         e = 0; sc = max(abs([ts.Cs(:); ts.Ss(:)]));
         for k = [1 17 40 80]
-            g = clim.eval(ts.epochs(k)); r = res.at(k); x = ts.at(k);
+            g = clim.evalAt(ts.epochs(k)); r = res.at(k); x = ts.at(k);
             e = max(e, max(abs([g.C(:) + r.C(:) - x.C(:); g.S(:) + r.S(:) - x.S(:)])));
         end
         tc.verifyLessThan(e, 64 * eps * sc);
@@ -400,9 +400,9 @@ methods (Test)
         fpdf = @(x) exp(gammaln((K+d2)/2) - gammaln(K/2) - gammaln(d2/2) ...
             + (K/2)*log(K/d2) + (K/2 - 1)*log(x) - ((K+d2)/2)*log(1 + K*x/d2));
         for idx = [5 7 9]
-            F = out.F(idx);
+            F = out.FC(idx);
             pRef = integral(fpdf, F, Inf, 'AbsTol', 1e-14, 'RelTol', 1e-10);
-            tc.verifyEqual(out.pValue(idx), pRef, 'RelTol', 1e-7, 'AbsTol', 1e-12);
+            tc.verifyEqual(out.pValueC(idx), pRef, 'RelTol', 1e-7, 'AbsTol', 1e-12);
         end
     end
 

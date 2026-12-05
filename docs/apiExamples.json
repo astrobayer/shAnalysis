@@ -41,7 +41,12 @@
  },
  {
   "name": "shClimatology.eval",
-  "example": "g2020 = clim.eval(2020.0);             % model field at an epoch",
+  "example": "g2020 = clim.evalAt(2020.0);           % eval is deprecated: use evalAt",
+  "run": true
+ },
+ {
+  "name": "shClimatology.evalAt",
+  "example": "g2020 = clim.evalAt(2020.0);           % model field at an epoch",
   "run": true
  },
  {
@@ -780,8 +785,8 @@
   "run": false
  },
  {
-  "name": "shLowLevel.gravisDataFolder",
-  "example": "dir(shLowLevel.gravisDataFolder())",
+  "name": "shLowLevel.shippedGravisFolder",
+  "example": "dir(shLowLevel.shippedGravisFolder())",
   "run": false
  },
  {

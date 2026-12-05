@@ -332,7 +332,7 @@ delegate pinned bitwise to its function.
 **Data-driven leakage correction (v5.4.0, v5.9.0).**
 `shLowLevel.leakageDataDriven` repairs a filtered catchment mean with no
 hydrological model: Vishwakarma's method of deviation, and with
-`Method = "scale"` the method of scale.
+`Variant = "scale"` the method of scale.
 
 **Model grids in, NaN refused (v5.8.0, v5.12.1).** `shLowLevel.readGrid`
 reads CF netCDF grids - GravIS Level-3, hydrological models - and

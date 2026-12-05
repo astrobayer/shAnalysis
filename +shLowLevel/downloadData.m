@@ -47,7 +47,7 @@ function [files, info] = downloadData(product, selection, opts)
 %   look there on their own: pass that folder as GRAVISFOLDER to
 %   gravisL2B, twsChain, greenlandChain and antarcticaChain (the
 %   GravisFolder option of obpChain and oceanChain); without it they use
-%   the frozen copies of shLowLevel.gravisDataFolder. ITEMS any of "aux" (the four
+%   the frozen copies of shLowLevel.shippedGravisFolder. ITEMS any of "aux" (the four
 %   Level-2B correction tables, the ICE-6G_D GIA rate among them),
 %   "basins" (the GIS, AIS and rivbas GeoJSON, as basins_<name>.json),
 %   "tws" (the Level-3 TWS grid, ~0.5 GB), "obp" (the OBP grid, ~0.9 GB),

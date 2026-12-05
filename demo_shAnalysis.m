@@ -531,7 +531,7 @@ ts = shSeries(Cs, Ss = zeros(n1, n1, T), Epochs = ep);
 out = ts.trendBreaks(Breaks = tb);
 newfig(vis, 'D13 breakpoint F-test');
 subplot(1, 2, 1);
-imagesc(log10(max(out.F, 1e-2))); colorbar; axis image;
+imagesc(log10(max(out.FC, 1e-2))); colorbar; axis image;
 title('log_{10} F (C part)'); xlabel('order+1'); ylabel('degree+1');
 subplot(1, 2, 2);
 y = squeeze(Cs(4, 2, :));
@@ -539,8 +539,8 @@ plot(ep, y, '.'); hold on;
 yfit = out.trend1C(4,2)*(ep - out.t0) + out.hingeC(4,2)*hinge + ...
     mean(y) - mean(out.trend1C(4,2)*(ep - out.t0) + out.hingeC(4,2)*hinge);
 plot(ep, yfit, 'r-', 'LineWidth', 1.2); grid on;
-title(sprintf('C_{31}: F = %.0f, p = %.1e', out.F(4,2), out.pValue(4,2)));
-fprintf('  break at %.1f: F(C31) = %.1f, p = %.2e\n', tb, out.F(4, 2), out.pValue(4, 2));
+title(sprintf('C_{31}: F = %.0f, p = %.1e', out.FC(4,2), out.pValueC(4,2)));
+fprintf('  break at %.1f: F(C31) = %.1f, p = %.2e\n', tb, out.FC(4, 2), out.pValueC(4, 2));
 end
 
 function d14(vis, ~)
@@ -561,7 +561,7 @@ end
 [~, info] = shLowLevel.combineCenters(tsC);
 newfig(vis, 'D14 multi-center VCE');
 subplot(1, 2, 1);
-plot(info.epochs, info.weights', '.-'); grid on;
+plot(info.epochs, info.w', '.-'); grid on;
 legend('center 1', 'center 2', 'center 3');
 xlabel('epoch [yr]'); ylabel('relative weight');
 title('per-(center,month) VCE weights');
@@ -569,7 +569,7 @@ subplot(1, 2, 2);
 imagesc(info.interCenterCorr); colorbar; clim([-1 1]); axis image;
 title('inter-center residual correlation (honesty diagnostic)');
 fprintf('  median factors: %s (true noise ratios 1 : 4 : 2.25)\n', ...
-    mat2str(round(median(info.s2, 2)' / median(info.s2(1, :)), 2)));
+    mat2str(round(median(info.sigma2, 2)' / median(info.sigma2(1, :)), 2)));
 end
 
 function d15(vis, ~)
