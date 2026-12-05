@@ -1,5 +1,44 @@
 # Changelog
 
+## [10.4.4] - 2026-12-05 - WP26: shared helpers and splits
+
+A PATCH release: WP26 of the readability review of 10.4.0
+(`tools/dev/readability_review/REPORT_10.4.0.md`, CLAUDE.md 4.6). Code
+moves into private helpers and local functions with the expressions
+unchanged. No interface, output, warning or error changes; a
+before/after probe of 1141 calls on the changed functions was
+`isequaln` throughout.
+
+### Changed
+- New private helpers replace the copied blocks: `synthesizeEwhStack`
+  (obpChain, oceanChain, gravisRegionChain), `resolveLeakageFilter`
+  (leakageCorrect, leakageDataDriven, gridScaling), `resolveBasinFile`,
+  `harmonicDesign` (C-016, C-017); `writeSidecar`, `ternary` (12
+  copies), `climatologySeries`, `maskGridPoints`, `gridRecords`
+  (C-018, C-003); `retryOptions` (9 copies of the retry forwarding,
+  C-019); `daysInYear` (gravisL2B, addGADFolder; C-021). Each caller
+  still raises its own error identifier and message.
+- Long functions are split into named local steps (C-001 ... C-015):
+  shReadGFC (McCabe 113 -> 8), regionalKalman (55 -> 13), kalmanChain
+  (53 -> 15), kalmanFilter (44 -> 16), regionalBasis (45 -> 9),
+  combineCenters (41 -> 10), readSINEX (47 -> 8), fetchICGEM (43 -> 8),
+  shSeries' constructor (23 -> 2) and removeGIA (21 -> 7), and the
+  others the report names.
+- `shClimatology`'s accessors pass their sigma row explicitly; the row
+  is no longer found by matching the display labels (C-020).
+- `standardChain` drops an unused local.
+
+### Not done (each would change behaviour; a later decision)
+- The mirror-verify-swap blocks of the six download lanes differ in
+  their messages, warnings and re-verification; they stay separate
+  (C-019).
+- The two decimal-year conventions of parseGraceFilename and gravisL2B
+  stay as they are (C-021); the N/b normalisers of neqCombine,
+  neqAddCoefficients and regionalNEQ stay separate (C-018).
+- Still above McCabe 15 after the report's cuts: downloadData (37),
+  fetchITSG (32), shSynthesis (23), hydroExtremeIndex (20),
+  setup_shAnalysis (20).
+
 ## [10.4.3] - 2026-12-04 - WP25: internal renames
 
 A PATCH release: WP25 of the readability review of 10.4.0
