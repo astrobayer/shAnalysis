@@ -1315,7 +1315,7 @@ story += code("""
     Mask = basin, Filter = "gauss300");
 [info.phaseDeg, info.leakageRatio, info.scale]
 fS = shLowLevel.leakageDataDriven(ewh, lat, lon, Mask = basin, ...
-    Filter = "gauss300", Method = "scale");        % the method of scale
+    Filter = "gauss300", Variant = "scale");       % the method of scale
 fT = ts.leakageDataDriven(lat, lon, Filter = "gauss300", kn = kn, ...
     Mask = basin);                                 % from a series (v5.6.0)
 """)
@@ -2381,7 +2381,7 @@ tsC = shSeries.fromFolder("CSR/");
 tsG = shSeries.fromFolder("GFZ/");
 [tsComb, info] = shLowLevel.combineCenters({tsI, tsC, tsG}, Robust=true);
 
-figure; plot(info.epochs, info.weights');     % weight time series
+figure; plot(info.epochs, info.w');           % weight time series
 legend(info.centers); ylabel("relative weight");
 figure; imagesc(info.interCenterCorr);        % honesty diagnostic
 % THEN degree-1 / C20-C30 replacements, once:
@@ -2892,7 +2892,7 @@ story += [para("Every number in V1&ndash;V8 is reproducible in one "
                "</font> copies (frozen 2026-08-12) cover the aux "
                "tables, the NFIL mean, the ICE-6G_D GIA rate and the "
                "GravIS basin polygons (<font face='Courier'>shLowLevel."
-               "gravisDataFolder</font> returns the path); only the "
+               "shippedGravisFolder</font> returns the path); only the "
                "monthly series folder "
                "and the Love numbers are yours to supply. Greenland, "
                "with the guide-V4c ocean mask:")]
@@ -3107,7 +3107,7 @@ story += code("""[tws, rep] = shLowLevel.twsChain(ser, kn = kn);
 [Z, inf1] = shLowLevel.hydroExtremeIndex(tws.grid, tws.epochs);
 inf1.categoryNames(inf1.category(iLat, iLon, end) + 6)   % cell class
 [Sd, ~] = shLowLevel.hydroExtremeIndex(basinSeries, ep, ...
-    Mode = "StorageDeficit");                 % flood predisposition""")
+    Method = "StorageDeficit");               % flood predisposition""")
 story += [para("<b>Offline by design.</b> No chain ever fetches: "
                "greenland/antarctica/tws/ocean/obp and every filter "
                "consume LOCAL paths only. The GravIS correction "
@@ -3419,7 +3419,7 @@ _CATS = [
  ("Readers, writers &amp; data management",
   ["shReadGFC", "shEvalGFCT", "readTN13", "readTN14", "readSINEX",
    "readDDK", "readMascon", "readSHM", "readGrid", "readLoveNumbers",
-   "dataFolder", "dataLocation", "dataCatalogue", "gravisDataFolder", "testDataDir", "ddkNames",
+   "dataFolder", "dataLocation", "dataCatalogue", "shippedGravisFolder", "gravisDataFolder", "testDataDir", "ddkNames",
    "parseGraceFilename", "icgemDate2Year", "writeGFC", "writeGrid",
    "writeAnimation", "writeFrames", "gridHandover", "requireGeoMap"]),
  ("Legendre, spectral tools &amp; indexing",

@@ -100,10 +100,19 @@ methods
         %     History (string.empty(0,1))  initial processing history; every
         %         operation appends one line
         %
+        %   The options apply to the raw-stack form only. The object-array
+        %   form ignores them: it takes the constants, tide system, names,
+        %   sigmas and epochs from the shCoefficients elements.
+        %
         %   Error identifiers
         %     shSeries:shSeries:badInput
         %         the raw-stack form needs a square Cs, a matching Ss=, and one
         %         Epochs= entry per layer
+        %     shSeries:shSeries:badNames
+        %         Names= is neither empty nor one name per layer of Cs
+        %     shSeries:shSeries:badSigma
+        %         SigmaCs= or SigmaSs= is not the size of Cs, or only one of
+        %         the two is given
         %     shSeries:shSeries:constantsMismatch
         %         GM differs between epochs of the series by more than 1e-12
         %         or R by more than 1e-9, relative
@@ -388,6 +397,10 @@ methods
         %         [yr] beyond the built-in annual + semiannual
         %     Weights ([])      (T x 1) epoch weights
         %     ARCorrect (false) (1 x 1) AR(1) correction of the sigmas
+        %     HuberK (lane default)  (1 x 1) Huber tuning constant, Robust
+        %         only; shLowLevel.fitDeterministicModel's default
+        %     MaxIter (lane default)  (1 x 1) IRLS iterations, Robust only;
+        %         shLowLevel.fitDeterministicModel's default
         %
         %   Outputs
         %     clim       (1 x 1) shClimatology   fitted bias/trend/annual/semiannual (+Periods=) with coefficient sigmas
@@ -409,7 +422,15 @@ methods
             opts.Periods (1,:) double = double.empty(1,0)
             opts.Weights (:,1) double = []
             opts.ARCorrect (1,1) logical = false
+            opts.HuberK (1,1) double
+            opts.MaxIter (1,1) double
         end
+        % D-011: HuberK and MaxIter go to the lane only when given, so its
+        % defaults stay the only ones
+        lane = struct();
+        if isfield(opts, 'HuberK'), lane.HuberK = opts.HuberK; end
+        if isfield(opts, 'MaxIter'), lane.MaxIter = opts.MaxIter; end
+        laneArgs = namedargs2cell(lane);
         obj.assertClean('climatology');
         if any(~isfinite(obj.epochs))
             error('shSeries:climatology:noEpoch', ...
@@ -434,7 +455,7 @@ methods
             if numel(w) == obj.nEpochs, w = w(ord); end
         end
         [~, XresX, coef, ~, coefSigma] = shLowLevel.fitDeterministicModel( ...
-            X, tFit, Robust = opts.Robust, T0 = t0, ...
+            X, tFit, laneArgs{:}, Robust = opts.Robust, T0 = t0, ...
             Periods = opts.Periods, Weights = w, ...
             ARCorrect = opts.ARCorrect);
         if ~sorted
@@ -495,10 +516,13 @@ methods
         %          trendNoBreakC       (n1 x n1) double  rate of the
         %                              no-break model, the F-test's null
         %          sigmaTrendNoBreakC  (n1 x n1) double  its 1-sigma
-        %          F, pValue           (n1 x n1) double  F statistic and
-        %                              p-value per cosine coefficient
-        %          FS, pValueS         (n1 x n1) double  the same for the
-        %                              sine coefficients
+        %          FS, pValueS         (n1 x n1) double  F statistic and
+        %                              p-value per sine coefficient
+        %          FC, pValueC         (n1 x n1) double  the same for the
+        %                              cosine coefficients
+        %          F, pValue           DEPRECATED since 10.6.0: use FC,
+        %                              pValueC (the same values); removed
+        %                              in 11.0.0
         %
         %   Error identifiers
         %     shSeries:stack:nanInSeries
@@ -574,6 +598,8 @@ methods
         out.pValue = reshape(pv(1:Nc), n1, n1);
         out.FS = reshape(F(Nc+1:end), n1, n1);
         out.pValueS = reshape(pv(Nc+1:end), n1, n1);
+        out.FC = out.F;
+        out.pValueC = out.pValue;
     end
 
     function out = fan(obj, rDegKm, rOrdKm)
@@ -941,11 +967,13 @@ methods
     end
 
     % --------------------------------------------------------- GAX restore
-    function [rep, h] = compare(obj, others, varargin)
+    function [rep, h] = compare(obj, others, opts)
         %COMPARE Temporal comparison against other series (v2.6.0).
         %   REP = ts.compare(TS2) or ts.compare({TS2, TS3, ...})
-        %   delegates to shLowLevel.compareSeries with OBJ as the reference;
-        %   all options pass through (Basin=, Names=, Plot=, ...).
+        %   delegates to shLowLevel.compareSeries with OBJ as the reference.
+        %   Every option goes to shLowLevel.compareSeries only when you pass
+        %   it, so its default lives in that function's arguments block:
+        %   "(lane default)" below means exactly that.
         %
         %   Inputs
         %     others  shSeries or cell of shSeries  series to compare; OBJ is the reference
@@ -955,8 +983,50 @@ methods
         %                field
         %     h          (1 x 1) graphics handle   figure (Plot = true)
         %
+        %   Options
+        %     Names (lane default)  one name per series, OBJ first
+        %     Tolerance (lane default)  epoch matching tolerance [yr]
+        %     MatchTolerance (unset)  DEPRECATED since 10.6.0: use Tolerance;
+        %         removed in 11.0.0
+        %     Basin (lane default)  basin vector of the comparison series
+        %     Idx (lane default)  the shLowLevel.shIndex struct of Basin
+        %     LatDeg, LonDeg (lane default)  synthesis grid without Basin
+        %     Quantity (lane default)  synthesized quantity without Basin
+        %     kn (lane default)  load Love numbers for the mass quantities
+        %     Mask (lane default)  grid mask without Basin
+        %     Plot (lane default)  true opens a new figure
+        %
+        %   Error identifiers
+        %     shSeries:compare:deprecatedName
+        %         warning - MatchTolerance was given; its value is used as
+        %         Tolerance, which replaces it
+        %
+        %   See also shLowLevel.compareSolutions (rescales GM/R instead).
+        arguments
+            obj
+            others
+            opts.Names
+            opts.Tolerance
+            opts.MatchTolerance
+            opts.Basin
+            opts.Idx
+            opts.LatDeg
+            opts.LonDeg
+            opts.Quantity
+            opts.kn
+            opts.Mask
+            opts.Plot
+        end
+        if isfield(opts, 'MatchTolerance')
+            warning('shSeries:compare:deprecatedName', ...
+                ['MatchTolerance is deprecated since 10.6.0 and will be ' ...
+                 'removed in 11.0.0; pass Tolerance instead.']);
+            opts.Tolerance = opts.MatchTolerance;
+            opts = rmfield(opts, 'MatchTolerance');
+        end
         if ~iscell(others), others = {others}; end
-        [rep, h] = shLowLevel.compareSeries([{obj}, others], varargin{:});
+        args = namedargs2cell(opts);
+        [rep, h] = shLowLevel.compareSeries([{obj}, others], args{:});
     end
 
     function out = restore(obj, gax, opts)
@@ -1058,7 +1128,9 @@ methods
         %         shCoefficients' arithmetic) - convert a field first with
         %         toReference(GM = ts.GM, R = ts.R)
         %     shSeries:minus:epochMismatch
-        %         series minus series needs matching epoch sets
+        %         series minus series needs matching epoch sets: the same
+        %         number of epochs, each within 0.05 yr of its partner (a
+        %         fixed value, not an option)
         %     shSeries:minus:sizeMismatch
         %         the operands differ in nmax
         %     shSeries:minus:tideMismatch
@@ -1093,7 +1165,9 @@ methods
             end
             if a.nEpochs ~= b.nEpochs || any(abs(a.epochs - b.epochs) > 0.05)
                 error('shSeries:minus:epochMismatch', ...
-                    'Series minus requires matching epoch sets.');
+                    ['Series minus requires matching epoch sets: the same ' ...
+                     'number of epochs, each within 0.05 yr of its partner ' ...
+                     '(fixed).']);
             end
             [~, clash] = mergeTideSystem(a.tideSystem, b.tideSystem);
             if clash
@@ -1466,16 +1540,16 @@ methods
             opts.SignalMode, size(opts.Constraints, 2));
     end
 
-    function [avg, out] = basinAverage(obj, B, opts)
+    function [avg, info] = basinAverage(obj, B, opts)
         %BASINAVERAGE Basin averages, naive or exactly deconvolved.
         %   AVG = ts.basinAverage(B) - naive averages B'*x ./ diag(B'*B),
         %   K x T, with B (P x K) basin kernels in shLowLevel.shIndex ordering
         %   (build from a grid mask via shLowLevel.synthesisMatrix:
         %   b = Y' * (w .* mask)).
-        %   [AVG, OUT] = ts.basinAverage(B, Deconvolve=true, Op=op) removes
+        %   [AVG, INFO] = ts.basinAverage(B, Deconvolve=true, Op=op) removes
         %   filter attenuation and inter-basin leakage exactly using the
         %   stored operator from ts.filter (see shLowLevel.basinDeconvolve).
-        %   OUT.sigma (K x T) is the 1-sigma noise uncertainty of AVG
+        %   INFO.sigma (K x T) is the 1-sigma noise uncertainty of AVG
         %   propagated through the deconvolution (v2.1).
         %   On the deconvolution path the averages come from the filtered
         %   data stored in OP, not from this object's coefficients: call it
@@ -1488,7 +1562,7 @@ methods
         %
         %   Outputs
         %     avg        (K x T) double   basin averages (deconvolved when Deconvolve=true)
-        %     out        (1,1) struct   on the deconvolution path, as
+        %     info       (1,1) struct   on the deconvolution path, as
         %                returned by shLowLevel.basinDeconvolve (sigma,
         %                c, attn, condA, avgNaive); otherwise struct(),
         %                a 1 x 1 struct with no fields
@@ -1501,7 +1575,7 @@ methods
         %     Ridge (0)  RELATIVE Tikhonov parameter: lam = Ridge*norm(A,2)
         %         is added as lam^2 to the deconvolution normal matrix (see
         %         shLowLevel.basinDeconvolve); raise it when the kernel
-        %         matrix is ill-conditioned (out.condA reports the
+        %         matrix is ill-conditioned (info.condA reports the
         %         condition number)
         %
         %   Error identifiers
@@ -1521,7 +1595,7 @@ methods
                 error('shSeries:basinAverage:missingOp', ...
                     'Deconvolve=true requires Op=op from ts.filter("tvANS", ...).');
             end
-            [avg, out] = shLowLevel.basinDeconvolve(B, opts.Op, Ridge = opts.Ridge);
+            [avg, info] = shLowLevel.basinDeconvolve(B, opts.Op, Ridge = opts.Ridge);
         else
             idx = shLowLevel.shIndex(obj.nmax);
             if size(B,1) ~= idx.P
@@ -1534,7 +1608,7 @@ methods
                 X(:,k) = shLowLevel.vecFromCS(obj.Cs(:,:,k), obj.Ss(:,:,k), idx);
             end
             avg = (B' * X) ./ diag(B' * B);
-            out = struct();
+            info = struct();
         end
     end
 
@@ -1679,9 +1753,9 @@ methods
     % testContract pins every one of them bitwise against the lane it
     % calls. A lane's options are declared WITHOUT defaults and forwarded
     % only when the caller gives them, so a default lives in one place.
-    function [out, rep] = kalman(obj, opts)
+    function [out, info] = kalman(obj, opts)
         %KALMAN Kalman-smoothed series (Kurtenbach/Kvas), solution mode.
-        %   [TSK, REP] = ts.kalman(ModelSeries = TSM) runs
+        %   [TSK, INFO] = ts.kalman(ModelSeries = TSM) runs
         %   shLowLevel.kalmanChain with TS as the observations: the VAR
         %   process model is estimated from TSM, every epoch of TS is one
         %   observation weighted by its formal sigmas (or NoiseCov), and a
@@ -1699,8 +1773,8 @@ methods
         %   Outputs
         %     out  (1 x 1) shSeries  smoothed series on the epoch grid, with
         %          formal 1-sigma stacks
-        %     rep  (1,1) struct  as returned by shLowLevel.kalmanChain,
-        %          which documents every field
+        %     info (1,1) struct  as returned by shLowLevel.kalmanChain (its
+        %          REP), which documents every field
         %
         %   Options
         %     ModelSeries (required)  (1 x 1) shSeries  process realization
@@ -1711,7 +1785,8 @@ methods
         %     CondFun (lane default)  covariance conditioning
         %     Epochs (lane default)  target epoch grid [decimal years]
         %     Tolerance (lane default)  epoch matching tolerance [yr]
-        %     NoiseCov (lane default)  observation noise covariance
+        %     NoiseCov (lane default)  covariance (variances) of the
+        %         observation noise
         %     Climatology (lane default)  reduce the series by its own
         %         climatology around the filter, and restore it after
         %     FitClimatology (lane default)  "observations" | "filtered":
@@ -1725,16 +1800,24 @@ methods
         %         the same field (an HLSST + SLR combination, Swarm) as a
         %         second observation group, calibrated on the overlap;
         %         not given, nothing changes
-        %     SecondNoise (lane default)  "overlap" | per-degree sigmas
+        %     SecondSigma (lane default)  sigmas of the second series' noise:
+        %         "overlap" (calibrated) | one per degree
+        %     SecondNoise (unset)  DEPRECATED since 10.6.0: use SecondSigma;
+        %         removed in 11.0.0
         %     SecondScale (lane default)  calibrate the per-degree scale
         %     SecondTolerance (lane default)  epoch matching of the second
         %         series [yr]
         %     MinOverlap (lane default)  fewest matched months
         %
+        %   Error identifiers
+        %     shSeries:kalman:deprecatedName
+        %         warning - SecondNoise was given; its value is used as
+        %         SecondSigma, which replaces it
+        %
         %   Example
-        %     [tsk, rep] = ts.kalman(ModelSeries = tsm, Order = 1);
+        %     [tsk, info] = ts.kalman(ModelSeries = tsm, Order = 1);
         %     % bridge the 2017-18 gap with an HLSST series
-        %     [tsb, rep] = ts.kalman(ModelSeries = tsm, SecondSeries = hl);
+        %     [tsb, info] = ts.kalman(ModelSeries = tsm, SecondSeries = hl);
         arguments
             obj
             opts.ModelSeries
@@ -1752,13 +1835,21 @@ methods
             opts.QCAlpha
             opts.StoreCov
             opts.SecondSeries
+            opts.SecondSigma
             opts.SecondNoise
             opts.SecondScale
             opts.SecondTolerance
             opts.MinOverlap
         end
+        if isfield(opts, 'SecondNoise')
+            warning('shSeries:kalman:deprecatedName', ...
+                ['SecondNoise is deprecated since 10.6.0 and will be removed ' ...
+                 'in 11.0.0; pass SecondSigma instead.']);
+            opts.SecondSigma = opts.SecondNoise;
+            opts = rmfield(opts, 'SecondNoise');
+        end
         fwd = namedargs2cell(opts);
-        [out, rep] = shLowLevel.kalmanChain(obj, fwd{:});
+        [out, info] = shLowLevel.kalmanChain(obj, fwd{:});
     end
 
     function [modes, pcs, varExplained, info] = eof(obj, opts)
@@ -2046,7 +2137,7 @@ methods
         %     Mask (lane default)  pixels allowed to hold mass
         %     Nmax (lane default)  degree of the intermediate analysis
         %     Gain (lane default)  relaxation factor
-        %     NoiseLevel (lane default)  noise RMS of the field
+        %     NoiseLevel (lane default)  sigma (noise RMS) of the field
         %     ResidualRegion (lane default)  where the residual is measured
         %     Tau (lane default)  discrepancy-principle safety factor
         %     MaxIter (lane default)  iteration cap
@@ -2110,7 +2201,7 @@ methods
         %   (g.synthesis, geocentric, Quantity "ewh" unless told otherwise)
         %   and runs shLowLevel.leakageDataDriven on the stack with the
         %   series' GM and R - Vishwakarma's method of deviation, or with
-        %   Method = "scale" the method of scale; both repair the
+        %   Variant = "scale" the method of scale; both repair the
         %   catchment average from the filtered fields alone.
         %   FHAT is the corrected catchment mean, one value per epoch.
         %   shLowLevel.leakageDataDriven documents the method, the
@@ -2120,8 +2211,8 @@ methods
         %   Filter is REQUIRED here, although the function defaults it: a
         %   series does not know which filter its data saw, and the wrong
         %   one mis-estimates both corrections without any error. Mask,
-        %   Nmax and Method go to shLowLevel.leakageDataDriven only when
-        %   given; "(lane default)" below is that function's.
+        %   Nmax, Variant and Algorithm go to shLowLevel.leakageDataDriven
+        %   only when given; "(lane default)" below is that function's.
         %
         %   Inputs
         %     latDeg  (1,:) double  geocentric latitudes [deg]
@@ -2142,11 +2233,19 @@ methods
         %     Mask (lane default)  the catchment function, 1 inside and
         %         0 outside; required in practice
         %     Nmax (lane default)  degree of the analysis/synthesis chain
-        %     Method (lane default)  the method of deviation, or of scale
+        %     Variant (lane default)  "deviation" | "scale": the method of
+        %         deviation, or of scale
+        %     Method (unset)  DEPRECATED since 10.6.0: use Variant; removed
+        %         in 11.0.0
+        %     Algorithm (lane default)  "auto" | "operator" | "chain", how
+        %         the chain is applied
         %
         %   Error identifiers
         %     shSeries:leakageDataDriven:noFilter
         %         Filter was not given
+        %     shSeries:leakageDataDriven:deprecatedName
+        %         warning - Method was given; its value is used as Variant,
+        %         which replaces it
         %
         %   Example
         %     [f, info] = ts.leakageDataDriven(lat, lon, Mask = basin, ...
@@ -2160,7 +2259,16 @@ methods
             opts.kn double = []
             opts.Mask
             opts.Nmax
+            opts.Variant
             opts.Method
+            opts.Algorithm
+        end
+        if isfield(opts, 'Method')
+            warning('shSeries:leakageDataDriven:deprecatedName', ...
+                ['Method is deprecated since 10.6.0 and will be ' ...
+                 'removed in 11.0.0; pass Variant instead.']);
+            opts.Variant = opts.Method;
+            opts = rmfield(opts, 'Method');
         end
         if ~isfield(opts, 'Filter')
             error('shSeries:leakageDataDriven:noFilter', ...
@@ -2303,6 +2411,10 @@ methods
         %     Robust (lane default)  the median variance factor per month
         %     MaxIter (lane default)  the most VCE iterations
         %     Tol (lane default)  the VCE convergence tolerance
+        %
+        %   Both tolerances are passed in one call, so the toolbox's rule
+        %   decides which is which: Tol is a convergence tolerance,
+        %   Tolerance an epoch matching tolerance [yr].
         %
         %   Example
         %     [ts, info] = tsITSG.combineCenters({tsCSR, tsGFZ});
@@ -2478,7 +2590,8 @@ methods
         %     CondFun (lane default)  covariance conditioning
         %     Climatology (lane default)  remove the climatology first
         %     QScale (lane default)  Kurtenbach's alpha
-        %     GroundNoise (lane default)  isotropic ground noise [m EWH]
+        %     GroundNoise (lane default)  sigma of the isotropic ground noise
+        %         [m EWH]
         %     kn (lane default)  load Love numbers, for GroundNoise
         %
         %   Example
@@ -2500,15 +2613,15 @@ methods
         [model, info] = shLowLevel.regionalProcessModel(obj, B, args{:});
     end
 
-    function [tsK, out] = regionalKalman(obj, B, opts)
+    function [tsK, info] = regionalKalman(obj, B, opts)
         %REGIONALKALMAN The regional Kalman filter on this series, in a basis.
-        %   [TSK, OUT] = ts.regionalKalman(B, ModelSeries = TSM) is
+        %   [TSK, INFO] = ts.regionalKalman(B, ModelSeries = TSM) is
         %   shLowLevel.regionalKalman(ts, B, ModelSeries = TSM): this
         %   series' coefficients and sigmas are the observations, the
         %   process model is estimated from TSM in the basis B of
         %   ts.regionalBasis, and the filter and RTS smoother run on the
         %   basis coefficients. TSK is the smoothed series B.T*a with sigmas
-        %   through B.T; OUT carries the basis coefficients and, with kn, the
+        %   through B.T; INFO carries the basis coefficients and, with kn, the
         %   EWH grid of the region and its basin mean with sigma.
         %   shLowLevel.regionalKalman documents the chain and its oracle.
         %
@@ -2517,8 +2630,8 @@ methods
         %
         %   Outputs
         %     tsK  (1,1) shSeries  the smoothed series B.T*a
-        %     out  (1,1) struct  as returned by shLowLevel.regionalKalman,
-        %          which documents every field
+        %     info (1,1) struct  as returned by shLowLevel.regionalKalman
+        %          (its OUT), which documents every field
         %
         %   Options
         %     ModelSeries (required)  the model series of the process
@@ -2530,11 +2643,13 @@ methods
         %     QBlocks (lane default)  block label of every basis coefficient
         %     EstimateQScale (lane default)  estimate the alphas by maximum
         %         likelihood of the innovations
-        %     GroundNoise (lane default)  isotropic ground noise [m EWH]
+        %     GroundNoise (lane default)  sigma of the isotropic ground noise
+        %         [m EWH]
         %     kn (lane default)  load Love numbers, for the EWH outputs
         %     Epochs (lane default)  target epoch grid
         %     Tolerance (lane default)  epoch matching tolerance [yr]
-        %     NoiseCov (lane default)  noise covariance of the series
+        %     NoiseCov (lane default)  covariance (variances) of the
+        %         series' noise
         %     Climatology (lane default)  remove and restore it
         %     FitClimatology (lane default)  "observations" | "filtered":
         %         fit it to the series or to a first filter pass, so that
@@ -2545,18 +2660,18 @@ methods
         %     StoreCov (lane default)  "full" | "matfile"
         %     Background (lane default)  global background series, removed
         %         from the observations and restored (remove-compute-restore)
-        %     ProcessCov (lane default)  SH covariance replacing the process
+        %     ProcessCov (lane default)  covariance (SH) replacing the process
         %         noise, e.g. from ts.maternCovariance
-        %     StartCov (lane default)  SH covariance replacing the start
-        %     AddNoiseCov (lane default)  SH covariance added to every epoch's
+        %     StartCov (lane default)  covariance (SH) replacing the start
+        %     AddNoiseCov (lane default)  covariance (SH) added to every epoch's
         %         noise, e.g. from ts.backgroundErrorCov
         %
         %   Example
         %     B = ts.regionalBasis("Elbe", Type = "slepian", Threshold = 0.5);
-        %     [tsK, out] = ts.regionalKalman(B, ModelSeries = tsm, kn = kn);
-        %     [tsK, out] = ts.regionalKalman(B, ModelSeries = tsm, kn = kn, ...
+        %     [tsK, info] = ts.regionalKalman(B, ModelSeries = tsm, kn = kn);
+        %     [tsK, info] = ts.regionalKalman(B, ModelSeries = tsm, kn = kn, ...
         %         Background = tsHydrologyModel);
-        %     [tsK, out] = ts.regionalKalman(B, ModelSeries = tsm, ...
+        %     [tsK, info] = ts.regionalKalman(B, ModelSeries = tsm, ...
         %         EstimateQScale = true);           % alpha from the data
         arguments
             obj
@@ -2586,7 +2701,7 @@ methods
             opts.AddNoiseCov
         end
         args = namedargs2cell(opts);
-        [tsK, out] = shLowLevel.regionalKalman(obj, B, args{:});
+        [tsK, info] = shLowLevel.regionalKalman(obj, B, args{:});
     end
 
     function [C, info] = backgroundErrorCov(obj, other, opts)
@@ -2754,8 +2869,8 @@ methods
         %
         %   Options
         %     Alpha (lane default)  weight of the noise against the leakage
-        %     Noise (lane default)  error covariance or sigmas, in index
-        %         ordering
+        %     Noise (lane default)  covariance or sigmas of the errors, in
+        %         index ordering
         %     FarField (lane default)  per-coefficient far-field weight
         %     BufferKm (lane default)  growth of the region [km]
         %     TaperKm (lane default)  Gaussian taper radius [km]
@@ -3239,6 +3354,20 @@ if isempty(opts.Epochs)
 end
 if numel(opts.Epochs) ~= T
     error('shSeries:shSeries:badInput', 'numel(Epochs) must equal size(Cs,3).');
+end
+% D-010: sigma stacks and names of another size would be attached to the
+% wrong epochs (or, for one sigma stack alone, fail later in at)
+if isempty(opts.SigmaCs) ~= isempty(opts.SigmaSs) || (~isempty(opts.SigmaCs) ...
+        && (~isequal(size(opts.SigmaCs), size(in)) || ~isequal(size(opts.SigmaSs), size(in))))
+    error('shSeries:shSeries:badSigma', ...
+        ['SigmaCs and SigmaSs must both be empty or both have the size of Cs ' ...
+         '(%s); got %s and %s.'], mat2str(size(in)), mat2str(size(opts.SigmaCs)), ...
+        mat2str(size(opts.SigmaSs)));
+end
+if ~isempty(opts.Names) && numel(opts.Names) ~= T
+    error('shSeries:shSeries:badNames', ...
+        'Names must be empty or hold one name per layer of Cs (%d); got %d.', ...
+        T, numel(opts.Names));
 end
 obj.GM = opts.GM; obj.R = opts.R;
 obj.productType = opts.ProductType;

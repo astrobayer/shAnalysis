@@ -74,7 +74,8 @@ function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
 %     shLowLevel:seaLevelFingerprint:badLoad
 %         LOADREGION is not a function handle, polygon or Ngrid x 1 vector
 %     shLowLevel:seaLevelFingerprint:missingLoveNumbers
-%         the supplied Love numbers do not cover degrees 0..nmax
+%         kn or hn is not given, or the supplied Love numbers do not
+%         cover degrees 0..nmax
 %     shLowLevel:seaLevelFingerprint:deprecatedName
 %         warning - rho_water or rho_ave was given; its value is used as
 %         RhoWater or RhoEarth, which replace them
@@ -113,6 +114,11 @@ assert(idx.minDegree == 0, 'shLowLevel:seaLevelFingerprint:badIndex', ...
     'idx must use Nmin = 0 (mass conservation needs degrees 0-1).');
 n1 = idx.Lmax + 1;
 for fld = ["kn", "hn"]
+    if ~isfield(opts, fld)
+        error('shLowLevel:seaLevelFingerprint:missingLoveNumbers', ...
+            ['Love numbers %s are required (kn and hn, degrees 0..%d); ' ...
+             'none are assumed.'], fld, idx.Lmax);
+    end
     assert(numel(opts.(fld)) >= n1, 'shLowLevel:seaLevelFingerprint:missingLoveNumbers', ...
         'Love numbers %s must cover degrees 0..%d.', fld, idx.Lmax);
 end

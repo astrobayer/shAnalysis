@@ -7,8 +7,8 @@ shAnalysis:setup:docsFailed   # needs builddocsearchdb to fail; a success would 
 shAnalysis:setup:savepathFailed   # needs pathdef.m unwritable; calling savepath in a test would change the saved path
 shLowLevel:downloadData:httpStatus   # needs a server answering a non-retried status (404); offline a refused connection never gets a status
 shLowLevel:downloadData:proxyHttpError   # needs an HTTP proxy that answers other than 200; an unreachable proxy throws a transport error instead
-shLowLevel:gravisDataFolder:missing   # fires only when the installation lacks data/gravis
 shLowLevel:makeTutorials:noConverter   # needs the internal Live Script converter to fail; on A8 it succeeded with a folder at the .mlx target
+shLowLevel:shippedGravisFolder:missing   # fires only when the installation lacks data/gravis
 shLowLevel:writeAnimation:captureMismatch   # raised inside frame capture after geoMap rendering
 shLowLevel:writeAnimation:frameSizeChanged   # raised after geoMap rendering, which CI does not have
 shLowLevel:writeFrames:mp4Unsupported   # platform check: fires only where VideoWriter lacks MPEG-4; A8 (Windows) has it

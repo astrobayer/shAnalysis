@@ -32,6 +32,9 @@ function [nCrossover, degreeInterp] = shSpectralCrossover(spec)
 %
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+arguments
+    spec (1,1) struct
+end
 
 if ~isfield(spec, 'errAmplitude')
     error('shLowLevel:shSpectralCrossover:missingField', ...

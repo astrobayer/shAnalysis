@@ -96,6 +96,7 @@ EXCEPTIONS = {
     "geocentric2geodetic": _HELPER,
     "erodeMask": _HELPER,
     "gravisDataFolder": _HELPER,
+    "shippedGravisFolder": _HELPER,
     "makeTutorials": _HELPER,
     "standardChain": _CHAIN,
     "greenlandChain": _CHAIN,

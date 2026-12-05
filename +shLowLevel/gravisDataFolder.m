@@ -1,32 +1,31 @@
 function p = gravisDataFolder()
-%GRAVISDATAFOLDER Path of the shipped GravIS auxiliary data.
+%GRAVISDATAFOLDER DEPRECATED since 10.6.0: use shLowLevel.shippedGravisFolder.
 %
-%   P = shLowLevel.gravisDataFolder() returns the absolute path of the
-%   data/gravis folder shipped with the toolbox: frozen (2026-08-12)
-%   copies of the GravIS COST-G Level-2B auxiliary files and the GravIS
-%   basin polygons that gravisL2B, greenlandChain, antarcticaChain and
-%   twsChain use when no gravisFolder is given. The correction tables
-%   trail the monthly solutions - for epochs after the freeze fetch
-%   fresh copies (see data/gravis/README.md) and pass gravisFolder=.
+%   P = shLowLevel.gravisDataFolder() warns and returns
+%   shLowLevel.shippedGravisFolder(): the path of the frozen GravIS
+%   copies shipped with the toolbox (data/gravis). The new name tells it
+%   apart from the data pool's GravIS folder,
+%   shLowLevel.dataLocation("GravisFolder"). Removed in 11.0.0.
 %
 %   Inputs
 %     (none)
 %   Outputs
-%     p  (1,1) string  absolute folder path
+%     p  (1,1) string  absolute folder path, as shippedGravisFolder
 %
 %   Example
-%     dir(shLowLevel.gravisDataFolder())
+%     dir(shLowLevel.shippedGravisFolder())    % not gravisDataFolder
 %
 %   Error identifiers
-%     shLowLevel:gravisDataFolder:missing
-%         the shipped data/gravis folder is absent - a broken installation
+%     shLowLevel:gravisDataFolder:deprecatedName
+%         warning - the old name was called; call shippedGravisFolder
+%
+%   See also shLowLevel.shippedGravisFolder
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
-%   2026-08-12 (v3.8.8).
-here = fileparts(mfilename('fullpath'));           % .../+shLowLevel
-p = string(fullfile(fileparts(here), 'data', 'gravis'));
-if ~isfolder(p)
-    error('shLowLevel:gravisDataFolder:missing', ...
-        'Shipped data folder not found: %s (broken installation?).', p);
-end
+%   2026-08-12 (v3.8.8); deprecated with the help of Claude (Opus 5.5),
+%   2026-12-05 (v10.6.0).
+warning('shLowLevel:gravisDataFolder:deprecatedName', ...
+    ['gravisDataFolder is deprecated since 10.6.0 and will be removed in ' ...
+     '11.0.0; call shLowLevel.shippedGravisFolder instead.']);
+p = shLowLevel.shippedGravisFolder();
 end

@@ -3,7 +3,8 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %
 %   [Z, INFO] = shLowLevel.hydroExtremeIndex(X, EPOCHS) turns a TWS
 %   anomaly stack (grid cells, basin series, or a single series) into
-%   a standardized hydrological-extreme index. Three published modes:
+%   a standardized hydrological-extreme index. Three published methods
+%   (Method=):
 %
 %   "DSI" (default) - GRACE Drought Severity Index (Zhao et al. 2017):
 %       Z_{i,j} = (TWSA_{i,j} - mean_j) / sigma_j per CALENDAR month j
@@ -61,7 +62,8 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %     epochs  (T x 1) double  decimal years, mid-month for monthly data
 %
 %   Options
-%     Mode ("DSI")        "DSI" | "WSDI" | "StorageDeficit"
+%     Method ("DSI")      "DSI" | "WSDI" | "StorageDeficit"
+%     Mode (unset)        DEPRECATED since 10.6.0: use Method; removed in 11.0.0.
 %     Detrend ("default") "linear" | "none" | "default"; "default"
 %                         resolves to "linear" for DSI/WSDI and to
 %                         "none" for StorageDeficit (the physical
@@ -115,6 +117,10 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %                                              has too few epochs
 %     shLowLevel:hydroExtremeIndex:notMidMonth a monthly epoch lies on a
 %                                              month boundary
+%     shLowLevel:hydroExtremeIndex:deprecatedName
+%                                              warning: Mode was given;
+%                                              its value is used as
+%                                              Method, which replaces it
 %
 %   References: Zhao, A, Velicogna, Kimball (2017) J Hydrometeorol 18;
 %   Reager & Famiglietti (2009) GRL 36, L23402; Reager, Thomas,
@@ -125,8 +131,8 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 arguments
     X double
     epochs (:,1) double
-    opts.Mode (1,1) string ...
-        {mustBeMember(opts.Mode, ["DSI", "WSDI", "StorageDeficit"])} = "DSI"
+    opts.Method (1,1) string ...
+        {mustBeMember(opts.Method, ["DSI", "WSDI", "StorageDeficit"])} = "DSI"
     opts.Detrend (1,1) string ...
         {mustBeMember(opts.Detrend, ["linear", "none", "default"])} = "default"
     opts.Sigma (1,1) string ...
@@ -136,6 +142,14 @@ arguments
     opts.Climatology (1,1) string ...
         {mustBeMember(opts.Climatology, ["auto", "monthly", "doy"])} = "auto"
     opts.WindowDays (1,1) double {mustBePositive} = 31
+    opts.Mode (1,1) string ...
+        {mustBeMember(opts.Mode, ["DSI", "WSDI", "StorageDeficit"])}
+end
+if isfield(opts, 'Mode')
+    warning('shLowLevel:hydroExtremeIndex:deprecatedName', ...
+        ['Mode is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
+         'pass Method instead.']);
+    opts.Method = opts.Mode;
 end
 T = numel(epochs);
 sz = size(X);
@@ -147,7 +161,7 @@ if isvector(X), X = reshape(X, 1, T); sz = size(X); end
 Q = prod(sz(1:end-1));
 Xm = reshape(X, Q, T);                       % cells x time
 if opts.Detrend == "default"
-    if opts.Mode == "StorageDeficit", opts.Detrend = "none";
+    if opts.Method == "StorageDeficit", opts.Detrend = "none";
     else, opts.Detrend = "linear"; end
 end
 % gaps: a non-finite value is a gap (NaN); cells holding one take the
@@ -164,7 +178,7 @@ end
 useDoy = opts.Climatology == "doy" || (opts.Climatology == "auto" ...
     && median(diff(sort(epochs))) < 20 / 365.25);
 [mo, dBound] = calendarMonth(epochs);
-if opts.Mode ~= "StorageDeficit" && ~useDoy && ...
+if opts.Method ~= "StorageDeficit" && ~useDoy && ...
         median(diff(sort(epochs))) >= 20 / 365.25 && any(dBound < 0.01)
     kb = find(dBound < 0.01, 1);
     error('shLowLevel:hydroExtremeIndex:notMidMonth', ...
@@ -172,7 +186,7 @@ if opts.Mode ~= "StorageDeficit" && ~useDoy && ...
          'must be mid-month decimal years, not month starts.'], ...
         epochs(kb), dBound(kb));
 end
-switch opts.Mode
+switch opts.Method
     case {"DSI", "WSDI"}
         if useDoy
             % stage 2: per-DOY climatology, window sigma on RESIDUALS
@@ -185,7 +199,7 @@ switch opts.Mode
                 '%d climatology group(s) sampled by fewer than %d years - NaN there.', ...
                 nnz(nPerMonth < opts.MinYears), opts.MinYears);
         end
-        if opts.Mode == "WSDI"
+        if opts.Method == "WSDI"
             % Sinha: standardize the deficit series as one population
             if useDoy
                 D = Xa - clim(:, min(365, 1 + floor(mod(epochs, 1) * 365.25)));
@@ -200,7 +214,7 @@ switch opts.Mode
         % before v5.23.1 this was int8, which turned discretize's NaN
         % into 0 and the category into -6, outside every class
         cat = discretize(Za, edges) - 6;
-        info = struct('mode', opts.Mode, 'detrended', opts.Detrend, ...
+        info = struct('mode', opts.Method, 'detrended', opts.Detrend, ...
             'clim', clim, 'sigma', sig, 'trendPerYr', trendPerYr, ...
             'category', reshape(cat, sz), ...
             'categoryNames', ["D4";"D3";"D2";"D1";"D0";"normal"; ...

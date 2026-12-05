@@ -86,10 +86,14 @@ function [ts, rep] = standardChain(folder, opts)
 %                   (archive members included, sorted by name), as read -
 %                   epochs dropped later are NOT removed from it
 %          steps    (1,K) string  the stages applied, with parameters
+%                   - a row, as in gravisRegionChain and twsChain
+%                   (obpChain and oceanChain return a column)
 %          nmax     (1,1) double  the degree the chain ran at
 %          epochs   (T,1) double  the epoch grid [decimal years]
 %          version  (1,1) string  "<Name> <Version>" of
-%                   shLowLevel.version() at run time
+%                   shLowLevel.version() at run time - a string, as in
+%                   obpChain (gravisRegionChain, twsChain and oceanChain
+%                   return the shLowLevel.version() struct)
 %          created  (1,1) string  when the run happened
 %
 %   Example

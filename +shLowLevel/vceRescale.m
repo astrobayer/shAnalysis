@@ -37,6 +37,9 @@ function s = vceRescale(noiseCov, Xres, idx, opts)
 %   near-infinite weight. Drop gap months before the fit.
 %
 %   Error identifiers
+%     shLowLevel:vceRescale:noRows
+%         no coefficient is left at degree >= Nmin (and in Rows, when
+%         given) - lower Nmin
 %     shLowLevel:vceRescale:notFinite
 %         XRES holds a NaN or Inf
 %
@@ -60,7 +63,8 @@ hi = idx.n >= opts.Nmin;
 if ~isempty(opts.Rows)
     hi = hi & opts.Rows(:);
 end
-assert(any(hi), 'No coefficients above Nmin - lower it.');
+assert(any(hi), 'shLowLevel:vceRescale:noRows', ...
+    'No coefficients above Nmin - lower it.');
 if isstruct(noiseCov), d = noiseCov.diagN; else, d = diag(noiseCov); end
 T  = size(Xres, 2);
 s  = zeros(T, 1);

@@ -1883,19 +1883,19 @@ verifyEqual(tc, sort(iA2.skipped), sort(fsA2));
 % forced per-file mode; then the same with Update: refreshed, not fetched
 dB = tempname; cB = onCleanup(@() rmIfFolder(dB)); %#ok<NASGU>
 [fsB, iB] = shLowLevel.downloadData("icgem", row, Mode = "files", ...
-    FileList = FL, Dest = dB, Pause = 0, Quiet = true);
+    FileList = FL, Dest = dB, PauseSec = 0, Quiet = true);
 verifyNumElements(tc, fsB, 2);
 verifyEqual(tc, iB.modes, "files");
 verifyNumElements(tc, iB.fetched, 2);
 [~, iB2] = shLowLevel.downloadData("icgem", row, Mode = "files", ...
-    FileList = FL, Dest = dB, Pause = 0, Update = true, Quiet = true);
+    FileList = FL, Dest = dB, PauseSec = 0, Update = true, Quiet = true);
 verifyNumElements(tc, iB2.updated, 2);
 verifyEmpty(tc, iB2.fetched);
 % a broken archive falls back to per-file
 rowBad = row; rowBad.zip = string(fullfile(mir, 'no_such.zip'));
 dC = tempname; cC = onCleanup(@() rmIfFolder(dC)); %#ok<NASGU>
 [fsC, iC] = shLowLevel.downloadData("icgem", rowBad, FileList = FL, ...
-    Dest = dC, Pause = 0, Quiet = true, MaxTries = 1);
+    Dest = dC, PauseSec = 0, Quiet = true, MaxTries = 1);
 verifyNumElements(tc, fsC, 2);
 verifyEqual(tc, iC.modes, "files");
 % a forced archive on the broken zip throws instead of switching modes;
@@ -1947,7 +1947,7 @@ row = table(1, "01_TEST", "TC", "Series R", "01_TEST/TC/Series R", ...
     {'idx', 'group', 'center', 'series', 'path', 'url', 'zip'});
 FL = table((1:3)', names, string(fullfile(mir, names)), ...
     'VariableNames', {'idx', 'name', 'url'});
-quick = {'Pause', 0, 'Quiet', true, 'MaxTries', 1, 'Retries', 0};
+quick = {'PauseSec', 0, 'Quiet', true, 'MaxTries', 1, 'RateLimitRetries', 0};
 % (1) per file: file 2 refused -> the loop STOPS before file 3
 dB = tempname; cB = onCleanup(@() rmIfFolder(dB)); %#ok<NASGU>
 FLr = FL; FLr.url(2) = string(fullfile(refused, names(2)));
@@ -2114,22 +2114,22 @@ FL = table((1:2)', ["GAD-2_2008091-2008121.gfc"; "GAD-2_2008122-2008152.gfc"], .
 dst = tempname;
 c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
 [f, i1] = shLowLevel.downloadData("gax", "GAD", FileList = FL, Dest = dst, ...
-    Pause = 0, Quiet = true);
+    PauseSec = 0, Quiet = true);
 verifyNumElements(tc, f, 2);
 verifyNumElements(tc, i1.fetched, 2);
 verifyTrue(tc, all(startsWith(f, string(fullfile(dst, 'GAD')))));
 [~, i2] = shLowLevel.downloadData("gax", "GAD", FileList = FL, Dest = dst, ...
-    Pause = 0, Quiet = true);
+    PauseSec = 0, Quiet = true);
 verifyNumElements(tc, i2.skipped, 2);
 verifyEmpty(tc, i2.fetched);
 % GAA is on none of the listed pages
 verifyError(tc, @() shLowLevel.downloadData("gax", "GAA", FileList = FL, ...
-    Dest = dst, Pause = 0, Quiet = true), 'shLowLevel:downloadData:noGAXFiles');
+    Dest = dst, PauseSec = 0, Quiet = true), 'shLowLevel:downloadData:noGAXFiles');
 % two urls that do not resolve: the first failure reaches MaxFailures = 1
 FLx = FL; FLx.url = string(mir) + "/GAX_products/GAD/missing" + (1:2)' + ".gfc";
 FLx.name = "missing" + (1:2)' + ".gfc";
 [~, i3] = verifyWarning(tc, @() shLowLevel.downloadData("gax", "GAD", ...
-    FileList = FLx, Dest = dst, Pause = 0, MaxFailures = 1, Quiet = true), ...
+    FileList = FLx, Dest = dst, PauseSec = 0, MaxFailures = 1, Quiet = true), ...
     'shLowLevel:downloadData:tooManyFailures');
 verifyNumElements(tc, i3.failed, 1);
 end

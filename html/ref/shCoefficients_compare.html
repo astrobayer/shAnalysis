@@ -12,15 +12,15 @@
 <h1>shCoefficients.compare</h1>
 <p class="h1line">Full comparison against another solution (v2.6.0).</p>
 <h2>Syntax</h2>
-<div class="syntax"><code>[rep, h] = shCoefficients.compare(obj, other, varargin)</code></div>
+<div class="syntax"><code>[rep, h] = shCoefficients.compare(obj, other)</code><code>[rep, h] = shCoefficients.compare(obj, other, LatDeg=..., LonDeg=..., Quantity=..., ...)</code></div>
 <h2>Description</h2>
-<p>REP = g.compare(G2, ...) delegates to <a href="shLowLevel_compareSolutions.html"><code>shLowLevel.compareSolutions</code></a> with OBJ as the first solution; all options pass through (Plot=true for the 4-panel figure).</p>
+<p>REP = g.compare(G2, ...) delegates to <a href="shLowLevel_compareSolutions.html"><code>shLowLevel.compareSolutions</code></a> with OBJ as the first solution; the options are that function&#x27;s and are forwarded only when given, so its defaults apply (Plot=true opens a new figure with the four panels).</p>
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>rep = g.compare(gF, Names = [&quot;raw&quot;, &quot;G350&quot;]);</code></pre></div></details>
 <h2>Input Arguments</h2>
-<p class="none">None.</p>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>other</code></td><td>1 x 1</td><td>-</td><td><code>required</code></td><td class="desc"><a href="shCoefficients.html"><code>shCoefficients</code></a>  solution to compare against OBJ LatDeg, LonDeg (lane default)  the comparison grid [deg]</td></tr></table>
 <h2>Name-Value Arguments</h2>
-<p class="none">None.</p>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>LatDeg</code></td><td>n x m</td><td>-</td><td><code>-</code></td><td class="desc">geocentric latitudes [deg]</td></tr><tr><td><code>LonDeg</code></td><td>n x m</td><td>-</td><td><code>-</code></td><td class="desc">longitudes [deg], lon in [0, 360)</td></tr><tr><td><code>Quantity</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">the synthesised quantity</td></tr><tr><td><code>kn</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">load Love numbers k&#x27;_n, for &quot;ewh&quot; etc.</td></tr><tr><td><code>Mask</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">region restriction on the grid</td></tr><tr><td><code>Names</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">the two solutions&#x27; labels</td></tr><tr><td><code>Plot</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">true opens a new figure</td></tr></table>
 <h2>Output Arguments</h2>
 <table><tr><th>Name</th><th>Description</th></tr><tr><td><code>rep</code></td><td class="desc">(1,1) struct   as returned by <a href="shLowLevel_compareSolutions.html"><code>shLowLevel.compareSolutions</code></a>, which documents every field</td></tr><tr><td><code>h</code></td><td class="desc">(1 x 1) graphics handle   figure (Plot = true)</td></tr></table>
 <h2>Error Identifiers</h2>
@@ -29,7 +29,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_compareSolutions.html"><code>shLowLevel.compareSolutions</code></a></li></ul>
-<p class="prov">shAnalysis v10.5.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.6.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

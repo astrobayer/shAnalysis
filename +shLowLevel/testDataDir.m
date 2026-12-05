@@ -16,7 +16,10 @@ function d = testDataDir()
 %   resolves here - it reads <dataFolder>/DDK only.
 %
 %   Outputs
-%     d  (1 x :) char  folder path
+%     d  (1 x :) char  folder path - a char row vector, unlike the
+%        (1,1) string the other path functions (dataFolder, dataLocation,
+%        shippedGravisFolder) return; wrap it in string() where a string
+%        is needed
 %
 %   Example
 %     f = fullfile(shLowLevel.testDataDir(), 'test_static.gfc');

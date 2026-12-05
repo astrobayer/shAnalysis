@@ -48,6 +48,8 @@ function [S, info] = buildSignalCov(Xres, noiseCov, idx, opts)
 %   Error identifiers
 %     shLowLevel:buildSignalCov:blocksIsotropicOnly
 %         a block-form noiseCov was given with a Mode other than "isotropic"
+%     shLowLevel:buildSignalCov:sizeMismatch
+%         XRES does not have IDX.P rows
 %
 %   References
 %     Klees, R., Revtova, E. A., Gunter, B. C., Ditmar, P., Oudman, E.,
@@ -67,7 +69,8 @@ arguments
 end
 
 P = idx.P;
-assert(size(Xres,1) == P, 'Xres must be P x T.');
+assert(size(Xres,1) == P, 'shLowLevel:buildSignalCov:sizeMismatch', ...
+    'Xres must be P x T.');
 
 degVarPerCoef = @(X) accumVar(X, idx);
 

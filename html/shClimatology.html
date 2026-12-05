@@ -17,7 +17,8 @@ exposed as a first-class object.</p>
 <h2>Methods</h2>
 <table>
 <tr><th>Method</th><th>Returns</th><th>Description</th></tr>
-<tr><td><code class="inline">eval(epoch)</code></td><td>shCoefficients</td><td>full model evaluated at an epoch</td></tr>
+<tr><td><code class="inline">evalAt(epoch)</code></td><td>shCoefficients</td><td>full model evaluated at an epoch</td></tr>
+<tr><td><code class="inline">eval(epoch)</code></td><td>shCoefficients</td><td>deprecated since 10.6.0: use evalAt; removed in 11.0.0</td></tr>
 <tr><td><code class="inline">bias, trend, cosAnnual, sinAnnual, cosSemiannual, sinSemiannual</code></td><td>shCoefficients</td><td>individual components (trend in /yr)</td></tr>
 <tr><td><code class="inline">[A, lat, lon, phase] = amplitudeMap(which, latVec, lonVec, Quantity="geoid", kn=...)</code></td><td>grids</td><td>pointwise amplitude sqrt(fc&sup2;+fs&sup2;) and phase atan2(fs,fc) &mdash; formed in the space domain, since amplitude is not linear in the coefficients. <code class="inline">which</code>: <code class="inline">"annual"</code>, <code class="inline">"semiannual"</code>, or an extra-period index k <span class="tag">v2.1</span></td></tr>
 <tr><td><code class="inline">withNote(text)</code></td><td>shClimatology</td><td>attach a provenance note to the model, e.g. <code class="inline">clim.withNote("GIA: ICE-6G_D removed")</code> &mdash; the note travels with the object and appears in <code class="inline">disp</code>, so a corrected model cannot be mistaken for an uncorrected one later</td></tr>

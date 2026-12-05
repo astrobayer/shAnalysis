@@ -11,7 +11,9 @@ function h = plotSHSpectrum(specs, opts)
 %
 %   Options
 %     Names ({})     cell array of legend labels
-%     Units ('mm')   'mm' or 'm' for the y-axis
+%     Units ('mm')   'mm' or 'm' (any case) for the y-axis of the
+%               amplitude quantities, which are scaled from metres; any
+%               other value is refused (badUnits)
 %     Field ('')     LEGACY override: plot this spec field directly and
 %               ignore Quantity. Empty means "not supplied" - the
 %               sentinel that replaces inputParser's UsingDefaults.
@@ -43,6 +45,9 @@ function h = plotSHSpectrum(specs, opts)
 %   Error identifiers
 %     shLowLevel:plotSHSpectrum:badQuantity
 %         Quantity is not one of the supported spectrum quantities
+%     shLowLevel:plotSHSpectrum:badUnits
+%         Units is not 'mm' or 'm': before 10.6.0 any other value
+%         labelled the metre values with it
 %     shLowLevel:plotSHSpectrum:kaulaDomain
 %         Kaula= was given for something other than a degree-domain
 %         amplitude plot, where the rule has no meaning
@@ -78,6 +83,11 @@ elseif ~iscell(specs)
 end
 names = opts.Names;
 units = opts.Units;
+if ~((ischar(units) && isrow(units)) || (isstring(units) && isscalar(units))) ...
+        || ~any(strcmpi(units, ["mm", "m"]))
+    error('shLowLevel:plotSHSpectrum:badUnits', ...
+        'Units must be ''mm'' or ''m''; the amplitudes are scaled from metres.');
+end
 field = opts.Field;
 
 if isempty(opts.Ax)

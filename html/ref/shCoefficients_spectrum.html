@@ -12,15 +12,15 @@
 <h1>shCoefficients.spectrum</h1>
 <p class="h1line">Plot the degree-amplitude spectrum. h = obj.spectrum(...)</p>
 <h2>Syntax</h2>
-<div class="syntax"><code>h = shCoefficients.spectrum(obj, varargin)</code></div>
+<div class="syntax"><code>h = shCoefficients.spectrum(obj)</code><code>h = shCoefficients.spectrum(obj, Names=..., Units=..., Field=..., ...)</code></div>
 <h2>Description</h2>
-<p class="none">No description beyond the summary line above.</p>
+<p>The options are <a href="shLowLevel_plotSHSpectrum.html"><code>shLowLevel.plotSHSpectrum</code></a>&#x27;s, forwarded only when given, so its defaults apply.</p>
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>g.spectrum(Kaula = true, MarkCrossover = true);</code></pre></div></details>
 <h2>Input Arguments</h2>
-<p class="none">None.</p>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr></table>
 <h2>Name-Value Arguments</h2>
-<p class="none">None.</p>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>Names</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">legend label</td></tr><tr><td><code>Units</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">&quot;mm&quot; | &quot;m&quot; for the amplitude axis</td></tr><tr><td><code>Field</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">legacy: the spectrum field to plot</td></tr><tr><td><code>Ax</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">axes to draw into ([] = gca)</td></tr><tr><td><code>Kaula</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">Kaula-rule constant K to overlay</td></tr><tr><td><code>MarkCrossover</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">mark the signal/error crossover</td></tr><tr><td><code>Quantity</code></td><td>lane default</td><td>-</td><td><code>-</code></td><td class="desc">the spectral quantity to draw</td></tr></table>
 <h2>Output Arguments</h2>
 <table><tr><th>Name</th><th>Description</th></tr><tr><td><code>h</code></td><td class="desc">(1 x 1) graphics handle   spectrum plot</td></tr></table>
 <h2>Error Identifiers</h2>
@@ -28,8 +28,8 @@
 <h2>Version History</h2>
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
-<p class="none">No other entity is named in this help block.</p>
-<p class="prov">shAnalysis v10.5.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<ul class="seealso"><li><a href="shLowLevel_plotSHSpectrum.html"><code>shLowLevel.plotSHSpectrum</code></a></li></ul>
+<p class="prov">shAnalysis v10.6.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

@@ -20,7 +20,10 @@ function [mask, grid] = evalMask(idx, region, opts)
 %     BufferKm (0)  >0 grows, <0 shrinks the region by great-circle
 %                   distance [km] to the region boundary points, computed
 %                   exactly in latitude chunks (O(N*Nregion); fine to
-%                   Lmax ~ 60-96, cost noted in the doc page)
+%                   Lmax ~ 60-96, cost noted in the doc page). The same
+%                   quantity as erodeMask's BUFFERKM, oceanChain's
+%                   CoastBufferKm and oceanRMS's MinDistanceKm with the
+%                   OPPOSITE sign: there a positive value shrinks
 %     R (6378136.3) sphere radius [m] for the km conversion
 %     OverSample (2)  refinement factor of the quadrature grid the
 %         mask is evaluated on; the Gauss rule uses

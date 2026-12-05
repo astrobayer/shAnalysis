@@ -40,7 +40,8 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %     Columns ("auto")   explicit column meaning, tokens from {n,k,h,l},
 %                        e.g. "n k h l" (overrides header detection)
 %     Nmax ([])     verify coverage of degrees 0..Nmax and
-%                        truncate; with sparse tables combine with Interp ("none")
+%                        truncate ([] or NaN: no check, no truncation);
+%                        with sparse tables combine with Interp ("none")
 %     Interp ("none")    "none" | "pchip": fill degree gaps by shape-
 %                        preserving pchip in log(1+n) - Farrell-style
 %                        sparse tables (n = ...,32,56,100,...) become
@@ -154,7 +155,7 @@ end
 [n, kn, hn, ln] = loveColumns(M, map);
 
 interpolated = false(size(n));
-if ~isempty(opts.Nmax)
+if ~isempty(opts.Nmax) && ~isnan(opts.Nmax)       % [] or NaN: no truncation
     [n, kn, hn, ln, interpolated] = applyDegreeCoverage(n, kn, hn, ln, map, ...
         opts.Nmax, opts.Interp);
 end

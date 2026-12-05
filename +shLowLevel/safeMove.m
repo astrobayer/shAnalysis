@@ -29,10 +29,11 @@ function n = safeMove(src, dst, opts)
 %   Options
 %     Retries (5)  number of RETRIES after the first attempt; 0 gives a
 %             single attempt and the behaviour of a plain movefile
-%     Pause (0.25)  seconds before the first retry. Each further wait
+%     BaseDelay (0.25)  seconds before the first retry. Each further wait
 %             doubles, capped at 4 s, so the default schedule is
 %             0.25/0.5/1/2/4 s - about 7.75 s of patience in total,
 %             which covers the scanner windows observed in practice
+%     Pause (unset)  DEPRECATED since 10.6.0: use BaseDelay; removed in 11.0.0.
 %
 %   Outputs
 %     n          (1,1) double   number of attempts used (1 = the move
@@ -46,6 +47,8 @@ function n = safeMove(src, dst, opts)
 %     shLowLevel:safeMove:locked     still not movable after all retries;
 %                the message carries the OS diagnostic and names the
 %                usual cause, so the report is actionable
+%     shLowLevel:safeMove:deprecatedName   warning - Pause was given; its
+%                value is used as BaseDelay, which replaces it
 %
 %   Example
 %     % write, verify, then swap
@@ -61,7 +64,14 @@ arguments
     src (1,1) string
     dst (1,1) string
     opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 5
-    opts.Pause (1,1) double {mustBeNonnegative} = 0.25
+    opts.BaseDelay (1,1) double {mustBeNonnegative} = 0.25
+    opts.Pause (1,1) double {mustBeNonnegative}
+end
+if isfield(opts, 'Pause')
+    warning('shLowLevel:safeMove:deprecatedName', ...
+        ['Pause is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
+         'pass BaseDelay instead.']);
+    opts.BaseDelay = opts.Pause;
 end
 if ~isfile(src)
     error('shLowLevel:safeMove:noSource', ...
@@ -85,14 +95,14 @@ for k = 0:opts.Retries
         return
     end
     if k < opts.Retries
-        pause(min(opts.Pause * 2^k, 4));
+        pause(min(opts.BaseDelay * 2^k, 4));
     end
 end
 error('shLowLevel:safeMove:locked', ...
     ['safeMove: could not move\n    %s\n  to\n    %s\n' ...
      'after %d attempt(s). Last message: %s\n' ...
      'On Windows this is usually an antivirus or cloud-sync scanner ' ...
-     'still holding the freshly written file. Raise Retries=/Pause=, ' ...
+     'still holding the freshly written file. Raise Retries=/BaseDelay=, ' ...
      'exclude the data folder from on-access scanning, or move the ' ...
      'data folder off the synced drive (shLowLevel.dataFolder).'], ...
     src, dst, opts.Retries + 1, strtrim(msg));

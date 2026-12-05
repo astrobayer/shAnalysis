@@ -36,17 +36,25 @@ function [out, rep] = obpChain(folder, opts)
 %                        folder is not searched recursively) - OBP without GAD is
 %                        not OBP, so the empty default errors
 %     GravisFolder ("")  GravIS aux folder; "" = shipped data/gravis
+%                        (shLowLevel.shippedGravisFolder)
 %     GIAFile ("GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz")
 %                        "" disables the GIA rate (see gravisL2B)
 %     GIAEpoch (2011)    (1 x 1) GIA reference epoch
 %     GridStep (1)       (1 x 1) synthesis graticule [deg]
 %     SpanEnd ([])       (1 x 1) keep epochs <= SpanEnd [decimal yr]
-%                        (+ 0.05 yr slack, as gravisL2B applies it)
+%                        (+ 0.05 yr slack, as gravisL2B applies it);
+%                        [] = no cut (Inf)
 %     Filter ("gauss445") "none" | "gaussN" [km], applied after GAD
 %     RefPeriod ([2002.25, 2020.25])  (1 x 2) anomaly reference window
 %                        [decimal years], half-open [start, end), the
 %                        GravIS 2002/04-2020/03 convention
-%     Quiet (true)       (1 x 1) suppress progress output
+%     GM (3.986004415e14) (1 x 1) [m^3/s^2] and
+%     R (6378136.3)      (1 x 1) [m]  the synthesis constants, as in
+%                        the sibling chains; R is also the radius of the
+%                        pixel areas of oceanMeanOBP (v10.6.0; the
+%                        defaults are the values used before)
+%     Quiet (true)       (1 x 1) suppress progress output. true here and
+%                        in oceanChain, false in the other chains
 %
 %   Outputs
 %     out  (1 x 1) struct with fields
@@ -58,8 +66,12 @@ function [out, rep] = obpChain(folder, opts)
 %                 [cm] - contains the atmospheric term by definition
 %     rep  (1,1) struct  fields
 %          steps         (K,1) string  the stages applied, with parameters
+%                        - a column, as in oceanChain (gravisRegionChain,
+%                        twsChain and standardChain return a row)
 %          version       (1,1) string  "<Name> <Version>" of
-%                        shLowLevel.version() at run time
+%                        shLowLevel.version() at run time - a string, as
+%                        in standardChain (gravisRegionChain, twsChain and
+%                        oceanChain return the shLowLevel.version() struct)
 %          nEpochs       (1,1) double  epochs processed
 %          nGadRestored  (1,1) double  months the GAD restore reached
 %          nRefEpochs    (1,1) double  epochs inside RefPeriod
@@ -81,7 +93,8 @@ function [out, rep] = obpChain(folder, opts)
 %     imagesc(out.lon, out.lat, out.grid(:, :, end)); axis xy
 %
 %   Error identifiers
-%     shLowLevel:obpChain:missingKn        kn not supplied
+%     shLowLevel:obpChain:noKn             kn not supplied (the identifier
+%         was shLowLevel:obpChain:missingKn before 10.6.0)
 %     shLowLevel:obpChain:badFilter        Filter is not "none" or a valid
 %         "gauss<radiusKm>" (read by shLowLevel.filterSpec; before
 %         v5.7.0 any other text became a NaN radius)
@@ -104,6 +117,8 @@ arguments
     opts.SpanEnd double {mustBeScalarOrEmpty} = []
     opts.Filter (1,1) string = "gauss445"
     opts.RefPeriod (1,2) double = [2002.25, 2020.25]
+    opts.GM (1,1) double = 3.986004415e14
+    opts.R (1,1) double = 6378136.3
     opts.Quiet (1,1) logical = true
 end
 % the Filter spec is read FIRST, by the one parser of the vocabulary,
@@ -113,7 +128,7 @@ if msg ~= ""
     error('shLowLevel:obpChain:badFilter', '%s', msg);
 end
 if isempty(opts.kn)
-    error('shLowLevel:obpChain:missingKn', ...
+    error('shLowLevel:obpChain:noKn', ...
         'obpChain requires load Love numbers: pass kn = ... explicitly.');
 end
 if strlength(opts.GADFolder) == 0
@@ -133,7 +148,7 @@ if isempty(opts.OceanMask)
          'grid or an @(lat, lon) ' ...
          'handle that is false over land (see shLowLevel.oceanRMS).']);
 end
-R = 6378136.3; GM = 3.986004415e14;
+R = opts.R; GM = opts.GM;           % the literals before v10.6.0
 % ---- corrected series (shared core)
 % Quiet reaches gravisL2B too (v5.23.4): its own default is false, so
 % the chain's Quiet = true used to leave its stages printed

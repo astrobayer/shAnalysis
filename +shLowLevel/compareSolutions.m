@@ -28,7 +28,8 @@ function [rep, h] = compareSolutions(g1, g2, opts)
 %                          (user-supplied)
 %     Mask ([])            nlat x nlon logical region restriction
 %     Names (["solution 1","solution 2"])
-%     Plot (false)
+%     Plot (false)         true opens a new figure (it does not draw
+%                          into the current axes) with the four panels
 %
 %   Outputs
 %     rep        (1,1) struct  fields:

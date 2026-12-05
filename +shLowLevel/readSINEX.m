@@ -17,7 +17,7 @@ function snx = readSINEX(filename, opts)
 %   a note; Idx reorders it as below (v5.23.1 - it was ignored),
 %   Output has nothing to act on. The sigmas are in sig, like the full
 %   read; sigma carries the same values, the name this path used before
-%   v5.23.1, kept so existing callers do not break.
+%   v5.23.1 (deprecated since 5.23.1, removed in 11.0.0).
 %
 %   SNX = shLowLevel.readSINEX(..., Idx=IDX) additionally reorders the result
 %   into the shLowLevel.shIndex ordering IDX: SNX.M and SNX.x then match IDX row
@@ -38,6 +38,9 @@ function snx = readSINEX(filename, opts)
 %                    was given
 %          x, sig    (Q x 1) double  estimates and formal sigmas: the
 %                    last two numeric fields of each estimate line
+%          sigma     (Q x 1) double  same as sig, on the Only="estimate"
+%                    path only; DEPRECATED since 5.23.1: use sig;
+%                    removed in 11.0.0
 %          M         (Q x Q) double  covariance or normal-equation
 %                    matrix, per Output=; [] when absent
 %          kind      (1,:) char  'COVA' | 'NEQ' | '' ('estimate' on
@@ -123,6 +126,7 @@ if opts.Only == "estimate"
     snx = readEstimateStreaming(filename);       % v2.2: no full-file load
     % v5.23.1: Idx reorders this path too (it was silently ignored)
     snx = reorderToIndex(snx, opts.Idx);
+    snx.sigma = snx.sig;      % deprecated alias since 5.23.1; removed in 11.0.0
     return
 end
 filename = char(filename);

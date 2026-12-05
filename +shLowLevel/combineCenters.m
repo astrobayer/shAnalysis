@@ -33,7 +33,11 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %                       unbiased block estimates q_b/r_b instead of the
 %                       global ratio (outlier-month protection;
 %                       Python-validated design)
-%     MaxIter (6), Tol (1e-3)  VCE iteration control
+%     MaxIter (6), Tol (1e-3)  VCE iteration control: Tol is the
+%                       convergence tolerance (largest relative change of
+%                       a variance factor). The rule of the toolbox: Tol
+%                       is a convergence tolerance, Tolerance an epoch
+%                       matching tolerance [yr]
 %   Outputs
 %     tsComb  shSeries  combined stacks on the reference epochs (first
 %             center), sigmaCs/Ss = posterior sqrt(diag(H)) per month,
@@ -42,9 +46,14 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %             differ). Before v5.23.4 GM/R were shSeries' defaults and
 %             ProductType was always "GSM"
 %     info  (1,1) struct  fields
-%           s2         (C x T) double   variance factors per centre and
-%                      month, NaN where that centre has no solution
-%           weights    (C x T) double   normalized 1/s2
+%           sigma2     (C x T) double   variance factors per centre and
+%                      month, NaN where that centre has no solution (the
+%                      name neqCombine and kalmanChain use)
+%           w          (C x T) double   normalized 1/sigma2
+%           s2         DEPRECATED since 10.6.0: use sigma2 (the same
+%                      value); removed in 11.0.0
+%           weights    DEPRECATED since 10.6.0: use w (the same value);
+%                      removed in 11.0.0
 %           redundancy (C x T) double   partial redundancy per centre
 %           noRedundancy (C x T) logical  true where that centre had no
 %                      redundancy in that month (it was the only centre,
@@ -59,7 +68,7 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %           nIter      (1,1) double   VCE iterations used
 %           epochs     (T x 1) double   the combined epoch grid
 %           centers    (1 x C) string   each input series' productType,
-%                      in the row order of s2/weights/redundancy
+%                      in the row order of sigma2/w/redundancy
 %           note       (1,:) char     what the combination actually did
 %
 %   Combine on GSM level BEFORE TN-14/TN-13 replacements (identical for
@@ -162,7 +171,8 @@ info = struct('s2', s2, 'weights', w, 'redundancy', red, ...
     'noRedundancy', noRed, 'interCenterCorr', icc, 'nIter', it, 'epochs', epochs, ...
     'centers', names, 'note', ...
     ['common-mode errors (shared K-band, AOD1B, tides) are invisible ' ...
-     'to inter-center VCE: posterior sigmas are a lower bound']);
+     'to inter-center VCE: posterior sigmas are a lower bound'], ...
+    'sigma2', s2, 'w', w);
 end
 
 % ---------------------------------------------------------------- local

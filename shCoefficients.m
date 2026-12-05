@@ -269,21 +269,43 @@ methods
         out.history(end+1) = sprintf("scaled by %.6g", f);
     end
 
-    function [rep, h] = compare(obj, other, varargin)
+    function [rep, h] = compare(obj, other, opts)
         %COMPARE Full comparison against another solution (v2.6.0).
         %   REP = g.compare(G2, ...) delegates to shLowLevel.compareSolutions
-        %   with OBJ as the first solution; all options pass through
-        %   (Plot=true for the 4-panel figure).
+        %   with OBJ as the first solution; the options are that function's
+        %   and are forwarded only when given, so its defaults apply
+        %   (Plot=true opens a new figure with the four panels).
         %
         %   Inputs
         %     other  (1,1) shCoefficients  solution to compare against OBJ
+        %
+        %   Options
+        %     LatDeg, LonDeg (lane default)  the comparison grid [deg]
+        %     Quantity (lane default)  the synthesised quantity
+        %     kn (lane default)    load Love numbers k'_n, for "ewh" etc.
+        %     Mask (lane default)  region restriction on the grid
+        %     Names (lane default)  the two solutions' labels
+        %     Plot (lane default)  true opens a new figure
+        %
         %   Outputs
         %     rep        (1,1) struct   as returned by
         %                shLowLevel.compareSolutions, which documents
         %                every field
         %     h          (1 x 1) graphics handle   figure (Plot = true)
         %
-        [rep, h] = shLowLevel.compareSolutions(obj, other, varargin{:});
+        arguments
+            obj
+            other
+            opts.LatDeg
+            opts.LonDeg
+            opts.Quantity
+            opts.kn
+            opts.Mask
+            opts.Names
+            opts.Plot
+        end
+        args = namedargs2cell(opts);
+        [rep, h] = shLowLevel.compareSolutions(obj, other, args{:});
     end
 
     function out = times(a, b)
@@ -645,20 +667,61 @@ methods
         [n0, nInterp] = shLowLevel.shSpectralCrossover(obj.degreeRMS(Nmin = opts.Nmin));
     end
 
-    function h = spectrum(obj, varargin)
+    function h = spectrum(obj, opts)
         %SPECTRUM Plot the degree-amplitude spectrum. h = obj.spectrum(...)
+        %   The options are shLowLevel.plotSHSpectrum's, forwarded only when
+        %   given, so its defaults apply.
+        %
+        %   Options
+        %     Names (lane default)     legend label
+        %     Units (lane default)     "mm" | "m" for the amplitude axis
+        %     Field (lane default)     legacy: the spectrum field to plot
+        %     Ax (lane default)        axes to draw into ([] = gca)
+        %     Kaula (lane default)     Kaula-rule constant K to overlay
+        %     MarkCrossover (lane default)  mark the signal/error crossover
+        %     Quantity (lane default)  the spectral quantity to draw
+        %
         %   Outputs
         %     h          (1 x 1) graphics handle   spectrum plot
         %
-        h = shLowLevel.plotSHSpectrum(obj.degreeRMS, varargin{:});
+        arguments
+            obj
+            opts.Names
+            opts.Units
+            opts.Field
+            opts.Ax
+            opts.Kaula
+            opts.MarkCrossover
+            opts.Quantity
+        end
+        args = namedargs2cell(opts);
+        h = shLowLevel.plotSHSpectrum(obj.degreeRMS, args{:});
     end
 
-    function h = triangle(obj, varargin)
+    function h = triangle(obj, opts)
         %TRIANGLE Plot the degree/order coefficient triangle. h = obj.triangle(...)
+        %   The options are shLowLevel.plotSHCoeffTriangle's, forwarded only
+        %   when given, so its defaults apply.
+        %
+        %   Options
+        %     Nmax (lane default)      highest degree shown
+        %     CLim (lane default)      colour limits
+        %     Ax (lane default)        axes to draw into ([] = gca)
+        %     RefC, RefS (lane default)  reference triangles: plot the difference
+        %
         %   Outputs
         %     h          (1 x 1) graphics handle   coefficient triangle plot
         %
-        h = shLowLevel.plotSHCoeffTriangle(obj.C, obj.S, varargin{:});
+        arguments
+            obj
+            opts.Nmax
+            opts.CLim
+            opts.Ax
+            opts.RefC
+            opts.RefS
+        end
+        args = namedargs2cell(opts);
+        h = shLowLevel.plotSHCoeffTriangle(obj.C, obj.S, args{:});
     end
 
     % ------------------------------------------------------------ spatial

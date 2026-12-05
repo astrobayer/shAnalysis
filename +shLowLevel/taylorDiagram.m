@@ -14,6 +14,8 @@ function h = taylorDiagram(refStd, stds, corrs, opts)
 %     Labels (strings(1, 0)) ([])         string array, one per point
 %     Title ("Taylor diagram")
 %     Normalize (false)   divide all stds by REFSTD (radius 1 = reference)
+%     Ax ([])             axes handle to draw into; [] uses the current
+%                         axes (gca), creating a figure only if none exists
 %
 %   Inputs
 %     refStd          standard deviation of the reference field
@@ -41,6 +43,7 @@ arguments
     opts.Labels string = strings(1, 0)
     opts.Title (1,1) string = "Taylor diagram"
     opts.Normalize (1,1) logical = false
+    opts.Ax = []
 end
 if numel(stds) ~= numel(corrs)
     error('shLowLevel:taylorDiagram:sizeMismatch', ...
@@ -49,7 +52,8 @@ end
 s = stds; r0 = refStd;
 if opts.Normalize, s = s / refStd; r0 = 1; end
 rmax = 1.35 * max([r0, s(:)']);
-h = gca; hold(h, 'on'); axis(h, 'equal');
+if isempty(opts.Ax), h = gca; else, h = opts.Ax; end
+hold(h, 'on'); axis(h, 'equal');
 % std arcs
 th = linspace(0, pi/2, 90);
 for rr = linspace(rmax/4, rmax, 4)

@@ -23,10 +23,14 @@ function P = legendreALF(nmax, latRad)
 %   7.8e-11 at 1200, 2.6e-10 at 2190).
 %
 %   Inputs
-%     nmax  (1,1) double   maximum degree/order
-%     latRad (1,:)/(:,1) numeric  geocentric latitudes [rad]; computed in
-%           double whatever the input class (a single latitude would
-%           overflow the 1e280 scale)
+%     nmax  (1,1) double   maximum degree/order, a non-negative integer
+%     latRad (1,:)/(:,1) numeric  geocentric latitudes [rad], each in
+%           [-pi/2, pi/2] (the arguments block checks it with
+%           mustBeInRange, so a latitude in degrees is rejected rather
+%           than giving plausible numbers; a complex-step argument is
+%           checked on its real part); computed in double whatever the
+%           input class (a single latitude would overflow the 1e280
+%           scale)
 %   Outputs
 %     P     (NMAX+1)x(NMAX+1)xnumel(LAT) double
 %           P(n+1,m+1,k) = Pbar_{n,m}(sin(latRad(k))), upper triangle 0
@@ -37,6 +41,10 @@ function P = legendreALF(nmax, latRad)
 %   Claude (Sonnet 4.6), 2026-07-11 (unscaled original);
 %   scaled rewrite: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+arguments
+    nmax (1,1) double {mustBeInteger, mustBeNonnegative}
+    latRad {mustBeNumeric, mustBeLatitudeRad}
+end
 
 latRad = double(latRad(:)');
 nlat = numel(latRad);
@@ -83,4 +91,11 @@ for m = 1:nmax
         p2 = p1; p1 = p0;
     end
 end
+end
+
+function mustBeLatitudeRad(latRad)
+%MUSTBELATITUDERAD Latitudes in [-pi/2, pi/2] rad; a complex-step argument
+%   (derivative probes) is checked on its real part. mustBeBetween, which
+%   R2026a's Code Analyzer recommends, does not exist in R2021a.
+mustBeInRange(real(double(latRad)), -pi/2, pi/2); %#ok<MUSTINRANGE>
 end

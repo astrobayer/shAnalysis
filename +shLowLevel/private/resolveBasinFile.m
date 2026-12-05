@@ -7,7 +7,7 @@ function bf = resolveBasinFile(basinFile, gravisFolder)
 %   BF = resolveBasinFile(BASINFILE, GRAVISFOLDER) returns the first
 %   existing file of: BASINFILE as a path, BASINFILE inside GRAVISFOLDER,
 %   BASINFILE inside the shipped data/gravis copy
-%   (shLowLevel.gravisDataFolder) - the polygons do not trail the
+%   (shLowLevel.shippedGravisFolder) - the polygons do not trail the
 %   solutions as the tables do (v5.31.3). It never raises: BF is "" when
 %   none exists, and each caller raises its own missingBasins identifier
 %   naming where to fetch the file. Moved out of the two chains unchanged
@@ -18,7 +18,7 @@ function bf = resolveBasinFile(basinFile, gravisFolder)
 bf = "";
 for c = [string(basinFile), ...
         string(fullfile(char(gravisFolder), char(basinFile))), ...
-        string(fullfile(char(shLowLevel.gravisDataFolder()), char(basinFile)))]
+        string(fullfile(char(shLowLevel.shippedGravisFolder()), char(basinFile)))]
     if isfile(c), bf = c; break; end
 end
 end

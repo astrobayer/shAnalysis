@@ -37,6 +37,7 @@ function [out, rep] = oceanChain(folder, opts)
 %                        over land (oceanRMS contract; the chains'
 %                        documented 5 Gt/yr latitude-band lesson)
 %     GravisFolder ("")  GravIS aux folder; "" = shipped data/gravis
+%                        (shLowLevel.shippedGravisFolder)
 %     GIAFile ("GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz")
 %                        "" disables the GIA rate; the default
 %                        ocean-floor correction raises the barystatic
@@ -48,7 +49,8 @@ function [out, rep] = oceanChain(folder, opts)
 %                        residuals are stripe-dominated (1.6 m measured)
 %     GridStep (1)       (1 x 1) synthesis graticule [deg]
 %     SpanEnd ([])       (1 x 1) keep epochs <= SpanEnd [decimal years]
-%                        (+ 0.05 yr slack, as gravisL2B applies it)
+%                        (+ 0.05 yr slack, as gravisL2B applies it);
+%                        [] = no cut (Inf)
 %     GADFolder ("")     folder of GAD-2_*.gfc; when set, epochs with a
 %                        begin-matched GAD file get it added back on the
 %                        coefficient level and REP records covered and
@@ -69,7 +71,11 @@ function [out, rep] = oceanChain(folder, opts)
 %                        the barystatic trend +1.407 -> +1.557 mm/yr
 %                        (500 km: +1.647), INTO the published
 %                        ~1.6-2.2 band. Pass 0 for pre-v3.16.1
-%                        numbers
+%                        numbers. The same quantity as oceanRMS's
+%                        MinDistanceKm, erodeMask's BUFFERKM (which this
+%                        is passed to) and the negative of evalMask's and
+%                        basinKernel's BufferKm: positive SHRINKS the
+%                        ocean mask
 %     RemoveLandLeakage (false) iterative support separation of ALL
 %                        sources outside the ocean mask (two-sided
 %                        alternating projections, Papoulis-Gerchberg
@@ -105,7 +111,13 @@ function [out, rep] = oceanChain(folder, opts)
 %                        noise, and circulationRMS, nModes and lamModes
 %                        are filled; read lamModes before trusting more
 %                        than the leading modes
-%     Quiet (true)       (1 x 1) suppress progress output
+%     GM (3.986004415e14) (1 x 1) [m^3/s^2] and
+%     R (6378136.3)      (1 x 1) [m]  the synthesis constants, as in
+%                        the sibling chains; R is also the radius of the
+%                        pixel areas of oceanArea and trendGt (v10.6.0;
+%                        the defaults are the values used before)
+%     Quiet (true)       (1 x 1) suppress progress output. true here and
+%                        in obpChain, false in the other chains
 %
 %   Outputs
 %     out  (1 x 1) struct with fields
@@ -134,9 +146,14 @@ function [out, rep] = oceanChain(folder, opts)
 %     rep  (1,1) struct  fields
 %          steps         (K,1) string  the stages applied, with
 %                        parameters, including any dropped or uncovered
-%                        epochs
+%                        epochs - a column, as in obpChain
+%                        (gravisRegionChain, twsChain and standardChain
+%                        return a row)
 %          version       (1,1) struct  shLowLevel.version() at run time
-%                        (Name, Version, Date, Root, Provenance)
+%                        (Name, Version, Date, Root, Provenance) - a
+%                        struct, as in gravisRegionChain and twsChain
+%                        (standardChain and obpChain return the string
+%                        "<Name> <Version>")
 %          nEpochs       (1,1) double  epochs processed
 %          nGadRestored  (1,1) double  months the GAD restore reached
 %          nGaaApplied   (1,1) double  months the GAA correction reached
@@ -150,7 +167,8 @@ function [out, rep] = oceanChain(folder, opts)
 %     plot(out.epochs, out.oceanMean)   % barystatic curve [cm]
 %
 %   Error identifiers
-%     shLowLevel:oceanChain:missingKn  kn not supplied
+%     shLowLevel:oceanChain:noKn       kn not supplied (the identifier
+%         was shLowLevel:oceanChain:missingKn before 10.6.0)
 %     shLowLevel:oceanChain:noOcean    OceanMask not supplied; it is
 %         REQUIRED, and before v5.7.1 its absence failed with
 %         MATLAB:badsubscript in the trend fit instead
@@ -176,6 +194,8 @@ arguments
     opts.CoastBufferKm (1,1) double {mustBeNonnegative} = 300
     opts.RemoveLandLeakage (1,1) logical = false
     opts.LandLeakIter (1,1) double {mustBePositive} = 1
+    opts.GM (1,1) double = 3.986004415e14
+    opts.R (1,1) double = 6378136.3
     opts.Quiet (1,1) logical = true
 end
 % the Filter spec is read FIRST, by the one parser of the vocabulary,
@@ -185,7 +205,7 @@ if msg ~= ""
     error('shLowLevel:oceanChain:badFilter', '%s', msg);
 end
 if isempty(opts.kn)
-    error('shLowLevel:oceanChain:missingKn', ...
+    error('shLowLevel:oceanChain:noKn', ...
         'oceanChain requires load Love numbers: pass kn = ... explicitly.');
 end
 if isempty(opts.OceanMask)
@@ -198,7 +218,7 @@ if isempty(opts.OceanMask)
          'logical grid or an @(lat, lon) handle that is false over land ' ...
          '(see shLowLevel.oceanRMS).']);
 end
-R = 6378136.3; GM = 3.986004415e14;
+R = opts.R; GM = opts.GM;           % the literals before v10.6.0
 % ---- corrected series (shared core)
 % Quiet reaches gravisL2B too (v5.23.4): its own default is false, so
 % the chain's Quiet = true used to leave its stages printed

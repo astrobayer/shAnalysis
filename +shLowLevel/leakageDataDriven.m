@@ -45,7 +45,7 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %   below that the published performance decays. It is stated rather
 %   than enforced, because the threshold depends on the filter too.
 %
-%   The method of scale (Method = "scale", v5.9.0)
+%   The method of scale (Variant = "scale", v5.9.0)
 %   The thesis's other correction removes the same data-driven leakage
 %   estimate and then scales the remainder up (eq. 3.28):
 %
@@ -97,7 +97,7 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %           filter       (1,1) string  the filter that was re-applied
 %           scale        (1,1) double  s, the scale factor of the method of
 %                        scale, int R / int R Rbar (eq. 2.27); reported
-%                        whichever Method ran
+%                        whichever Variant ran
 %           method       (1,1) string  "deviation" or "scale" - the
 %                        correction FHAT is
 %           algorithm    (1,1) string  "operator" | "chain" - the form
@@ -106,7 +106,9 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %   Options
 %     Mask      ([])      (nLat x nLon) double  the catchment function
 %                         R: 1 inside, 0 outside. Fractional edge values
-%                         are allowed and are used as given. The default
+%                         are allowed and are used as given - unlike
+%                         leakageCorrect's logical Mask, which counts
+%                         every non-zero value as inside. The default
 %                         is empty and the function then refuses: there
 %                         is no sensible default catchment, so this is
 %                         required in practice
@@ -117,9 +119,12 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %                         it silently mis-estimates both corrections
 %     Nmax      (NaN)     degree of the analysis/synthesis chain;
 %                         default floor((nLat-1)/2)
-%     Method    ("deviation")  "deviation" | "scale": the correction
+%     Variant   ("deviation")  "deviation" | "scale": the correction
 %                         FHAT is - the method of deviation (eq. 3.29) or
-%                         the method of scale (eq. 3.28), see above
+%                         the method of scale (eq. 3.28), see above. A
+%                         scientific variant, not a compute path
+%                         (Algorithm is that)
+%     Method    (unset)   DEPRECATED since 10.6.0: use Variant; removed in 11.0.0.
 %     GM        (3.986004415e14)  used identically on both sides of the
 %                         chain, so it cancels
 %     R         (6378136.3)  as GM
@@ -188,6 +193,9 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %         the grid supports nmax < 2; give at least 3 latitudes
 %     shLowLevel:leakageDataDriven:badSize
 %         gridSeries is not nLat x nLon x T for the given latDeg/lonDeg
+%     shLowLevel:leakageDataDriven:deprecatedName
+%         warning - Method was given; its value is used as Variant, which
+%         replaces it
 %     shLowLevel:leakageDataDriven:emptyMask
 %         Mask has zero area - there is no catchment to average over
 %     shLowLevel:leakageDataDriven:noOperator
@@ -212,12 +220,20 @@ arguments
     opts.Mask double = []
     opts.Filter = "gauss300"
     opts.Nmax (1,1) double = NaN
-    opts.Method (1,1) string {mustBeMember(opts.Method, ...
+    opts.Variant (1,1) string {mustBeMember(opts.Variant, ...
         ["deviation", "scale"])} = "deviation"
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
     opts.Algorithm (1,1) string ...
         {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
+    opts.Method (1,1) string {mustBeMember(opts.Method, ...
+        ["deviation", "scale"])}
+end
+if isfield(opts, 'Method')
+    warning('shLowLevel:leakageDataDriven:deprecatedName', ...
+        ['Method is deprecated since 10.6.0 and will be removed in 11.0.0; ' ...
+         'pass Variant instead.']);
+    opts.Variant = opts.Method;
 end
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
@@ -332,7 +348,7 @@ dFHat = dFbar * devRatio;
 % the method of deviation (eq. 3.29), or the method of scale (eq. 3.28)
 % with s, the data-independent scale factor of eq. (2.27)
 s = area / sum(mask .* Rbar .* cellW, 'all');
-if opts.Method == "scale"
+if opts.Variant == "scale"
     fHat = s * (gbarC - lHat);
 else
     fHat = gbarC - dFHat - lHat;
@@ -344,7 +360,7 @@ info = struct('filtered', gbarC, 'leakage', lHat, 'deviation', dFHat, ...
     'phaseDeg', phaseDeg, 'leakageRatio', leakRatio, ...
     'deviationRatio', devRatio, ...
     'areaFraction', area / sum(cellW, 'all'), ...
-    'nmax', nmax, 'filter', fname, 'scale', s, 'method', opts.Method, ...
+    'nmax', nmax, 'filter', fname, 'scale', s, 'method', opts.Variant, ...
     'algorithm', algorithm);
 end
 

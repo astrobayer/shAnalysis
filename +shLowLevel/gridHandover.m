@@ -10,6 +10,10 @@ function b = gridHandover(Z, lat, lon, units, latType, quantity, ...
 %   same field differently, which is the failure they were built to
 %   prevent in the first place.
 %
+%   INTERNAL HELPER of those two toGrid bridges: call toGrid instead. It
+%   is public only so both classes can reach it, and its 13 positional
+%   arguments are not a stable interface.
+%
 %   THE FIELD KIND IS READ OFF AN IDENTITY. C00 = C(1,1) is the degree-0
 %   coefficient: exactly 1 for a field normalised by GM/R that carries
 %   the total mass, and 0 for a residual. So "full" and "anomaly" are
