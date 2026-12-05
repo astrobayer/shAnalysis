@@ -254,11 +254,11 @@ if kind == "TN-14"
 else
     tab = shLowLevel.readTN13(file);
 end
-[ts, nDrop] = dropUncovered(ts, tab.epoch, opts.Tolerance, ...
+[ts, nDrop] = dropUncovered(ts, tab.epochs, opts.Tolerance, ...
     opts.OnMissing, kind);
 if nDrop > 0
     steps(end+1) = sprintf("dropped %d epoch(s) without a %s record (table %.3f..%.3f)", ...
-        nDrop, kind, min(tab.epoch), max(tab.epoch));
+        nDrop, kind, min(tab.epochs), max(tab.epochs));
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end
 if kind == "TN-14"
