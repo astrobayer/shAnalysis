@@ -4,8 +4,14 @@ function [files, info] = fetchTN(opts)
 %   Package-private: called only through shLowLevel.downloadData, which
 %   documents the behaviour, the options and the error identifiers.
 %
-%   info  fetched, updated, skipped (file names), failed ("name (message)"),
-%   urls, dest. Every file is parse-verified before it replaces one.
+%   info  fetched, updated, skipped (file names; downloadData prefixes
+%   Dest), failed ("name (identifier): message"), urls, dest. Every fresh
+%   copy is parsed (readTN13, readTN14) before it replaces one. When
+%   anything failed and Quiet is false, shLowLevel:downloadData:tnFailed
+%   lists the failures once more.
+%   Each file goes through fetchVerifySwap, the per-file step every lane
+%   shares (10.7.0, C-019): skip a file on disk unless Update, fetch to
+%   .part, verify, swap; a failed refresh keeps and re-checks the file.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-08 (v2.5.1).
@@ -51,65 +57,22 @@ end
 files = strings(1, 0); fetched = files; updated = files;
 skipped = files; failed = files; urls = strings(1, 0);
 for k = 1:numel(names)
-    fp = fullfile(dest, names(k));
+    fp = string(fullfile(dest, names(k)));
     url = base + "/" + names(k);
     urls(end+1) = url; %#ok<AGROW>
-    present = isfile(fp);
-    if present && ~opts.Update
-        % skip path: keep and re-verify the existing file
-        try
-            parsers{k}(fp);
-            files(end+1) = string(fp); skipped(end+1) = names(k); %#ok<AGROW>
-        catch err
-            failed(end+1) = names(k) + " (parse: " + err.message + ")"; %#ok<AGROW>
-        end
-        continue
+    src = ternary(mirror, string(fullfile(base, names(k))), url);
+    r = fetchVerifySwap(src, fp, names(k), parsers{k}, mirror, hopt, opts);
+    if r.refreshFailed
+        warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
+    elseif r.mirrorMissing
+        warning('shLowLevel:downloadData:mirrorMissing', '%s', r.warning);
     end
-    % new download or refresh: fetch to a temp name, verify BEFORE swap
-    if ~opts.Quiet
-        if present
-            fprintf('  updating %s ...\n', names(k));
-        else
-            fprintf('  fetching %s ...\n', names(k));
-        end
-    end
-    tmpf = fp + ".part";
-    ok = false;
-    try
-        if mirror
-            src = fullfile(base, names(k));
-            if ~isfile(src)
-                error('shLowLevel:downloadData:mirrorMissing', ...
-                    'not in mirror: %s', names(k));
-            end
-            copyfile(src, tmpf);
-        else
-            webFetch(url, tmpf, hopt{:}, ...
-                Timeout = opts.Timeout, Proxy = opts.Proxy);
-        end
-        parsers{k}(tmpf);                   % verify the FRESH copy
-        ok = true;
-    catch err
-        if isfile(tmpf), delete(tmpf); end
-        failed(end+1) = names(k) + " (" + string(err.identifier) + ": " ...
-            + err.message + ")"; %#ok<AGROW>
-    end
-    if ok
-        shLowLevel.safeMove(tmpf, fp);
-        files(end+1) = string(fp); %#ok<AGROW>
-        if present
-            updated(end+1) = names(k); %#ok<AGROW>
-        else
-            fetched(end+1) = names(k); %#ok<AGROW>
-        end
-    elseif present
-        % failed refresh: the existing file stays authoritative
-        try
-            parsers{k}(fp);
-            files(end+1) = string(fp); skipped(end+1) = names(k); %#ok<AGROW>
-        catch err
-            failed(end+1) = names(k) + " (parse: " + err.message + ")"; %#ok<AGROW>
-        end
+    % the report books file names; downloadData prefixes Dest
+    switch r.status
+        case "fetched", fetched(end+1) = names(k); files(end+1) = fp; %#ok<AGROW>
+        case "updated", updated(end+1) = names(k); files(end+1) = fp; %#ok<AGROW>
+        case {"skipped", "kept"}, skipped(end+1) = names(k); files(end+1) = fp; %#ok<AGROW>
+        otherwise, failed(end+1) = r.entry; %#ok<AGROW>
     end
 end
 if ~opts.Quiet && ~isempty(failed)

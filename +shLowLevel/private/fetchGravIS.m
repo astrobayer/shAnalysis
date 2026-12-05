@@ -22,6 +22,10 @@ function [files, info] = fetchGravIS(items, opts)
 %   Folder layout and file names read from isdc-data.gfz.de/grace/GravIS/
 %   COST-G and gravis.gfz.de/basins on 2026-12-01.
 %
+%   Each file goes through fetchVerifySwap, the per-file step every lane
+%   shares (10.7.0, C-019): skip a file on disk unless Update, fetch to
+%   .part, verify, swap; a failed refresh keeps and re-checks the file.
+%
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-12-01 (v9.2.0).
 arguments
@@ -86,46 +90,18 @@ for it = unique(items, 'stable')
     end
     for k = 1:numel(names)
         fp = string(fullfile(dest, names(k)));
-        present = isfile(fp);
-        if present && ~opts.Update
-            skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
-            continue
+        r = fetchVerifySwap(urls(k), fp, names(k), ...
+            @(f) checkProductFile(f, names(k)), mirror, hopt, opts);
+        if r.refreshFailed
+            warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
+        elseif r.mirrorMissing
+            warning('shLowLevel:downloadData:mirrorMissing', '%s', r.warning);
         end
-        if ~opts.Quiet
-            fprintf('  %s GravIS %s ...\n', ternary(present, 'updating', ...
-                'fetching'), names(k));
-        end
-        tmpf = fp + ".part";
-        try
-            if mirror
-                if ~isfile(urls(k))
-                    error('shLowLevel:downloadData:mirrorMissing', ...
-                        'not in mirror: %s', urls(k));
-                end
-                copyfile(urls(k), tmpf);
-            else
-                webFetch(urls(k), tmpf, hopt{:}, ...
-                    Timeout = opts.Timeout, Proxy = opts.Proxy);
-            end
-            checkProductFile(tmpf, names(k));       % verify BEFORE swap
-        catch err
-            if isfile(tmpf), delete(tmpf); end
-            if present
-                warning('shLowLevel:downloadData:updateFailed', '%s: %s', ...
-                    names(k), err.message);
-                skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
-            else
-                failed(end+1) = names(k) + " (" + string(err.identifier) ...
-                    + "): " + err.message; %#ok<AGROW>
-            end
-            continue
-        end
-        shLowLevel.safeMove(tmpf, fp);
-        files(end+1) = fp; %#ok<AGROW>
-        if present
-            updated(end+1) = fp; %#ok<AGROW>
-        else
-            fetched(end+1) = fp; %#ok<AGROW>
+        switch r.status
+            case "fetched", fetched(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+            case "updated", updated(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+            case {"skipped", "kept"}, skipped(end+1) = fp; files(end+1) = fp; %#ok<AGROW>
+            otherwise, failed(end+1) = r.entry; %#ok<AGROW>
         end
     end
 end

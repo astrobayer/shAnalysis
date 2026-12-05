@@ -3,8 +3,8 @@ function out = ternary(cond, a, b)
 %
 %   Package-private: called by shLowLevel.designFilter, kalmanChain,
 %   makeTutorials, neqClimatology, readDDK, regionalKalman, writeGFC and
-%   writeGrid, and by the private fetchDDK, fetchGravIS, fetchICGEM,
-%   fetchITSG and fetchMascon.
+%   writeGrid, and by the private fetchDDK, fetchICGEM, fetchLoveNumbers,
+%   fetchMascon, fetchTN and fetchVerifySwap.
 %
 %   OUT = ternary(COND, A, B) is A when COND is true and B otherwise; the
 %   class of OUT is that of the value chosen (no conversion).

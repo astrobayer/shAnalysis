@@ -1,0 +1,101 @@
+function r = fetchVerifySwap(src, fp, name, verify, mirror, hopt, opts)
+%FETCHVERIFYSWAP Fetch one file to "<FP>.part", verify it, swap it into place.
+%
+%   Package-private: called by fetchDDK, fetchGravIS, fetchITSG,
+%   fetchLoveNumbers, fetchMascon and fetchTN, the lanes of
+%   shLowLevel.downloadData; the one copy of their per-file step (C-019,
+%   10.7.0).
+%
+%   R = fetchVerifySwap(SRC, FP, NAME, VERIFY, MIRROR, HOPT, OPTS) takes
+%   one file of a lane, in the same way in every lane:
+%     - a file FP on disk is skipped unless OPTS.Update; it is not read;
+%     - otherwise "  fetching NAME ..." (or "  updating NAME ...") is
+%       printed unless OPTS.Quiet, and SRC is copied (MIRROR true: SRC is
+%       a file of a local mirror folder) or downloaded (webFetch with HOPT,
+%       OPTS.Timeout and OPTS.Proxy) to FP + ".part";
+%     - VERIFY(<.part>), the lane's own check, must return without error;
+%       then safeMove swaps the fresh copy into place;
+%     - on any failure the .part file is deleted. A file that was on disk
+%       stays there and is verified again: kept when it passes, failed
+%       when it does not (the entry then carries the re-check's error).
+%   Nothing is raised here: R says what happened and the lane raises its
+%   own warnings, so each identifier stays a literal in the file that
+%   raises it.
+%
+%   Inputs
+%     src     (1,1) string  the mirror file (MIRROR true) or the URL
+%     fp      (1,1) string  the target path
+%     name    (1,1) string  the file's name in progress lines and reports
+%     verify  function_handle  VERIFY(F) errors when F is not the product
+%     mirror  (1,1) logical  SRC is a local file
+%     hopt    cell  the retry options for webFetch (retryOptions)
+%     opts    struct  the lane's options: Update, Quiet, Timeout, Proxy
+%
+%   Outputs
+%     r  (1,1) struct
+%        status         "fetched" | "updated" | "skipped" (on disk, not
+%                       re-read) | "kept" (a refresh failed, the file on
+%                       disk passed the check again) | "failed"
+%        entry          "NAME (<identifier>): <message>" when failed, else ""
+%        refreshFailed  (1,1) logical  a fresh copy for a file on disk
+%                       failed; the lane warns
+%                       shLowLevel:downloadData:updateFailed
+%        mirrorMissing  (1,1) logical  the mirror holds no SRC; unless
+%                       refreshFailed, the lane warns
+%                       shLowLevel:downloadData:mirrorMissing
+%        warning        "NAME: <message>", the text of that one warning
+%
+%   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
+%   2026-12-05 (v10.7.0).
+fp = string(fp); name = string(name);
+r = struct('status', "", 'entry', "", 'mirrorMissing', false, ...
+    'refreshFailed', false, 'warning', "");
+present = isfile(fp);
+if present && ~opts.Update
+    r.status = "skipped";
+    return
+end
+if ~opts.Quiet
+    fprintf('  %s %s ...\n', ternary(present, 'updating', 'fetching'), name);
+end
+tmpf = fp + ".part";
+ok = false; failId = ""; failMsg = "";
+if mirror && ~isfile(src)
+    failId = "shLowLevel:downloadData:mirrorMissing";
+    failMsg = "not in mirror: " + src;
+    r.mirrorMissing = true;
+else
+    try
+        if mirror
+            copyfile(src, tmpf);
+        else
+            webFetch(src, tmpf, hopt{:}, Timeout = opts.Timeout, Proxy = opts.Proxy);
+        end
+        verify(tmpf);                               % verify BEFORE the swap
+        ok = true;
+    catch err
+        failId = string(err.identifier); failMsg = string(err.message);
+    end
+end
+if ok
+    shLowLevel.safeMove(tmpf, fp);
+    r.status = ternary(present, "updated", "fetched");
+    return
+end
+if isfile(tmpf), delete(tmpf); end
+r.warning = name + ": " + failMsg;
+if ~present
+    r.status = "failed";
+    r.entry = name + " (" + failId + "): " + failMsg;
+    return
+end
+% failed refresh: the file on disk stays, and is checked again
+r.refreshFailed = true;
+try
+    verify(fp);
+    r.status = "kept";
+catch err
+    r.status = "failed";
+    r.entry = name + " (" + string(err.identifier) + "): " + string(err.message);
+end
+end
