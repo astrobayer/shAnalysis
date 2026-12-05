@@ -325,7 +325,6 @@ arguments
     opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
     opts.BasinFile (1,1) string = "basins_rivbas.json"
 end
-L = idx.Lmax;
 P = idx.P;
 regName = "";
 if isstring(region) || ischar(region)
@@ -333,146 +332,22 @@ if isstring(region) || ischar(region)
     regName = binfo.name;
 end
 hasRegion = ~(isnumeric(region) && isempty(region));
-if ~hasRegion && opts.Type ~= "sh"
-    error('shLowLevel:regionalBasis:missingRegion', ...
-        'Type "%s" needs a region: a basin name, a polygon, a handle or a mask.', ...
-        opts.Type);
-end
-if opts.Type == "mascon" && ~isempty(opts.DegreeAmplitude)
-    error('shLowLevel:regionalBasis:badAmplitude', ...
-        'DegreeAmplitude is not used by Type = "mascon"; the cap sets the kernel.');
-end
-if ~isempty(opts.DegreeAmplitude) && opts.Kernel ~= "amplitude"
-    error('shLowLevel:regionalBasis:badAmplitude', ...
-        'DegreeAmplitude is used only with Kernel = "amplitude", not "%s".', ...
-        opts.Kernel);
-end
-hasOcean = ~(isnumeric(opts.Ocean) && isempty(opts.Ocean));
-if hasOcean && opts.Type == "sh"
-    error('shLowLevel:regionalBasis:badOcean', ...
-        ['Ocean is not used by Type = "sh": the SH basis stays the identity, ' ...
-         'the regional filter''s oracle.']);
-end
-if opts.Type ~= "mascon" && ~hasOcean && ~isempty(opts.kn)
-    error('shLowLevel:regionalBasis:badLoveNumbers', ...
-        'kn is used only with Type = "mascon" or with Ocean, not "%s" alone.', opts.Type);
-end
-if ~hasOcean && ~isempty(opts.hn)
-    error('shLowLevel:regionalBasis:badLoveNumbers', ...
-        'hn is used only with Ocean (the sea-level fingerprint).');
-end
-if hasOcean
-    [knSL, hnSL] = checkSeaLevelLove(opts.kn, opts.hn, idx);
-end
-if opts.Type ~= "mascon" && ~isempty(opts.CapRadiusKm)
-    error('shLowLevel:regionalBasis:badCapRadius', ...
-        'CapRadiusKm is used only with Type = "mascon", not "%s".', opts.Type);
-end
-if opts.Type == "mascon"
-    knUsed = checkLoveNumbers(opts.kn, idx);
-    if ~isempty(opts.CapRadiusKm) && opts.CapRadiusKm * 1e3 >= pi * opts.R
-        error('shLowLevel:regionalBasis:badCapRadius', ...
-            'CapRadiusKm %g is not below half the circumference, %.1f km.', ...
-            opts.CapRadiusKm, pi * opts.R / 1e3);
-    end
-end
+hasOcean = checkBasisOptions(opts, hasRegion);
+[knSL, hnSL, knUsed] = checkLoveOptions(opts, idx, hasOcean);
+[reg, mb, w, qgrid] = regionOnGrid(idx, region, regName, hasRegion, opts);
 
-% ---- the region on the quadrature grid
-reg = struct('name', regName, 'bufferKm', opts.BufferKm, ...
-    'areaFraction', NaN, 'areaFractionBuffered', NaN, 'mask', [], ...
-    'core', [], 'overSample', opts.OverSample, 'R', opts.R);
-if hasRegion
-    [~, w, qgrid] = shLowLevel.synthesisMatrix(idx, ...
-        NLat = opts.OverSample * (L + 1), ...
-        NLon = opts.OverSample * (2 * L + 2), GridOnly = true);
-    m0 = shLowLevel.evalMask(idx, region, R = opts.R, OverSample = opts.OverSample);
-    if opts.BufferKm > 0
-        mb = shLowLevel.evalMask(idx, region, BufferKm = opts.BufferKm, ...
-            R = opts.R, OverSample = opts.OverSample);
-    else
-        mb = m0;
-    end
-    reg.areaFraction = w' * m0;
-    reg.areaFractionBuffered = w' * mb;
-    reg.mask = mb;
-    reg.core = m0;
-    if reg.areaFractionBuffered <= 0
-        error('shLowLevel:regionalBasis:emptyRegion', ...
-            'The region grown by %g km has no area on the quadrature grid.', ...
-            opts.BufferKm);
-    end
-end
-
-nodes = []; phi = []; kernelName = ""; gridName = ""; level = NaN;
-nGlobal = NaN; lam = []; capKm = NaN;
+nd = struct('nodes', [], 'kernel', [], 'kernelName', "", 'grid', "", ...
+    'level', NaN, 'nGlobal', NaN, 'capRadiusKm', NaN);
+lam = [];
 switch opts.Type
     case "sh"
         T = speye(P);
         Proj = speye(P);
         rnk = P;
     case "slepian"
-        if ~isempty(opts.Threshold) && ~isempty(opts.NKeep)
-            error('shLowLevel:regionalBasis:badThreshold', ...
-                'Give at most one of Threshold and NKeep.');
-        end
-        if ~isempty(opts.Threshold) && ~(opts.Threshold > 0 && opts.Threshold <= 1)
-            error('shLowLevel:regionalBasis:badThreshold', ...
-                'Threshold must lie in (0, 1]; it is %g.', opts.Threshold);
-        end
-        nk = opts.NKeep;
-        if ~isempty(opts.Threshold), nk = P; end
-        [G, lam] = shLowLevel.slepianBasis(idx, region, NKeep = nk, ...
-            BufferKm = opts.BufferKm, R = opts.R, OverSample = opts.OverSample);
-        if ~isempty(opts.Threshold)
-            keep = lam >= opts.Threshold;
-            if ~any(keep)
-                error('shLowLevel:regionalBasis:emptyRegion', ...
-                    'No taper reaches the concentration Threshold %g (the best is %.3f).', ...
-                    opts.Threshold, lam(1));
-            end
-            G = G(:, keep);
-            lam = lam(keep);
-        end
-        T = G;
-        Proj = G';
-        rnk = size(G, 2);
+        [T, Proj, rnk, lam] = slepianColumns(idx, region, opts);
     case {"rbf", "mascon"}
-        gridName = opts.Grid;
-        level = opts.Level;
-        if isempty(level), level = defaultLevel(opts.Grid, L); end
-        if opts.Grid == "icosahedral"
-            [latG, lonG] = icosahedralGrid(level + 1);
-        else
-            [latG, lonG] = reuterGrid(level);
-        end
-        nGlobal = numel(latG);
-        near = nearestGridPoint(latG, lonG, qgrid);
-        sel = mb(near) > 0.5;
-        if ~any(sel)
-            error('shLowLevel:regionalBasis:emptyRegion', ...
-                ['No node of the %s grid at level %d falls into the region ' ...
-                 'grown by %g km - raise Level or BufferKm.'], ...
-                opts.Grid, level, opts.BufferKm);
-        end
-        nodes = [latG(sel), lonG(sel)];
-        if opts.Type == "rbf"
-            kernelName = opts.Kernel;
-            phi = kernelCoefficients(opts, idx);
-        else
-            % equal-area default: N caps of 2 pi (1 - cos psi0) fill 4 pi
-            if isempty(opts.CapRadiusKm)
-                psi0 = acos(1 - 2 / nGlobal);
-            else
-                psi0 = opts.CapRadiusKm * 1e3 / opts.R;
-            end
-            capKm = psi0 * opts.R / 1e3;
-            kernelName = "cap";
-            % GM does not enter the EWH kernel; 1 stands in for it
-            fn = shLowLevel.kernelFactors('ewh', L, 1, opts.R, kn = knUsed);
-            phi = capCoefficients(L, cos(psi0)) ./ ((2 * (0:L)' + 1) .* fn);
-        end
-        T = phi(idx.n + 1) .* shLowLevel.ylm(deg2rad(nodes(:, 1)), ...
-            deg2rad(nodes(:, 2)), idx)';
+        [T, nd] = nodeColumns(idx, opts, qgrid, mb, knUsed);
         if ~hasOcean
             [Proj, rnk] = lsProjector(T, idx, mb, w, qgrid, opts.EigTol);
         end
@@ -484,10 +359,10 @@ if hasOcean                                     % 9h: the sea-level fingerprint
     [Proj, rnk] = lsProjector(T, idx, mb, w, qgrid, opts.EigTol);
 end
 B = struct('type', opts.Type, 'idx', idx, 'T', T, 'Proj', Proj, ...
-    'K', size(T, 2), 'nodes', nodes, 'kernel', phi, ...
-    'kernelName', kernelName, 'grid', gridName, 'level', level, ...
-    'nGlobal', nGlobal, 'capRadiusKm', capKm, 'lambda', lam, 'rank', rnk, ...
-    'eigTol', opts.EigTol, 'region', reg, 'fingerprint', fp);
+    'K', size(T, 2), 'nodes', nd.nodes, 'kernel', nd.kernel, ...
+    'kernelName', nd.kernelName, 'grid', nd.grid, 'level', nd.level, ...
+    'nGlobal', nd.nGlobal, 'capRadiusKm', nd.capRadiusKm, 'lambda', lam, ...
+    'rank', rnk, 'eigTol', opts.EigTol, 'region', reg, 'fingerprint', fp);
 end
 
 function [Proj, rnk] = lsProjector(T, idx, mb, w, qgrid, eigTol)
@@ -713,4 +588,165 @@ for s = -1:1
     near(upd) = (ii(upd) - 1) * nO + jj(upd);
     bestDot(upd) = cm(upd);
 end
+end
+
+function hasOcean = checkBasisOptions(opts, hasRegion)
+%CHECKBASISOPTIONS Reject a missing region, a stray DegreeAmplitude and an
+%   Ocean on the SH basis; HASOCEAN says whether an Ocean was given.
+if ~hasRegion && opts.Type ~= "sh"
+    error('shLowLevel:regionalBasis:missingRegion', ...
+        'Type "%s" needs a region: a basin name, a polygon, a handle or a mask.', ...
+        opts.Type);
+end
+if opts.Type == "mascon" && ~isempty(opts.DegreeAmplitude)
+    error('shLowLevel:regionalBasis:badAmplitude', ...
+        'DegreeAmplitude is not used by Type = "mascon"; the cap sets the kernel.');
+end
+if ~isempty(opts.DegreeAmplitude) && opts.Kernel ~= "amplitude"
+    error('shLowLevel:regionalBasis:badAmplitude', ...
+        'DegreeAmplitude is used only with Kernel = "amplitude", not "%s".', ...
+        opts.Kernel);
+end
+hasOcean = ~(isnumeric(opts.Ocean) && isempty(opts.Ocean));
+if hasOcean && opts.Type == "sh"
+    error('shLowLevel:regionalBasis:badOcean', ...
+        ['Ocean is not used by Type = "sh": the SH basis stays the identity, ' ...
+         'the regional filter''s oracle.']);
+end
+end
+
+function [knSL, hnSL, knUsed] = checkLoveOptions(opts, idx, hasOcean)
+%CHECKLOVEOPTIONS Check kn, hn and CapRadiusKm against the basis type: the
+%   Love numbers of the sea-level fingerprint and of the mascon kernel.
+knSL = []; hnSL = []; knUsed = [];
+if opts.Type ~= "mascon" && ~hasOcean && ~isempty(opts.kn)
+    error('shLowLevel:regionalBasis:badLoveNumbers', ...
+        'kn is used only with Type = "mascon" or with Ocean, not "%s" alone.', opts.Type);
+end
+if ~hasOcean && ~isempty(opts.hn)
+    error('shLowLevel:regionalBasis:badLoveNumbers', ...
+        'hn is used only with Ocean (the sea-level fingerprint).');
+end
+if hasOcean
+    [knSL, hnSL] = checkSeaLevelLove(opts.kn, opts.hn, idx);
+end
+if opts.Type ~= "mascon" && ~isempty(opts.CapRadiusKm)
+    error('shLowLevel:regionalBasis:badCapRadius', ...
+        'CapRadiusKm is used only with Type = "mascon", not "%s".', opts.Type);
+end
+if opts.Type == "mascon"
+    knUsed = checkLoveNumbers(opts.kn, idx);
+    if ~isempty(opts.CapRadiusKm) && opts.CapRadiusKm * 1e3 >= pi * opts.R
+        error('shLowLevel:regionalBasis:badCapRadius', ...
+            'CapRadiusKm %g is not below half the circumference, %.1f km.', ...
+            opts.CapRadiusKm, pi * opts.R / 1e3);
+    end
+end
+end
+
+function [reg, mb, w, qgrid] = regionOnGrid(idx, region, regName, hasRegion, opts)
+%REGIONONGRID The region and its buffered mask on the quadrature grid, with
+%   the grid's weights and points (all empty when there is no region).
+L = idx.Lmax;
+mb = []; w = []; qgrid = [];
+reg = struct('name', regName, 'bufferKm', opts.BufferKm, ...
+    'areaFraction', NaN, 'areaFractionBuffered', NaN, 'mask', [], ...
+    'core', [], 'overSample', opts.OverSample, 'R', opts.R);
+if hasRegion
+    [~, w, qgrid] = shLowLevel.synthesisMatrix(idx, ...
+        NLat = opts.OverSample * (L + 1), ...
+        NLon = opts.OverSample * (2 * L + 2), GridOnly = true);
+    m0 = shLowLevel.evalMask(idx, region, R = opts.R, OverSample = opts.OverSample);
+    if opts.BufferKm > 0
+        mb = shLowLevel.evalMask(idx, region, BufferKm = opts.BufferKm, ...
+            R = opts.R, OverSample = opts.OverSample);
+    else
+        mb = m0;
+    end
+    reg.areaFraction = w' * m0;
+    reg.areaFractionBuffered = w' * mb;
+    reg.mask = mb;
+    reg.core = m0;
+    if reg.areaFractionBuffered <= 0
+        error('shLowLevel:regionalBasis:emptyRegion', ...
+            'The region grown by %g km has no area on the quadrature grid.', ...
+            opts.BufferKm);
+    end
+end
+end
+
+function [T, Proj, rnk, lam] = slepianColumns(idx, region, opts)
+%SLEPIANCOLUMNS The Slepian tapers of the region kept by Threshold or NKeep,
+%   with their concentrations; the projector is the transpose.
+P = idx.P;
+if ~isempty(opts.Threshold) && ~isempty(opts.NKeep)
+    error('shLowLevel:regionalBasis:badThreshold', ...
+        'Give at most one of Threshold and NKeep.');
+end
+if ~isempty(opts.Threshold) && ~(opts.Threshold > 0 && opts.Threshold <= 1)
+    error('shLowLevel:regionalBasis:badThreshold', ...
+        'Threshold must lie in (0, 1]; it is %g.', opts.Threshold);
+end
+nk = opts.NKeep;
+if ~isempty(opts.Threshold), nk = P; end
+[G, lam] = shLowLevel.slepianBasis(idx, region, NKeep = nk, ...
+    BufferKm = opts.BufferKm, R = opts.R, OverSample = opts.OverSample);
+if ~isempty(opts.Threshold)
+    keep = lam >= opts.Threshold;
+    if ~any(keep)
+        error('shLowLevel:regionalBasis:emptyRegion', ...
+            'No taper reaches the concentration Threshold %g (the best is %.3f).', ...
+            opts.Threshold, lam(1));
+    end
+    G = G(:, keep);
+    lam = lam(keep);
+end
+T = G;
+Proj = G';
+rnk = size(G, 2);
+end
+
+function [T, nd] = nodeColumns(idx, opts, qgrid, mb, knUsed)
+%NODECOLUMNS The rbf or mascon kernel at the grid nodes inside the buffered
+%   region, as columns, and the node set and kernel in ND.
+L = idx.Lmax;
+gridName = opts.Grid;
+level = opts.Level;
+if isempty(level), level = defaultLevel(opts.Grid, L); end
+if opts.Grid == "icosahedral"
+    [latG, lonG] = icosahedralGrid(level + 1);
+else
+    [latG, lonG] = reuterGrid(level);
+end
+nGlobal = numel(latG);
+near = nearestGridPoint(latG, lonG, qgrid);
+sel = mb(near) > 0.5;
+if ~any(sel)
+    error('shLowLevel:regionalBasis:emptyRegion', ...
+        ['No node of the %s grid at level %d falls into the region ' ...
+         'grown by %g km - raise Level or BufferKm.'], ...
+        opts.Grid, level, opts.BufferKm);
+end
+nodes = [latG(sel), lonG(sel)];
+capKm = NaN;
+if opts.Type == "rbf"
+    kernelName = opts.Kernel;
+    phi = kernelCoefficients(opts, idx);
+else
+    % equal-area default: N caps of 2 pi (1 - cos psi0) fill 4 pi
+    if isempty(opts.CapRadiusKm)
+        psi0 = acos(1 - 2 / nGlobal);
+    else
+        psi0 = opts.CapRadiusKm * 1e3 / opts.R;
+    end
+    capKm = psi0 * opts.R / 1e3;
+    kernelName = "cap";
+    % GM does not enter the EWH kernel; 1 stands in for it
+    fn = shLowLevel.kernelFactors('ewh', L, 1, opts.R, kn = knUsed);
+    phi = capCoefficients(L, cos(psi0)) ./ ((2 * (0:L)' + 1) .* fn);
+end
+T = phi(idx.n + 1) .* shLowLevel.ylm(deg2rad(nodes(:, 1)), ...
+    deg2rad(nodes(:, 2)), idx)';
+nd = struct('nodes', nodes, 'kernel', phi, 'kernelName', kernelName, ...
+    'grid', gridName, 'level', level, 'nGlobal', nGlobal, 'capRadiusKm', capKm);
 end
