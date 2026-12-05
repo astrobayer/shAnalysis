@@ -22,6 +22,12 @@ function [Cf, Sf, Wn] = shGaussianFilter(C, S, radius_km, opts)
 %     Sf         (nmax+1 x nmax+1) double   smoothed sine coefficients
 %     Wn         (nmax+1 x 1) double   Jekeli degree weights applied
 %
+%   Error identifiers
+%     shLowLevel:shGaussianFilter:removedName
+%         R was given; it was removed in 11.0.0 (use RadiusKm, the same
+%         value in km). Declared only to raise this, as a prefix of
+%         RadiusKm would otherwise match
+%
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
@@ -30,6 +36,10 @@ arguments
     S
     radius_km
     opts.RadiusKm (1,1) double      % no default: shGaussianWeights holds it
+    opts.R
+end
+if isfield(opts, 'R')
+    error('shLowLevel:shGaussianFilter:removedName', 'R was removed in 11.0.0; use RadiusKm.');
 end
 nmax = size(C,1) - 1;
 args = namedargs2cell(opts);

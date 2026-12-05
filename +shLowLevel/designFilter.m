@@ -70,6 +70,9 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 %         Idx has no entry for a (n, m, C/S) triple the filter needs
 %     shLowLevel:designFilter:needIdx
 %         Noise= or Signal= was given without the matching Idx=
+%     shLowLevel:designFilter:removedName
+%         Kaula was given; it was removed in 11.0.0 (use KaulaRMS). Declared
+%         only to raise this, as a prefix of KaulaRMS would otherwise match
 %     shLowLevel:designFilter:sizeMismatch
 %         SigmaC and SigmaS differ in size
 %
@@ -86,6 +89,10 @@ arguments
     opts.Idx = []
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Name (1,1) string = "designFilter"
+    opts.Kaula
+end
+if isfield(opts, 'Kaula')
+    error('shLowLevel:designFilter:removedName', 'Kaula was removed in 11.0.0; use KaulaRMS.');
 end
 fullcov = ~isempty(opts.Noise) || ~isempty(opts.Signal);
 if fullcov && isempty(opts.Idx)

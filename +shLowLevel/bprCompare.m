@@ -70,6 +70,9 @@ function rep = bprCompare(obp, station, opts)
 %         an epoch of one series lies within Tolerance of two of the other
 %     shLowLevel:bprCompare:tooFewEpochs
 %         fewer than 8 epochs are common to the recorder and the grid
+%     shLowLevel:bprCompare:removedName
+%         G was given; it was removed in 11.0.0 (use Gravity). Declared
+%         only to raise this, as a prefix of Gravity would otherwise match
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-12 (WP9 9j).
@@ -80,6 +83,10 @@ arguments
     opts.Tolerance (1,1) double {mustBePositive} = 0.05
     opts.RhoWater (1,1) double {mustBePositive} = 1000
     opts.Gravity (1,1) double {mustBePositive} = 9.80665
+    opts.G
+end
+if isfield(opts, 'G')
+    error('shLowLevel:bprCompare:removedName', 'G was removed in 11.0.0; use Gravity.');
 end
 if ~all(isfield(obp, {'grid', 'lat', 'lon', 'epochs'})) || ...
         ~all(isfield(station, {'lat', 'lon', 'epochs', 'value'}))

@@ -55,6 +55,12 @@ function [Cn, info] = normalFieldCS(nmax, opts)
 %   difference ~4.2e-9 in Cbar20 between zero-tide and tide-free. Not
 %   converted silently; check your model's convention.
 %
+%   Error identifiers
+%     shLowLevel:normalFieldCS:removedName
+%         a or f was given; they were removed in 11.0.0 (use SemiMajorAxis
+%         or Flattening). Declared only to raise this, as a prefix of
+%         AngularVelocity or Flattening would otherwise be matched
+%
 %   Claude (Fable 5), 2026-08-07 (v2.4).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
@@ -65,6 +71,14 @@ arguments
     opts.SemiMajorAxis (1,1) double = NaN
     opts.Flattening (1,1) double = NaN
     opts.AngularVelocity (1,1) double = NaN
+    opts.a
+    opts.f
+end
+if isfield(opts, 'a')
+    error('shLowLevel:normalFieldCS:removedName', 'a was removed in 11.0.0; use SemiMajorAxis.');
+end
+if isfield(opts, 'f')
+    error('shLowLevel:normalFieldCS:removedName', 'f was removed in 11.0.0; use Flattening.');
 end
 switch opts.System
     case "WGS84"   % NIMA TR8350.2 defining constants

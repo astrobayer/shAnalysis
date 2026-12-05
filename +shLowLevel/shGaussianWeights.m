@@ -45,6 +45,12 @@ function Wn = shGaussianWeights(nmax, radius_km, opts)
 %   Outputs
 %     Wn         (nmax+1 x 1) double   Jekeli (1981) weights, W(1) = 1, monotone non-increasing
 %
+%   Error identifiers
+%     shLowLevel:shGaussianWeights:removedName
+%         R was given; it was removed in 11.0.0 (use RadiusKm, the same
+%         value in km). Declared only to raise this, as a prefix of
+%         RadiusKm would otherwise match
+%
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
@@ -52,6 +58,10 @@ arguments
     nmax (1,1) double
     radius_km (1,1) double
     opts.RadiusKm (1,1) double = 6378.1363
+    opts.R
+end
+if isfield(opts, 'R')
+    error('shLowLevel:shGaussianWeights:removedName', 'R was removed in 11.0.0; use RadiusKm.');
 end
 R = opts.RadiusKm;
 
