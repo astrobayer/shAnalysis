@@ -6,15 +6,18 @@ function Wn = shGaussianWeights(nmax, radius_km, opts)
 %   radius RADIUS_KM [km] (half-width at which the spatial weighting
 %   function drops to 1/2). Standard GRACE/GRACE-FO mass-change smoothing.
 %
-%   WN = SHGAUSSIANWEIGHTS(..., R=R_km) sets the sphere radius used in
-%   b = ln(2)/(1-cos(radius/R)), default R = 6378.1363 km.
+%   WN = SHGAUSSIANWEIGHTS(..., RadiusKm=R_km) sets the sphere radius R
+%   used in b = ln(2)/(1-cos(radius/R)), default R = 6378.1363 km.
 %
 %   Inputs
 %     nmax       (1,1) double  maximum degree of the weights
 %     radius_km  (1,1) double  averaging radius [km]
 %
 %   Options
-%     R (6378.1363)  (1,1) double  sphere radius [km] in the b formula
+%     RadiusKm (6378.1363)  (1,1) double  sphere radius [km] in the b
+%                    formula
+%     R (unset)  DEPRECATED since 10.5.0: use RadiusKm; removed in 11.0.0.
+%                    It was in km, unlike every other R of the toolbox [m]
 %
 %   Recursion (Jekeli 1981 / Wahr et al. 1998):
 %     b   = ln(2) / (1 - cos(radius/R))
@@ -44,15 +47,27 @@ function Wn = shGaussianWeights(nmax, radius_km, opts)
 %   Outputs
 %     Wn         (nmax+1 x 1) double   Jekeli (1981) weights, W(1) = 1, monotone non-increasing
 %
+%   Error identifiers
+%     shLowLevel:shGaussianWeights:deprecatedName
+%         warning - R was given; its value [km] is used as RadiusKm, which
+%         replaces it
+%
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 arguments
     nmax (1,1) double
     radius_km (1,1) double
-    opts.R (1,1) double = 6378.1363
+    opts.RadiusKm (1,1) double = 6378.1363
+    opts.R (1,1) double
 end
-R = opts.R;
+if isfield(opts, 'R')
+    warning('shLowLevel:shGaussianWeights:deprecatedName', ...
+        ['R is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass RadiusKm instead (the same value, in km).']);
+    opts.RadiusKm = opts.R;
+end
+R = opts.RadiusKm;
 
 b = log(2) / (1 - cos(radius_km / R));
 
