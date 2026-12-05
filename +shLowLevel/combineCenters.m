@@ -94,6 +94,81 @@ arguments
     opts.Tol (1,1) double = 1e-3
 end
 C = numel(tsCell);
+[nmax, tide, GM, R] = checkCenters(tsCell);
+idx = shLowLevel.shIndex(nmax, Nmin = 0);
+n1 = nmax + 1;
+
+% ---- per-center noise shapes from own climatology residuals (static)
+[Ni, rows, s2own] = noiseShapes(tsCell, idx);
+
+% ---- epoch matching against the reference (center 1)
+[epochs, J, have] = matchEpochs(tsCell, opts.Tolerance, opts.AllowMissing);
+T = numel(epochs);
+
+% ---- coefficient stacks in idx order
+Xc = coefficientStacks(tsCell, J, have, idx);
+
+% ---- VCE iteration, block-wise
+s2 = ones(C, T); s2(~have) = NaN;
+xh = zeros(idx.P, T);
+Hd = zeros(idx.P, T);                                % posterior diag
+red = nan(C, T);
+% a centre alone in its month has no redundancy (r = 0, v = 0): its s2
+% is not estimable there, and q/max(r,1) = 0 would collapse its sigma.
+% It takes that centre's median s2 over its months WITH redundancy
+% instead (its own climatology-residual variance if it has none).
+noRed = false(C, T);
+for it = 1:opts.MaxIter
+    s2old = s2;
+    for t = 1:T
+        [s2(:, t), xh(:, t), Hd(:, t), red(:, t), noRed(:, t)] = vceMonth( ...
+            Ni, rows, Xc, t, have(:, t), s2(:, t), idx.P, opts.Robust);
+    end
+    for c = 1:C
+        if any(noRed(c, :))
+            est = have(c, :) & ~noRed(c, :);
+            if any(est)
+                s2(c, noRed(c, :)) = median(s2(c, est));
+            else
+                s2(c, noRed(c, :)) = s2own(c);
+            end
+        end
+    end
+    dmax = max(abs(s2(:) ./ s2old(:) - 1), [], 'omitnan');
+    if dmax < opts.Tol, break; end
+end
+
+% ---- inter-center residual correlation (honesty diagnostic)
+icc = interCenterCorr(Xc, xh, have);
+
+% ---- assemble combined series with posterior sigmas
+Cs = zeros(n1, n1, T); Ss = zeros(n1, n1, T);
+sCs = zeros(n1, n1, T); sSs = zeros(n1, n1, T);
+for t = 1:T
+    [Cs(:, :, t), Ss(:, :, t)] = shLowLevel.csFromVec(xh(:, t), idx);
+    [sCs(:, :, t), sSs(:, :, t)] = shLowLevel.csFromVec(sqrt(max(Hd(:, t), 0)), idx);
+end
+names = strings(1, C);
+for c = 1:C, names(c) = tsCell{c}.productType; end
+pt = "unknown";
+if all(names == names(1)), pt = names(1); end
+tsComb = shSeries(Cs, Ss = Ss, Epochs = epochs, ProductType = pt, ...
+    GM = GM, R = R, TideSystem = tide, ...
+    SigmaCs = sCs, SigmaSs = sSs, History = sprintf( ...
+    "combined from %d centers, per-(center,month) VCE (robust=%d, %d iters)", ...
+    C, opts.Robust, it));
+w = 1 ./ s2; w = w ./ sum(w, 1, 'omitnan');
+info = struct('s2', s2, 'weights', w, 'redundancy', red, ...
+    'noRedundancy', noRed, 'interCenterCorr', icc, 'nIter', it, 'epochs', epochs, ...
+    'centers', names, 'note', ...
+    ['common-mode errors (shared K-band, AOD1B, tides) are invisible ' ...
+     'to inter-center VCE: posterior sigmas are a lower bound']);
+end
+
+% ---------------------------------------------------------------- local
+function [nmax, tide, GM, R] = checkCenters(tsCell)
+%CHECKCENTERS refuse series that are not one field: count, nmax, tide system, GM and R.
+C = numel(tsCell);
 assert(C >= 2, 'shLowLevel:combineCenters:tooFewCenters', ...
     'Need at least 2 series (got %d).', C);
 nmax = tsCell{1}.nmax;
@@ -128,10 +203,12 @@ for c = 2:C
             c, tsCell{c}.GM, tsCell{c}.R, GM, R);
     end
 end
-idx = shLowLevel.shIndex(nmax, Nmin = 0);
-n1 = nmax + 1;
+end
 
-% ---- per-center noise shapes from own climatology residuals (static)
+function [Ni, rows, s2own] = noiseShapes(tsCell, idx)
+%NOISESHAPES each centre's inverted, trace-normalized noise blocks and its mean
+%   residual variance, from its own climatology residuals.
+C = numel(tsCell);
 Ni = cell(C, 1); rows = []; nb = 0; s2own = zeros(C, 1);
 for c = 1:C
     ts = tsCell{c};
@@ -164,8 +241,11 @@ for c = 1:C
     end
     s2own(c) = 1 / scl;                     % its mean residual variance
 end
+end
 
-% ---- epoch matching against the reference (center 1)
+function [epochs, J, have] = matchEpochs(tsCell, tolerance, allowMissing)
+%MATCHEPOCHS each centre's epoch index per reference epoch (centre 1), NaN where it has none.
+C = numel(tsCell);
 epochs = tsCell{1}.epochs;
 T = numel(epochs);
 J = nan(C, T);
@@ -173,19 +253,22 @@ J(1, :) = 1:T;
 for c = 2:C
     for t = 1:T
         [dt, j] = min(abs(tsCell{c}.epochs - epochs(t)));
-        if dt <= opts.Tolerance, J(c, t) = j; end
+        if dt <= tolerance, J(c, t) = j; end
     end
 end
 have = ~isnan(J);
-if ~opts.AllowMissing
+if ~allowMissing
     keep = all(have, 1);
     epochs = epochs(keep); J = J(:, keep); have = have(:, keep);
     T = numel(epochs);
 end
 assert(T >= 1, 'shLowLevel:combineCenters:noCommonEpochs', ...
-    'No epochs matched across centers within %.3f yr.', opts.Tolerance);
+    'No epochs matched across centers within %.3f yr.', tolerance);
+end
 
-% ---- coefficient stacks in idx order
+function Xc = coefficientStacks(tsCell, J, have, idx)
+%COEFFICIENTSTACKS each centre's coefficient vectors on the matched epochs, NaN where missing.
+[C, T] = size(have);
 Xc = cell(C, 1);
 for c = 1:C
     Xc{c} = nan(idx.P, T);
@@ -197,78 +280,65 @@ for c = 1:C
         end
     end
 end
-
-% ---- VCE iteration, block-wise
-s2 = ones(C, T); s2(~have) = NaN;
-xh = zeros(idx.P, T);
-Hd = zeros(idx.P, T);                                % posterior diag
-red = nan(C, T);
-% a centre alone in its month has no redundancy (r = 0, v = 0): its s2
-% is not estimable there, and q/max(r,1) = 0 would collapse its sigma.
-% It takes that centre's median s2 over its months WITH redundancy
-% instead (its own climatology-residual variance if it has none).
-noRed = false(C, T);
-for it = 1:opts.MaxIter
-    s2old = s2;
-    for t = 1:T
-        cs = find(have(:, t))';
-        qAll = zeros(C, 1); rAll = zeros(C, 1);
-        qB = nan(C, nb); rB = nan(C, nb);
-        for b = 1:nb
-            rb = rows{b};
-            Sw = zeros(numel(rb));
-            for c = cs
-                Sw = Sw + Ni{c}{b} / s2(c, t);
-            end
-            Hb = inv(Sw);
-            v = zeros(numel(rb), 1);
-            for c = cs
-                v = v + (Ni{c}{b} / s2(c, t)) * Xc{c}(rb, t);
-            end
-            xb = Hb * v;
-            xh(rb, t) = xb;
-            Hd(rb, t) = diag(Hb);
-            for c = cs
-                vc = Xc{c}(rb, t) - xb;
-                qB(c, b) = vc' * Ni{c}{b} * vc;
-                rB(c, b) = numel(rb) - trace(Hb * Ni{c}{b}) / s2(c, t);
-            end
-        end
-        for c = cs
-            qAll(c) = sum(qB(c, :));
-            rAll(c) = sum(rB(c, :));
-            if opts.Robust
-                s2(c, t) = median(qB(c, :) ./ max(rB(c, :), 1), 'omitnan');
-            else
-                s2(c, t) = qAll(c) / max(rAll(c), 1);
-            end
-            % guard against exact zero ONLY - any absolute floor here
-            % is a bug: with trace-normalized shapes the factors live at
-            % the DATA variance scale (~1e-20 for Stokes residuals); a
-            % 1e-12 floor clamped all centers to the same value and
-            % returned exact 1:1:1 ratios (diagnosed via the recovery
-            % test + Python reproduction, v2.4.1)
-            s2(c, t) = max(s2(c, t), 1e-300);
-            red(c, t) = rAll(c);
-            noRed(c, t) = rAll(c) <= sqrt(eps) * idx.P;
-        end
-    end
-    for c = 1:C
-        if any(noRed(c, :))
-            est = have(c, :) & ~noRed(c, :);
-            if any(est)
-                s2(c, noRed(c, :)) = median(s2(c, est));
-            else
-                s2(c, noRed(c, :)) = s2own(c);
-            end
-        end
-    end
-    dmax = max(abs(s2(:) ./ s2old(:) - 1), [], 'omitnan');
-    if dmax < opts.Tol, break; end
 end
 
-% ---- inter-center residual correlation (honesty diagnostic)
-V = nan(C, idx.P * T);
+function [s2t, xt, Ht, redt, noRedt] = vceMonth(Ni, rows, Xc, t, haveT, s2t, P, robust)
+%VCEMONTH one VCE step for month t: the block-wise combination, its posterior
+%   diagonal, and each present centre's new factor and partial redundancy.
+C = numel(haveT);
+nb = numel(rows);
+xt = zeros(P, 1);
+Ht = zeros(P, 1);
+redt = nan(C, 1);
+noRedt = false(C, 1);
+cs = find(haveT)';
+qAll = zeros(C, 1); rAll = zeros(C, 1);
+qB = nan(C, nb); rB = nan(C, nb);
+for b = 1:nb
+    rb = rows{b};
+    Sw = zeros(numel(rb));
+    for c = cs
+        Sw = Sw + Ni{c}{b} / s2t(c);
+    end
+    Hb = inv(Sw);
+    v = zeros(numel(rb), 1);
+    for c = cs
+        v = v + (Ni{c}{b} / s2t(c)) * Xc{c}(rb, t);
+    end
+    xb = Hb * v;
+    xt(rb) = xb;
+    Ht(rb) = diag(Hb);
+    for c = cs
+        vc = Xc{c}(rb, t) - xb;
+        qB(c, b) = vc' * Ni{c}{b} * vc;
+        rB(c, b) = numel(rb) - trace(Hb * Ni{c}{b}) / s2t(c);
+    end
+end
+for c = cs
+    qAll(c) = sum(qB(c, :));
+    rAll(c) = sum(rB(c, :));
+    if robust
+        s2t(c) = median(qB(c, :) ./ max(rB(c, :), 1), 'omitnan');
+    else
+        s2t(c) = qAll(c) / max(rAll(c), 1);
+    end
+    % guard against exact zero ONLY - any absolute floor here
+    % is a bug: with trace-normalized shapes the factors live at
+    % the DATA variance scale (~1e-20 for Stokes residuals); a
+    % 1e-12 floor clamped all centers to the same value and
+    % returned exact 1:1:1 ratios (diagnosed via the recovery
+    % test + Python reproduction, v2.4.1)
+    s2t(c) = max(s2t(c), 1e-300);
+    redt(c) = rAll(c);
+    noRedt(c) = rAll(c) <= sqrt(eps) * P;
+end
+end
+
+function icc = interCenterCorr(Xc, xh, have)
+%INTERCENTERCORR empirical correlation of the centres' residuals to the combination.
+C = numel(Xc);
+[P, T] = size(xh);
+V = nan(C, P * T);
 for c = 1:C
     v = Xc{c} - xh; v(:, ~have(c, :)) = NaN;
     V(c, :) = v(:)';
@@ -283,27 +353,4 @@ for a = 1:C
         end
     end
 end
-
-% ---- assemble combined series with posterior sigmas
-Cs = zeros(n1, n1, T); Ss = zeros(n1, n1, T);
-sCs = zeros(n1, n1, T); sSs = zeros(n1, n1, T);
-for t = 1:T
-    [Cs(:, :, t), Ss(:, :, t)] = shLowLevel.csFromVec(xh(:, t), idx);
-    [sCs(:, :, t), sSs(:, :, t)] = shLowLevel.csFromVec(sqrt(max(Hd(:, t), 0)), idx);
-end
-names = strings(1, C);
-for c = 1:C, names(c) = tsCell{c}.productType; end
-pt = "unknown";
-if all(names == names(1)), pt = names(1); end
-tsComb = shSeries(Cs, Ss = Ss, Epochs = epochs, ProductType = pt, ...
-    GM = GM, R = R, TideSystem = tide, ...
-    SigmaCs = sCs, SigmaSs = sSs, History = sprintf( ...
-    "combined from %d centers, per-(center,month) VCE (robust=%d, %d iters)", ...
-    C, opts.Robust, it));
-w = 1 ./ s2; w = w ./ sum(w, 1, 'omitnan');
-info = struct('s2', s2, 'weights', w, 'redundancy', red, ...
-    'noRedundancy', noRed, 'interCenterCorr', icc, 'nIter', it, 'epochs', epochs, ...
-    'centers', names, 'note', ...
-    ['common-mode errors (shared K-band, AOD1B, tides) are invisible ' ...
-     'to inter-center VCE: posterior sigmas are a lower bound']);
 end
