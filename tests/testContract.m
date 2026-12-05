@@ -1552,7 +1552,7 @@ rel = timer('StartDelay', 0.4, 'TimerFcn', @(~, ~) fclose(fid));
 clT = onCleanup(@() delete(rel)); %#ok<NASGU>
 start(rel);
 t0 = tic;
-n = shLowLevel.safeMove(src, dst, Pause = 0.15, Retries = 6);
+n = shLowLevel.safeMove(src, dst, BaseDelay = 0.15, Retries = 6);
 verifyGreaterThan(testCase, n, 1, ...
     'the first attempt must have failed against the held file');
 verifyGreaterThanOrEqual(testCase, toc(t0), 0.15);   % backoff was spent
@@ -2013,8 +2013,10 @@ end
 % found unnamed in any test: shipped paths, error identifiers, and the
 % graphics handles the plot helpers promise.
 
-function testGravisDataFolderResolvesToTheShippedCopies(testCase)
-p = shLowLevel.gravisDataFolder();
+function testShippedGravisFolderResolvesToTheShippedCopies(testCase)
+% gravisDataFolder before 10.6.0; testWP28ShippedGravisFolder holds the
+% deprecated old name
+p = shLowLevel.shippedGravisFolder();
 verifyClass(testCase, p, 'string');
 verifyTrue(testCase, isfolder(p), 'the shipped data/gravis folder must exist');
 % it is the folder the chains fall back to, so it must carry the basins
@@ -2707,15 +2709,15 @@ verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, ModelSeries = tsModel, .
 verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, ModelSeries = tsModel, ...
     SecondSeries = tsSec, MinOverlap = 37), 'shLowLevel:kalmanChain:noOverlap');
 verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, ModelSeries = tsModel, ...
-    SecondSeries = tsSec, SecondNoise = [1 2 3]), ...
+    SecondSeries = tsSec, SecondSigma = [1 2 3]), ...
     'shLowLevel:kalmanChain:badSecondNoise');
 verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, ModelSeries = tsModel, ...
-    SecondSeries = tsSec, SecondNoise = "formal"), ...
+    SecondSeries = tsSec, SecondSigma = "formal"), ...
     'shLowLevel:kalmanChain:badSecondNoise');
 [~, rg] = shLowLevel.kalmanChain(tsObs, ModelSeries = tsModel, ...
-    SecondSeries = tsSec, SecondNoise = 1e-11 * ones(4, 1));
+    SecondSeries = tsSec, SecondSigma = 1e-11 * ones(4, 1));
 verifyEqual(testCase, rg.second.sigma, [0; 0; 1e-11; 1e-11], ...
-    'a given SecondNoise is used as given, 0 where the index holds no degree');
+    'a given SecondSigma is used as given, 0 where the index holds no degree');
 end
 
 function testNeqClimatologyGuards(testCase)
@@ -3244,7 +3246,7 @@ end
 function testLeakageDataDrivenMethodContract(testCase)
 %TESTLEAKAGEDATADRIVENMETHODCONTRACT the method of deviation stays the
 %   default, bit for bit; the method used is reported; an unknown method is
-%   refused; and ts.leakageDataDriven forwards Method to the lane.
+%   refused; and ts.leakageDataDriven forwards Variant to the lane.
 lat = linspace(-89, 89, 33);
 lon = (0:33) * (360/34);
 [LO, LA] = meshgrid(lon, lat);
@@ -3258,12 +3260,12 @@ for k = 1:T
 end
 [a, ia] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = mask);
 [b, ib] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = mask, ...
-    Method = "deviation");
+    Variant = "deviation");
 verifyTrue(testCase, isequal(a, b) && isequaln(ia, ib), ...
     'the default is not the method of deviation');
 verifyEqual(testCase, ia.method, "deviation");
 verifyError(testCase, @() shLowLevel.leakageDataDriven(g, lat, lon, ...
-    Mask = mask, Method = "median"), 'MATLAB:validators:mustBeMember');
+    Mask = mask, Variant = "median"), 'MATLAB:validators:mustBeMember');
 ts = wp7Series(8, 12, 89);
 kn = -0.3 * (1 - exp(-(0:8)' / 3));
 lat2 = linspace(-87, 87, 30);
@@ -3271,16 +3273,16 @@ lon2 = (0:35) * 10;
 [LO2, LA2] = meshgrid(lon2, lat2);
 basin = double(cosd(LA2) .* cosd(LO2 - 40) >= cosd(25));
 [f1, i1] = ts.leakageDataDriven(lat2, lon2, Mask = basin, ...
-    Filter = "gauss300", kn = kn, Method = "scale");
+    Filter = "gauss300", kn = kn, Variant = "scale");
 stack = zeros(numel(lat2), numel(lon2), 12);
 for k = 1:12
     gk = ts.at(k);
     stack(:, :, k) = gk.synthesis(lat2, lon2, Quantity = "ewh", kn = kn);
 end
 [f2, i2] = shLowLevel.leakageDataDriven(stack, lat2, lon2, Mask = basin, ...
-    Filter = "gauss300", Method = "scale", GM = ts.GM, R = ts.R);
+    Filter = "gauss300", Variant = "scale", GM = ts.GM, R = ts.R);
 verifyTrue(testCase, isequal(f1, f2) && isequaln(i1, i2), ...
-    'ts.leakageDataDriven did not forward Method');
+    'ts.leakageDataDriven did not forward Variant');
 verifyEqual(testCase, i1.method, "scale");
 end
 
@@ -4775,7 +4777,7 @@ verifyError(testCase, @() shLowLevel.estimateDegree1(ts3, @(la, lo) true(size(la
     'shLowLevel:estimateDegree1:shortLoveNumbers');
 ep = 2005 + ((1:24)' - 0.5) / 12;
 verifyError(testCase, @() shLowLevel.hydroExtremeIndex(randn(2, 24), ep, ...
-    Mode = "StorageDeficit", PrecipGrid = ones(3, 24)), ...
+    Method = "StorageDeficit", PrecipGrid = ones(3, 24)), ...
     'shLowLevel:hydroExtremeIndex:badPrecip');               % 3 cells vs 2
 verifyError(testCase, @() shLowLevel.leakageCorrect(zeros(7, 12), ...
     linspace(-80, 80, 7), 0:30:330, ResidualRegion = true(2, 2), Quiet = true), ...
@@ -4877,7 +4879,7 @@ verifyError(testCase, @() shLowLevel.greenlandChain(nb, nb, kn = kn, Quiet = tru
 % the same for twsChain: an aux folder holding the tables but no
 % basins_rivbas.json (as a GravIS download has it) reaches the shipped one
 ax = tempname; mkdir(ax); c8 = onCleanup(@() rmIfFolder(ax)); %#ok<NASGU>
-src = shLowLevel.gravisDataFolder();
+src = shLowLevel.shippedGravisFolder();
 for f = dir(fullfile(src, 'GRAVIS-2B_*'))'
     copyfile(fullfile(src, f.name), ax);
 end
@@ -5598,9 +5600,9 @@ end
 x = sin(2 * pi * ep);
 verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep), ...
     'shLowLevel:hydroExtremeIndex:notMidMonth');
-verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Mode = "WSDI"), ...
+verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Method = "WSDI"), ...
     'shLowLevel:hydroExtremeIndex:notMidMonth');
-Sd = shLowLevel.hydroExtremeIndex(x, ep, Mode = "StorageDeficit");
+Sd = shLowLevel.hydroExtremeIndex(x, ep, Method = "StorageDeficit");
 verifyNumElements(testCase, Sd, numel(x));
 epd = 2015 + (0:3*365-1)' / 365;               % daily, 00:00
 [~, info] = shLowLevel.hydroExtremeIndex(sin(2 * pi * epd), epd, ...
@@ -5737,7 +5739,7 @@ verifyError(testCase, @() t7.trendBreaks(Breaks = 2020.2), ...
     'shSeries:trendBreaks:tooFewEpochs');
 t8 = randomSeries(2, 8);                          % d2 = 1
 out = t8.trendBreaks(Breaks = 2020.2);
-verifyTrue(testCase, all(isfinite(out.pValue(:))));
+verifyTrue(testCase, all(isfinite(out.pValueC(:))));
 end
 
 function testRemoveGIANoEpochID(testCase)
@@ -5877,8 +5879,7 @@ d = tempname; mkdir(d);
 cl = onCleanup(@() rmIfFolder(d));
 f = fullfile(d, 'ok.txt');
 drvAWriteText(f, sprintf('block 2 0 2 3\n1 0\n0 1\n'));
-verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = NaN), ...
-    'MATLAB:validators:mustBeInteger');
+verifyEqual(testCase, shLowLevel.readDDK(f, Nmax = NaN), shLowLevel.readDDK(f));
 verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = 2.5), ...
     'MATLAB:validators:mustBeInteger');
 verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = -1), ...
@@ -6580,4 +6581,670 @@ try
 catch
 end
 close(setdiff(findall(groot, 'Type', 'figure'), before));
+end
+
+
+% ------------------------------- WP28: interface consistency (10.6.0)
+
+function testWP28HydroExtremeIndexModeIsMethod(testCase)
+%TESTWP28HYDROEXTREMEINDEXMODEISMETHOD A-016: Mode is deprecated for Method;
+%   the old name warns and gives the identical result, for every method.
+ep = 2003 + ((0:119)' + 0.5) / 12;
+x = sin(2 * pi * ep) + 0.01 * (1:120)';
+for m = ["DSI", "WSDI", "StorageDeficit"]
+    [Zn, in] = shLowLevel.hydroExtremeIndex(x, ep, Method = m);
+    [Zo, io] = verifyWarning(testCase, ...
+        @() shLowLevel.hydroExtremeIndex(x, ep, Mode = m), ...
+        'shLowLevel:hydroExtremeIndex:deprecatedName');
+    verifyEqual(testCase, Zo, Zn);
+    verifyEqual(testCase, io, in);
+end
+verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Mode = "SPI"), ...
+    'MATLAB:validators:mustBeMember');
+end
+
+function testWP28LeakageDataDrivenMethodIsVariant(testCase)
+%TESTWP28LEAKAGEDATADRIVENMETHODISVARIANT A-016: leakageDataDriven's Method is
+%   deprecated for Variant; the old name warns and gives the identical result.
+lat = linspace(-89, 89, 17);
+lon = (0:17) * (360/18);
+[LO, LA] = meshgrid(lon, lat);
+mask = double(cosd(LA) .* cosd(LO - 40) >= cosd(30));
+T = 12;
+t = (0:T-1)' / 12;
+g = zeros(numel(lat), numel(lon), T);
+for k = 1:T
+    g(:, :, k) = (0.1 * sin(2*pi*t(k)) + 0.02 * t(k)) * mask + ...
+        0.03 * cos(2*pi*t(k) + 1) * (1 - mask) .* cosd(LA);
+end
+for v = ["deviation", "scale"]
+    [fn, in] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = mask, Variant = v);
+    [fo, io] = verifyWarning(testCase, @() shLowLevel.leakageDataDriven(g, ...
+        lat, lon, Mask = mask, Method = v), ...
+        'shLowLevel:leakageDataDriven:deprecatedName');
+    verifyEqual(testCase, fo, fn);
+    verifyEqual(testCase, io, in);
+    verifyEqual(testCase, in.method, v);
+end
+end
+
+function testWP28DownloadDataPauseRetriesRenamed(testCase)
+%TESTWP28DOWNLOADDATAPAUSERETRIESRENAMED A-019: downloadData's Pause and
+%   Retries are deprecated for PauseSec and RateLimitRetries; each old name
+%   warns, and the offline ICGEM lane (a local archive) gives the same files.
+src = fullfile(shLowLevel.testDataDir(), 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmdir(mir, 's')); %#ok<NASGU>
+nm = "ITSG-Grace2018_n60_2008-04.gfc";
+copyfile(src, fullfile(mir, nm));
+zf = fullfile(mir, 'series.zip');
+zip(zf, fullfile(mir, char(nm)));
+row = table(1, "01_TEST", "TC", "Series R", "01_TEST/TC/Series R", ...
+    "file://" + string(mir), string(zf), 'VariableNames', ...
+    {'idx', 'group', 'center', 'series', 'path', 'url', 'zip'});
+FL = table(1, nm, string(fullfile(mir, nm)), ...
+    'VariableNames', {'idx', 'name', 'url'});
+base = {'Quiet', true, 'MaxTries', 1, 'FileList', FL};
+dN = tempname; cN = onCleanup(@() rmdir(dN, 's')); %#ok<NASGU>
+[fN, iN] = shLowLevel.downloadData("icgem", row, base{:}, Dest = dN, ...
+    PauseSec = 0, RateLimitRetries = 0);
+dP = tempname; cP = onCleanup(@() rmdir(dP, 's')); %#ok<NASGU>
+[fP, iP] = verifyWarning(testCase, @() shLowLevel.downloadData("icgem", row, ...
+    base{:}, Dest = dP, Pause = 0, RateLimitRetries = 0), ...
+    'shLowLevel:downloadData:deprecatedName');
+dR = tempname; cR = onCleanup(@() rmdir(dR, 's')); %#ok<NASGU>
+[fR, iR] = verifyWarning(testCase, @() shLowLevel.downloadData("icgem", row, ...
+    base{:}, Dest = dR, PauseSec = 0, Retries = 0), ...
+    'shLowLevel:downloadData:deprecatedName');
+verifyEqual(testCase, erase(fP, dP), erase(fN, dN));
+verifyEqual(testCase, erase(fR, dR), erase(fN, dN));
+verifyEqual(testCase, iP.modes, iN.modes);
+verifyEqual(testCase, iR.modes, iN.modes);
+verifyNotEmpty(testCase, fN);
+end
+
+function testWP28SafeMovePauseIsBaseDelay(testCase)
+%TESTWP28SAFEMOVEPAUSEISBASEDELAY A-019: safeMove's Pause is deprecated for
+%   BaseDelay; the old name warns and moves the file as the new one does.
+d = tempname; mkdir(d);
+c = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
+a = fullfile(d, 'a.bin'); b = fullfile(d, 'b.bin');
+writematrix(1, a, 'FileType', 'text');
+nN = shLowLevel.safeMove(a, b, BaseDelay = 0.1);
+writematrix(1, a, 'FileType', 'text');
+nO = verifyWarning(testCase, @() shLowLevel.safeMove(a, b, Pause = 0.1), ...
+    'shLowLevel:safeMove:deprecatedName');
+verifyEqual(testCase, nO, nN);
+verifyTrue(testCase, isfile(b) && ~isfile(a));
+end
+
+function testWP28PlotSHSpectrumRefusesUnknownUnits(testCase)
+%TESTWP28PLOTSHSPECTRUMREFUSESUNKNOWNUNITS A-034: Units other than mm or m
+%   labelled metre values with the given unit; now refused. Any case of mm/m
+%   still works as before.
+fig = figure('Visible', 'off');
+c = onCleanup(@() close(fig)); %#ok<NASGU>
+n = (0:10)';
+spec = struct('degree', n, 'degAmplitude', 1e-3 ./ (n + 1));
+verifyError(testCase, @() shLowLevel.plotSHSpectrum(spec, ...
+    Ax = axes('Parent', fig), Units = "cm"), 'shLowLevel:plotSHSpectrum:badUnits');
+verifyError(testCase, @() shLowLevel.plotSHSpectrum(spec, ...
+    Ax = axes('Parent', fig), Units = 3), 'shLowLevel:plotSHSpectrum:badUnits');
+for u = {'mm', 'm', "MM", 'M'}
+    ax = axes('Parent', fig);
+    shLowLevel.plotSHSpectrum(spec, Ax = ax, Units = u{1});
+    y = get(findobj(ax, 'Type', 'line'), 'YData');
+    if iscell(y), y = y{1}; end
+    verifyEqual(testCase, y(:), spec.degAmplitude(2:end) * 1000^strcmpi(u{1}, 'mm'));
+end
+end
+
+function testWP28TaylorDiagramAx(testCase)
+%TESTWP28TAYLORDIAGRAMAX D-005: taylorDiagram draws into Ax when given and
+%   leaves the current axes alone; without Ax it uses gca as before.
+fig = figure('Visible', 'off');
+c = onCleanup(@() close(fig)); %#ok<NASGU>
+cur = axes('Parent', fig);
+other = axes('Parent', fig);
+axes(cur);
+h = shLowLevel.taylorDiagram(1, [0.8 1.1], [0.9 0.7], Ax = other);
+verifyEqual(testCase, h, other);
+verifyEmpty(testCase, findobj(cur, 'Type', 'line'));
+verifyNotEmpty(testCase, findobj(other, 'Type', 'line'));
+h0 = shLowLevel.taylorDiagram(1, 0.8, 0.9);
+verifyEqual(testCase, h0, cur);
+end
+
+function testWP28ShCoefficientsDeclaredPassThrough(testCase)
+%TESTWP28SHCOEFFICIENTSDECLAREDPASSTHROUGH D-008: compare/spectrum/triangle
+%   declare the lane options and forward only those given: the results equal
+%   the lane called directly, and an option the lane does not take is
+%   refused at the method.
+rng(7);
+C = tril(randn(11)) * 1e-9; S = tril(randn(11), -1) * 1e-9; S(:, 1) = 0;
+C(1, 1) = 1;
+g = shCoefficients(C, S);
+g2 = shCoefficients(C * 1.01, S);
+lat = -80:20:80; lon = 0:30:330;
+[r1, h1] = g.compare(g2, LatDeg = lat, LonDeg = lon, Names = ["a", "b"]);
+[r2, h2] = shLowLevel.compareSolutions(g, g2, LatDeg = lat, LonDeg = lon, ...
+    Names = ["a", "b"]);
+verifyEqual(testCase, r1, r2);
+verifyEqual(testCase, h1, h2);
+verifyEqual(testCase, g.compare(g2), shLowLevel.compareSolutions(g, g2));
+fig = figure('Visible', 'off');
+c = onCleanup(@() close(fig)); %#ok<NASGU>
+ax = axes('Parent', fig);
+hs = g.spectrum(Ax = ax, Units = "m");
+verifyEqual(testCase, ancestor(hs(1), 'axes'), ax);
+ax2 = axes('Parent', fig);
+verifyTrue(testCase, isgraphics(g.triangle(Ax = ax2, Nmax = 5)));
+verifyError(testCase, @() g.spectrum(Ax = ax, Colour = "r"), ...
+    'MATLAB:TooManyInputs');
+end
+
+function testWP28SeriesMatchToleranceDeprecated(testCase)
+%TESTWP28SERIESMATCHTOLERANCEDEPRECATED compareSeries and shSeries.compare:
+%   MatchTolerance warns deprecatedName and gives exactly what Tolerance
+%   with the same value gives; the class wrapper warns once, with its own id.
+tsA = wp28SeriesFixture(4, 24, 281);
+tsB = wp28SeriesFixture(4, 24, 282);
+idx = shLowLevel.shIndex(4);
+b = ones(idx.P, 1);
+rNew = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx, Tolerance = 0.03);
+rOld = verifyWarning(testCase, @() shLowLevel.compareSeries({tsA, tsB}, ...
+    Basin = b, Idx = idx, MatchTolerance = 0.03), ...
+    'shLowLevel:compareSeries:deprecatedName');
+verifyEqual(testCase, rOld, rNew);
+rDef = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx);
+rDef2 = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx, Tolerance = 0.02);
+verifyEqual(testCase, rDef, rDef2, 'the default Tolerance is 0.02 yr, as MatchTolerance was');
+cNew = tsA.compare(tsB, Basin = b, Idx = idx, Tolerance = 0.03);
+verifyEqual(testCase, cNew, rNew, 'ts.compare is not the lane');
+cOld = verifyWarning(testCase, @() tsA.compare(tsB, Basin = b, Idx = idx, ...
+    MatchTolerance = 0.03), 'shSeries:compare:deprecatedName');
+verifyEqual(testCase, cOld, rNew);
+% the wrapper translates before forwarding, so the lane does not warn again
+lastwarn('');
+warning('off', 'shSeries:compare:deprecatedName');
+cleanup = onCleanup(@() warning('on', 'shSeries:compare:deprecatedName'));
+tsA.compare(tsB, Basin = b, Idx = idx, MatchTolerance = 0.03);
+[~, id] = lastwarn;
+verifyNotEqual(testCase, id, 'shLowLevel:compareSeries:deprecatedName');
+end
+
+function testWP28SeriesCompareDeclaredOptions(testCase)
+%TESTWP28SERIESCOMPAREDECLAREDOPTIONS D-008: ts.compare declares the lane's
+%   options (no varargin) and forwards only those given; an unknown option
+%   is refused by the method itself.
+tsA = wp28SeriesFixture(4, 24, 283);
+tsB = wp28SeriesFixture(4, 24, 284);
+idx = shLowLevel.shIndex(4);
+b = (1:idx.P)';
+c1 = tsA.compare({tsB}, Basin = b, Idx = idx, Names = ["a", "b"]);
+c2 = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx, Names = ["a", "b"]);
+verifyEqual(testCase, c1, c2);
+verifyError(testCase, @() tsA.compare(tsB, Bogus = 1), ...
+    ?MException);
+end
+
+function testWP28SeriesSecondSigmaDeprecated(testCase)
+%TESTWP28SERIESSECONDSIGMADEPRECATED kalmanChain and shSeries.kalman:
+%   SecondNoise warns deprecatedName and gives exactly what SecondSigma
+%   with the same value gives.
+tsObs = wp28SeriesFixture(3, 36, 285);
+tsSec = wp28SeriesFixture(3, 36, 286);
+tsModel = wp28SeriesFixture(3, 60, 287);
+sig = 1e-11 * ones(4, 1);
+args = {'ModelSeries', tsModel, 'SecondSeries', tsSec, 'MinOverlap', 12, ...
+    'SecondTolerance', 0.02};
+[aN, rN] = shLowLevel.kalmanChain(tsObs, args{:}, SecondSigma = sig);
+[aO, rO] = verifyWarning(testCase, @() shLowLevel.kalmanChain(tsObs, args{:}, ...
+    SecondNoise = sig), 'shLowLevel:kalmanChain:deprecatedName');
+verifyEqual(testCase, aO, aN);
+verifyEqual(testCase, rO, rN);
+verifyEqual(testCase, rN.second.sigma, [0; 0; 1e-11; 1e-11]);
+[bO, iO] = verifyWarning(testCase, @() tsObs.kalman(args{:}, SecondNoise = sig), ...
+    'shSeries:kalman:deprecatedName');
+verifyEqual(testCase, bO, aN);
+verifyEqual(testCase, iO, rN);
+verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, args{:}, ...
+    SecondSigma = [1 2 3]), 'shLowLevel:kalmanChain:badSecondNoise');
+end
+
+function testWP28SeriesCombineCentersSigma2(testCase)
+%TESTWP28SERIESCOMBINECENTERSSIGMA2 A-020: combineCenters' info carries
+%   sigma2 and w, equal to the deprecated s2 and weights.
+tc = cell(1, 3);
+for c = 1:3
+    tc{c} = wp28SeriesFixture(4, 12, 290 + c);
+end
+[~, info] = shLowLevel.combineCenters(tc, MaxIter = 2);
+verifyEqual(testCase, info.sigma2, info.s2);
+verifyEqual(testCase, info.w, info.weights);
+end
+
+function testWP28SeriesClimatologyEvalAt(testCase)
+%TESTWP28SERIESCLIMATOLOGYEVALAT A-027: shClimatology.eval warns
+%   deprecatedName and returns exactly evalAt's field.
+clim = wp28SeriesFixture(4, 24, 295).climatology(Periods = 0.5 / 1.1);
+g1 = clim.evalAt(2006.37);
+g0 = verifyWarning(testCase, @() clim.eval(2006.37), ...
+    'shClimatology:eval:deprecatedName');
+verifyEqual(testCase, g0, g1);
+end
+
+function testWP28SeriesTrendBreaksFC(testCase)
+%TESTWP28SERIESTRENDBREAKSFC A-028: trendBreaks' FC and pValueC equal the
+%   deprecated F and pValue.
+out = wp28SeriesFixture(3, 36, 296).trendBreaks(Breaks = 2006.5);
+verifyEqual(testCase, out.FC, out.F);
+verifyEqual(testCase, out.pValueC, out.pValue);
+end
+
+function testWP28SeriesConstructorSizes(testCase)
+%TESTWP28SERIESCONSTRUCTORSIZES D-010: the raw-stack constructor refuses
+%   sigma stacks and Names of another size, which it attached to the wrong
+%   epochs before.
+n1 = 4; T = 5;
+C = randn(n1, n1, T); S = randn(n1, n1, T);
+ep = 2000 + (T:-1:1)';                         % reversed: the sort permutes
+sg = ones(n1, n1, T);
+verifyError(testCase, @() shSeries(C, Ss = S, Epochs = ep, ...
+    SigmaCs = sg(:, :, 1:T-1), SigmaSs = sg(:, :, 1:T-1)), ...
+    'shSeries:shSeries:badSigma');
+verifyError(testCase, @() shSeries(C, Ss = S, Epochs = ep, SigmaCs = sg), ...
+    'shSeries:shSeries:badSigma');
+verifyError(testCase, @() shSeries(C, Ss = S, Epochs = ep, SigmaSs = sg), ...
+    'shSeries:shSeries:badSigma');
+verifyError(testCase, @() shSeries(C, Ss = S, Epochs = ep, ...
+    SigmaCs = ones(n1 + 1, n1 + 1, T), SigmaSs = ones(n1 + 1, n1 + 1, T)), ...
+    'shSeries:shSeries:badSigma');
+verifyError(testCase, @() shSeries(C, Ss = S, Epochs = ep, ...
+    Names = ["a"; "b"]), 'shSeries:shSeries:badNames');
+ts = shSeries(C, Ss = S, Epochs = ep, SigmaCs = sg, SigmaSs = 2 * sg, ...
+    Names = "n" + string((1:T)'));
+verifyEqual(testCase, ts.names, "n" + string((T:-1:1)'));
+verifyEqual(testCase, ts.sigmaSs, 2 * sg);
+end
+
+function testWP28SeriesForwardedOptions(testCase)
+%TESTWP28SERIESFORWARDEDOPTIONS D-011: ts.climatology forwards HuberK and
+%   MaxIter, ts.leakageDataDriven forwards Algorithm, each only when given.
+ts = wp28SeriesFixture(4, 24, 297);
+[c0, r0] = ts.climatology(Robust = true);
+[c1, r1] = ts.climatology(Robust = true, HuberK = 1.5, MaxIter = 10);
+verifyEqual(testCase, c1, c0, 'HuberK/MaxIter at the lane defaults change the fit');
+verifyEqual(testCase, r1, r0);
+n1 = ts.nmax + 1;
+X = [reshape(ts.Cs, n1^2, ts.nEpochs); reshape(ts.Ss, n1^2, ts.nEpochs)];
+[~, ~, coef] = shLowLevel.fitDeterministicModel(X, ts.epochs, Robust = true, ...
+    T0 = mean(ts.epochs), HuberK = 1.0, MaxIter = 3);
+c2 = ts.climatology(Robust = true, HuberK = 1.0, MaxIter = 3);
+verifyEqual(testCase, c2.trendC, reshape(coef(2, 1:n1^2), n1, n1), ...
+    'HuberK/MaxIter are not forwarded');
+verifyNotEqual(testCase, c2.trendC, c0.trendC, 'HuberK = 1 should change the robust fit');
+lat = linspace(-80, 80, 17);
+lon = (0:23) * 15;
+[LO, LA] = meshgrid(lon, lat);
+mask = double(cosd(LA) .* cosd(LO - 40) >= cosd(30));
+kn = [0; 0.021; -0.3054; -0.1960; -0.1336];
+[f1, i1] = ts.leakageDataDriven(lat, lon, Mask = mask, Filter = "gauss500", ...
+    kn = kn, Algorithm = "chain");
+stack = zeros(numel(lat), numel(lon), ts.nEpochs);
+for k = 1:ts.nEpochs
+    stack(:, :, k) = ts.at(k).synthesis(lat, lon, Quantity = "ewh", kn = kn);
+end
+[f2, i2] = shLowLevel.leakageDataDriven(stack, lat, lon, Mask = mask, ...
+    Filter = "gauss500", Algorithm = "chain", GM = ts.GM, R = ts.R);
+verifyEqual(testCase, f1, f2);
+verifyEqual(testCase, i1, i2);
+verifyEqual(testCase, string(i1.algorithm), "chain");
+[~, i3] = ts.leakageDataDriven(lat, lon, Mask = mask, Filter = "gauss500", ...
+    kn = kn, Algorithm = "operator");
+verifyEqual(testCase, string(i3.algorithm), "operator", 'Algorithm is not forwarded');
+end
+
+function testWP28SeriesLeakageDataDrivenVariant(testCase)
+%TESTWP28SERIESLEAKAGEDATADRIVENVARIANT A-016: ts.leakageDataDriven declares
+%   Variant; the deprecated Method warns once, with the shSeries identifier
+%   (the wrapper forwards only Variant, so the lane does not warn again),
+%   and gives exactly what Variant with the same value gives.
+ts = wp28SeriesFixture(4, 24, 298);
+lat = linspace(-80, 80, 17);
+lon = (0:23) * 15;
+[LO, LA] = meshgrid(lon, lat);
+mask = double(cosd(LA) .* cosd(LO - 40) >= cosd(30));
+kn = [0; 0.021; -0.3054; -0.1960; -0.1336];
+a = {'Mask', mask, 'Filter', "gauss500", 'kn', kn};
+for v = ["deviation", "scale"]
+    [fN, iN] = ts.leakageDataDriven(lat, lon, a{:}, Variant = v);
+    [fO, iO] = verifyWarning(testCase, @() ts.leakageDataDriven(lat, lon, a{:}, ...
+        Method = v), 'shSeries:leakageDataDriven:deprecatedName');
+    verifyEqual(testCase, fO, fN);
+    verifyEqual(testCase, iO, iN);
+    verifyEqual(testCase, iN.method, v);
+end
+ws = warning('off', 'shSeries:leakageDataDriven:deprecatedName');
+c = onCleanup(@() warning(ws)); %#ok<NASGU>
+verifyWarningFree(testCase, @() ts.leakageDataDriven(lat, lon, a{:}, ...
+    Method = "scale"));
+end
+
+function testWP28ShippedGravisFolder(testCase)
+%TESTWP28SHIPPEDGRAVISFOLDER A-018: shippedGravisFolder returns the shipped
+%   data/gravis folder; the old name gravisDataFolder warns
+%   shLowLevel:gravisDataFolder:deprecatedName and returns the same path.
+p = shLowLevel.shippedGravisFolder();
+verifyClass(testCase, p, 'string');
+verifyTrue(testCase, isscalar(p) && isfolder(p));
+verifyTrue(testCase, endsWith(p, fullfile('data', 'gravis')));
+verifyTrue(testCase, isfile(fullfile(p, "basins_rivbas.json")));
+old = verifyWarning(testCase, @() shLowLevel.gravisDataFolder(), ...
+    'shLowLevel:gravisDataFolder:deprecatedName');
+verifyEqual(testCase, old, p);
+end
+
+function testWP28GravisFolderOption(testCase)
+%TESTWP28GRAVISFOLDEROPTION D-001: GravisFolder= is the positional
+%   GRAVISFOLDER by name in gravisL2B and twsChain: the option, the
+%   positional argument and (for the shipped folder) neither give
+%   identical results. Synthetic GSM-2 months
+%   of 2005 (the shipped GravIS tables cover them).
+d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
+n1 = 7;
+rng(2801);
+lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
+first = [1 32 60 91 121 152]; last = [31 59 90 120 151 181];
+for k = 1:numel(first)
+    C = 1e-10 * tril(randn(n1)); C(1, 1) = 1;
+    g = shCoefficients(C, 1e-10 * lowS .* randn(n1));
+    g.write(fullfile(d, sprintf("GSM-2_2005%03d-2005%03d_TEST.gfc", ...
+        first(k), last(k))), Sidecar = false);
+end
+gf = shLowLevel.shippedGravisFolder();
+% gravisL2B
+[tsP, repP] = shLowLevel.gravisL2B(d, gf, Quiet = true);
+[tsO, repO] = shLowLevel.gravisL2B(d, GravisFolder = gf, Quiet = true);
+[tsN, repN] = shLowLevel.gravisL2B(d, Quiet = true);
+for r = {repO, repN}
+    verifyEqual(testCase, rmfield(r{1}, 'created'), rmfield(repP, 'created'));
+end
+for t = {tsO, tsN}
+    verifyEqual(testCase, t{1}.Cs, tsP.Cs);
+    verifyEqual(testCase, t{1}.Ss, tsP.Ss);
+    verifyEqual(testCase, t{1}.epochs, tsP.epochs);
+end
+% twsChain
+a = {'kn', zeros(n1, 1), 'Filter', "none", 'Basins', "Elbe River", ...
+    'GridStep', 5, 'GIAFile', "", 'Quiet', true};
+outP = shLowLevel.twsChain(d, gf, a{:});
+outO = shLowLevel.twsChain(d, a{:}, GravisFolder = gf);
+verifyEqual(testCase, outO, outP);
+end
+
+function testWP28GravisFolderOptionIceChains(testCase)
+%TESTWP28GRAVISFOLDEROPTIONICECHAINS D-001: greenlandChain and
+%   antarcticaChain give identical results for GravisFolder= and the
+%   positional GRAVISFOLDER, on a precomputed trend grid (the folder
+%   resolves the basin file).
+gf = shLowLevel.shippedGravisFolder();
+lat = (-89:2:89)'; lon = (1:2:359)';
+[LO, LA] = meshgrid(lon, lat);
+tg = 0.01 * exp(-((LA - 72).^2 + (LO - 318).^2 / 4) / 30);
+S = struct('trendGrid', tg, 'lat', lat, 'lon', lon, 'sigTrend', NaN);
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+c0 = onCleanup(@() warning(ws));
+b = {'kn', zeros(200, 1), 'TrendGrid', S, 'Filter', "none", ...
+    'NoiseLevel', 1e-6, 'MaxIter', 3, 'NeighbourBoxes', [], 'Quiet', true};
+for f = {@shLowLevel.greenlandChain, @shLowLevel.antarcticaChain}
+    [gP, rP] = f{1}("", gf, b{:});
+    [gO, rO] = f{1}("", b{:}, GravisFolder = gf);
+    verifyEqual(testCase, gO, gP);
+    verifyEqual(testCase, rmfield(rO, 'created'), rmfield(rP, 'created'));
+end
+end
+
+function testWP28TwoGravisFolders(testCase)
+%TESTWP28TWOGRAVISFOLDERS D-001: a GRAVISFOLDER and a different
+%   GravisFolder= are refused with <function>:twoGravisFolders before any
+%   data is read.
+nf = tempname;
+verifyError(testCase, @() shLowLevel.gravisL2B(nf, "a", GravisFolder = "b"), ...
+    'shLowLevel:gravisL2B:twoGravisFolders');
+verifyError(testCase, @() shLowLevel.twsChain(nf, "a", kn = zeros(7, 1), ...
+    GravisFolder = "b"), 'shLowLevel:twsChain:twoGravisFolders');
+verifyError(testCase, @() shLowLevel.greenlandChain(nf, "a", ...
+    GravisFolder = "b"), 'shLowLevel:greenlandChain:twoGravisFolders');
+verifyError(testCase, @() shLowLevel.antarcticaChain(nf, "a", ...
+    GravisFolder = "b"), 'shLowLevel:antarcticaChain:twoGravisFolders');
+end
+
+function testWP28ObpOceanNoKn(testCase)
+%TESTWP28OBPOCEANNOKN A-031: obpChain and oceanChain raise noKn, as the
+%   sibling chains do (missingKn before 10.6.0).
+verifyError(testCase, @() shLowLevel.obpChain(tempdir), ...
+    'shLowLevel:obpChain:noKn');
+verifyError(testCase, @() shLowLevel.oceanChain(tempdir), ...
+    'shLowLevel:oceanChain:noKn');
+end
+
+function testWP28ObpOceanGMR(testCase)
+%TESTWP28OBPOCEANGMR D-004: obpChain and oceanChain take GM and R; the
+%   defaults are the former literals (an explicit pass of them is
+%   identical), and R reaches the pixel areas (oceanArea scales by the
+%   square of R exactly).
+d = tempname; mkdir(d); c1 = onCleanup(@() rmdir(d, 's'));
+gadD = tempname; mkdir(gadD); c2 = onCleanup(@() rmdir(gadD, 's'));
+nmax = 6; n1 = nmax + 1;
+mn = shLowLevel.readSHM(fullfile(shLowLevel.shippedGravisFolder(), ...
+    "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"), Nmax = nmax);
+first = [1 32 60 91 121 152 182 213]; last = [31 59 90 120 151 181 212 243];
+rng(2802);
+lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
+gD = shCoefficients(1e-10 * tril(randn(n1)), 1e-10 * lowS .* randn(n1));
+for k = 1:numel(first)
+    g = shCoefficients(mn.C + 1e-10 * k * tril(randn(n1)), ...
+        mn.S + 1e-10 * lowS .* randn(n1));
+    nm = sprintf("2005%03d-2005%03d_TEST.gfc", first(k), last(k));
+    g.write(fullfile(d, "GSM-2_" + nm), Sidecar = false);
+    gD.write(fullfile(gadD, "GAD-2_" + nm), Sidecar = false);
+end
+GM0 = 3.986004415e14; R0 = 6378136.3;
+a = {'kn', zeros(n1, 1), 'OceanMask', @(la, lo) la < 0, 'GridStep', 10, ...
+    'CoastBufferKm', 0, 'Filter', "none"};
+[o0, r0] = shLowLevel.oceanChain(d, a{:});
+[o1, r1] = shLowLevel.oceanChain(d, a{:}, GM = GM0, R = R0);
+verifyEqual(testCase, o1, o0);
+verifyEqual(testCase, r1, r0);
+o2 = shLowLevel.oceanChain(d, a{:}, R = 2 * R0);
+verifyEqual(testCase, o2.oceanArea, 4 * o0.oceanArea, RelTol = 1e-15);
+b = {'kn', zeros(n1, 1), 'OceanMask', @(la, lo) la < 0, 'GridStep', 10, ...
+    'GADFolder', gadD};
+[p0, q0] = shLowLevel.obpChain(d, b{:});
+[p1, q1] = shLowLevel.obpChain(d, b{:}, GM = GM0, R = R0);
+verifyEqual(testCase, p1, p0);
+verifyEqual(testCase, q1, q0);
+p2 = shLowLevel.obpChain(d, b{:}, R = 2 * R0);
+verifyNotEqual(testCase, p2.grid, p0.grid);
+end
+
+function testWP28LegendreALFRejectsDegreeLatitude(testCase)
+% D-013: a latitude in degrees gave plausible numbers; it now fails the
+% arguments block. Radians, the poles, a single latitude and a
+% complex-step argument (derivative probes) still pass.
+verifyError(testCase, @() shLowLevel.legendreALF(10, deg2rad(45) * 180 / pi), ...
+    'MATLAB:validators:mustBeInRange');
+verifyError(testCase, @() shLowLevel.legendreALF(10, NaN), ...
+    'MATLAB:validators:mustBeInRange');
+verifyError(testCase, @() shLowLevel.legendreALF(-1, 0.3), ...
+    'MATLAB:validators:mustBeNonnegative');
+verifyError(testCase, @() shLowLevel.legendreALF(2.5, 0.3), ...
+    'MATLAB:validators:mustBeInteger');
+P = shLowLevel.legendreALF(4, [-pi/2, 0, pi/2]);
+verifySize(testCase, P, [5 5 3]);
+verifyClass(testCase, shLowLevel.legendreALF(4, single(0.3)), 'double');
+Pc = shLowLevel.legendreALF(4, 0.3 + 1i*1e-30);
+verifyEqual(testCase, real(Pc), shLowLevel.legendreALF(4, 0.3));
+verifyEqual(testCase, shLowLevel.legendreALF(3, zeros(1, 0)), zeros(4, 4, 0));
+end
+
+function testWP28ShEvalGFCTAndCrossoverArguments(testCase)
+% D-013: shEvalGFCT and shSpectralCrossover validate their inputs.
+model = struct('C', zeros(3), 'S', zeros(3), 'variableTerms', ...
+    struct('type', 'trnd', 'n', 2, 'm', 0, 'C', 1e-11, 'S', 0, ...
+    't0', 2005, 't1', NaN, 'period', NaN));
+[Ct, ~] = shLowLevel.shEvalGFCT(model, 2006);
+verifyEqual(testCase, Ct(3, 1), 1e-11);
+verifyError(testCase, @() shLowLevel.shEvalGFCT(model, [2006 2007]), ...
+    'MATLAB:validation:IncompatibleSize');
+verifyError(testCase, @() shLowLevel.shEvalGFCT({model}, 2006), ...
+    'MATLAB:validation:UnableToConvert');
+spec = struct('degree', (0:3)', 'degAmplitude', [1; 1; 1; 1], ...
+    'errAmplitude', [0.1; 0.5; 2; 3]);
+verifyEqual(testCase, shLowLevel.shSpectralCrossover(spec), 2);
+verifyError(testCase, @() shLowLevel.shSpectralCrossover([spec, spec]), ...
+    'MATLAB:validation:IncompatibleSize');
+end
+
+function testWP28MissingLoveNumbersRaisesDocumentedId(testCase)
+% D-014: omitting a REQUIRED Love-number option raised MATLAB's
+% "Unrecognized field"; it now raises the documented missingLoveNumbers.
+L = 4;
+C = zeros(L+1); S = zeros(L+1); C(3, 1) = 1e-10;
+k = -0.3 * ones(L+1, 1); h = -0.6 * ones(L+1, 1); l = 0.02 * ones(L+1, 1);
+lat = [-30 0 30]; lon = [0 90 180];
+id = 'shLowLevel:shSynthesisDeformation:missingLoveNumbers';
+verifyError(testCase, @() shLowLevel.shSynthesisDeformation(C, S, 6.4e6, lat, lon, ...
+    hn = h, ln = l), id);
+verifyError(testCase, @() shLowLevel.shSynthesisDeformation(C, S, 6.4e6, lat, lon, ...
+    kn = k, ln = l), id);
+verifyError(testCase, @() shLowLevel.shSynthesisDeformation(C, S, 6.4e6, lat, lon, ...
+    kn = k, hn = h), id);
+up = shLowLevel.shSynthesisDeformation(C, S, 6.4e6, lat, lon, kn = k, hn = h, ln = l);
+verifySize(testCase, up, [3 3]);
+idx = shLowLevel.shIndex(L, Nmin = 0);
+ocean = true(10, 1);
+id = 'shLowLevel:seaLevelFingerprint:missingLoveNumbers';
+verifyError(testCase, @() shLowLevel.seaLevelFingerprint(ocean, ocean, idx, hn = h), id);
+verifyError(testCase, @() shLowLevel.seaLevelFingerprint(ocean, ocean, idx, kn = k), id);
+end
+
+function testWP28AssertIdentifiers(testCase)
+% D-017: the asserts without an identifier now raise documented ids,
+% with the message text unchanged.
+idx = shLowLevel.shIndex(3, Nmin = 2);
+P = idx.P;
+X = randn(P, 6);
+verifyError(testCase, @() shLowLevel.buildNoiseCov(X, idx, Mode = 'full', ...
+    FullCov = eye(P + 1)), 'shLowLevel:buildNoiseCov:badFullCov');
+verifyError(testCase, @() shLowLevel.buildNoiseCov(X, idx, Mode = 'full'), ...
+    'shLowLevel:buildNoiseCov:badFullCov');
+verifyError(testCase, @() shLowLevel.buildNoiseCov(X(2:end, :), idx), ...
+    'shLowLevel:buildNoiseCov:sizeMismatch');
+verifyError(testCase, @() shLowLevel.buildSignalCov(X(2:end, :), eye(P), idx), ...
+    'shLowLevel:buildSignalCov:sizeMismatch');
+verifyError(testCase, @() shLowLevel.vceRescale(eye(P), X, idx, Nmin = 4), ...
+    'shLowLevel:vceRescale:noRows');
+t = 2005 + (0:11)' / 12;
+verifyError(testCase, @() shLowLevel.fitDeterministicModel(randn(P, 11), t), ...
+    'shLowLevel:fitDeterministicModel:sizeMismatch');
+verifyError(testCase, @() shLowLevel.fitDeterministicModel(randn(P, 12), t, ...
+    Weights = ones(11, 1)), 'shLowLevel:fitDeterministicModel:badWeights');
+verifyError(testCase, @() shLowLevel.fitDeterministicModel(randn(P, 12), t, ...
+    Weights = [-1; ones(11, 1)]), 'shLowLevel:fitDeterministicModel:badWeights');
+try
+    shLowLevel.fitDeterministicModel(randn(P, 12), t, Weights = ones(11, 1));
+catch err
+    verifyEqual(testCase, err.message, 'Weights must be T x 1, nonnegative.');
+end
+end
+
+function testWP28FetchICGEMEmptyDownloadId(testCase)
+% D-017: the private ICGEM lane's empty-download assert raises
+% shLowLevel:downloadData:badFile (a local url is copied, the lane's
+% testing path).
+src = [tempname, '.dat'];
+fid = fopen(src, 'w'); fclose(fid);
+dest = tempname;
+c = onCleanup(@() wp28CleanUp(src, dest)); %#ok<NASGU>
+row = table("m", string(src), 'VariableNames', {'name', 'url'});
+verifyError(testCase, @() shLowLevel.downloadData("icgem", row, ...
+    Dest = string(dest), Quiet = true), 'shLowLevel:downloadData:badFile');
+end
+
+function testWP28NmaxNaNMeansNoTruncation(testCase)
+% D-018: readDDK and readLoveNumbers accept Nmax [] or NaN as "no
+% truncation", like the other readers' NaN.
+W = struct('nmax', 3, 'blocks', struct('m', 0, 'cs', 0, 'n', (0:3)', ...
+    'M', magic(4)), 'name', "t");
+verifyEqual(testCase, shLowLevel.readDDK(W, Nmax = NaN), shLowLevel.readDDK(W));
+verifyEqual(testCase, shLowLevel.readDDK(W, Nmax = []), shLowLevel.readDDK(W));
+W2 = shLowLevel.readDDK(W, Nmax = 2);
+verifyEqual(testCase, W2.nmax, 2);
+verifyError(testCase, @() shLowLevel.readDDK(W, Nmax = 2.5), ...
+    'MATLAB:validators:mustBeInteger');
+verifyError(testCase, @() shLowLevel.readDDK(W, Nmax = -1), ...
+    'MATLAB:validators:mustBeNonnegative');
+f = [tempname, '.txt'];
+fid = fopen(f, 'w');
+fprintf(fid, '%d %.4f %.4f %.4f\n', [(0:5); -0.3 * (0:5); -0.5 * (0:5); 0.1 * (0:5)]);
+fclose(fid);
+c = onCleanup(@() delete(f)); %#ok<NASGU>
+L0 = shLowLevel.readLoveNumbers(f, Columns = "n k h l");
+verifyEqual(testCase, shLowLevel.readLoveNumbers(f, Columns = "n k h l", Nmax = NaN), L0);
+L3 = shLowLevel.readLoveNumbers(f, Columns = "n k h l", Nmax = 3);
+verifyEqual(testCase, numel(L3.kn), 4);
+end
+
+function testWP28DemoUnknownCaseBeforeAnyRuns(testCase)
+% D-020: an unknown id is rejected before the first case runs (before
+% 10.6.0, D01 ran first and printed its banner).
+log = [tempname, '.txt'];
+c = onCleanup(@() wp28DeleteIfFile(log)); %#ok<NASGU>
+diary(log);
+try
+    demo_shAnalysis(["D01", "noSuchCase"], Visible = false);
+    id = ''; msg = '';
+catch err
+    id = err.identifier; msg = err.message;
+end
+diary off
+verifyEqual(testCase, id, 'shAnalysis:demo:unknownCase');
+verifyEqual(testCase, msg, 'Unknown case noSuchCase (try "list").');
+verifyFalse(testCase, contains(fileread(log), '=== D01'));
+end
+
+function ts = wp28SeriesFixture(nmax, T, seed)
+%WP28SERIESFIXTURE Deterministic raw-stack series: coefficients falling as
+%   1/(n+1)^2, a trend and an annual term, formal sigmas, monthly epochs.
+rng(seed);
+n1 = nmax + 1;
+dec = 1 ./ ((0:nmax)' + 1) .^ 2;
+ep = 2005 + ((1:T)' - 0.5) / 12;
+A = tril(randn(n1) .* dec) * 1e-9;
+Cs = zeros(n1, n1, T);
+Ss = zeros(n1, n1, T);
+for k = 1:T
+    dt = ep(k) - 2006;
+    Cs(:, :, k) = tril(randn(n1) .* dec) * 1e-10 + A * (0.3 * dt + ...
+        cos(2 * pi * dt));
+    s = tril(randn(n1) .* dec) * 1e-10 + A * sin(2 * pi * dt);
+    s(:, 1) = 0;
+    Ss(:, :, k) = s;
+end
+sig = repmat(tril(1e-11 * ones(n1)), 1, 1, T);
+ts = shSeries(Cs, Ss = Ss, Epochs = ep, SigmaCs = sig, SigmaSs = sig);
+end
+
+function wp28DeleteIfFile(f)
+%WP28DELETEIFFILE Stop the diary and delete its file if it exists.
+diary off
+if isfile(f), delete(f); end
+end
+
+function wp28CleanUp(src, dest)
+%WP28CLEANUP Delete a temporary source file and destination folder.
+if isfile(src), delete(src); end
+if isfolder(dest), rmdir(dest, 's'); end
 end

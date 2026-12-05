@@ -119,8 +119,8 @@ verifyEqual(testCase, clim.trendC, trend, 'AbsTol', 1e-7);
 verifyEqual(testCase, clim.cosAnnC, ca,   'AbsTol', 1e-7);
 verifyEqual(testCase, clim.sinAnnC, sa,   'AbsTol', 1e-7);
 verifyEqual(testCase, clim.cosSemiC, csm, 'AbsTol', 1e-7);
-% eval reproduces the series
-g = clim.eval(t(10));
+% evalAt reproduces the series
+g = clim.evalAt(t(10));
 verifyEqual(testCase, g.C, Cs(:,:,10), 'AbsTol', 1e-6);
 % residuals at noise level
 verifyLessThan(testCase, max(abs(resid.Cs(:))), 1e-7);
@@ -1250,7 +1250,7 @@ end
 [tsComb, info] = shLowLevel.combineCenters(tsC, MaxIter = 8);
 % factor RATIOS recovered (VCE fixes relative scale per month; compare
 % medians across months, generous tolerance for T*P statistics)
-med = median(info.s2, 2);
+med = median(info.sigma2, 2);
 ratio = med / med(1);
 verifyEqual(testCase, ratio, s2true / s2true(1), 'RelTol', 0.5);
 % combined closer to truth than the worst center, month-wise stack
@@ -1350,9 +1350,9 @@ for t = 1:T
 end
 ts = shSeries(Cs, Ss = Ss, Epochs = ep);
 out = ts.trendBreaks(Breaks = tb);
-verifyGreaterThan(testCase, out.F(3, 1), 10);         % Python: F ~ 23
-verifyLessThan(testCase, out.pValue(3, 1), 0.01);
-verifyGreaterThan(testCase, out.pValue(3, 2), 0.01);  % null survives
+verifyGreaterThan(testCase, out.FC(3, 1), 10);         % Python: F ~ 23
+verifyLessThan(testCase, out.pValueC(3, 1), 0.01);
+verifyGreaterThan(testCase, out.pValueC(3, 2), 0.01);  % null survives
 % hinge slope recovered
 verifyEqual(testCase, out.hingeC(3, 1), 0.02, 'AbsTol', 0.01);
 end
@@ -2810,7 +2810,7 @@ function testHydroExtremeIndexDeficit(testCase)
 rng(22, 'twister');
 T = 120; ep = 2000 + (0:T-1)' / 12 + 1/24;
 x = cumsum(randn(T, 1));
-[Sd, inf1] = shLowLevel.hydroExtremeIndex(x, ep, Mode = "StorageDeficit");
+[Sd, inf1] = shLowLevel.hydroExtremeIndex(x, ep, Method = "StorageDeficit");
 verifyTrue(testCase, isnan(Sd(1)));
 verifyGreaterThanOrEqual(testCase, min(Sd(2:end)), 0);
 [~, im] = max(x(1:end-1));
@@ -2818,7 +2818,7 @@ verifyEqual(testCase, Sd(im + 1), 0, AbsTol = 1e-12);
 verifyEqual(testCase, string(inf1.mode), "StorageDeficit");
 P = max(0, 5 + 4 * randn(T, 1));
 [fpi, inf2] = shLowLevel.hydroExtremeIndex(x, ep, ...
-    Mode = "StorageDeficit", PrecipGrid = P);
+    Method = "StorageDeficit", PrecipGrid = P);
 verifyEqual(testCase, max(fpi), 1, AbsTol = 1e-12);
 verifyEqual(testCase, string(inf2.mode), "FPI");
 % grid shape passthrough: 2 x 3 x T in, same out
@@ -2954,7 +2954,7 @@ function testObpChainContract(testCase)
 %TESTOBPCHAINCONTRACT kn and GADFolder are required - OBP without GAD
 %   is not OBP, and no reference frame is ever assumed.
 verifyError(testCase, @() shLowLevel.obpChain(tempdir), ...
-    'shLowLevel:obpChain:missingKn');
+    'shLowLevel:obpChain:noKn');
 verifyError(testCase, ...
     @() shLowLevel.obpChain(tempdir, kn = (0:90)' * 0), ...
     'shLowLevel:obpChain:missingGAD');
@@ -2964,7 +2964,7 @@ function testOceanChainContract(testCase)
 %TESTOCEANCHAINCONTRACT kn is required (no silent frame assumption),
 %   mirroring the other chains' contract.
 verifyError(testCase, @() shLowLevel.oceanChain(tempdir), ...
-    'shLowLevel:oceanChain:missingKn');
+    'shLowLevel:oceanChain:noKn');
 end
 
 function testNVCasingToleranceAndConvention(testCase)
@@ -4904,7 +4904,7 @@ function testLeakageMethodOfScale(testCase)
 %   and on the closed loop it moves the catchment mean towards the truth.
 f = leakageDDCFixture();
 [fHat, info] = shLowLevel.leakageDataDriven(f.filtered, f.lat, f.lon, ...
-    Mask = f.mask, Filter = "gauss500", Nmax = f.nmax, Method = "scale");
+    Mask = f.mask, Filter = "gauss500", Nmax = f.nmax, Variant = "scale");
 verifyEqual(testCase, info.method, "scale");
 verifyEqual(testCase, fHat, info.scale * (info.filtered - info.leakage));
 
@@ -4931,7 +4931,7 @@ for k = 1:T
     U(:, :, k) = layer(k) * Rbar;
 end
 [~, iU] = shLowLevel.leakageDataDriven(U, f.lat, f.lon, Mask = f.mask, ...
-    Filter = "gauss500", Nmax = f.nmax, Method = "scale");
+    Filter = "gauss500", Nmax = f.nmax, Variant = "scale");
 verifyEqual(testCase, iU.scale, info.scale);
 % worst measured 3.7e-16 here, 1.5e-16 in the oracle's CLAIM 4; 1e-14
 % bounds the round-off of the ~2500-term weighted catchment sum
@@ -7407,7 +7407,7 @@ n1 = ts.nmax + 1;
 C = zeros(n1, n1, ts.nEpochs);
 S = C;
 for k = 1:ts.nEpochs
-    g = clim.eval(ts.epochs(k));
+    g = clim.evalAt(ts.epochs(k));
     C(:, :, k) = g.C;
     S(:, :, k) = g.S;
 end
@@ -7576,7 +7576,7 @@ d = tempname; mkdir(d); c1 = onCleanup(@() rmIfFolder(d));
 gadD = tempname; mkdir(gadD); c2 = onCleanup(@() rmIfFolder(gadD));
 noGad = tempname; mkdir(noGad); c3 = onCleanup(@() rmIfFolder(noGad));
 nmax = 6; n1 = nmax + 1;
-mn = shLowLevel.readSHM(fullfile(shLowLevel.gravisDataFolder(), ...
+mn = shLowLevel.readSHM(fullfile(shLowLevel.shippedGravisFolder(), ...
     "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"), Nmax = nmax);
 spans = ["2005001-2005031", "2005032-2005059", "2005060-2005090"];
 rng(44);
@@ -7644,7 +7644,7 @@ function d = synthGsmFolder(nmax, seed)
 %   smallest input that runs gravisL2B (and the chains on it) to the end.
 d = tempname; mkdir(d);
 n1 = nmax + 1;
-mn = shLowLevel.readSHM(fullfile(shLowLevel.gravisDataFolder(), ...
+mn = shLowLevel.readSHM(fullfile(shLowLevel.shippedGravisFolder(), ...
     "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"), Nmax = nmax);
 lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
 rng(seed);
@@ -8350,7 +8350,7 @@ ts = shSeries(reshape(X(1:Nc, :), n1, n1, T), ...
 clim = ts.climatology(Periods = P, T0 = t0);
 tol = 10 * cond(design(t)) * eps * max(abs(coef(:)));
 for te = [2005.517, 2007.3, 2009.912]
-    g = clim.eval(te);
+    g = clim.evalAt(te);
     ref = design(te) * coef;
     verifyEqual(testCase, [g.C(:); g.S(:)], ref(:), 'AbsTol', tol, ...
         sprintf('eval at %.3f', te));
@@ -8673,12 +8673,12 @@ for c = 1:3
 end
 [tsComb, info] = shLowLevel.combineCenters(tsC, MaxIter = 20);
 other = [1:6, 8:T];
-verifyEqual(testCase, info.s2(1, 7), median(info.s2(1, other)));
+verifyEqual(testCase, info.sigma2(1, 7), median(info.sigma2(1, other)));
 flag = false(3, T); flag(1, 7) = true;
 verifyEqual(testCase, info.noRedundancy, flag);
 v = squeeze(sum(sum(tsComb.sigmaCs.^2 + tsComb.sigmaSs.^2, 1), 2));
 P = n1^2;
-verifyEqual(testCase, v(7) / (P * info.s2(1, 7)), 1, 'RelTol', 1e-3);
+verifyEqual(testCase, v(7) / (P * info.sigma2(1, 7)), 1, 'RelTol', 1e-3);
 verifyGreaterThan(testCase, sqrt(v(7)), median(sqrt(v(other))));
 end
 
@@ -9479,7 +9479,7 @@ verifyEqual(testCase, gt, sum(rep.m(rep.mask) .* A(rep.mask)) * 1000 / 1e12, ...
     'RelTol', 1e-12, 'greenlandChain: the mass integral must use the EWH radius');
 d = tempname; mkdir(d); c1 = onCleanup(@() rmIfFolder(d));
 nmax = 6; n1 = nmax + 1;
-mn = shLowLevel.readSHM(fullfile(shLowLevel.gravisDataFolder(), ...
+mn = shLowLevel.readSHM(fullfile(shLowLevel.shippedGravisFolder(), ...
     "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"), Nmax = nmax);
 first = [1 32 60 91 121 152 182 213]; last = [31 59 90 120 151 181 212 243];
 rng(213);
