@@ -843,7 +843,7 @@ verifyEqual(testCase, g0.C(3, 1) - g2.C(3, 1), (dt / 2) * 1e-9, ...
 % custom W path (designFilter output drops in)
 g1 = t0.at(1);
 sc = 3e-11 * ones(61);
-W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+W = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-6);
 [tw, repW] = shLowLevel.standardChain(fol, TN14 = false, ...
     Degree1 = "none", Filter = W, Quiet = true);
 verifyEqual(testCase, tw.nEpochs, 2);
@@ -1737,7 +1737,7 @@ out = shLowLevel.twsChain(sf, gf, kn = kn, DDKFolder = df, ...
 testCase.log(1, sprintf('%d months, %.3f to %.3f', numel(out.epochs), ...
     out.epochs(1), out.epochs(end)));
 verifyEqual(testCase, out.trend(1), 0.01, AbsTol = 0.05);
-verifyEqual(testCase, out.amplitude(1), 20.6, AbsTol = 0.5);
+verifyEqual(testCase, out.annualAmp(1), 20.6, AbsTol = 0.5);
 end
 
 % ------------------------------------ mean/select period contract (v3.29.0)
@@ -2235,9 +2235,9 @@ verifyEqual(testCase, sd.degVariance(1:2), [0; 0], 'AbsTol', 0);
 verifyEqual(testCase, Cd(:, 1:8), C(:, 1:8));
 verifyEqual(testCase, Sd(:, 1:8), S(:, 1:8));
 
-% shGaussianWeights: R stays R
+% shGaussianWeights: RadiusKm stays the sphere radius [km]
 w1 = shLowLevel.shGaussianWeights(L, 400);
-w2 = shLowLevel.shGaussianWeights(L, 400, R = 6378.1363);
+w2 = shLowLevel.shGaussianWeights(L, 400, RadiusKm = 6378.1363);
 verifyEqual(testCase, w2, w1);
 
 % shOrderRMS and shCoefficients.degreeRMS/crossover took N0; all three
@@ -2961,7 +2961,7 @@ idx2 = shLowLevel.shIndex(3, Nmin = 2);
 rng(83);
 A = randn(idx2.P) * 1e-10;
 M = A * A';
-a = g.errorMap(lat, lon, Covariance = M, Index = idx2, ...
+a = g.errorMap(lat, lon, Cov = M, Idx = idx2, ...
     Quantity = "gravity_anomaly");
 b = shLowLevel.errorMap(M, idx2, lat, lon, Quantity = "gravity_anomaly", ...
     GM = g.GM, R = g.R);
@@ -3078,7 +3078,7 @@ g = ts.at(1);
 lat = [-60; -10; 35; 80];
 lon = [10; 100; 200; 300];
 r = shLowLevel.ellipsoidRadius(lat) + [0; 1e3; 450e3; 5e3];
-for q = ["potential", "disturbance", "anomaly"]
+for q = ["potential", "gravity_disturbance", "gravity_anomaly"]
     a = g.synthesisPoints(lat, lon, r, Quantity = q, Nmin = 0);
     b = shLowLevel.synthesisPoints(g.C, g.S, g.GM, g.R, lat, lon, r, ...
         Quantity = q, Nmin = 0);
@@ -3131,8 +3131,8 @@ verifyTrue(testCase, isequaln(info, info2), 'INFO is not the lane''s');
 verifyTrue(testCase, all(isnan(out.sigmaC(:))) && all(isnan(out.sigmaS(:))), ...
     'the sigmas must become NaN, as for applyDDK');
 verifyTrue(testCase, isequaln(g.vdkApply(N, sigM, Alpha = 0.5), ...
-    g.vdkApply(N, sigM, Index = idx, Alpha = 0.5)), ...
-    'the default Index is not shIndex(nmax, Nmin = 2)');
+    g.vdkApply(N, sigM, Idx = idx, Alpha = 0.5)), ...
+    'the default Idx is not shIndex(nmax, Nmin = 2)');
 verifyError(testCase, @() g.vdkApply(N(1:end-1, 1:end-1), sigM), ...
     'shLowLevel:vdkApply:badSize');
 end
@@ -4016,8 +4016,8 @@ function testBackgroundErrorCovRouteAndIDs(testCase)
 %   AddNoiseCov, and every new identifier is driven by its guard.
 tsA = wp7Series(6, 30, 158);
 tsB = wp7Series(6, 30, 159);
-[C1, i1] = tsA.backgroundErrorCov(tsB, Shrink = 0.2, Structure = "full");
-[C2, i2] = shLowLevel.backgroundErrorCov(tsA, tsB, Shrink = 0.2, Structure = "full");
+[C1, i1] = tsA.backgroundErrorCov(tsB, Shrinkage = 0.2, Structure = "full");
+[C2, i2] = shLowLevel.backgroundErrorCov(tsA, tsB, Shrinkage = 0.2, Structure = "full");
 verifyTrue(testCase, isequal(C1, C2) && isequaln(i1, i2), ...
     'ts.backgroundErrorCov is not the lane');
 verifyTrue(testCase, isequal(tsA.backgroundErrorCov(tsB), ...
@@ -4617,10 +4617,10 @@ drvAWriteText(f, [head good endE sprintf('+SOLUTION/NORMAL_EQUATION_MATRIX U\n 1
 verifyError(testCase, @() shLowLevel.readSINEX(f, Output = "covariance"), ...
     'shLowLevel:readSINEX:neqNotPD');
 
-f = fullfile(d, 'one.snx');             % C20 only; the Index asks for C30
+f = fullfile(d, 'one.snx');             % C20 only; the Idx asks for C30
 drvAWriteText(f, [head good endE]);
 idx = struct('n', 3, 'm', 0, 'cs', 0, 'P', 1);
-verifyError(testCase, @() shLowLevel.readSINEX(f, Index = idx), ...
+verifyError(testCase, @() shLowLevel.readSINEX(f, Idx = idx), ...
     'shLowLevel:readSINEX:missingParam');
 
 f = fullfile(d, 'noest.snx');           % streaming reader, no estimate block
@@ -6008,4 +6008,576 @@ for k = 1:numel(bodies)
     found{k} = string([t{:}]);
 end
 names = unique([strings(1, 0) found{:}]);
+end
+
+% ------------------------------------- WP27: one name per quantity (10.5.0)
+
+function testWP27GaussianRadiusKm(testCase)
+% A-001: shGaussianWeights/shGaussianFilter R [km] -> RadiusKm
+Wn = shLowLevel.shGaussianWeights(60, 400, RadiusKm = 6371);
+Wo = verifyWarning(testCase, @() shLowLevel.shGaussianWeights(60, 400, R = 6371), ...
+    'shLowLevel:shGaussianWeights:deprecatedName');
+verifyEqual(testCase, Wo, Wn);
+verifyEqual(testCase, shLowLevel.shGaussianWeights(60, 400, RadiusKm = 6378.1363), ...
+    shLowLevel.shGaussianWeights(60, 400));
+C = randn(31); S = randn(31);
+[Cn, Sn, Wfn] = shLowLevel.shGaussianFilter(C, S, 300, RadiusKm = 6371);
+[Co, So, Wfo] = verifyWarning(testCase, @() shLowLevel.shGaussianFilter(C, S, 300, R = 6371), ...
+    'shLowLevel:shGaussianFilter:deprecatedName');
+verifyEqual(testCase, {Co, So, Wfo}, {Cn, Sn, Wfn});
+[Cd, ~, Wd] = shLowLevel.shGaussianFilter(C, S, 300);
+verifyEqual(testCase, Wd, shLowLevel.shGaussianWeights(30, 300));
+verifyEqual(testCase, Cd, C .* Wd);
+% the alias warns once: the filter forwards only RadiusKm
+lastwarn('');
+w = warning('off', 'shLowLevel:shGaussianFilter:deprecatedName');
+cl = onCleanup(@() warning(w));
+shLowLevel.shGaussianFilter(C, S, 300, R = 6371);
+[~, id] = lastwarn();
+verifyNotEqual(testCase, id, 'shLowLevel:shGaussianWeights:deprecatedName');
+end
+
+function testWP27RhoWaterRhoEarth(testCase)
+% A-002: rho_water -> RhoWater, rho_ave -> RhoEarth in every +shLowLevel declaration
+L = 8; kn = -0.05 * ones(L + 1, 1); kn(1) = 0; hn = -0.3 * ones(L + 1, 1);
+GM = 3.986004415e14; R = 6378136.3;
+C = 1e-9 * randn(L + 1); S = 1e-9 * randn(L + 1); C(1) = 0; S(:, 1) = 0;
+lat = -60:30:60; lon = 0:45:315;
+% kernelFactors
+kNew = shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, RhoEarth = 5500, RhoWater = 1025);
+kOld = verifyWarning(testCase, @() shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, ...
+    rho_ave = 5500, rho_water = 1025), ...
+    'shLowLevel:kernelFactors:deprecatedName');
+verifyEqual(testCase, kOld, kNew);
+% shSynthesis
+gNew = shLowLevel.shSynthesis(C, S, GM, R, lat, lon, Quantity = 'ewh', kn = kn, ...
+    RhoEarth = 5500, RhoWater = 1025);
+gOld = verifyWarning(testCase, @() shLowLevel.shSynthesis(C, S, GM, R, lat, lon, ...
+    Quantity = 'ewh', kn = kn, rho_ave = 5500, rho_water = 1025), ...
+    'shLowLevel:shSynthesis:deprecatedName');
+verifyEqual(testCase, gOld, gNew);
+% shSynthesisGradient
+[eN, nN] = shLowLevel.shSynthesisGradient(C, S, GM, R, lat, lon, Quantity = "ewh", ...
+    kn = kn, RhoEarth = 5500, RhoWater = 1025);
+[eO, nO] = verifyWarning(testCase, @() shLowLevel.shSynthesisGradient(C, S, GM, R, lat, ...
+    lon, Quantity = "ewh", kn = kn, rho_ave = 5500, rho_water = 1025), ...
+    'shLowLevel:shSynthesisGradient:deprecatedName');
+verifyEqual(testCase, {eO, nO}, {eN, nN});
+% shAnalysisGrid
+latG = linspace(-85, 85, 18); lonG = 0:10:350;
+grid = shLowLevel.shSynthesis(C, S, GM, R, latG, lonG, Quantity = 'ewh', kn = kn);
+[CaN, SaN] = shLowLevel.shAnalysisGrid(grid, latG, lonG, L, Quantity = 'ewh', kn = kn, ...
+    RhoEarth = 5500, RhoWater = 1025);
+[CaO, SaO] = verifyWarning(testCase, @() shLowLevel.shAnalysisGrid(grid, latG, lonG, L, ...
+    Quantity = 'ewh', kn = kn, rho_ave = 5500, rho_water = 1025), ...
+    'shLowLevel:shAnalysisGrid:deprecatedName');
+verifyEqual(testCase, {CaO, SaO}, {CaN, SaN});
+% seaLevelFingerprint
+idx = shLowLevel.shIndex(L, Nmin = 0);
+ocean = @(la, lo) double(abs(la) < 40);
+land = @(la, lo) -100 * double(la > 60);
+[SN, ~, iN] = shLowLevel.seaLevelFingerprint(land, ocean, idx, kn = kn, hn = hn, ...
+    RhoEarth = 5500, RhoWater = 1025);
+[SO, ~, iO] = verifyWarning(testCase, @() shLowLevel.seaLevelFingerprint(land, ocean, idx, ...
+    kn = kn, hn = hn, rho_ave = 5500, rho_water = 1025), ...
+    'shLowLevel:seaLevelFingerprint:deprecatedName');
+verifyEqual(testCase, {SO, iO}, {SN, iN});
+end
+
+function testWP27BprGravity(testCase)
+% A-002: bprCompare G -> Gravity
+t = (2003:1/12:2006)';
+obp.lat = (-10:5:10)'; obp.lon = (0:5:20)'; obp.epochs = t;
+obp.grid = repmat(reshape(sin(2 * pi * t), 1, 1, []), 5, 5, 1) + ...
+    0.01 * reshape(cos(5 * t), 1, 1, []);
+st = struct('lat', 1, 'lon', 6, 'epochs', t, 'value', 0.9 * sin(2 * pi * t) + 0.05 * cos(3 * t));
+rN = shLowLevel.bprCompare(obp, st, Gravity = 9.81);
+rO = verifyWarning(testCase, @() shLowLevel.bprCompare(obp, st, G = 9.81), ...
+    'shLowLevel:bprCompare:deprecatedName');
+verifyEqual(testCase, rO, rN);
+end
+
+function testWP27NormalFieldEllipsoidNames(testCase)
+% A-003: normalFieldCS a/f/omega -> SemiMajorAxis/Flattening/AngularVelocity
+[CN, iN] = shLowLevel.normalFieldCS(8, SemiMajorAxis = 6378136, ...
+    Flattening = 1/298.25, AngularVelocity = 7.2921e-5);
+[CO, iO] = verifyWarning(testCase, @() shLowLevel.normalFieldCS(8, a = 6378136, ...
+    f = 1/298.25, omega = 7.2921e-5), 'shLowLevel:normalFieldCS:deprecatedName');
+verifyEqual(testCase, {CO, iO}, {CN, iN});
+verifyEqual(testCase, [iN.a, iN.f, iN.omega], [6378136, 1/298.25, 7.2921e-5]);
+% NaN still means "the System's value"
+[C0, i0] = shLowLevel.normalFieldCS(8, SemiMajorAxis = NaN);
+[CD, iD] = shLowLevel.normalFieldCS(8);
+verifyEqual(testCase, {C0, i0}, {CD, iD});
+end
+
+function testWP27DesignFilterKaulaRMS(testCase)
+% A-004: designFilter Kaula -> KaulaRMS
+sc = 1e-11 * ones(11); sc(:, 1) = 1e-11;
+[WN, iN] = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-6);
+[WO, iO] = verifyWarning(testCase, @() shLowLevel.designFilter(sc, sc, Kaula = 1e-6), ...
+    'shLowLevel:designFilter:deprecatedName');
+verifyEqual(testCase, {WO, iO}, {WN, iN});
+end
+
+function testWP27SynthesisPointsQuantity(testCase)
+% A-005: synthesisPoints Quantity "disturbance"/"anomaly" -> "gravity_*"
+C = zeros(5); S = zeros(5); C(3, 1) = -4.84165e-4; C(4, 2) = 2e-6; S(5, 3) = 1e-6;
+GM = 3.986004415e14; R = 6378136.3;
+la = [10; -20; 45]; lo = [100; 200; 300]; r = R + [0; 450e3; 1e3];
+for q = ["disturbance", "anomaly"]
+    for m = ["direct", "clenshaw"]
+        vN = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, r, ...
+            Quantity = "gravity_" + q, Method = m);
+        vO = verifyWarning(testCase, @() shLowLevel.synthesisPoints(C, S, GM, R, la, lo, ...
+            r, Quantity = q, Method = m), 'shLowLevel:synthesisPoints:deprecatedName');
+        verifyEqual(testCase, vO, vN);
+    end
+end
+end
+
+function testWP27ReadSINEXIdx(testCase)
+% A-006: readSINEX Index -> Idx
+f = [tempname '.snx'];
+cl = onCleanup(@() delete(f));
+fid = fopen(f, 'w');
+fprintf(fid, '%%=SNX 2.02\n+SOLUTION/ESTIMATE\n');
+fprintf(fid, '  1 CN 2 0 X A 1 -4.84e-04 1.0e-11\n');
+fprintf(fid, '  2 CN 2 1 X A 1 1.0e-10 2.0e-11\n');
+fprintf(fid, '  3 SN 2 1 X A 1 2.0e-10 3.0e-11\n');
+fprintf(fid, '-SOLUTION/ESTIMATE\n');
+fclose(fid);
+idx = struct('n', [2; 2; 2], 'm', [1; 0; 1], 'cs', [1; 0; 0], 'P', 3);
+for only = ["all", "estimate"]
+    sN = shLowLevel.readSINEX(f, Idx = idx, Only = only);
+    sO = verifyWarning(testCase, @() shLowLevel.readSINEX(f, Index = idx, Only = only), ...
+        'shLowLevel:readSINEX:deprecatedName');
+    verifyEqual(testCase, sO, sN);
+end
+end
+
+function testWP27NeqCombineReturnCov(testCase)
+% A-007: neqCombine Covariance (logical) -> ReturnCov
+A = [4 1; 1 3]; B = [5 0.5; 0.5 2];
+neqs = [struct('N', A, 'b', [1; 2]), struct('N', B, 'b', [0.5; 1])];
+[xN, oN] = shLowLevel.neqCombine(neqs, Weights = [1; 2], ReturnCov = true);
+[xO, oO] = verifyWarning(testCase, @() shLowLevel.neqCombine(neqs, Weights = [1; 2], ...
+    Covariance = true), 'shLowLevel:neqCombine:deprecatedName');
+verifyEqual(testCase, {xO, oO}, {xN, oN});
+verifyTrue(testCase, isfield(oN, 'Cx'));
+end
+
+function testWP27BackgroundErrorCovShrinkage(testCase)
+% A-008: backgroundErrorCov Shrink -> Shrinkage
+rng(7);
+T = 6; n1 = 4;
+ts = cell(1, 2);
+for j = 1:2
+    Cs = zeros(n1, n1, T); Ss = zeros(n1, n1, T);
+    for k = 1:T
+        Cs(:, :, k) = tril(randn(n1)) * 1e-10;
+        q = tril(randn(n1)) * 1e-10; q(:, 1) = 0;
+        Ss(:, :, k) = q;
+    end
+    ts{j} = shSeries(Cs, Ss = Ss, Epochs = 2005 + ((1:T)' - 0.5) / 12);
+end
+tsA = ts{1}; tsB = ts{2};
+[CN, iN] = shLowLevel.backgroundErrorCov(tsA, tsB, Shrinkage = 0.2);
+[CO, iO] = verifyWarning(testCase, @() shLowLevel.backgroundErrorCov(tsA, tsB, ...
+    Shrink = 0.2), 'shLowLevel:backgroundErrorCov:deprecatedName');
+verifyEqual(testCase, {CO, iO}, {CN, iN});
+end
+
+function testWP27Minus2LogLik(testCase)
+%TESTWP27MINUS2LOGLIK A-009: kalmanFilter and regionalKalman return
+%   minus2LogLik beside the deprecated negLogLik, the same value.
+rng(2701);
+P = 3; T = 8;
+model = struct('Phi', {{0.8 * eye(P)}}, 'Q', 0.1 * eye(P), ...
+    'Sigma0', eye(P), 'order', 1, 'P', P, 'specRadius', 0.8);
+obs = repmat(struct('l', [], 'R', [], 'N', [], 'b', []), 1, T);
+for t = [1:3, 5:T]                                 % epoch 4 is a gap
+    obs(t).l = randn(P, 1);
+    obs(t).R = 0.5 * ones(P, 1);
+end
+f = shLowLevel.kalmanFilter(model, obs, Likelihood = true);
+verifyEqual(testCase, f.minus2LogLik, f.negLogLik);
+verifySize(testCase, f.minus2LogLik, [1 T]);
+f0 = shLowLevel.kalmanFilter(model, obs);
+verifyEqual(testCase, f0.minus2LogLik, f0.negLogLik);
+verifyEmpty(testCase, f0.minus2LogLik);
+% regionalKalman: an SH basis at nmax 2 (P = 6 without degrees 0, 1)
+idx = shLowLevel.shIndex(2);
+Pk = idx.P;
+tsm = vecSeriesWP27(1e-10 * cumsum(randn(Pk, 60), 2) / 10, ...
+    1990 + ((1:60)' - 0.5) / 12, idx, []);
+tsObs = vecSeriesWP27(1e-10 * randn(Pk, 24), 2005 + ((1:24)' - 0.5) / 12, ...
+    idx, 1e-11 * ones(Pk, 1));
+B = shLowLevel.regionalBasis(idx, [], Type = "sh");
+[~, out] = shLowLevel.regionalKalman(tsObs, B, ModelSeries = tsm, ...
+    Climatology = false);
+verifyEqual(testCase, out.minus2LogLik, out.negLogLik);
+verifyTrue(testCase, isscalar(out.minus2LogLik) && isfinite(out.minus2LogLik));
+end
+
+function testWP27ReadTN13Fields(testCase)
+%TESTWP27READTN13FIELDS A-010/A-011: readTN13's epochStart, epochStop,
+%   epochs, sigmaC10, sigmaC11, sigmaS11 equal t0, t1, epoch, sigC10,
+%   sigC11, sigS11.
+d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
+fn = fullfile(d, 'TN-13_TEST.txt');
+fid = fopen(fn, 'w');
+fprintf(fid, 'header line\n');
+fprintf(fid, ['GRCOF2 1 0  1.0e-10  0.0      1.1e-11 0.0      ' ...
+    '20050101.0000 20050131.2359\n']);
+fprintf(fid, ['GRCOF2 1 1  2.0e-10  3.0e-10  1.2e-11 1.3e-11  ' ...
+    '20050101.0000 20050131.2359\n']);
+fprintf(fid, ['GRCOF2 1 0  4.0e-10  0.0      1.4e-11 0.0      ' ...
+    '20050201.0000 20050228.2359\n']);
+fprintf(fid, ['GRCOF2 1 1  5.0e-10  6.0e-10  1.5e-11 1.6e-11  ' ...
+    '20050201.0000 20050228.2359\n']);
+fclose(fid);
+tn = shLowLevel.readTN13(fn);
+verifyEqual(testCase, tn.epochStart, tn.t0);
+verifyEqual(testCase, tn.epochStop, tn.t1);
+verifyEqual(testCase, tn.epochs, tn.epoch);
+verifyEqual(testCase, tn.sigmaC10, tn.sigC10);
+verifyEqual(testCase, tn.sigmaC11, tn.sigC11);
+verifyEqual(testCase, tn.sigmaS11, tn.sigS11);
+verifyEqual(testCase, tn.sigmaS11, [1.3e-11; 1.6e-11]);
+end
+
+function testWP27EpochsVectorFields(testCase)
+%TESTWP27EPOCHSVECTORFIELDS A-011: readTN14 and readMascon return the
+%   epoch vector as epochs beside the deprecated epoch, and readMascon the
+%   path read as file beside the deprecated name.
+d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
+fn = fullfile(d, 'TN-14_TEST.txt');
+fid = fopen(fn, 'w');
+fprintf(fid, 'header\n');
+fprintf(fid, ['53371.0 2005.0000 -4.8416e-04 1.0 0.5 9.57e-07 2.0 0.6 ' ...
+    '53401.0 2005.0822\n']);
+fprintf(fid, ['53402.0 2005.0849 -4.8417e-04 1.1 0.5 NaN NaN NaN ' ...
+    '53429.0 2005.1589\n']);
+fclose(fid);
+tn = shLowLevel.readTN14(fn);
+verifyEqual(testCase, tn.epochs, tn.epoch);
+verifySize(testCase, tn.epochs, [2 1]);
+nc = fullfile(d, 'mascon_test.nc');
+lat = (-60:30:60)'; lon = (15:30:345)'; tDays = [1095.5; 1125.0; 1154.5];
+nccreate(nc, 'lat', Dimensions = {'lat', numel(lat)});
+nccreate(nc, 'lon', Dimensions = {'lon', numel(lon)});
+nccreate(nc, 'time', Dimensions = {'time', numel(tDays)});
+nccreate(nc, 'lwe_thickness', Dimensions = {'lon', numel(lon), 'lat', ...
+    numel(lat), 'time', numel(tDays)});
+ncwrite(nc, 'lat', lat); ncwrite(nc, 'lon', lon); ncwrite(nc, 'time', tDays);
+ncwriteatt(nc, 'time', 'units', 'days since 2002-01-01');
+ncwrite(nc, 'lwe_thickness', reshape(1:numel(lon) * numel(lat) * 3, ...
+    numel(lon), numel(lat), 3));
+ncwriteatt(nc, 'lwe_thickness', 'units', 'cm');
+mas = shLowLevel.readMascon(nc);
+verifyEqual(testCase, mas.epochs, mas.epoch);
+verifySize(testCase, mas.epochs, [3 1]);
+verifyEqual(testCase, mas.file, mas.name);
+verifyEqual(testCase, mas.file, string(nc));
+end
+
+function testWP27FileFields(testCase)
+%TESTWP27FILEFIELDS A-011: readLoveNumbers' info.file equals the
+%   deprecated info.source, the path of the file read.
+d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
+fn = fullfile(d, 'love_test.txt');
+writematrix([(0:4)', [0; 0.02; -0.3; -0.19; -0.13]], fn, Delimiter = ' ', ...
+    FileType = 'text');
+[LN, info] = shLowLevel.readLoveNumbers(fn);
+verifyEqual(testCase, info.file, info.source);
+verifyEqual(testCase, info.file, string(fn));
+verifyEqual(testCase, LN.n, (0:4)');
+end
+
+function testWP27GridScalingNEpochs(testCase)
+%TESTWP27GRIDSCALINGNEPOCHS A-011: gridScaling's info.nEpochs equals the
+%   deprecated info.epochs, the count of epochs regressed.
+ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
+cw = onCleanup(@() warning(ws));
+lat = (-87.5:5:87.5)'; lon = (2.5:5:357.5)';
+[LO, LA] = meshgrid(lon, lat);
+blob = exp(-((LA - 45).^2 + (LO - 90).^2) / 200);
+model = blob .* reshape(1 + 0.4 * sin(2 * pi * (0:11) / 12), 1, 1, []);
+[~, info] = shLowLevel.gridScaling(model, lat, lon, Filter = "gauss500", ...
+    Nmax = 20, Quiet = true);
+verifyEqual(testCase, info.nEpochs, info.epochs);
+verifyEqual(testCase, info.nEpochs, 12);
+end
+
+function testWP27AnnualAmpPhaseDay(testCase)
+%TESTWP27ANNUALAMPPHASEDAY A-012: seaLevelBudget's annualPhaseDay equals
+%   the deprecated annualPhase and is the day of year of the maximum of a
+%   synthetic sinusoid of known peak day (fraction of the year times
+%   365.25, counted from 0 at the start of the year); the formula twsChain
+%   applies to its phase [rad] gives the same day.
+t = 2005 + ((1:144)' - 0.5) / 12;
+for peakDay = [40.25, 200.5, 350]
+    sl = 3 * cos(2 * pi * (t - peakDay / 365.25));      % peak at peakDay
+    mass = struct('epochs', t, 'value', sl + 0.5 * (t - 2010));
+    steric = struct('epochs', t, 'value', zeros(size(t)));
+    total = struct('epochs', t, 'value', mass.value + 0.1 * cos(4 * pi * t));
+    rep = shLowLevel.seaLevelBudget(mass, total, steric);
+    verifyEqual(testCase, rep.annualPhaseDay, rep.annualPhase);
+    verifyEqual(testCase, rep.annualPhaseDay(1), peakDay, AbsTol = 1e-9);
+    verifyEqual(testCase, rep.annualAmp(1), 3, RelTol = 1e-12);
+    % twsChain's conversion of its phase atan2(b, a) [rad], the fit of
+    % a*cos(2*pi*t) + b*sin(2*pi*t) on the epochs themselves
+    A = [ones(size(t)), t - mean(t), cos(2 * pi * t), sin(2 * pi * t), ...
+        cos(4 * pi * t), sin(4 * pi * t)];
+    x = A \ sl;
+    phase = atan2(x(4), x(3));
+    verifyEqual(testCase, mod(phase / (2 * pi) * 365.25, 365.25), peakDay, ...
+        AbsTol = 1e-9);
+end
+end
+
+function testWP27TwsChainAnnualFields(testCase)
+%TESTWP27TWSCHAINANNUALFIELDS A-012: twsChain's annualAmp equals the
+%   deprecated amplitude, its annualPhaseDay is mod(phase/(2 pi)*365.25,
+%   365.25) exactly, and that day is the maximum of the annual term
+%   refitted independently from out.series (a brute-force search over the
+%   year). Synthetic GSM-2 months of 2005 (the shipped GravIS tables cover
+%   them) with an annual degree-0 term.
+d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
+n1 = 7;
+rng(2712);
+lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
+first = [1 32 60 91 121 152 182 213 244 274 305 335];
+last = [31 59 90 120 151 181 212 243 273 304 334 365];
+for k = 1:12
+    C = 1e-10 * tril(randn(n1));
+    C(1, 1) = 1 + 1e-9 * cos(2 * pi * ((first(k) + last(k)) / 2 - 100) / 365);
+    g = shCoefficients(C, 1e-10 * lowS .* randn(n1));
+    g.write(fullfile(d, sprintf("GSM-2_2005%03d-2005%03d_TEST.gfc", ...
+        first(k), last(k))), Sidecar = false);
+end
+out = shLowLevel.twsChain(d, kn = zeros(n1, 1), Filter = "none", ...
+    Basins = "Elbe River", GridStep = 5, GIAFile = "", Quiet = true);
+verifyEqual(testCase, out.annualAmp, out.amplitude);
+verifyEqual(testCase, out.annualPhaseDay, ...
+    mod(out.phase / (2 * pi) * 365.25, 365.25));
+ep = out.epochs;
+A = [ones(size(ep)), ep - mean(ep), cos(2 * pi * ep), sin(2 * pi * ep), ...
+    cos(4 * pi * ep), sin(4 * pi * ep)];
+x = A \ out.series(1, :)';
+frac = (0:1e-6:1 - 1e-6)';
+[~, i] = max(x(3) * cos(2 * pi * frac) + x(4) * sin(2 * pi * frac));
+verifyEqual(testCase, out.annualPhaseDay(1), frac(i) * 365.25, AbsTol = 1e-3);
+verifyEqual(testCase, out.annualAmp(1), hypot(x(3), x(4)), RelTol = 1e-10);
+end
+
+function testWP27OceanChainAnnualAmp(testCase)
+%TESTWP27OCEANCHAINANNUALAMP A-012: oceanChain's annualAmp equals the
+%   deprecated ampAnnual [mm].
+d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
+nmax = 6; n1 = nmax + 1;
+first = [1 32 60 91 121 152 182 213]; last = [31 59 90 120 151 181 212 243];
+rng(2713);
+lowS = tril(ones(n1), -1); lowS(:, 1) = 0;
+for k = 1:numel(first)
+    C = 1e-10 * k * tril(randn(n1)); C(1, 1) = 1;
+    g = shCoefficients(C, 1e-10 * lowS .* randn(n1));
+    g.write(fullfile(d, sprintf("GSM-2_2005%03d-2005%03d_TEST.gfc", ...
+        first(k), last(k))), Sidecar = false);
+end
+out = shLowLevel.oceanChain(d, kn = zeros(n1, 1), OceanMask = @(la, lo) la < 0, ...
+    GridStep = 10, CoastBufferKm = 0, Filter = "none");
+verifyEqual(testCase, out.annualAmp, out.ampAnnual);
+verifyTrue(testCase, isscalar(out.annualAmp) && isfinite(out.annualAmp));
+end
+
+function ts = vecSeriesWP27(X, ep, idx, sig)
+%VECSERIESWP27 An shSeries from coefficient vectors X (P x T) in idx order.
+T = size(X, 2);
+n1 = idx.Lmax + 1;
+Cs = zeros(n1, n1, T); Ss = Cs;
+for t = 1:T
+    [Cs(:, :, t), Ss(:, :, t)] = shLowLevel.csFromVec(X(:, t), idx);
+end
+if isempty(sig)
+    ts = shSeries(Cs, Ss = Ss, Epochs = ep);
+else
+    [sC, sS] = shLowLevel.csFromVec(sig, idx);
+    ts = shSeries(Cs, Ss = Ss, Epochs = ep, SigmaCs = repmat(sC, 1, 1, T), ...
+        SigmaSs = repmat(sS, 1, 1, T));
+end
+end
+
+function testWP27ClassRhoWaterRhoEarth(testCase)
+%TESTWP27CLASSRHOWATERRHOEARTH A-002 on the classes: every shCoefficients
+%   and shSeries method declaring rho_ave/rho_water translates them to
+%   RhoEarth/RhoWater under its own identifier and warns exactly once.
+[g, ts, kn] = wp27ClassFixture();
+lat = -60:30:60; lon = 0:45:315;
+nv = {'RhoEarth', 5500, 'RhoWater', 1025};
+ov = {'rho_ave', 5500, 'rho_water', 1025};
+cases = {
+    'shCoefficients:synthesis:deprecatedName', 3, ...
+        @(o) g.synthesis(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
+    'shCoefficients:gradient:deprecatedName', 2, ...
+        @(o) g.gradient(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
+    'shCoefficients:toGrid:deprecatedName', 1, @(o) g.toGrid(lat, lon, 'kn', kn, o{:})
+    'shSeries:toGrid:deprecatedName', 1, @(o) ts.toGrid(lat, lon, 'kn', kn, o{:})
+    'shSeries:gradient:deprecatedName', 2, ...
+        @(o) ts.gradient(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
+    };
+for k = 1:size(cases, 1)
+    [id, nout, f] = cases{k, :};
+    outN = cell(1, nout);
+    [outN{:}] = f(nv);
+    outO = wp27WarnsOnce(testCase, @() f(ov), id, nout, 2);
+    verifyEqual(testCase, outO, outN, id);
+end
+% the static analysis
+[LO, LA] = meshgrid(5:10:355, -85:10:85);
+grid = cosd(LA) .* sind(LO) * 1e-3;
+fa = @(o) shCoefficients.analysis(grid, -85:10:85, 5:10:355, 6, ...
+    'Quantity', "ewh", 'kn', kn, o{:});
+[aN, iN] = fa(nv);
+outO = wp27WarnsOnce(testCase, @() fa(ov), ...
+    'shCoefficients:analysis:deprecatedName', 2, 2);
+verifyEqual(testCase, outO, {aN, iN});
+% map translates before it needs geoMap: the warning comes first either way
+verifyWarning(testCase, @() wp27TryMap(g, lat, lon, kn), ...
+    'shCoefficients:map:deprecatedName');
+end
+
+function testWP27ClassNormalFieldNames(testCase)
+%TESTWP27CLASSNORMALFIELDNAMES A-003 on shCoefficients.subtractNormalField:
+%   a/f/omega -> SemiMajorAxis/Flattening/AngularVelocity, one warning.
+g = wp27ClassFixture();
+gN = g.subtractNormalField(GM = 3.986004418e14, SemiMajorAxis = 6378136, ...
+    Flattening = 1/298.25, AngularVelocity = 7.2921e-5);
+out = wp27WarnsOnce(testCase, @() g.subtractNormalField(GM = 3.986004418e14, ...
+    a = 6378136, f = 1/298.25, omega = 7.2921e-5), ...
+    'shCoefficients:subtractNormalField:deprecatedName', 1, 3);
+verifyEqual(testCase, out{1}, gN);
+verifyNotEqual(testCase, gN.C, g.subtractNormalField().C);
+end
+
+function testWP27ClassDesignFilterKaulaRMS(testCase)
+%TESTWP27CLASSDESIGNFILTERKAULARMS A-004 on shCoefficients.designFilter:
+%   Kaula -> KaulaRMS, one warning.
+g = wp27ClassFixture();
+[WN, iN] = g.designFilter(KaulaRMS = 1e-6);
+out = wp27WarnsOnce(testCase, @() g.designFilter(Kaula = 1e-6), ...
+    'shCoefficients:designFilter:deprecatedName', 2);
+verifyEqual(testCase, out, {WN, iN});
+end
+
+function testWP27ClassIdxCov(testCase)
+%TESTWP27CLASSIDXCOV A-006/A-007 on shCoefficients.errorMap (Index -> Idx,
+%   Covariance -> Cov) and shCoefficients.vdkApply (Index -> Idx), one
+%   warning per call.
+[g, ~, kn] = wp27ClassFixture();
+lat = -60:30:60; lon = 0:45:315;
+idx = shLowLevel.shIndex(g.nmax);
+M = diag(shLowLevel.vecFromCS(g.sigmaC, g.sigmaS, idx) .^ 2) * 2;
+sN = g.errorMap(lat, lon, Cov = M, Idx = idx, Quantity = "ewh", kn = kn);
+out = wp27WarnsOnce(testCase, @() g.errorMap(lat, lon, Covariance = M, ...
+    Index = idx, Quantity = "ewh", kn = kn), 'shCoefficients:errorMap:deprecatedName', ...
+    1, 2);
+verifyEqual(testCase, out{1}, sN);
+verifyNotEqual(testCase, sN, g.errorMap(lat, lon, Quantity = "ewh", kn = kn));
+idx2 = shLowLevel.shIndex(g.nmax, Nmin = 3);
+N = diag(1 ./ (1e-12 * idx2.n.^2).^2);
+[fN, iN] = g.vdkApply(N, [1e-9, -2], Idx = idx2, Alpha = 1);
+out = wp27WarnsOnce(testCase, @() g.vdkApply(N, [1e-9, -2], Index = idx2, ...
+    Alpha = 1), 'shCoefficients:vdkApply:deprecatedName', 2);
+verifyEqual(testCase, out, {fN, iN});
+end
+
+function testWP27ClassBackgroundErrorCovShrinkage(testCase)
+%TESTWP27CLASSBACKGROUNDERRORCOVSHRINKAGE A-008 on
+%   shSeries.backgroundErrorCov: Shrink -> Shrinkage, one warning.
+[~, ts] = wp27ClassFixture();
+tsB = ts.gaussian(300);
+[CN, iN] = ts.backgroundErrorCov(tsB, Shrinkage = 0.2);
+out = wp27WarnsOnce(testCase, @() ts.backgroundErrorCov(tsB, Shrink = 0.2), ...
+    'shSeries:backgroundErrorCov:deprecatedName', 2);
+verifyEqual(testCase, out, {CN, iN});
+end
+
+function testWP27ClassDegree1TableFields(testCase)
+%TESTWP27CLASSDEGREE1TABLEFIELDS A-010/A-011 in addDegree1 and applyTN14:
+%   they read epochs/sigmaC10/sigmaC11/sigmaS11, a struct with only the
+%   deprecated fields still works in 10.5.x, and estimateDegree1 emits the
+%   new fields beside the old ones.
+g = wp27ClassFixture();
+new13 = struct('epochs', [2005.4; 2005.5], 'C10', [1e-10; 2e-10], ...
+    'C11', [3e-10; 4e-10], 'S11', [5e-10; 6e-10], 'sigmaC10', [1e-11; 2e-11], ...
+    'sigmaC11', [3e-11; 4e-11], 'sigmaS11', [5e-11; 6e-11]);
+old13 = struct('epoch', new13.epochs, 'C10', new13.C10, 'C11', new13.C11, ...
+    'S11', new13.S11, 'sigC10', new13.sigmaC10, 'sigC11', new13.sigmaC11, ...
+    'sigS11', new13.sigmaS11);
+gN = g.addDegree1(new13);
+verifyEqual(testCase, gN.sigmaS(2, 2), 6e-11);
+verifyEqual(testCase, verifyWarningFree(testCase, @() g.addDegree1(old13)), gN);
+new14 = struct('epochs', [2005.4; 2005.5], 'C20', [-4.84e-4; -4.841e-4], ...
+    'sigmaC20', [1e-11; 2e-11], 'C30', [NaN; 9.5e-7], 'sigmaC30', [NaN; 3e-11]);
+old14 = rmfield(new14, 'epochs');
+old14.epoch = new14.epochs;
+tN = g.applyTN14(new14);
+verifyEqual(testCase, tN.C(3, 1), -4.841e-4);
+verifyEqual(testCase, verifyWarningFree(testCase, @() g.applyTN14(old14)), tN);
+% estimateDegree1: the new fields equal the deprecated ones
+lat = -89:4:89; lon = 0:4:356;
+[LO, LA] = meshgrid(lon, lat);
+kn = [0; 0.021; -0.3054; -0.1960; zeros(17, 1)];
+ocean = ~(((LA > 10) & (LA < 70) & (LO > 250) & (LO < 350)) | ...
+          ((LA > -40) & (LA < 30) & (LO > 10) & (LO < 60)));
+[~, ts] = wp27ClassFixture();
+d1 = shLowLevel.estimateDegree1(ts, ocean, kn = kn, LatDeg = lat, LonDeg = lon, ...
+    OceanModel = zeros(numel(lat), numel(lon)));
+verifyEqual(testCase, d1.epochs, d1.epoch);
+verifyEqual(testCase, d1.epochStart, d1.t0);
+verifyEqual(testCase, d1.epochStop, d1.t1);
+verifyEqual(testCase, d1.sigmaC10, d1.sigC10);
+verifyEqual(testCase, d1.sigmaC11, d1.sigC11);
+verifyEqual(testCase, d1.sigmaS11, d1.sigS11);
+end
+
+function [g, ts, kn] = wp27ClassFixture()
+%WP27CLASSFIXTURE A small deterministic field with sigmas, a 3-epoch
+%   series of it, and load Love numbers for its degrees.
+rng(2711);
+nmax = 8; n1 = nmax + 1;
+dec = 1 ./ ((0:nmax)' + 1) .^ 2;
+C = tril(randn(n1) .* dec) * 1e-9; S = tril(randn(n1) .* dec) * 1e-9;
+S(:, 1) = 0; C(1, 1) = 0;
+sig = tril(1e-11 * ones(n1));
+g = shCoefficients(C, S, SigmaC = sig, SigmaS = sig, Epoch = 2005.5);
+ts = shSeries([g; shCoefficients(0.9 * C, 1.1 * S, SigmaC = sig, ...
+    SigmaS = sig, Epoch = 2005.583); shCoefficients(1.2 * C, 0.8 * S, ...
+    SigmaC = sig, SigmaS = sig, Epoch = 2005.667)]);
+kn = [0; 0.021; -0.3054; -0.1960; -0.13 * ones(n1, 1)];
+end
+
+function out = wp27WarnsOnce(testCase, f, id, nout, nNames)
+%WP27WARNSONCE F issues ID once per deprecated name passed (NNAMES,
+%   default 1) and no other warning: a class wrapper forwards only the new
+%   name, so the lane it calls stays silent. Returns F's first NOUT outputs.
+import matlab.unittest.constraints.IssuesWarnings
+if nargin < 5, nNames = 1; end
+verifyThat(testCase, f, IssuesWarnings(repmat({id}, 1, nNames), ...
+    'RespectingSet', true, 'RespectingCount', true));
+out = cell(1, nout);
+[out{:}] = verifyWarning(testCase, f, id);
+end
+
+function wp27TryMap(g, lat, lon, kn)
+%WP27TRYMAP g.map with the deprecated names; without geoMap it then stops
+%   at requireGeoMap, with geoMap it draws - the figure is closed.
+before = findall(groot, 'Type', 'figure');
+try
+    g.map(lat, lon, kn = kn, rho_ave = 5500, rho_water = 1025);
+catch
+end
+close(setdiff(findall(groot, 'Type', 'figure'), before));
 end

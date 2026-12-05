@@ -221,9 +221,9 @@ classdef probes_g3 < matlab.unittest.TestCase
             for k = 1:2
                 la = -90+st(k)/2:st(k):90-st(k)/2; lo = 0:st(k):360-st(k);
                 d1 = shLowLevel.estimateDegree1(ts, oc, kn = kn, LatDeg = la, LonDeg = lo, Nmax = nmax);
-                sg(k) = d1.sigC10(1); c10(k) = d1.C10(1);
+                sg(k) = d1.sigmaC10(1); c10(k) = d1.C10(1);
             end
-            tc.log(1, sprintf('C10 %.5e / %.5e, sigC10 %.3e / %.3e', c10, sg));
+            tc.log(1, sprintf('C10 %.5e / %.5e, sigmaC10 %.3e / %.3e', c10, sg));
             tc.assertLessThan(abs(c10(1)/c10(2) - 1), 1e-3);
             tc.verifyEqual(sg(1)/sg(2), 1, 'RelTol', 0.4);
         end

@@ -72,8 +72,10 @@ function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latDeg, lonDeg, opts)
 %     Flattening (1/298.257223563)  flattening of the ellipsoid, WGS84;
 %                    used only with Surface = "ellipsoid"
 %     MaxMemGB (4)   Legendre-block memory budget before banding
-%     rho_ave (5517)   average Earth density [kg/m^3] (used for "ewh")
-%     rho_water (1000) water density [kg/m^3] (used for "ewh")
+%     RhoEarth (5517)  mean Earth density [kg/m^3] (used for "ewh")
+%     RhoWater (1000)  water density [kg/m^3] (used for "ewh")
+%     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0.
+%     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in 11.0.0.
 %     Method ("auto")  "auto" / "direct" / "fft": the last step, along
 %               longitude, as an FFT (uniform full-circle longitude grids
 %               only) or as a direct trig product; "auto" takes the FFT
@@ -112,6 +114,9 @@ function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latDeg, lonDeg, opts)
 %         Surface="ellipsoid" for a quantity with no radial law (geoid,
 %         ewh, the mass and deformation quantities, none): a surface
 %         quantity cannot be moved off the sphere
+%     shLowLevel:shSynthesis:deprecatedName
+%         warning - rho_ave or rho_water was given; its value is used as
+%         RhoEarth or RhoWater, which replace them
 %
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel and FFT/parity
 %   fast paths added: Claude (Fable 5), 2026-08-07. Ellipsoidal surface:
@@ -129,8 +134,8 @@ arguments
     opts.Nmin = 0
     opts.Nmax = size(C,1)-1
     opts.kn = []
-    opts.rho_ave = 5517
-    opts.rho_water = 1000
+    opts.RhoEarth = 5517
+    opts.RhoWater = 1000
     opts.P = []
     opts.Method = 'auto'    % 'auto' | 'direct' | 'fft' (v2.1)
     opts.MaxMemGB = 4       % Legendre-block memory budget (v2.2)
@@ -139,6 +144,20 @@ arguments
     opts.Surface (1,1) string {mustBeMember(opts.Surface, ["sphere", "ellipsoid"])} = "sphere"
     opts.SemiMajorAxis (1,1) double {mustBePositive} = 6378137
     opts.Flattening (1,1) double {mustBeNonnegative, mustBeLessThan(opts.Flattening, 1)} = 1/298.257223563
+    opts.rho_ave
+    opts.rho_water
+end
+if isfield(opts, 'rho_ave')
+    warning('shLowLevel:shSynthesis:deprecatedName', ...
+        ['rho_ave is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass RhoEarth instead.']);
+    opts.RhoEarth = opts.rho_ave;
+end
+if isfield(opts, 'rho_water')
+    warning('shLowLevel:shSynthesis:deprecatedName', ...
+        ['rho_water is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass RhoWater instead.']);
+    opts.RhoWater = opts.rho_water;
 end
 quantity = lower(opts.Quantity);
 nmin = opts.Nmin;
@@ -180,7 +199,7 @@ if onEllipsoid
     mustBeNonnegative(opts.Height);
     [kernel, radialExp] = shLowLevel.kernelFactors(quantity, nmax, GM, R, ...
         kn = opts.kn, hn = opts.hn, ...
-        rho_ave = opts.rho_ave, rho_water = opts.rho_water);
+        RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
     if isempty(radialExp)
         why = '';
         if strcmpi(quantity, 'geoid')
@@ -201,7 +220,7 @@ if onEllipsoid
 else
     kernel = shLowLevel.kernelFactors(quantity, nmax, GM, R, kn = opts.kn, ...
         hn = opts.hn, Height = opts.Height, ...
-        rho_ave = opts.rho_ave, rho_water = opts.rho_water);
+        RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
     qLat = [];                                 % no radial factor on the sphere
 end
 

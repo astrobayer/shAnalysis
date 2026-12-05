@@ -174,7 +174,7 @@ classdef probes_g4 < matlab.unittest.TestCase
         end
 
         function kalmanLikelihoodIsDenseGaussian(tc)
-            % CLAIM: sum of negLogLik equals the dense Gaussian -2 log
+            % CLAIM: sum of minus2LogLik equals the dense Gaussian -2 log
             % likelihood minus the constant log|R| + l'R^-1 l (solution
             % mode equals the dense one exactly). Oracle: dense Gaussian
             % of all data under the joint prior; tolerance 1e-9 relative.
@@ -184,8 +184,8 @@ classdef probes_g4 < matlab.unittest.TestCase
             [~, ~, Sy, l] = batchPosterior(model, obs, model.Sigma0);
             Ls = chol(Sy, 'lower');
             dense = 2 * sum(log(diag(Ls))) + sum((Ls \ l).^2);
-            fprintf('negLogLik %.15g dense %.15g\n', sum(f.negLogLik), dense);
-            verifyEqual(tc, sum(f.negLogLik), dense, 'RelTol', 1e-9);
+            fprintf('minus2LogLik %.15g dense %.15g\n', sum(f.minus2LogLik), dense);
+            verifyEqual(tc, sum(f.minus2LogLik), dense, 'RelTol', 1e-9);
         end
 
         function kalmanQCStatisticIsChi2UnderNull(tc)
@@ -289,7 +289,7 @@ classdef probes_g4 < matlab.unittest.TestCase
                 l2 = A2 * xt + sqrt(s2t(2)) * randn(n2, 1);
                 neqs = struct('N', {A1' * A1, A2' * A2}, 'b', {A1' * l1, A2' * l2}, ...
                     'ltpl', {l1' * l1, l2' * l2}, 'nobs', {n1, n2});
-                [x, out] = shLowLevel.neqCombine(neqs, Covariance = true);
+                [x, out] = shLowLevel.neqCombine(neqs, ReturnCov = true);
                 est(:, r) = out.sigma2; xe(:, r) = x; sx(:, r) = sqrt(diag(out.Cx));
             end
             m = mean(est, 2);

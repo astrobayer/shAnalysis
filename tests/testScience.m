@@ -101,8 +101,8 @@ function testGRACEC20DiffersFromSLRAsPublished(testCase)
 dd = testCase.TestData.dataDir;
 g = shCoefficients.read(fullfile(dd, 'ITSG-Grace2018_n60_2008-04.gfc'));
 tn = shLowLevel.readTN14(fullfile(dd, 'TN-14_C30_C20_SLR_GSFC.txt'));
-[~, i] = min(abs(tn.epoch - g.epoch));
-verifyLessThan(testCase, abs(tn.epoch(i) - g.epoch), 0.05, ...
+[~, i] = min(abs(tn.epochs - g.epoch));
+verifyLessThan(testCase, abs(tn.epochs(i) - g.epoch), 0.05, ...
     'the fixture must contain a TN-14 window at the solution epoch');
 
 d = g.C(3, 1) - tn.C20(i);
@@ -313,10 +313,10 @@ function ts = coveredByTN14(testCase, ts, file)
 %   errors on the months after it (shCoefficients:applyTN14:epochNotInTable)
 %   instead of measuring the ones it can. The dropped months are logged.
 tn = shLowLevel.readTN14(file);
-keep = arrayfun(@(e) min(abs(tn.epoch - e)) <= 0.05, ts.epochs(:)');
+keep = arrayfun(@(e) min(abs(tn.epochs - e)) <= 0.05, ts.epochs(:)');
 if ~all(keep)
     testCase.log(1, sprintf('%d of %d months lie outside the TN-14 table (it ends at %.2f) and are left out', ...
-        nnz(~keep), numel(keep), max(tn.epoch)));
+        nnz(~keep), numel(keep), max(tn.epochs)));
 end
 ts = ts.select(keep);
 end

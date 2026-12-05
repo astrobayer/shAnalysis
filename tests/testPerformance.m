@@ -591,7 +591,7 @@ methods
                 L = 300;
                 sc = 3e-11 * ones(L+1);
                 W = shLowLevel.designFilter(sc, sc, Alpha = 1, ...
-                    Kaula = 1e-6);
+                    KaulaRMS = 1e-6);
                 g = tc.randomField(L);
                 C = g.C; S = g.S;
                 fcn = @() shLowLevel.applyDDK(C, S, W);

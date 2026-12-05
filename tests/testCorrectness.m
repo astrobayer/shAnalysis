@@ -269,14 +269,14 @@ function testTN14Apply(testCase)
 f = writeSyntheticTN14();
 cl = onCleanup(@() delete(f));
 tn = shLowLevel.readTN14(f);
-verifyEqual(testCase, numel(tn.epoch), 3);
+verifyEqual(testCase, numel(tn.epochs), 3);
 verifyTrue(testCase, isnan(tn.C30(1)) && ~isnan(tn.C30(3)));
 g = randomField(6);
-g = setEpoch(g, tn.epoch(3));
+g = setEpoch(g, tn.epochs(3));
 g2 = g.applyTN14(tn);
 verifyEqual(testCase, g2.C(3,1), tn.C20(3), 'AbsTol', 0);
 verifyEqual(testCase, g2.C(4,1), tn.C30(3), 'AbsTol', 0);
-g1 = setEpoch(g, tn.epoch(1));
+g1 = setEpoch(g, tn.epochs(1));
 g3 = g1.applyTN14(tn);                      % C30 is NaN there -> C20 only
 verifyEqual(testCase, g3.C(3,1), tn.C20(1), 'AbsTol', 0);
 verifyEqual(testCase, g3.C(4,1), g.C(4,1), 'AbsTol', 0);
@@ -933,7 +933,7 @@ f = fullfile(shxTestDataDir(), ...
     'ITSG-Grace2018_n96_2008-04_head12.snx');
 verifyTrue(testCase, isfile(f));
 idx = shLowLevel.shIndex(3, Nmin = 2);
-snx = shLowLevel.readSINEX(f, Output = "covariance", Index = idx);
+snx = shLowLevel.readSINEX(f, Output = "covariance", Idx = idx);
 M = (snx.M + snx.M') / 2;
 g = shCoefficients(zeros(4), zeros(4));
 rng(5); wv = randn(idx.P, 1);
@@ -1031,7 +1031,7 @@ GM = 3.986004415e14; R = 6378136.3; L = 60;
 n = (0:L)';
 kn = -0.30 * n ./ (n + 3.0);                     % synthetic Love numbers
 sd  = shLowLevel.kernelFactors('surface_density', L, GM, R, kn = kn);
-ew  = shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, rho_water = 1000);
+ew  = shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, RhoWater = 1000);
 bp  = shLowLevel.kernelFactors('bottom_pressure', L, GM, R, kn = kn);
 trr = shLowLevel.kernelFactors('gravity_gradient_rr', L, GM, R);
 dis = shLowLevel.kernelFactors('gravity_disturbance', L, GM, R);
@@ -1676,17 +1676,17 @@ la = [37.5; -12.0]; lo = [22.0; 250.0]; r = [R; R + 450e3];
 tp = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, r);
 verifyEqual(testCase, tp, [1.36712842337793; -9.60411712503133], ...
     'RelTol', 1e-12);
-dg = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, r, Quantity = "disturbance");
+dg = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, r, Quantity = "gravity_disturbance");
 verifyEqual(testCase, dg, [7.37824053551527e-07; -4.18114227787271e-06], ...
     'RelTol', 1e-12);
-da = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, r, Quantity = "anomaly");
+da = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, r, Quantity = "gravity_anomaly");
 verifyEqual(testCase, da, [3.09131921845929e-07; -1.36804168846844e-06], ...
     'RelTol', 1e-12);
 % radial identity at altitude: dg == -dT/dr (central differences)
 la0 = 10; lo0 = 100; r0 = R + 200e3; d = 0.5;
 Tm = shLowLevel.synthesisPoints(C, S, GM, R, la0, lo0, r0 - d);
 Tp = shLowLevel.synthesisPoints(C, S, GM, R, la0, lo0, r0 + d);
-an = shLowLevel.synthesisPoints(C, S, GM, R, la0, lo0, r0, Quantity = "disturbance");
+an = shLowLevel.synthesisPoints(C, S, GM, R, la0, lo0, r0, Quantity = "gravity_disturbance");
 verifyEqual(testCase, -(Tp - Tm) / (2 * d), an, 'RelTol', 1e-8);
 % Nmin = 0 includes the central term GM/r
 t0 = shLowLevel.synthesisPoints(0*C, 0*S, GM, R, 0, 0, R, Nmin = 0);
@@ -1717,7 +1717,7 @@ for nmax = [5 20 60]
     la = [89.9; -89.9; 0; 45.25; -12.5];
     lo = [10; 123; 271; 200; 355];
     rr = R + [0; 750; 100; 500; 1000];
-    for q = ["potential", "disturbance", "anomaly"]
+    for q = ["potential", "gravity_disturbance", "gravity_anomaly"]
         for n0 = [0 2]
             vd = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, rr, ...
                 Quantity = q, Nmin = n0, Method = "direct");
@@ -1849,7 +1849,7 @@ function testDesignFilter(testCase)
 % (validate_designfilter.py); format is readDDK-compatible.
 L = 60;
 sc = 3e-11 * ones(L+1); ss = sc;
-[W, inf1] = shLowLevel.designFilter(sc, ss, Alpha = 1, Kaula = 1e-6);
+[W, inf1] = shLowLevel.designFilter(sc, ss, Alpha = 1, KaulaRMS = 1e-6);
 gain = @(n) 1 ./ (1 + (3e-11 * n.^2 / 1e-6).^2);
 b0 = W.blocks([W.blocks.cs] == 0 & [W.blocks.m] == 0);
 d = diag(b0.M);
@@ -2203,7 +2203,7 @@ model = truth .* reshape(amp, 1, 1, []);
 
 % a smoother attenuates, so restoring it needs k > 1 inside the basin
 verifyGreaterThan(testCase, median(k(mask), 'omitnan'), 1);
-verifyEqual(testCase, info.epochs, 24);
+verifyEqual(testCase, info.nEpochs, 24);
 verifyEqual(testCase, info.filter, "gauss500");
 verifyGreaterThan(testCase, info.onSignal, 0);
 verifyGreaterThan(testCase, info.kMedian, 1, ...
@@ -2439,15 +2439,15 @@ verifyEqual(testCase, numel(d1.C10), 2);
 verifyEqual(testCase, d1.C10(1), c10, 'RelTol', 0.05);
 verifyEqual(testCase, d1.C11(1), c11, 'RelTol', 0.05);
 verifyEqual(testCase, d1.S11(1), s11, 'RelTol', 0.05);
-verifyEqual(testCase, d1.epoch, ts.epochs(:));
+verifyEqual(testCase, d1.epochs, ts.epochs(:));
 verifyLessThan(testCase, info.cond(1), 5, ...
     'a global ocean must give a well-conditioned system');
 % the sigmas addDegree1 requires must be there - a table without them is
 % not a TN-13 drop-in, however the help describes it
-for f = ["sigC10", "sigC11", "sigS11", "t0", "t1"]
+for f = ["sigmaC10", "sigmaC11", "sigmaS11", "epochStart", "epochStop"]
     verifyTrue(testCase, isfield(d1, f), "missing field " + f);
 end
-verifyGreaterThan(testCase, d1.sigC10(1), 0);
+verifyGreaterThan(testCase, d1.sigmaC10(1), 0);
 
 % the result plugs into addDegree1 exactly like a TN-13 table
 tsD = ts.addDegree1(d1);
@@ -4795,7 +4795,7 @@ for h = [0 900]
         Quantity = "gravity_disturbance", Surface = "ellipsoid", Height = h);
     rr = shLowLevel.ellipsoidRadius(LA(:)) + h;
     pts = shLowLevel.synthesisPoints(C, S, GM, R, LA(:), LO(:), rr, ...
-        Quantity = "disturbance", Method = "direct", Nmin = 0);
+        Quantity = "gravity_disturbance", Method = "direct", Nmin = 0);
     verifyLessThan(testCase, max(abs(grid(:) - pts)) / max(abs(pts)), 1e-12, ...
         sprintf('h = %g', h));
 end
@@ -4889,7 +4889,7 @@ want = [2002.293945205480; 2002.335616438356; 2026.287671232877];
 [~, ~, ~, info] = shLowLevel.readGrid(f);
 verifyEqual(testCase, info.epochs, want, 'AbsTol', 1e-12);
 m = shLowLevel.readMascon(f);
-verifyEqual(testCase, m.epoch, info.epochs, ...
+verifyEqual(testCase, m.epochs, info.epochs, ...
     'readMascon and readGrid read one time axis two ways');
 end
 
@@ -5284,7 +5284,7 @@ verifyTrue(testCase, rep.closes);
 verifyLessThan(testCase, abs(rep.trend(3) - (rep.trend(2) - rep.trend(1))), 1e-12);
 verifyLessThan(testCase, abs(rep.trend(1) - 2), 1e-10);   % exact data, rounding
 verifyLessThan(testCase, abs(rep.annualAmp(1) - 8), 1e-10);
-verifyLessThan(testCase, abs(rep.annualPhase(1) - 0.75 * 365.25), 1e-8);
+verifyLessThan(testCase, abs(rep.annualPhaseDay(1) - 0.75 * 365.25), 1e-8);
 verifyEqual(testCase, rep.nEpochs, T);
 rng(199);
 ar = @() filter(sqrt(1 - 0.25), [1 -0.5], 1.5 * randn(T, 1));
@@ -5420,7 +5420,7 @@ for c = 1:numel(cases)
 end
 % a W struct couples coefficients: auto keeps the chain, operator refuses
 sc = 3e-11 * ones(nmax + 1);
-W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+W = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-6);
 [~, iW] = shLowLevel.leakageCorrect(obs, lat, lon, Filter = W, ...
     Nmax = nmax, MaxIter = 2, Quiet = true);
 verifyEqual(testCase, iW.algorithm, "chain");
@@ -6058,7 +6058,7 @@ GM = 3.986004415e14; R = 6378136.3;
 lat = 40 + 49 * rand(50, 1);
 lon = 360 * rand(50, 1);
 h = 500e3 * rand(50, 1);
-pairs = ["potential", "potential"; "gravity_disturbance", "disturbance"];
+pairs = ["potential", "potential"; "gravity_disturbance", "gravity_disturbance"];
 for k = 1:2
     [~, info] = shLowLevel.regionalNEQ(B, "points", Values = zeros(50, 1), ...
         LatDeg = lat, LonDeg = lon, Height = h, Quantity = pairs(k, 1), Cov = 1);
@@ -6676,7 +6676,7 @@ for t = setdiff(1:T, gaps)
     rows{end + 1} = At; ys{end + 1} = y; rs{end + 1} = r; %#ok<AGROW>
 end
 filt = shLowLevel.kalmanFilter(model, obs, Likelihood = true);
-verifyEqual(testCase, filt.negLogLik(gaps), [0 0]);
+verifyEqual(testCase, filt.minus2LogLik(gaps), [0 0]);
 Sig = zeros(P * T);
 for s = 1:T
     for t = 1:s
@@ -6690,7 +6690,7 @@ C = A * Sig * A' + diag(r);
 Lc = chol((C + C') / 2, 'lower');
 z = Lc \ y;
 dense = 2 * sum(log(diag(Lc))) + z' * z;
-verifyLessThan(testCase, abs(sum(filt.negLogLik) + const - dense) / abs(dense), 1e-13);
+verifyLessThan(testCase, abs(sum(filt.minus2LogLik) + const - dense) / abs(dense), 1e-13);
 Lr = randn(P);
 R = Lr * Lr' / P + 0.5 * eye(P);
 l = randn(P, 1);
@@ -6699,9 +6699,9 @@ o2 = struct('l', [], 'R', [], 'N', inv(R), 'b', R \ l);
 f1 = shLowLevel.kalmanFilter(model, o1, Likelihood = true);
 f2 = shLowLevel.kalmanFilter(model, o2, Likelihood = true);
 dR = 2 * sum(log(diag(chol(R)))) + l' * (R \ l);
-verifyLessThan(testCase, abs(f1.negLogLik - f2.negLogLik - dR) / abs(f1.negLogLik), 1e-12);
+verifyLessThan(testCase, abs(f1.minus2LogLik - f2.minus2LogLik - dR) / abs(f1.minus2LogLik), 1e-12);
 f0 = shLowLevel.kalmanFilter(model, obs);
-verifyEmpty(testCase, f0.negLogLik);
+verifyEmpty(testCase, f0.minus2LogLik);
 verifyTrue(testCase, isequal(f0.xf, filt.xf) && isequal(f0.Pf, filt.Pf), ...
     'Likelihood changed the filter');
 end
@@ -6759,7 +6759,8 @@ verifyLessThan(testCase, qs, 8);
 for f = [1.05, 1 / 1.05]
     [~, oF] = shLowLevel.regionalKalman(tsObs, B, args{:}, QScale = f * qs, ...
         QBlocks = ones(B.K, 1), EstimateQScale = false);
-    verifyGreaterThanOrEqual(testCase, oF.negLogLik, oE.negLogLik - 1e-6 * abs(oE.negLogLik));
+    verifyGreaterThanOrEqual(testCase, oF.minus2LogLik, ...
+        oE.minus2LogLik - 1e-6 * abs(oE.minus2LogLik));
 end
 xE = seriesVectors(tsE, idx);
 x1 = seriesVectors(ts1, idx);
@@ -7542,7 +7543,7 @@ function testDesignFilterFiltersBothCoefficients(testCase)
 %   coefficients, bitwise: applyDDK forms the same M * c product here.
 L = 20;
 sc = 3e-11 * ones(L + 1);
-W = shLowLevel.designFilter(sc, sc, Kaula = 1e-8);
+W = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-8);
 cs = [W.blocks.cs];
 verifyClass(testCase, cs, 'double');
 verifyTrue(testCase, all(cs == 0 | cs == 1), 'cs must be 0 (C) or 1 (S)');
@@ -8082,7 +8083,7 @@ climF2 = shLowLevel.neqClimatology(string(dirN), Nmax = 2);
 files = dir(fullfile(dirN, '*.snx'));
 recs = struct('N', {}, 'b', {}, 'epoch', {});
 for k = 1:numel(files)
-    s = shLowLevel.readSINEX(fullfile(files(k).folder, files(k).name), Index = idx);
+    s = shLowLevel.readSINEX(fullfile(files(k).folder, files(k).name), Idx = idx);
     recs(k) = struct('N', s.M, 'b', s.M * s.x, 'epoch', s.epoch);
 end
 climR = shLowLevel.neqClimatology(recs, Nmax = 2);
@@ -8217,7 +8218,7 @@ verifyEqual(testCase, isfinite(k), isfinite(kk));
 verifyEqual(testCase, k(st), kk(st), 'AbsTol', 1e-10 * max(abs(kk(st))));
 verifyEqual(testCase, info.kMedian, median(kk(on)), 'RelTol', 1e-10);
 verifyEqual(testCase, info.onSignal, nnz(on));
-verifyEqual(testCase, info.epochs, T);
+verifyEqual(testCase, info.nEpochs, T);
 end
 
 function testClimatologyWhiteNoiseSigmasMonteCarlo(testCase)
@@ -8556,7 +8557,7 @@ end
 rng(s0);
 lat = [60; 70; 89; 60; 70; 89]; lon = [10; 200; 33; 10; 200; 33];
 r = R + [0; 0; 0; 450e3; 450e3; 450e3];
-for q = ["potential", "disturbance"]
+for q = ["potential", "gravity_disturbance"]
     va = shLowLevel.synthesisPoints(C, S, GM, R, lat, lon, r, Quantity = q);
     vd = shLowLevel.synthesisPoints(C, S, GM, R, lat, lon, r, Quantity = q, ...
         Method = "direct");
@@ -8931,7 +8932,7 @@ for k = 1:3
     [d1, info] = verifyWarning(testCase, @() shLowLevel.estimateDegree1(ts, oc, ...
         kn = kn, LatDeg = la, LonDeg = lo, Nmax = nmax), ...
         'shLowLevel:estimateDegree1:noOceanModel');
-    sg(:, k) = [d1.sigC10(1); d1.sigC11(1); d1.sigS11(1)];
+    sg(:, k) = [d1.sigmaC10(1); d1.sigmaC11(1); d1.sigmaS11(1)];
     c10(k) = d1.C10(1);
     verifyEqual(testCase, info.nEff, info.oceanFraction * (nmax + 1)^2);
 end
@@ -9063,7 +9064,7 @@ j0 = datetime(year(t), 1, 1);
 yy = year(t) + days(t - j0) ./ days(datetime(year(t) + 1, 1, 1) - j0);
 verifyEqual(testCase, tn.epochStart, yy(:, 1), AbsTol = 1e-12);
 verifyEqual(testCase, tn.epochStop, yy(:, 2), AbsTol = 1e-12);
-verifyEqual(testCase, tn.epoch, (yy(:, 1) + yy(:, 2)) / 2, AbsTol = 1e-12);
+verifyEqual(testCase, tn.epochs, (yy(:, 1) + yy(:, 2)) / 2, AbsTol = 1e-12);
 end
 
 function testReadSINEXFourDigitYearEpoch(testCase)
@@ -9545,7 +9546,7 @@ function testGaussianUsesTheObjectRadius(testCase)
 %   literal 6378.1363).
 rng(214);
 L = 20; C = tril(randn(L+1)) * 1e-9; S = tril(randn(L+1), -1) * 1e-9;
-W6 = shLowLevel.shGaussianWeights(L, 500, R = 6371);
+W6 = shLowLevel.shGaussianWeights(L, 500, RadiusKm = 6371);
 g = shCoefficients(C, S, R = 6371000);
 gf = g.gaussian(500);
 verifyTrue(testCase, isequal(gf.C, C .* W6) && isequal(gf.S, S .* W6), 'g.gaussian');
@@ -9597,7 +9598,7 @@ L = 8; idx = shLowLevel.shIndex(L, Nmin = 2);
 A = randn(idx.P); Nc = 1e-22 * (A * A' + idx.P * eye(idx.P));
 sig = 1e-11 * ones(L+1);
 alpha = 1; K = 1e-9;
-[W, info] = shLowLevel.designFilter(sig, sig, Noise = Nc, Idx = idx, Kaula = K, ...
+[W, info] = shLowLevel.designFilter(sig, sig, Noise = Nc, Idx = idx, KaulaRMS = K, ...
     Alpha = alpha);
 ev = [];
 for k = 1:numel(W.blocks)
@@ -9684,8 +9685,8 @@ end
 
 lat = latVec(:); lon = lonVec(:);
 kernel = shLowLevel.kernelFactors(opts.Quantity, nmax, opts.GM, opts.R, ...
-    kn = opts.kn, hn = opts.hn, rho_ave = opts.rho_ave, ...
-    rho_water = opts.rho_water);
+    kn = opts.kn, hn = opts.hn, RhoEarth = opts.rho_ave, ...
+    RhoWater = opts.rho_water);
 unobs = find(kernel == 0) - 1;                 % degrees carrying no signal
 
 % ---- layout detection
@@ -10115,7 +10116,7 @@ for filt = ["gauss500", "none"]
 end
 % the fallback: a W struct keeps the chain, "operator" refuses it
 sc = 3e-11 * ones(nmax + 1);
-W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+W = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-6);
 [kW, iW] = shLowLevel.gridScaling(model(:, :, 1:3), lat, lon, Filter = W, ...
     Nmax = nmax, Quiet = true);
 verifyEqual(testCase, iW.algorithm, "chain");
@@ -10163,7 +10164,7 @@ for f = ["filtered", "leakage", "deviation", "leakageOnce", ...
     verifyLessThanOrEqual(testCase, rel(iA.(f), iC.(f)), 1e-12, f);
 end
 sc = 3e-11 * ones(nmax + 1);
-W = shLowLevel.designFilter(sc, sc, Kaula = 1e-6);
+W = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-6);
 [~, iW] = shLowLevel.leakageDataDriven(g(:, :, 1:12), lat, lon, ...
     Mask = double(mask), Filter = W, Nmax = nmax);
 verifyEqual(testCase, iW.algorithm, "chain");

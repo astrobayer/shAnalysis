@@ -95,6 +95,19 @@ PREFIX_BASELINE = {
     ("TN14", "TN14File"),
     ("Tol", "Tolerance"),
     ("lat", "LatType"),
+    # WP27 (10.5.0): an old name kept as a deprecated alias beside the new
+    # name that replaces it. The old name, spelled in full, still matches
+    # exactly; these pairs go with the aliases in 11.0.0. ("R", "Rho*")
+    # is the ("R", "rho_*") pair above under the new spelling and stays.
+    ("Cov", "Covariance"),     # shCoefficients.errorMap
+    ("G", "Gravity"),
+    ("Kaula", "KaulaRMS"),
+    ("R", "RadiusKm"),
+    ("R", "RhoEarth"),
+    ("R", "RhoWater"),
+    ("Shrink", "Shrinkage"),
+    ("a", "AngularVelocity"),
+    ("f", "Flattening"),
 }
 
 

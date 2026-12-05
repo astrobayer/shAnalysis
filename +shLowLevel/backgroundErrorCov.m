@@ -48,8 +48,10 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %     Split (0.5)    (1,1) double  the share of the difference variance
 %                    given to one product: 1/2 for two equally good
 %                    independent ones, 1 for TSB a much better reference
-%     Shrink (0)     (1,1) double in [0, 1]  (1 - Shrink) C + Shrink
-%                    diag(C), for a full estimate from few epochs
+%     Shrinkage (0)  (1,1) double in [0, 1]  (1 - Shrinkage) C +
+%                    Shrinkage diag(C), for a full estimate from few
+%                    epochs (the convex blend, as in buildNoiseCov)
+%     Shrink (unset)  DEPRECATED since 10.5.0: use Shrinkage; removed in 11.0.0.
 %     RemoveMean (true)  (1,1) logical  remove the mean difference (a
 %                    systematic offset is not an error covariance)
 %     Nmin (2)       (1,1) double  the first degree of the index
@@ -64,7 +66,7 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %           epochs     (T,1) double  their epochs (TSA's) [decimal years]
 %           structure  (1,1) string  the Structure option
 %           rank       (1,1) double  rank of C: of the T differences for
-%                      "full" without Shrink (at most T - 1 with the mean
+%                      "full" without Shrinkage (at most T - 1 with the mean
 %                      removed), else the number of positive diagonal
 %                      elements
 %           degreeRMS  (nmax+1,1) double  per degree the RMS of the
@@ -75,7 +77,7 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %
 %   Example
 %     % two AOD1B releases' monthly means, as shSeries, same months
-%     C = shLowLevel.backgroundErrorCov(tsAODrl06, tsAODrl07, Shrink = 0.1);
+%     C = shLowLevel.backgroundErrorCov(tsAODrl06, tsAODrl07, Shrinkage = 0.1);
 %     [tsK, out] = ts.regionalKalman(B, ModelSeries = tsm, AddNoiseCov = C);
 %
 %   Error identifiers
@@ -89,6 +91,9 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %         a series holds NaN or Inf coefficients
 %     shLowLevel:backgroundErrorCov:ambiguousEpochs
 %         an epoch of one series lies within Tolerance of two of the other
+%     shLowLevel:backgroundErrorCov:deprecatedName
+%         warning - Shrink was given; its value is used as Shrinkage,
+%         which replaces it
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-06 (WP9 9i; input checks, divisor and rank 2026-11-12).
@@ -97,10 +102,17 @@ arguments
     tsB
     opts.Structure (1,1) string {mustBeMember(opts.Structure, ["full", "diagonal", "degree"])} = "full"
     opts.Split (1,1) double {mustBePositive} = 0.5
-    opts.Shrink (1,1) double {mustBeInRange(opts.Shrink, 0, 1)} = 0
+    opts.Shrinkage (1,1) double {mustBeInRange(opts.Shrinkage, 0, 1)} = 0
     opts.RemoveMean (1,1) logical = true
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Tolerance (1,1) double {mustBePositive} = 0.5/365.25
+    opts.Shrink (1,1) double {mustBeInRange(opts.Shrink, 0, 1)}
+end
+if isfield(opts, 'Shrink')
+    warning('shLowLevel:backgroundErrorCov:deprecatedName', ...
+        ['Shrink is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass Shrinkage instead.']);
+    opts.Shrinkage = opts.Shrink;
 end
 checkSeries(tsA, tsB);
 L = tsA.nmax;
@@ -137,8 +149,8 @@ switch opts.Structure
         end
         C = diag(v);
 end
-if opts.Shrink > 0
-    C = (1 - opts.Shrink) * C + opts.Shrink * diag(diag(C));
+if opts.Shrinkage > 0
+    C = (1 - opts.Shrinkage) * C + opts.Shrinkage * diag(diag(C));
 end
 C = (C + C.') / 2;
 dr = NaN(L + 1, 1);
@@ -146,7 +158,7 @@ v = diag(C);
 for n = opts.Nmin:L
     dr(n + 1) = sqrt(mean(v(idx.n == n)));
 end
-if opts.Structure == "full" && opts.Shrink == 0
+if opts.Structure == "full" && opts.Shrinkage == 0
     rk = rank(D);                               % P x T, no P x P SVD
 else
     rk = nnz(diag(C) > 0);                      % diagonal or shrunk: the diagonal decides

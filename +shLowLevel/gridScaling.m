@@ -72,9 +72,12 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %           clipped   (1,1) double  pixels whose k was clamped
 %           nmax      (1,1) double  degree the scaling was built at
 %           filter    (1,1) string  the filter it was built for
-%           epochs    (1,1) double  epochs that entered the regression
 %           algorithm (1,1) string  "operator" | "chain" - the form the
 %                     chain was applied in
+%           nEpochs   (1,1) double  how many epochs entered the
+%                     regression
+%           epochs    DEPRECATED since 10.5.0: use nEpochs (the same
+%                     count); removed in 11.0.0
 %
 %   Python-validated in tools/dev/validate_leakage.py: amplitude
 %   invariance (k depends on the pattern, not the model's scale, to
@@ -202,7 +205,7 @@ info = struct('covered', nnz(fin) / numel(k), ...
     'kMin', minOr(k(onSignal)), 'kMax', maxOr(k(onSignal)), ...
     'onSignal', nnz(onSignal), ...
     'clipped', nClip, 'nmax', nmax, ...
-    'filter', fname, 'epochs', T, 'algorithm', algorithm);
+    'filter', fname, 'epochs', T, 'algorithm', algorithm, 'nEpochs', T);
 if ~opts.Quiet
     fprintf(['gridScaling: k median %.3f (range %.3f..%.3f) over the ' ...
              '%d pixels the model gives mass to; %.1f%% of the grid has ' ...

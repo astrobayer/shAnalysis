@@ -7,7 +7,7 @@ function [xf, info] = vdkApply(x, N, degOfPar, sigM, opts)
 %
 %   with the monthly normal-equation matrix N (the inverse error
 %   covariance, from the ITSG SINEX via shLowLevel.readSINEX with
-%   Index = idx), the diagonal inverse-signal-variance matrix
+%   Idx = idx), the diagonal inverse-signal-variance matrix
 %   M = diag(1 ./ sigM(l)^2) evaluated per parameter degree, and the
 %   filter strength alpha. The filter matrix is never formed: one
 %   Cholesky factorization of (N + alpha M) and a solve - O(P^3) per
@@ -57,7 +57,7 @@ function [xf, info] = vdkApply(x, N, degOfPar, sigM, opts)
 %     x   = 1e-10 * ones(idx.P, 1);
 %     xf  = shLowLevel.vdkApply(x, N, idx.n, [1e-9, -2], Alpha = 1);
 %     % with real data: N = snx.M and x = snx.x from
-%     % shLowLevel.readSINEX(FILE, Index = idx) of a NEQ SINEX (snx.kind
+%     % shLowLevel.readSINEX(FILE, Idx = idx) of a NEQ SINEX (snx.kind
 %     % 'NEQ'), [a, b] = one row of shLowLevel.signalVarianceKaula's AB
 %
 %   Error identifiers

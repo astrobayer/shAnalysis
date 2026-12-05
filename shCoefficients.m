@@ -447,7 +447,8 @@ methods
             error('shCoefficients:applyTN14:noEpoch', ...
                 'applyTN14 requires a finite epoch (set via read/constructor).');
         end
-        [dmin, k] = min(abs(tn.epoch - obj.epoch));
+        tnEpochs = shCoefficients.tableField(tn, 'epochs', 'epoch');
+        [dmin, k] = min(abs(tnEpochs - obj.epoch));
         if dmin > opts.Tolerance
             error('shCoefficients:applyTN14:epochNotInTable', ...
                 'No TN-14 entry within %.3f yr of epoch %.4f.', ...
@@ -466,7 +467,7 @@ methods
             did = did + "+C30";
         end
         out.history(end) = sprintf("TN-14 %s replaced (table epoch %.4f)", ...
-            did, tn.epoch(k));
+            did, tnEpochs(k));
     end
 
     function out = addDegree1(obj, tn, opts)
@@ -479,7 +480,11 @@ methods
         %
         %   Inputs
         %     tn  (1,1) struct | string  the TN-13 table as returned by
-        %         shLowLevel.readTN13, or the name of a TN-13 file
+        %         shLowLevel.readTN13 (or shLowLevel.estimateDegree1), or
+        %         the name of a TN-13 file. Its fields epochs, sigmaC10,
+        %         sigmaC11 and sigmaS11 are read; a struct that has only
+        %         the deprecated epoch, sigC10, sigC11 and sigS11 is still
+        %         accepted in 10.5.x
         %   Outputs
         %     out        (1 x 1) shCoefficients   degree-1 row set from the TN-13 record
         %                nearest to obj.epoch
@@ -511,17 +516,21 @@ methods
             error('shCoefficients:addDegree1:badIndex', ...
                 'Model has nmax < 1; cannot hold degree-1 coefficients.');
         end
-        [dmin, k] = min(abs(tn.epoch - obj.epoch));
+        tnEpochs = shCoefficients.tableField(tn, 'epochs', 'epoch');
+        [dmin, k] = min(abs(tnEpochs - obj.epoch));
         if dmin > opts.Tolerance
             error('shCoefficients:addDegree1:epochNotInTable', ...
                 'No TN-13 entry within %.3f yr of epoch %.4f.', ...
                 opts.Tolerance, obj.epoch);
         end
-        out = obj.setCoefficient(1, 0, tn.C10(k), NaN, SigmaC = tn.sigC10(k));
+        sigC10 = shCoefficients.tableField(tn, 'sigmaC10', 'sigC10');
+        sigC11 = shCoefficients.tableField(tn, 'sigmaC11', 'sigC11');
+        sigS11 = shCoefficients.tableField(tn, 'sigmaS11', 'sigS11');
+        out = obj.setCoefficient(1, 0, tn.C10(k), NaN, SigmaC = sigC10(k));
         out = out.setCoefficient(1, 1, tn.C11(k), tn.S11(k), ...
-            SigmaC = tn.sigC11(k), SigmaS = tn.sigS11(k));
+            SigmaC = sigC11(k), SigmaS = sigS11(k));
         out.history(end) = sprintf( ...
-            "TN-13 degree-1 inserted (table epoch %.4f)", tn.epoch(k));
+            "TN-13 degree-1 inserted (table epoch %.4f)", tnEpochs(k));
     end
 
     % ---------------------------------------------------------- filtering
@@ -579,7 +588,7 @@ methods
         end
         out = obj;
         [out.C, out.S, Wn] = shLowLevel.shGaussianFilter(obj.C, obj.S, radiusKm, ...
-            R = obj.R / 1e3);
+            RadiusKm = obj.R / 1e3);
         if ~isempty(obj.sigmaC)
             out.sigmaC = obj.sigmaC .* Wn(:);
         end
@@ -690,8 +699,11 @@ methods
         %     Nmax (NaN)  highest degree synthesized; NaN uses obj.nmax
         %     UseCache (true)  serve the Legendre functions from
         %         shLowLevel.legendreCached
-        %     rho_ave (5517)  mean Earth density [kg/m^3] in the EWH kernel
-        %     rho_water (1000)  water density [kg/m^3] in the EWH kernel
+        %     RhoEarth (5517)  mean Earth density [kg/m^3] in the EWH kernel
+        %     RhoWater (1000)  water density [kg/m^3] in the EWH kernel
+        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
+        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
+        %         11.0.0
         %     Method ("auto")  "auto" | "direct" | "fft": FFT along
         %         longitude applies to uniform full-circle longitude
         %         vectors and "auto" uses it whenever it is applicable;
@@ -708,6 +720,11 @@ methods
         %     MaxMemGB (4)  memory budget [GB]; above it the synthesis
         %         streams in latitude bands instead of allocating the full
         %         design matrix (this is what makes nmax 2190 tractable)
+        %
+        %   Error identifiers
+        %     shCoefficients:synthesis:deprecatedName
+        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
+        %         or RhoWater, which replace them
         arguments
             obj
             latDeg (1,:) double
@@ -721,8 +738,10 @@ methods
             opts.SemiMajorAxis (1,1) double = 6378137
             opts.Nmin (1,1) double = 0
             opts.Nmax (1,1) double = NaN
-            opts.rho_ave (1,1) double = 5517
-            opts.rho_water (1,1) double = 1000
+            opts.RhoEarth (1,1) double = 5517
+            opts.RhoWater (1,1) double = 1000
+            opts.rho_ave (1,1) double
+            opts.rho_water (1,1) double
             opts.UseCache (1,1) logical = true
             opts.Method (1,1) string ...
                 {mustBeMember(opts.Method, ["auto","direct","fft"])} = "auto"
@@ -730,6 +749,18 @@ methods
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
             opts.Flattening (1,1) double = 1/298.257223563
             opts.MaxMemGB (1,1) double {mustBePositive} = 4
+        end
+        if isfield(opts, 'rho_ave')
+            warning('shCoefficients:synthesis:deprecatedName', ...
+                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoEarth instead.']);
+            opts.RhoEarth = opts.rho_ave;
+        end
+        if isfield(opts, 'rho_water')
+            warning('shCoefficients:synthesis:deprecatedName', ...
+                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoWater instead.']);
+            opts.RhoWater = opts.rho_water;
         end
         latOut = latDeg;        % the convention the CALLER asked for
         if opts.LatType == "geodetic"
@@ -740,8 +771,8 @@ methods
         nmaxEff = opts.Nmax;
         if isnan(nmaxEff), nmaxEff = obj.nmax; end
         args = {'Quantity', char(opts.Quantity), 'Nmin', opts.Nmin, ...
-            'Nmax', nmaxEff, 'rho_ave', opts.rho_ave, ...
-            'rho_water', opts.rho_water, 'Method', char(opts.Method), ...
+            'Nmax', nmaxEff, 'RhoEarth', opts.RhoEarth, ...
+            'RhoWater', opts.RhoWater, 'Method', char(opts.Method), ...
             'MaxMemGB', opts.MaxMemGB, 'Height', opts.Height, ...
             'Surface', opts.Surface, 'SemiMajorAxis', opts.SemiMajorAxis, ...
             'Flattening', opts.Flattening};
@@ -819,24 +850,60 @@ methods
         %     System ("WGS84")  "WGS84" | "GRS80": the defining constants
         %     GM (NaN)  GM of the normal field [m^3/s^2] (NaN: the System
         %         default)
-        %     a (NaN)  semi-major axis [m] of the normal field (NaN: the
-        %         System default)
-        %     f (NaN)  flattening of the normal field (NaN: the System
-        %         default; give GM, a, f and omega together to define your own)
-        %     omega (NaN)  angular velocity [rad/s] of the normal field
+        %     SemiMajorAxis (NaN)  semi-major axis [m] of the normal field
+        %         (NaN: the System default)
+        %     Flattening (NaN)  flattening of the normal field (NaN: the
+        %         System default; give GM, SemiMajorAxis, Flattening and
+        %         AngularVelocity together to define your own)
+        %     AngularVelocity (NaN)  angular velocity [rad/s] of the normal
+        %         field
+        %     a (unset)  DEPRECATED since 10.5.0: use SemiMajorAxis; removed in
+        %         11.0.0
+        %     f (unset)  DEPRECATED since 10.5.0: use Flattening; removed in
+        %         11.0.0
+        %     omega (unset)  DEPRECATED since 10.5.0: use AngularVelocity;
+        %         removed in 11.0.0
+        %
+        %   Error identifiers
+        %     shCoefficients:subtractNormalField:deprecatedName
+        %         warning - a, f or omega was given; its value is used as SemiMajorAxis,
+        %         Flattening or AngularVelocity, which replace them
         %
         arguments
             obj
             opts.System (1,1) string ...
                 {mustBeMember(opts.System, ["WGS84","GRS80"])} = "WGS84"
             opts.GM (1,1) double = NaN
-            opts.a (1,1) double = NaN
-            opts.f (1,1) double = NaN
-            opts.omega (1,1) double = NaN
+            opts.SemiMajorAxis (1,1) double = NaN
+            opts.Flattening (1,1) double = NaN
+            opts.AngularVelocity (1,1) double = NaN
+            opts.a (1,1) double
+            opts.f (1,1) double
+            opts.omega (1,1) double
+        end
+        if isfield(opts, 'a')
+            warning('shCoefficients:subtractNormalField:deprecatedName', ...
+                ['a is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass SemiMajorAxis instead.']);
+            opts.SemiMajorAxis = opts.a;
+        end
+        if isfield(opts, 'f')
+            warning('shCoefficients:subtractNormalField:deprecatedName', ...
+                ['f is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass Flattening instead.']);
+            opts.Flattening = opts.f;
+        end
+        if isfield(opts, 'omega')
+            warning('shCoefficients:subtractNormalField:deprecatedName', ...
+                ['omega is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass AngularVelocity instead.']);
+            opts.AngularVelocity = opts.omega;
         end
         [CnEll, infoN] = shLowLevel.normalFieldCS(obj.nmax, ...
-            System = opts.System, GM = opts.GM, a = opts.a, ...
-            f = opts.f, omega = opts.omega);
+            System = opts.System, GM = opts.GM, ...
+            SemiMajorAxis = opts.SemiMajorAxis, ...
+            Flattening = opts.Flattening, ...
+            AngularVelocity = opts.AngularVelocity);
         % normal field w.r.t. (GM_ell, a_ell) -> object's (GM, R)
         Cell = zeros(obj.nmax + 1); Cell(:, 1) = CnEll;
         Cn = shLowLevel.rescaleGMR(Cell, zeros(obj.nmax + 1), ...
@@ -891,8 +958,11 @@ methods
         %     Surface ("sphere")  "sphere" | "ellipsoid": evaluate on the
         %         sphere r = R or on the ellipsoid r(phi), as g.synthesis
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
-        %     rho_ave (5517)  mean Earth density [kg/m^3]
-        %     rho_water (1000)  water density [kg/m^3]
+        %     RhoEarth (5517)  mean Earth density [kg/m^3]
+        %     RhoWater (1000)  water density [kg/m^3]
+        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
+        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
+        %         11.0.0
         %     LatType ("geodetic")  "geodetic" | "geocentric"; coastlines
         %         are geodetic, so a map wants geodetic
         %     Flattening (1/298.257223563)  ellipsoid flattening (WGS84),
@@ -904,6 +974,11 @@ methods
         %         [Zmin, Zmax] otherwise - and Divergent is set true for
         %         "anomaly" only
         %     GeoArgs ({})  name-value pairs forwarded to geo.map verbatim
+        %
+        %   Error identifiers
+        %     shCoefficients:map:deprecatedName
+        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
+        %         or RhoWater, which replace them
         %
         %   Example
         %     H = g.map(-89.5:89.5, 0.5:359.5, Quantity = "ewh", kn = kn, ...
@@ -918,8 +993,10 @@ methods
             opts.Nmin (1,1) double = 0
             opts.Nmax (1,1) double = NaN
             opts.Height (1,1) double = 0
-            opts.rho_ave (1,1) double = 5517
-            opts.rho_water (1,1) double = 1000
+            opts.RhoEarth (1,1) double = 5517
+            opts.RhoWater (1,1) double = 1000
+            opts.rho_ave (1,1) double
+            opts.rho_water (1,1) double
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
             opts.Flattening (1,1) double = 1/298.257223563
@@ -930,11 +1007,23 @@ methods
             opts.Basemap (1,1) struct = struct()
             opts.GeoArgs cell = {}
         end
+        if isfield(opts, 'rho_ave')
+            warning('shCoefficients:map:deprecatedName', ...
+                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoEarth instead.']);
+            opts.RhoEarth = opts.rho_ave;
+        end
+        if isfield(opts, 'rho_water')
+            warning('shCoefficients:map:deprecatedName', ...
+                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoWater instead.']);
+            opts.RhoWater = opts.rho_water;
+        end
         shLowLevel.requireGeoMap();
         b = obj.toGrid(latDeg, lonDeg, Quantity = opts.Quantity, ...
             kn = opts.kn, hn = opts.hn, Nmin = opts.Nmin, ...
             Nmax = opts.Nmax, Height = opts.Height, ...
-            rho_ave = opts.rho_ave, rho_water = opts.rho_water, ...
+            RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
             LatType = opts.LatType, Flattening = opts.Flattening, ...
             Surface = opts.Surface, SemiMajorAxis = opts.SemiMajorAxis);
         bm = opts.Basemap;
@@ -979,8 +1068,8 @@ methods
         [out.C, out.S] = shLowLevel.shFanFilter(obj.C, obj.S, rDegKm, ...
             rOrdKm, R = obj.R);
         if ~isempty(obj.sigmaC) || ~isempty(obj.sigmaS)
-            Wn = shLowLevel.shGaussianWeights(obj.nmax, rDegKm, R = obj.R/1e3);
-            Wm = shLowLevel.shGaussianWeights(obj.nmax, rOrdKm, R = obj.R/1e3);
+            Wn = shLowLevel.shGaussianWeights(obj.nmax, rDegKm, RadiusKm = obj.R/1e3);
+            Wm = shLowLevel.shGaussianWeights(obj.nmax, rOrdKm, RadiusKm = obj.R/1e3);
             Wmat = Wn(:) .* Wm(:)';
             if ~isempty(obj.sigmaC), out.sigmaC = obj.sigmaC .* Wmat; end
             if ~isempty(obj.sigmaS), out.sigmaS = obj.sigmaS .* Wmat; end
@@ -1078,8 +1167,11 @@ methods
         %         shLowLevel.shSynthesisGradient; the components stay in
         %         the local spherical frame either way
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
-        %     rho_ave (5517)  mean Earth density [kg/m^3]
-        %     rho_water (1000)  water density [kg/m^3]
+        %     RhoEarth (5517)  mean Earth density [kg/m^3]
+        %     RhoWater (1000)  water density [kg/m^3]
+        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
+        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
+        %         11.0.0
         %     Mode ("grid")  "grid" | "points" (pairwise LAT/LON)
         %     Units ("perMeter")  "perMeter" | "perRadian" (= r x perMeter)
         %     MaxMemGB (4)  Legendre memory budget [GB]
@@ -1092,6 +1184,11 @@ methods
         %     Flattening (1/298.257223563)  ellipsoid flattening for that
         %         conversion and for Surface = "ellipsoid" (WGS84;
         %         overridable, never silently assumed)
+        %
+        %   Error identifiers
+        %     shCoefficients:gradient:deprecatedName
+        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
+        %         or RhoWater, which replace them
         %
         %   Example
         %     lat = -89:2:89; lon = 0:2:358;
@@ -1110,8 +1207,10 @@ methods
             opts.Surface (1,1) string ...
                 {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
             opts.SemiMajorAxis (1,1) double = 6378137
-            opts.rho_ave (1,1) double = 5517
-            opts.rho_water (1,1) double = 1000
+            opts.RhoEarth (1,1) double = 5517
+            opts.RhoWater (1,1) double = 1000
+            opts.rho_ave (1,1) double
+            opts.rho_water (1,1) double
             opts.Mode (1,1) string ...
                 {mustBeMember(opts.Mode, ["grid","points"])} = "grid"
             opts.Units (1,1) string ...
@@ -1120,6 +1219,18 @@ methods
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
             opts.Flattening (1,1) double = 1/298.257223563
+        end
+        if isfield(opts, 'rho_ave')
+            warning('shCoefficients:gradient:deprecatedName', ...
+                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoEarth instead.']);
+            opts.RhoEarth = opts.rho_ave;
+        end
+        if isfield(opts, 'rho_water')
+            warning('shCoefficients:gradient:deprecatedName', ...
+                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoWater instead.']);
+            opts.RhoWater = opts.rho_water;
         end
         latOut = latDeg;        % the convention the CALLER asked for
         if opts.LatType == "geodetic"
@@ -1131,8 +1242,8 @@ methods
         [dq, info] = shLowLevel.shSynthesisGradient(obj.C, obj.S, obj.GM, ...
             obj.R, latDeg, lonDeg, Quantity = opts.Quantity, ...
             kn = opts.kn, hn = opts.hn, Nmin = opts.Nmin, Nmax = nmaxEff, ...
-            Height = opts.Height, rho_ave = opts.rho_ave, ...
-            rho_water = opts.rho_water, Mode = opts.Mode, ...
+            Height = opts.Height, RhoEarth = opts.RhoEarth, ...
+            RhoWater = opts.RhoWater, Mode = opts.Mode, ...
             Units = opts.Units, MaxMemGB = opts.MaxMemGB, ...
             Surface = opts.Surface, SemiMajorAxis = opts.SemiMajorAxis, ...
             Flattening = opts.Flattening);
@@ -1202,13 +1313,21 @@ methods
         %     Height (0)  evaluation height [m] above the evaluation surface
         %     Surface ("sphere")  "sphere" | "ellipsoid", as g.synthesis
         %     SemiMajorAxis (6378137)  ellipsoid semi-major axis [m], WGS84
-        %     rho_ave (5517)  mean Earth density [kg/m^3]
-        %     rho_water (1000)  water density [kg/m^3]
+        %     RhoEarth (5517)  mean Earth density [kg/m^3]
+        %     RhoWater (1000)  water density [kg/m^3]
+        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
+        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
+        %         11.0.0
         %     LatType ("geodetic")  "geodetic" | "geocentric"
         %     Flattening (1/298.257223563)  ellipsoid flattening (WGS84),
         %         for LatType and for Surface = "ellipsoid"
         %     Method ("auto")  "auto" | "direct" | "fft"
         %     MaxMemGB (4)  synthesis memory budget [GB]
+        %
+        %   Error identifiers
+        %     shCoefficients:toGrid:deprecatedName
+        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
+        %         or RhoWater, which replace them
         %
         %   Example
         %     b = g.toGrid(-89.5:89.5, 0.5:359.5, Quantity = "ewh", kn = kn);
@@ -1224,8 +1343,10 @@ methods
             opts.Nmin (1,1) double = 0
             opts.Nmax (1,1) double = NaN
             opts.Height (1,1) double = 0
-            opts.rho_ave (1,1) double = 5517
-            opts.rho_water (1,1) double = 1000
+            opts.RhoEarth (1,1) double = 5517
+            opts.RhoWater (1,1) double = 1000
+            opts.rho_ave (1,1) double
+            opts.rho_water (1,1) double
             opts.LatType (1,1) string ...
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
             opts.Flattening (1,1) double = 1/298.257223563
@@ -1236,18 +1357,30 @@ methods
                 {mustBeMember(opts.Method, ["auto","direct","fft"])} = "auto"
             opts.MaxMemGB (1,1) double {mustBePositive} = 4
         end
+        if isfield(opts, 'rho_ave')
+            warning('shCoefficients:toGrid:deprecatedName', ...
+                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoEarth instead.']);
+            opts.RhoEarth = opts.rho_ave;
+        end
+        if isfield(opts, 'rho_water')
+            warning('shCoefficients:toGrid:deprecatedName', ...
+                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoWater instead.']);
+            opts.RhoWater = opts.rho_water;
+        end
         nmaxEff = opts.Nmax;
         if isnan(nmaxEff), nmaxEff = obj.nmax; end
         [Z, lat, lon] = obj.synthesis(latDeg, lonDeg, ...
             Quantity = opts.Quantity, kn = opts.kn, hn = opts.hn, ...
             Nmin = opts.Nmin, Nmax = nmaxEff, Height = opts.Height, ...
-            rho_ave = opts.rho_ave, rho_water = opts.rho_water, ...
+            RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
             LatType = opts.LatType, Flattening = opts.Flattening, ...
             Method = opts.Method, MaxMemGB = opts.MaxMemGB, ...
             Surface = opts.Surface, SemiMajorAxis = opts.SemiMajorAxis);
         [~, ~, units] = shLowLevel.kernelFactors(char(opts.Quantity), ...
             nmaxEff, obj.GM, obj.R, kn = opts.kn, hn = opts.hn, ...
-            rho_ave = opts.rho_ave, rho_water = opts.rho_water);
+            RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
         b = shLowLevel.gridHandover(Z, lat, lon, units, opts.LatType, ...
             opts.Quantity, obj.productType, obj.name, obj.epoch, ...
             obj.C(1, 1), obj.history, nmaxEff, opts.Nmin);
@@ -1290,8 +1423,8 @@ methods
         %   SIG = g.errorMap(LAT, LON) is the pointwise 1-sigma of what
         %   g.synthesis returns on the grid LAT x LON, propagated from G's
         %   own formal sigmas (sigmaC, sigmaS) taken as a DIAGONAL
-        %   covariance. SIG = g.errorMap(LAT, LON, Covariance = M,
-        %   Index = IDX) propagates a full P x P covariance in IDX ordering
+        %   covariance. SIG = g.errorMap(LAT, LON, Cov = M, Idx = IDX)
+        %   propagates a full P x P covariance in IDX ordering
         %   instead, e.g. from shLowLevel.readSINEX(..., Output =
         %   "covariance"). Either way it is shLowLevel.errorMap with G's GM
         %   and R filled in. Quantity, kn, hn and Height go to
@@ -1317,10 +1450,14 @@ methods
         %     lonDeg  (1,nlon) double  longitudes used [deg], as passed in
         %
         %   Options
-        %     Covariance ([])  (P x P) double  covariance in Index ordering;
-        %         [] builds diag(sigma.^2) from sigmaC and sigmaS
-        %     Index ([])  shLowLevel.shIndex struct Covariance is ordered
-        %         by; [] uses shLowLevel.shIndex(nmax)
+        %     Cov ([])  (P x P) double  covariance in Idx ordering; []
+        %         builds diag(sigma.^2) from sigmaC and sigmaS
+        %     Idx ([])  shLowLevel.shIndex struct Cov is ordered by; []
+        %         uses shLowLevel.shIndex(nmax)
+        %     Covariance (unset)  DEPRECATED since 10.5.0: use Cov; removed in
+        %         11.0.0
+        %     Index (unset)  DEPRECATED since 10.5.0: use Idx; removed in
+        %         11.0.0
         %     Quantity (lane default)  the quantity whose error is mapped
         %     kn (lane default)  load Love numbers, for mass quantities
         %     hn (lane default)  vertical-deformation Love numbers
@@ -1328,8 +1465,11 @@ methods
         %
         %   Error identifiers
         %     shCoefficients:errorMap:noCovariance
-        %         Covariance is empty and G carries no formal sigmas -
-        %         there is no error to propagate
+        %         Cov is empty and G carries no formal sigmas - there is no
+        %         error to propagate
+        %     shCoefficients:errorMap:deprecatedName
+        %         warning - Covariance or Index was given; its value is used as Cov or
+        %         Idx, which replace them
         %
         %   Example
         %     sig = g.errorMap(-89:2:89, 0:2:358, Quantity = "ewh", kn = kn);
@@ -1337,25 +1477,41 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Covariance double = []
-            opts.Index = []
+            opts.Cov double = []
+            opts.Idx = []
             opts.Quantity
             opts.kn
             opts.hn
             opts.Height
+            opts.Covariance double
+            opts.Index
         end
-        idx = opts.Index;
+        if isfield(opts, 'Covariance')
+            warning('shCoefficients:errorMap:deprecatedName', ...
+                ['Covariance is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass Cov instead.']);
+            opts.Cov = opts.Covariance;
+            opts = rmfield(opts, 'Covariance');
+        end
+        if isfield(opts, 'Index')
+            warning('shCoefficients:errorMap:deprecatedName', ...
+                ['Index is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass Idx instead.']);
+            opts.Idx = opts.Index;
+            opts = rmfield(opts, 'Index');
+        end
+        idx = opts.Idx;
         if isempty(idx), idx = shLowLevel.shIndex(obj.nmax); end
-        M = opts.Covariance;
+        M = opts.Cov;
         if isempty(M)
             if isempty(obj.sigmaC)
                 error('shCoefficients:errorMap:noCovariance', ...
-                    ['No Covariance was given and G carries no formal ' ...
+                    ['No Cov was given and G carries no formal ' ...
                      'sigmas - there is no error to propagate.']);
             end
             M = diag(shLowLevel.vecFromCS(obj.sigmaC, obj.sigmaS, idx) .^ 2);
         end
-        fwd = [namedargs2cell(rmfield(opts, ["Covariance", "Index"])), ...
+        fwd = [namedargs2cell(rmfield(opts, ["Cov", "Idx"])), ...
             {'GM', obj.GM, 'R', obj.R}];
         [sig, latDeg, lonDeg] = shLowLevel.errorMap(M, idx, latDeg, ...
             lonDeg, fwd{:});
@@ -1391,7 +1547,7 @@ methods
         %
         %   Example
         %     r = shLowLevel.ellipsoidRadius(lat) + 450e3;
-        %     dg = g.synthesisPoints(lat, lon, r, Quantity = "disturbance");
+        %     dg = g.synthesisPoints(lat, lon, r, Quantity = "gravity_disturbance");
         arguments
             obj
             latDeg (:,1) double
@@ -1457,16 +1613,16 @@ methods
         %   monthly normal-equation matrix N, xf = (N + alpha M) \ (N x)
         %   (Horvath et al. 2018), through shLowLevel.vdkApply, which
         %   documents the filter, its relation to tvANS and its cost. G's
-        %   coefficients are taken in Index ordering - by default
+        %   coefficients are taken in Idx ordering - by default
         %   shLowLevel.shIndex(nmax, Nmin = 2), the ordering of
-        %   shLowLevel.readSINEX(..., Index = idx) - filtered, and put back.
-        %   Coefficients outside Index pass through unchanged. As with
+        %   shLowLevel.readSINEX(..., Idx = idx) - filtered, and put back.
+        %   Coefficients outside Idx pass through unchanged. As with
         %   g.applyDDK the formal sigmas are NOT propagated through the
         %   filter; they become NaN. Alpha goes to shLowLevel.vdkApply only
         %   when given, so "(lane default)" below is that function's.
         %
         %   Inputs
-        %     N     (P x P) double  normal-equation matrix in Index ordering
+        %     N     (P x P) double  normal-equation matrix in Idx ordering
         %     sigM  (P x 1 | 1 x 2) double  the signal sigma per parameter,
         %           or [a, b] for sigma = a * l^b, as shLowLevel.vdkApply
         %           takes it
@@ -1477,9 +1633,15 @@ methods
         %           documents every field
         %
         %   Options
-        %     Index ([])  shLowLevel.shIndex struct N is ordered by; []
+        %     Idx ([])  shLowLevel.shIndex struct N is ordered by; []
         %         uses shLowLevel.shIndex(nmax, Nmin = 2)
         %     Alpha (lane default)  filter strength
+        %     Index (unset)  DEPRECATED since 10.5.0: use Idx; removed in
+        %         11.0.0
+        %
+        %   Error identifiers
+        %     shCoefficients:vdkApply:deprecatedName
+        %         warning - Index was given; its value is used as Idx, which replaces it
         %
         %   Example
         %     % a synthetic month: noise sigma growing as n^2, Kaula-type signal
@@ -1487,20 +1649,28 @@ methods
         %     g = shCoefficients(C, S);
         %     idx = shLowLevel.shIndex(10, Nmin = 2);
         %     N = diag(1 ./ (1e-12 * idx.n.^2).^2);      % normal equations
-        %     gf = g.vdkApply(N, [1e-9, -2], Index = idx, Alpha = 1);
-        %     % with real data: snx = shLowLevel.readSINEX(FILE, Index = idx)
+        %     gf = g.vdkApply(N, [1e-9, -2], Idx = idx, Alpha = 1);
+        %     % with real data: snx = shLowLevel.readSINEX(FILE, Idx = idx)
         %     % on a NEQ SINEX (snx.kind 'NEQ'), N = snx.M, and [a, b] the
         %     % month's row of ts.signalVarianceKaula()
         arguments
             obj
             N double
             sigM double
-            opts.Index = []
+            opts.Idx = []
             opts.Alpha
+            opts.Index
         end
-        idx = opts.Index;
+        if isfield(opts, 'Index')
+            warning('shCoefficients:vdkApply:deprecatedName', ...
+                ['Index is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass Idx instead.']);
+            opts.Idx = opts.Index;
+            opts = rmfield(opts, 'Index');
+        end
+        idx = opts.Idx;
         if isempty(idx), idx = shLowLevel.shIndex(obj.nmax, Nmin = 2); end
-        fwd = namedargs2cell(rmfield(opts, "Index"));
+        fwd = namedargs2cell(rmfield(opts, "Idx"));
         x = shLowLevel.vecFromCS(obj.C, obj.S, idx);
         [xf, info] = shLowLevel.vdkApply(x, N, idx.n, sigM, fwd{:});
         [cf, sf] = shLowLevel.csFromVec(xf, idx);
@@ -1967,13 +2137,20 @@ methods
         %
         %   Options
         %     Alpha (lane default)  regularisation weight
-        %     Kaula (lane default)  signal RMS of the Kaula rule
+        %     KaulaRMS (lane default)  signal RMS of the Kaula rule
         %     DegVar (lane default)  per-degree signal variance
         %     Noise (lane default)  full noise covariance in Idx ordering
         %     Signal (lane default)  full signal covariance in Idx ordering
         %     Idx (lane default)  shLowLevel.shIndex struct of Noise/Signal
         %     Nmin (lane default)  first filtered degree
         %     Name (lane default)  label stored in W.name
+        %     Kaula (unset)  DEPRECATED since 10.5.0: use KaulaRMS; removed in
+        %         11.0.0
+        %
+        %   Error identifiers
+        %     shCoefficients:designFilter:deprecatedName
+        %         warning - Kaula was given; its value is used as KaulaRMS, which replaces
+        %         it
         %
         %   Example
         %     W = g.designFilter(Alpha = 1);
@@ -1981,13 +2158,21 @@ methods
         arguments
             obj
             opts.Alpha
-            opts.Kaula
+            opts.KaulaRMS
             opts.DegVar
             opts.Noise
             opts.Signal
             opts.Idx
             opts.Nmin
             opts.Name
+            opts.Kaula
+        end
+        if isfield(opts, 'Kaula')
+            warning('shCoefficients:designFilter:deprecatedName', ...
+                ['Kaula is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass KaulaRMS instead.']);
+            opts.KaulaRMS = opts.Kaula;
+            opts = rmfield(opts, 'Kaula');
         end
         sc = obj.sigmaC; ss = obj.sigmaS;
         if isempty(sc), sc = nan(size(obj.C)); end
@@ -2172,8 +2357,11 @@ methods (Static)
         %     kn ([])  load Love numbers, degrees 0..nmax, required for
         %         Quantity="ewh" (user-supplied, never hardcoded)
         %     hn ([])  vertical-deformation Love numbers, degrees 0..nmax
-        %     rho_ave (5517)  mean Earth density [kg/m^3] in the EWH kernel
-        %     rho_water (1000)  water density [kg/m^3] in the EWH kernel
+        %     RhoEarth (5517)  mean Earth density [kg/m^3] in the EWH kernel
+        %     RhoWater (1000)  water density [kg/m^3] in the EWH kernel
+        %     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0
+        %     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in
+        %         11.0.0
         %     LatType ("geocentric")  "geocentric" | "geodetic": how latDeg
         %         is interpreted; geodetic values are converted with
         %         Flattening before evaluation
@@ -2197,6 +2385,9 @@ methods (Static)
         %   Error identifiers
         %     shCoefficients:analysis:nanInGrid
         %         GRID holds NaN and no Fill was given
+        %     shCoefficients:analysis:deprecatedName
+        %         warning - rho_ave or rho_water was given; its value is used as RhoEarth
+        %         or RhoWater, which replace them
         %
         arguments
             grid double
@@ -2210,8 +2401,10 @@ methods (Static)
             opts.NoiseSigma double = []
             opts.kn double = []
             opts.hn double = []
-            opts.rho_ave (1,1) double = 5517
-            opts.rho_water (1,1) double = 1000
+            opts.RhoEarth (1,1) double = 5517
+            opts.RhoWater (1,1) double = 1000
+            opts.rho_ave (1,1) double
+            opts.rho_water (1,1) double
             opts.GM (1,1) double = 3.986004415e14
             opts.R (1,1) double = 6378136.3
             opts.Epoch (1,1) double = NaN
@@ -2220,6 +2413,18 @@ methods (Static)
                 {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
             opts.Flattening (1,1) double = 1/298.257223563
             opts.Fill (1,1) double = NaN
+        end
+        if isfield(opts, 'rho_ave')
+            warning('shCoefficients:analysis:deprecatedName', ...
+                ['rho_ave is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoEarth instead.']);
+            opts.RhoEarth = opts.rho_ave;
+        end
+        if isfield(opts, 'rho_water')
+            warning('shCoefficients:analysis:deprecatedName', ...
+                ['rho_water is deprecated since 10.5.0 and will be removed in ' ...
+                 '11.0.0; pass RhoWater instead.']);
+            opts.RhoWater = opts.rho_water;
         end
         nNaN = nnz(isnan(grid));
         if nNaN > 0
@@ -2238,7 +2443,7 @@ methods (Static)
         [C, S, info] = shLowLevel.shAnalysisGrid(grid, latDeg, lonDeg, nmax, ...
             Method = opts.Method, Quantity = char(opts.Quantity), ...
             GM = opts.GM, R = opts.R, kn = opts.kn, hn = opts.hn, ...
-            rho_ave = opts.rho_ave, rho_water = opts.rho_water, ...
+            RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
             Weights = opts.Weights, Kaula = opts.Kaula, ...
             NoiseSigma = opts.NoiseSigma);
         obj = shCoefficients(C, S, GM = opts.GM, R = opts.R, ...
@@ -2296,6 +2501,17 @@ methods (Static, Access = private)
             t = ta;
         else
             t = "combined";
+        end
+    end
+
+    function v = tableField(tn, newName, oldName)
+        % A TN-13/TN-14 table field under its 10.5.0 name, else under the
+        % deprecated one: a struct built by hand before 10.5.0 still
+        % works for this release (a struct field cannot warn on read).
+        if isfield(tn, newName)
+            v = tn.(newName);
+        else
+            v = tn.(oldName);
         end
     end
 end

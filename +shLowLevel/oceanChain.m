@@ -115,7 +115,6 @@ function [out, rep] = oceanChain(folder, opts)
 %       trendGt   (1 x 1) the same as mass rate [Gt/yr] over the mask
 %       trendSigma (1 x 1) OLS 1-sigma of the trend [mm/yr] (no AR
 %                 correction - stated, not hidden)
-%       ampAnnual (1 x 1) annual amplitude of the ocean mean [mm]
 %       sigMon    (1 x 1) open-ocean residual RMS after the per-pixel
 %                 trend+seasonal fit [m] (the honest noise proxy)
 %       oceanArea (1 x 1) mask area [m^2]
@@ -127,6 +126,11 @@ function [out, rep] = oceanChain(folder, opts)
 %       lamModes  (M x 1) variance of every EOF mode, decreasing,
 %                 M = min(ocean pixels, epochs) ([] unless
 %                 SeparateCirculation)
+%       annualAmp (1 x 1) annual amplitude of the ocean mean [mm] (the
+%                 name twsChain and seaLevelBudget use; no annual phase
+%                 is returned)
+%       ampAnnual DEPRECATED since 10.5.0: use annualAmp (the same value,
+%                 [mm]); removed in 11.0.0
 %     rep  (1,1) struct  fields
 %          steps         (K,1) string  the stages applied, with
 %                        parameters, including any dropped or uncovered
@@ -303,7 +307,7 @@ out = struct('epochs', ep, 'oceanMean', om, 'trend', trend, ...
     'trendGt', trendGt, 'trendSigma', trendSigma, 'ampAnnual', ampAnnual, ...
     'sigMon', sigMon, 'oceanArea', oceanArea, ...
     'circulationRMS', circulationRMS, 'nModes', infE.nKeep, ...
-    'lamModes', infE.lam);
+    'lamModes', infE.lam, 'annualAmp', ampAnnual);
 rep = struct('steps', steps(:), 'version', shLowLevel.version(), ...
     'nEpochs', T, 'nGadRestored', nGad, 'nGaaApplied', nGaa);
 if ~opts.Quiet, fprintf('%s\n', steps); end

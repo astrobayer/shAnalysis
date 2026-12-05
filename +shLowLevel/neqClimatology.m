@@ -203,7 +203,7 @@ else
             end
             idx = shLowLevel.shIndex(nmax);
         end
-        s = shLowLevel.readSINEX(files(k), Index = idx);
+        s = shLowLevel.readSINEX(files(k), Idx = idx);
         if ~strcmp(s.kind, 'NEQ')
             error('shLowLevel:neqClimatology:notNEQ', ...
                 '%s carries no normal-equation block (kind = ''%s'').', ...

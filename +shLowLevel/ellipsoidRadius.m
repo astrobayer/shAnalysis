@@ -45,7 +45,7 @@ function r = ellipsoidRadius(latDeg, opts)
 %     % gravity disturbance at stations on the ellipsoid, 150 m up
 %     r = shLowLevel.ellipsoidRadius(lat) + 150;
 %     dg = shLowLevel.synthesisPoints(C, S, GM, R, lat, lon, r, ...
-%         Quantity = "disturbance");
+%         Quantity = "gravity_disturbance");
 %
 %   See also shLowLevel.shSynthesis, shLowLevel.synthesisPoints,
 %   shLowLevel.geodetic2geocentric, shLowLevel.normalFieldCS.

@@ -41,12 +41,20 @@ function rep = seaLevelBudget(mass, total, steric, opts)
 %          trend        (3,1) double  trends [unit/yr], in names' order
 %          trendSigma   (3,1) double  their AR(1)-corrected 1-sigma
 %          annualAmp    (3,1) double  annual amplitudes [unit]
-%          annualPhase  (3,1) double  day of year of the annual maximum
+%          annualPhaseDay (3,1) double  day of year of the annual
+%                       maximum, in [0, 365.25): mod(atan2(b, a) / (2*pi)
+%                       * 365.25, 365.25) for the fitted annual term
+%                       a*cos(2*pi*(t - 2000)) + b*sin(2*pi*(t - 2000)),
+%                       t in decimal years - the fraction of the year at
+%                       the maximum times 365.25 days, counted from 0 at
+%                       the start of the year
 %          closes       (1,1) logical  |trend(r)| <= 2 sigma(trend(r))
 %          residualRMS  (1,1) double  RMS of r about its mean [unit]
 %          correlation  (1,1) struct  shLowLevel.effectiveCorr of the
 %                       detrended mass and total - steric, which documents
 %                       every field
+%          annualPhase  DEPRECATED since 10.5.0: use annualPhaseDay (the
+%                       same value); removed in 11.0.0
 %
 %   Example
 %     % synthetic series in mm; with real data MASS is the oceanChain
@@ -116,7 +124,8 @@ rep = struct('nEpochs', T, 'epochs', t, ...
     'annualAmp', amp, 'annualPhase', phase, ...
     'closes', abs(coef(2, 3)) <= 2 * coefSigma(2, 3), ...
     'residualRMS', sqrt(mean((r - mean(r)).^2)), ...
-    'correlation', shLowLevel.effectiveCorr(md, sd));
+    'correlation', shLowLevel.effectiveCorr(md, sd), ...
+    'annualPhaseDay', phase);
 end
 
 function [t, v] = series(x)

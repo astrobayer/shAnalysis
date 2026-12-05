@@ -30,8 +30,8 @@ arguments
     opts.R (1,1) double = 6378136.3
 end
 nmax = size(C, 1) - 1;
-Wn = shLowLevel.shGaussianWeights(nmax, rDegKm, R = opts.R / 1e3);  % expects km
-Wm = shLowLevel.shGaussianWeights(nmax, rOrdKm, R = opts.R / 1e3);
+Wn = shLowLevel.shGaussianWeights(nmax, rDegKm, RadiusKm = opts.R / 1e3);
+Wm = shLowLevel.shGaussianWeights(nmax, rOrdKm, RadiusKm = opts.R / 1e3);
 Wmat = Wn(:) .* Wm(:)';                             % (n+1) x (m+1)
 Cf = C .* Wmat;
 Sf = S .* Wmat;
