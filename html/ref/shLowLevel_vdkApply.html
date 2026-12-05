@@ -22,7 +22,7 @@
     x   = 1e-10 * ones(idx.P, 1);
     xf  = shLowLevel.vdkApply(x, N, idx.n, [1e-9, -2], Alpha = 1);
     % with real data: N = snx.M and x = snx.x from
-    % shLowLevel.readSINEX(FILE, Index = idx) of a NEQ SINEX (snx.kind
+    % shLowLevel.readSINEX(FILE, Idx = idx) of a NEQ SINEX (snx.kind
     % &#x27;NEQ&#x27;), [a, b] = one row of shLowLevel.signalVarianceKaula&#x27;s AB</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>x</code></td><td>: x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  coefficient vector, same ordering as N</td></tr><tr><td><code>N</code></td><td>: x :</td><td>double</td><td><code>required</code></td><td class="desc">double  normal-equation matrix (symmetric positive definite)</td></tr><tr><td><code>degOfPar</code></td><td>: x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  spherical-harmonic degree of every parameter (idx.n from <a href="shLowLevel_shIndex.html"><code>shLowLevel.shIndex</code></a>)</td></tr><tr><td><code>sigM</code></td><td>n x m</td><td>double</td><td><code>required</code></td><td class="desc">double  signal sigma per parameter, OR [a, b] evaluating sigma = a * l^b per parameter (one row of signalVarianceKaula&#x27;s AB)</td></tr></table>
@@ -36,7 +36,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <p class="none">No other entity is named in this help block.</p>
-<p class="prov">shAnalysis v10.4.4 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.5.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

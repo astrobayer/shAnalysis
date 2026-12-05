@@ -16,8 +16,8 @@
 <h2>Description</h2>
 <p>OUT = shLowLevel.neqConvert(SNX, GM = GM2, R = R2) rescales a solution read by <a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a> to the reference constants GM2 and R2: the same potential V = GM/r sum (R/r)^n Y_n C holds with C2 = s_n C1,   s_n = (GM1/GM2) (R1/R2)^n, so with D = diag(s) a normal equation becomes N2 = D^-1 N1 D^-1 (its b = N x moves with it), a covariance C2 = D C1 D, and the estimates and sigmas x2 = D x1, sig2 = D sig1.</p>
 <h2>Examples</h2>
-<details class="example"><summary>From the help block</summary><div><pre><code>    a = shLowLevel.readSINEX(gfzFile, Index = idx);
-    b = shLowLevel.readSINEX(itsgFile, Index = idx);
+<details class="example"><summary>From the help block</summary><div><pre><code>    a = shLowLevel.readSINEX(gfzFile, Idx = idx);
+    b = shLowLevel.readSINEX(itsgFile, Idx = idx);
     a = shLowLevel.neqConvert(a, GM = b.GM, R = b.R, ...
         TideSystem = b.tideSystem, PermanentTide = -4.1736e-9);
     x = shLowLevel.neqCombine([a, b]);
@@ -36,7 +36,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a></li><li><a href="shLowLevel_neqCombine.html"><code>shLowLevel.neqCombine</code></a></li></ul>
-<p class="prov">shAnalysis v10.4.4 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v10.5.0 (05-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

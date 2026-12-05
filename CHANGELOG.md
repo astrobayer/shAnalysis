@@ -1,5 +1,52 @@
 # Changelog
 
+## [10.5.0] - 2026-12-05 - WP27: one name per quantity
+
+A MINOR release: WP27 of the readability review of 10.4.0
+(`tools/dev/readability_review/REPORT_10.4.0.md`, A-001 ... A-012;
+CLAUDE.md 4.6 and 6.1). One quantity, one name. Every old name still
+works in 10.5.x: an old option warns `<package>:<function>:deprecatedName`
+and is used as the new one; an old output field stays beside the new
+one with the same value. The old names are removed in 11.0.0. With the
+default options every result is unchanged.
+
+### Changed (old name deprecated, removed in 11.0.0)
+- Options, toolbox-wide PascalCase (decision R1): `rho_water` ->
+  `RhoWater`, `rho_ave` -> `RhoEarth` (kernelFactors, shSynthesis,
+  shSynthesisGradient, shAnalysisGrid, seaLevelFingerprint and the
+  shCoefficients/shSeries methods); bprCompare `G` -> `Gravity`;
+  normalFieldCS and `subtractNormalField` `a`/`f`/`omega` ->
+  `SemiMajorAxis`/`Flattening`/`AngularVelocity` (A-002, A-003).
+- shGaussianWeights and shGaussianFilter: the radius in km is
+  `RadiusKm`; `R` was km here and m everywhere else (A-001).
+  shGaussianFilter now has an arguments block.
+- designFilter `Kaula` -> `KaulaRMS`, the RMS constant K itself, not
+  shAnalysisGrid's multiplier (A-004).
+- synthesisPoints accepts `"gravity_disturbance"`/`"gravity_anomaly"`
+  like every other synthesis function; `"disturbance"`/`"anomaly"`
+  warn (A-005).
+- `Index` -> `Idx` (readSINEX, errorMap, vdkApply); errorMap
+  `Covariance` -> `Cov`; neqCombine's logical `Covariance` ->
+  `ReturnCov` (A-006, A-007).
+- backgroundErrorCov and `shSeries.backgroundErrorCov` `Shrink` ->
+  `Shrinkage`, the convex blend buildNoiseCov and tvANSFilter call by
+  that name (A-008).
+- Output fields: `minus2LogLik` beside `negLogLik` (kalmanFilter,
+  regionalKalman; A-009); readTN13 `epochStart`/`epochStop`/
+  `sigmaC10`/`sigmaC11`/`sigmaS11` (A-010), as estimateDegree1;
+  `epochs` for the epoch vectors of readTN13/readTN14/readMascon,
+  gridScaling `info.nEpochs`, `file` in readMascon and readLoveNumbers
+  (A-011); `annualAmp` in twsChain and oceanChain and `annualPhaseDay`
+  (day of year of the annual maximum, seaLevelBudget's convention) in
+  twsChain and seaLevelBudget (A-012). `addDegree1`/`applyTN14` read
+  the new fields and still accept a struct with only the old ones.
+
+### Tests
+- 23 `testWP27*` tests in testContract: each deprecated name warns
+  with its identifier, exactly once through a class method, and gives
+  the identical result; each new field equals the old one (fast tier
+  553 -> 576).
+
 ## [10.4.4] - 2026-12-05 - WP26: shared helpers and splits
 
 A PATCH release: WP26 of the readability review of 10.4.0
