@@ -123,28 +123,7 @@ else
 end
 
 if isfinite(opts.Lag)
-    % ---- fixed-lag: windowed backward recursion per output epoch
-    L = round(opts.Lag);
-    xsL = zeros(P, T); sigL = zeros(P, T); PfLast = [];
-    for t = 1:T
-        e = min(T, t + L);
-        xN = filt.xf(:, e);
-        PN = getPf(e);
-        for u = e-1:-1:t
-            PfT = getPf(u);
-            PpN = getPp(u+1);
-            G = (PfT * B.') / PpN;
-            xN = filt.xf(:, u) + G * (xN - filt.xp(:, u+1));
-            PN = PfT + G * (PN - PpN) * G.';
-            PN = (PN + PN.') / 2;
-        end
-        xsL(:, t) = xN(1:P);
-        sigL(:, t) = sqrt(max(diag(PN(1:P, 1:P)), 0));
-        if doF, sigF(:, t) = functionalSigma(F, PN(1:P, 1:P)); end
-        if t == T, PfLast = PN(1:P, 1:P); end
-    end
-    smo = struct('xs', xsL, 'sig', sigL, 'sigF', sigF, 'PsLast', PfLast, ...
-        'P', P, 'order', filt.order);
+    smo = fixedLagPass(filt, round(opts.Lag), getPf, getPp, F);
     return
 end
 
@@ -171,6 +150,37 @@ end
 
 smo = struct('xs', xs(1:P, :), 'sig', sig, 'sigF', sigF, ...
     'PsLast', PfLast, 'P', P, 'order', filt.order);
+end
+
+function smo = fixedLagPass(filt, L, getPf, getPp, F)
+%FIXEDLAGPASS Fixed-lag smoother: one windowed backward recursion per output
+%   epoch t, over the epochs t ... min(T, t + L).
+B = filt.B;
+P = filt.P;
+T = size(filt.xf, 2);
+doF = ~isempty(F);
+sigF = [];
+if doF, sigF = zeros(size(F, 1), T); end
+xsL = zeros(P, T); sigL = zeros(P, T); PfLast = [];
+for t = 1:T
+    e = min(T, t + L);
+    xN = filt.xf(:, e);
+    PN = getPf(e);
+    for u = e-1:-1:t
+        PfT = getPf(u);
+        PpN = getPp(u+1);
+        G = (PfT * B.') / PpN;
+        xN = filt.xf(:, u) + G * (xN - filt.xp(:, u+1));
+        PN = PfT + G * (PN - PpN) * G.';
+        PN = (PN + PN.') / 2;
+    end
+    xsL(:, t) = xN(1:P);
+    sigL(:, t) = sqrt(max(diag(PN(1:P, 1:P)), 0));
+    if doF, sigF(:, t) = functionalSigma(F, PN(1:P, 1:P)); end
+    if t == T, PfLast = PN(1:P, 1:P); end
+end
+smo = struct('xs', xsL, 'sig', sigL, 'sigF', sigF, 'PsLast', PfLast, ...
+    'P', P, 'order', filt.order);
 end
 
 function s = functionalSigma(F, Ps)
