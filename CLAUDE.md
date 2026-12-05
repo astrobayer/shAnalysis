@@ -922,6 +922,7 @@ state; nothing is deleted.
       - WP27/WP28 aliases (`rho_water`, `rho_ave`, `a`/`f`/`omega`, the Gaussian `R`, `Kaula`, `Index`, `Covariance`, `Shrink`, `negLogLik`, the reader/chain/combineCenters/trendBreaks fields, `MatchTolerance`, `SecondNoise`, `Mode`/`Method` of hydroExtremeIndex/leakageDataDriven, `Pause`/`Retries`, synthesisPoints' short Quantity values);
       - `shLowLevel.gravisDataFolder`, `shClimatology.eval`, `rotationExcitation`'s `Omega` (10.4.0), readSINEX's `sigma` (5.23.1).
       - An old option name now fails with MATLAB's own unknown-argument error; an old field is simply absent.
+      - Exception, found while building: MATLAB matches any unique prefix of an option name. A removed name that is a prefix of a remaining option would be silently taken as that option; `normalFieldCS(..., a = 6378136)` set AngularVelocity. Each such name (the WP27/WP28 PREFIX_BASELINE pairs: `a`, `f`, `G`, `R` of the Gaussian functions, `Kaula`, `Shrink`, `Pause`) stays declared without a default, only to raise `<pkg>:<function>:removedName` ("X was removed in 11.0.0; use Y"), documented in that help.
     - **D-002:** every chain returns `rep.version` as a struct (the form gravisRegionChain/twsChain/oceanChain use) and `rep.steps` as a row string.
     - **D-003:** obpChain/oceanChain `Quiet` defaults to false, like the other chains.
     - **D-007:** gridHandover takes its metadata as one struct instead of 13 positionals (an internal helper of the two toGrid bridges).
