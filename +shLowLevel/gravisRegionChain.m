@@ -94,12 +94,7 @@ if strlength(gravisFolder) == 0
     gravisFolder = shLowLevel.gravisDataFolder();
 end
 % a path, else GRAVISFOLDER, else the shipped data/gravis copy (v5.31.3)
-bf = "";
-for c = [string(opts.BasinFile), ...
-        string(fullfile(char(gravisFolder), char(opts.BasinFile))), ...
-        string(fullfile(char(shLowLevel.gravisDataFolder()), char(opts.BasinFile)))]
-    if isfile(c), bf = c; break; end
-end
+bf = resolveBasinFile(opts.BasinFile, gravisFolder);
 if strlength(bf) == 0
     error('shLowLevel:gravisRegionChain:missingBasins', ...
         ['Basin GeoJSON not found: %s (not a path, not in GRAVISFOLDER, ' ...
@@ -122,21 +117,13 @@ else
     if fspec.kind == "gauss"
         w = shLowLevel.shGaussianWeights(nmax, fspec.radiusKm); w = w(:);
     end
-    E = zeros(numel(lat), numel(lon), T); P = [];
-    for k = 1:T
-        Ck = ts.Cs(:,:,k) .* w; Sk = ts.Ss(:,:,k) .* w;
-        if isempty(P)
-            [E(:,:,k), ~, ~, P] = shLowLevel.shSynthesis(Ck, Sk, opts.GM, ...
-                opts.R, lat, lon, 'Quantity','ewh','kn',opts.kn,'Nmin',0);
-        else
-            E(:,:,k) = shLowLevel.shSynthesis(Ck, Sk, opts.GM, opts.R, ...
-                lat, lon, 'Quantity','ewh','kn',opts.kn,'Nmin',0,'P',P);
-        end
-    end
+    % the degree weights on the whole stack: elementwise, so each page is
+    % the product the epoch loop formed before v10.4.4
+    E = synthesizeEwhStack(ts.Cs .* w, ts.Ss .* w, opts.GM, opts.R, ...
+        lat, lon, opts.kn);
     steps(end+1) = sprintf("synthesized %d EWH grids (%s, %g deg)", ...
         T, opts.Filter, opts.GridStep);
-    A = [ones(T,1), ep-mean(ep), cos(2*pi*ep), sin(2*pi*ep), ...
-         cos(4*pi*ep), sin(4*pi*ep)];
+    A = harmonicDesign(ep, T);
     X = reshape(E, [], T)';
     coef = A \ X;
     res = X - A * coef;

@@ -173,12 +173,7 @@ steps(end+1) = "filter: " + filtName;
 % ---- basins
 % a path, else GRAVISFOLDER, else the shipped data/gravis copy: the
 % polygons do not trail the solutions as the tables do (v5.31.3)
-bf = "";
-for c = [string(opts.BasinFile), ...
-        string(fullfile(char(gravisFolder), char(opts.BasinFile))), ...
-        string(fullfile(char(shLowLevel.gravisDataFolder()), char(opts.BasinFile)))]
-    if isfile(c), bf = c; break; end
-end
+bf = resolveBasinFile(opts.BasinFile, gravisFolder);
 if strlength(bf) == 0
     error('shLowLevel:twsChain:missingBasins', ...
         ['Basin GeoJSON not found: %s (not a path, not in GRAVISFOLDER, ' ...
@@ -231,7 +226,7 @@ for k = 1:K
 end
 steps(end+1) = sprintf("basin means: %d basins x %d epochs", K, T);
 % ---- fits
-A = [ones(T,1), ep-mean(ep), cos(2*pi*ep), sin(2*pi*ep), cos(4*pi*ep), sin(4*pi*ep)];
+A = harmonicDesign(ep, T);
 X = (A \ series')';
 trend = X(:, 2);
 amplitude = hypot(X(:, 3), X(:, 4));

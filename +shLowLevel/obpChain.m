@@ -168,17 +168,8 @@ else
     mk = logical(opts.OceanMask);
 end
 kn = opts.kn; if size(kn, 2) > 1, kn = kn(:, 2); end
-E = zeros(numel(lat), numel(lon), T); Pl = [];
-for k = 1:T
-    if isempty(Pl)
-        [E(:,:,k), ~, ~, Pl] = shLowLevel.shSynthesis(Cs(:,:,k), ...
-            Ss(:,:,k), GM, R, lat, lon, 'Quantity','ewh', 'kn',kn, 'Nmin',0);
-    else
-        E(:,:,k) = shLowLevel.shSynthesis(Cs(:,:,k), Ss(:,:,k), ...
-            GM, R, lat, lon, 'Quantity','ewh', 'kn',kn, 'Nmin',0, 'P',Pl);
-    end
-end
-E = E * 100;                                              % m -> cm
+E = synthesizeEwhStack(Cs, Ss, GM, R, lat, lon, kn);
+E = E * 100;                                             % m -> cm
 steps(end+1) = sprintf("EWH synthesis %d epochs, %g-deg grid", T, st);
 % ---- anomalies against the RefPeriod mean, land NaN
 inRef = ep >= opts.RefPeriod(1) & ep < opts.RefPeriod(2);

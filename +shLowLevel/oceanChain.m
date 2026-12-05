@@ -265,16 +265,7 @@ if fspec.kind == "gauss"
     end
     steps(end+1) = "filter " + opts.Filter + " applied before synthesis";
 end
-E = zeros(numel(lat), numel(lon), T); Pl = [];
-for k = 1:T
-    if isempty(Pl)
-        [E(:,:,k), ~, ~, Pl] = shLowLevel.shSynthesis(Cs(:,:,k), ...
-            Ss(:,:,k), GM, R, lat, lon, 'Quantity','ewh', 'kn',kn, 'Nmin',0);
-    else
-        E(:,:,k) = shLowLevel.shSynthesis(Cs(:,:,k), Ss(:,:,k), ...
-            GM, R, lat, lon, 'Quantity','ewh', 'kn',kn, 'Nmin',0, 'P',Pl);
-    end
-end
+E = synthesizeEwhStack(Cs, Ss, GM, R, lat, lon, kn);
 steps(end+1) = sprintf("EWH synthesis %d epochs, %g-deg grid, nmax %d", ...
     T, st, nmaxS);
 % ---- ocean-mean series + fits
@@ -286,8 +277,7 @@ Apix = (R^2) * cosd(LA2) * dphi * dlam;
 wA = Apix(mk); oceanArea = sum(wA);
 X = reshape(E, [], T);
 om = (wA' * X(mk(:), :))' / oceanArea * 100;              % cm
-A6 = [ones(T,1), ep-mean(ep), cos(2*pi*ep), sin(2*pi*ep), ...
-      cos(4*pi*ep), sin(4*pi*ep)];
+A6 = harmonicDesign(ep, T);
 nGaa = 0;
 if strlength(opts.GAAFolder) > 0
     [gaaM, nGaa] = local_gaaOceanMean(opts.GAAFolder, ep, GM, R, lat, lon, ...
