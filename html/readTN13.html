@@ -25,10 +25,10 @@ monthly record with the interval mid-point as epoch (decimal years via
 <h2>Output Arguments</h2>
 <table>
 <tr><th>Field</th><th>Size</th><th>Description</th></tr>
-<tr><td>epoch</td><td>(K,1) double</td><td>interval mid-points [decimal years]</td></tr>
+<tr><td>epochs</td><td>(K,1) double</td><td>interval mid-points [decimal years]</td></tr>
 <tr><td>C10, C11, S11</td><td>(K,1) double</td><td>degree-1 Stokes coefficients</td></tr>
-<tr><td>sigC10, sigC11, sigS11</td><td>(K,1) double</td><td>1-sigma formal errors</td></tr>
-<tr><td>t0, t1</td><td>(K,1) double</td><td>interval bounds [decimal years]</td></tr>
+<tr><td>sigmaC10, sigmaC11, sigmaS11</td><td>(K,1) double</td><td>1-sigma formal errors</td></tr>
+<tr><td>epochStart, epochStop</td><td>(K,1) double</td><td>interval bounds [decimal years]</td></tr>
 </table>
 
 <div class="note"><b>Verified against real data.</b> The parser is validated against a real

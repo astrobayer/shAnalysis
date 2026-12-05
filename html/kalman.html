@@ -137,7 +137,7 @@ accepted blunder propagates into every later state. <code class="inline">QC="fla
 records the statistic without acting; thresholds come from the base-MATLAB
 <code class="inline">shLowLevel.chi2Quantile</code>.</li>
 <li><b>Likelihood (v5.20.0).</b> <code class="inline">kalmanFilter(..., Likelihood=true)</code>
-returns <code class="inline">filt.negLogLik</code>, the -2 log likelihood of every epoch's
+returns <code class="inline">filt.minus2LogLik</code>, the -2 log likelihood of every epoch's
 observation given the past, formed through Cholesky factors in both observation modes. Summed,
 it is the dense Gaussian likelihood of all observations under the joint process prior (to 3.9e-15,
 gaps included). It is what <code class="inline">regionalKalman(..., EstimateQScale=true)</code>

@@ -75,7 +75,7 @@ inside the toolbox is refused (<code class="inline">shLowLevel:dataFolder:inside
 Set the pool once with <code class="inline">setx DATAPOOL E:\DATAPOOL</code> or
 <code class="inline">setup_shAnalysis(DataPool = "E:/DATAPOOL")</code>.
 The committed GravIS tables in <code class="inline">data/gravis</code>
-(<code class="inline">shLowLevel.gravisDataFolder</code>) and the test excerpts
+(<code class="inline">shLowLevel.shippedGravisFolder</code>) and the test excerpts
 (<code class="inline">shLowLevel.testDataDir</code>) are found independently of it. Folder
 names are case-exact, as the catalogue spells them, which Linux requires.</p>
 
@@ -114,7 +114,7 @@ briefly, so a plain <code class="inline">movefile</code> reports a failure for a
 written perfectly. Each attempt verifies that the destination exists and the source is gone rather
 than trusting the status flag.</p>
 <pre>n = shLowLevel.safeMove(tmpf, target);            % n = attempts used
-n = shLowLevel.safeMove(tmpf, target, Retries = 8, Pause = 0.5);</pre>
+n = shLowLevel.safeMove(tmpf, target, Retries = 8, BaseDelay = 0.5);</pre>
 <div class="note">If a move still fails with
 <code class="inline">shLowLevel:safeMove:locked</code>, the file is fine &mdash; the folder is the
 problem. Exclude the data folder from on-access scanning, or point the pool at a location outside

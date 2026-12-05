@@ -12,7 +12,7 @@ filter via <code class="inline">opts.NoiseCov</code>.</p>
 <h2>Syntax</h2>
 <pre>snx = shLowLevel.readSINEX(filename)                          % .snx or .gz
 snx = shLowLevel.readSINEX(f, Output="covariance")            % invert an NEQ (Cholesky)
-snx = shLowLevel.readSINEX(f, Index=shLowLevel.shIndex(60))          % reorder to idx, row for row
+snx = shLowLevel.readSINEX(f, Idx=shLowLevel.shIndex(60))          % reorder to idx, row for row
 [tsF, op] = ts.filter("tvANS", NoiseCov = snx.M);      % downstream use</pre>
 
 <h2>Parsed blocks</h2>
@@ -30,7 +30,7 @@ matrix; inverted to a covariance with <code class="inline">Output="covariance"</
 <h2>Output Arguments</h2>
 <table>
 <tr><th>Field</th><th>Description</th></tr>
-<tr><td>n, m, cs</td><td>(Q,1) parameter list (cs: 0=C, 1=S), file order or Index order</td></tr>
+<tr><td>n, m, cs</td><td>(Q,1) parameter list (cs: 0=C, 1=S), file order or Idx order</td></tr>
 <tr><td>x, sig</td><td>(Q,1) estimates and formal sigmas</td></tr>
 <tr><td>M</td><td>(Q,Q) symmetric covariance or NEQ ([] if absent)</td></tr>
 <tr><td>kind</td><td><code class="inline">'COVA'</code> | <code class="inline">'NEQ'</code> | ''</td></tr>
