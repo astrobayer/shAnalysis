@@ -11,7 +11,7 @@ function tn = readTN14(filename)
 %
 %   ASSUMPTION: the 10-column layout above. The parser skips any line
 %   that does not yield exactly 10 numeric tokens (NaN accepted), so
-%   headers of any length are tolerated; verify tn.epoch range against
+%   headers of any length are tolerated; verify tn.epochs range against
 %   the file's own documentation after reading unfamiliar versions.
 %
 %   The epochs come from the MJD columns (1 and 9), converted to decimal
@@ -24,11 +24,13 @@ function tn = readTN14(filename)
 %   Outputs
 %     tn  (1,1) struct  one row per table line (T rows), fields
 %         epochStart, epochStop (T x 1 double)  span bounds [decimal years]
-%         epoch      (T x 1 double)  span mid-point [decimal years]
+%         epochs     (T x 1 double)  span mid-point [decimal years]
 %         C20, C30   (T x 1 double)  SLR replacement coefficients; C30 is
 %                    NaN for months the file leaves blank
 %         sigmaC20, sigmaC30 (T x 1 double)  1-sigma, scaled out of the
 %                    file's 1e-10 units
+%         epoch      DEPRECATED since 10.5.0: use epochs; removed in
+%                    11.0.0
 %
 %   Error identifiers
 %     shLowLevel:readTN14:fileNotFound
@@ -66,6 +68,7 @@ tn.C20        = rows(:, 3);
 tn.sigmaC20   = rows(:, 5)  * 1e-10;
 tn.C30        = rows(:, 6);
 tn.sigmaC30   = rows(:, 8)  * 1e-10;
+tn.epochs     = tn.epoch;
 end
 
 function y = mjd2year(mjd)
