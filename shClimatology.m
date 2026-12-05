@@ -189,7 +189,7 @@ methods
         %   Outputs
         %     g          (1 x 1) shCoefficients   bias component with sigmas
         %
-        g = obj.component(obj.biasC, obj.biasS, "climatology bias (at t0)");
+        g = obj.component(obj.biasC, obj.biasS, "climatology bias (at t0)", 1);
     end
 
     function g = trend(obj)
@@ -197,7 +197,7 @@ methods
         %   Outputs
         %     g          (1 x 1) shCoefficients   trend component [units/yr] with sigmas
         %
-        g = obj.component(obj.trendC, obj.trendS, "climatology trend [1/yr]");
+        g = obj.component(obj.trendC, obj.trendS, "climatology trend [1/yr]", 2);
     end
 
     function g = cosAnnual(obj)
@@ -205,28 +205,30 @@ methods
         %   Outputs
         %     g          (1 x 1) shCoefficients   cosine annual component
         %
-        g = obj.component(obj.cosAnnC, obj.cosAnnS, "annual cos component");
+        g = obj.component(obj.cosAnnC, obj.cosAnnS, "annual cos component", 3);
     end
     function g = sinAnnual(obj)
         %SINANNUAL Sine annual component (sigmas attached).
         %   Outputs
         %     g          (1 x 1) shCoefficients   sine annual component
         %
-        g = obj.component(obj.sinAnnC, obj.sinAnnS, "annual sin component");
+        g = obj.component(obj.sinAnnC, obj.sinAnnS, "annual sin component", 4);
     end
     function g = cosSemiannual(obj)
         %COSSEMIANNUAL Cosine semiannual component (sigmas attached).
         %   Outputs
         %     g          (1 x 1) shCoefficients   cosine semiannual component
         %
-        g = obj.component(obj.cosSemiC, obj.cosSemiS, "semi-annual cos component");
+        g = obj.component(obj.cosSemiC, obj.cosSemiS, ...
+            "semi-annual cos component", 5);
     end
     function g = sinSemiannual(obj)
         %SINSEMIANNUAL Sine semiannual component (sigmas attached).
         %   Outputs
         %     g          (1 x 1) shCoefficients   sine semiannual component
         %
-        g = obj.component(obj.sinSemiC, obj.sinSemiS, "semi-annual sin component");
+        g = obj.component(obj.sinSemiC, obj.sinSemiS, ...
+            "semi-annual sin component", 6);
     end
 
     function [gc, gs] = periodic(obj, k)
@@ -412,30 +414,18 @@ end
 
 methods (Access = private)
     function g = component(obj, C, S, label, row)
-        if nargin < 5, row = obj.componentRow(label); end
+        %COMPONENT One fitted component as an shCoefficients, its 1-sigma taken
+        %   from row ROW of coefSigma (the row layout of the class help).
         args = {'GM', obj.GM, 'R', obj.R, 'Epoch', obj.t0, ...
             'ProductType', "climatology", 'Name', label, ...
             'History', [obj.history; label]};
-        if ~isempty(obj.coefSigma) && row > 0
+        if ~isempty(obj.coefSigma)
             n1 = obj.nmax + 1; Nc = n1^2;
             sC = reshape(obj.coefSigma(row, 1:Nc),     n1, n1);
             sS = reshape(obj.coefSigma(row, Nc+1:end), n1, n1);
             args = [args, {'SigmaC', sC, 'SigmaS', sS}];
         end
         g = shCoefficients(C, S, args{:});
-    end
-
-    function r = componentRow(obj, label)
-        % map accessor labels to coef rows (0 = unknown)
-        lbl = char(label);
-        if     contains(lbl, 'bias'),            r = 1;
-        elseif contains(lbl, 'trend'),           r = 2;
-        elseif contains(lbl, 'semi-annual cos'), r = 5;
-        elseif contains(lbl, 'semi-annual sin'), r = 6;
-        elseif contains(lbl, 'annual cos'),      r = 3;
-        elseif contains(lbl, 'annual sin'),      r = 4;
-        else, r = 0;
-        end
     end
 end
 end
