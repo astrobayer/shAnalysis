@@ -67,10 +67,7 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %     Quantity ("potential")  "potential" [m^2/s^2] |
 %                             "gravity_disturbance" | "gravity_anomaly"
 %                             (both [m/s^2]; multiply by 1e5 for mGal),
-%                             the names shLowLevel.kernelFactors uses.
-%                             "disturbance" and "anomaly" are DEPRECATED
-%                             since 10.5.0: use "gravity_disturbance" and
-%                             "gravity_anomaly"; removed in 11.0.0
+%                             the names shLowLevel.kernelFactors uses
 %     Nmin (2)           first degree included (0 evaluates the
 %                             full field including the central term).
 %                             shSynthesis defaults to 0; pass Nmin when
@@ -100,9 +97,6 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %   Error identifiers
 %     shLowLevel:synthesisPoints:sizeMismatch
 %         latDeg, lonDeg and r differ in length, or C and S in size
-%     shLowLevel:synthesisPoints:deprecatedName
-%         warning - Quantity was "disturbance" or "anomaly"; it is used as
-%         "gravity_disturbance" or "gravity_anomaly", which replace them
 %
 %   References
 %     Holmes, S.A., Featherstone, W.E. (2002): A unified approach to the
@@ -123,19 +117,12 @@ arguments
     lonDeg (:,1) double
     r (:,1) double {mustBePositive}
     opts.Quantity (1,1) string {mustBeMember(opts.Quantity, ...
-        ["potential", "gravity_disturbance", "gravity_anomaly", ...
-         "disturbance", "anomaly"])} = "potential"
+        ["potential", "gravity_disturbance", "gravity_anomaly"])} = "potential"
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Method (1,1) string {mustBeMember(opts.Method, ...
         ["auto", "direct", "clenshaw"])} = "auto"
     opts.ClenshawFrom (1,1) double {mustBeInteger, mustBePositive} = 1
     opts.MaxMemGB (1,1) double {mustBePositive} = 4
-end
-if any(opts.Quantity == ["disturbance", "anomaly"])
-    warning('shLowLevel:synthesisPoints:deprecatedName', ...
-        ['Quantity "%s" is deprecated since 10.5.0 and will be removed in ' ...
-         '11.0.0; pass "gravity_%s" instead.'], opts.Quantity, opts.Quantity);
-    opts.Quantity = "gravity_" + opts.Quantity;
 end
 P = numel(latDeg);
 if numel(lonDeg) ~= P || numel(r) ~= P

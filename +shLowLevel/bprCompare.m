@@ -36,7 +36,6 @@ function rep = bprCompare(obp, station, opts)
 %                         pairs are one-to-one
 %     RhoWater (1000)     (1,1) double  [kg/m^3]
 %     Gravity (9.80665)   (1,1) double  gravity [m/s^2] for the conversion
-%     G (unset)  DEPRECATED since 10.5.0: use Gravity; removed in 11.0.0.
 %
 %   Outputs
 %     rep  (1,1) struct  fields
@@ -71,9 +70,6 @@ function rep = bprCompare(obp, station, opts)
 %         an epoch of one series lies within Tolerance of two of the other
 %     shLowLevel:bprCompare:tooFewEpochs
 %         fewer than 8 epochs are common to the recorder and the grid
-%     shLowLevel:bprCompare:deprecatedName
-%         warning - G was given; its value is used as Gravity, which
-%         replaces it
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-12 (WP9 9j).
@@ -84,13 +80,6 @@ arguments
     opts.Tolerance (1,1) double {mustBePositive} = 0.05
     opts.RhoWater (1,1) double {mustBePositive} = 1000
     opts.Gravity (1,1) double {mustBePositive} = 9.80665
-    opts.G (1,1) double {mustBePositive}
-end
-if isfield(opts, 'G')
-    warning('shLowLevel:bprCompare:deprecatedName', ...
-        ['G is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass Gravity instead.']);
-    opts.Gravity = opts.G;
 end
 if ~all(isfield(obp, {'grid', 'lat', 'lon', 'epochs'})) || ...
         ~all(isfield(station, {'lat', 'lon', 'epochs', 'value'}))

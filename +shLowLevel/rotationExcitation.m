@@ -110,9 +110,6 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %     AxialFactor (0.753)  the factor in the third line of eq. (1)
 %     DayLength   (86400)  L0, the nominal length of day [s] that dLOD
 %                 scales with (IERS Conventions 2010, Glossary)
-%     Omega       ([])  DEPRECATED since 10.4.0: the Earth's mean angular
-%                 velocity [rad/s]. Given, it sets L0 = 2 pi / Omega, the
-%                 scale before 10.4.0, and warns; use DayLength
 %
 %   Example
 %     chi = shLowLevel.rotationExcitation(squeeze(ts.Cs(3, 2, :)), ...
@@ -133,9 +130,6 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %         C21, S21 and C20 do not hold one value per epoch each
 %     shLowLevel:rotationExcitation:nanInput
 %         an input holds NaN or Inf, which the mean cannot skip
-%     shLowLevel:rotationExcitation:omegaDeprecated
-%         warning - Omega was given; it sets L0 = 2 pi / Omega for this
-%         release, and DayLength replaces it
 %
 %   References
 %     Chen, J. L., and C. R. Wilson (2003), Low degree gravitational
@@ -171,7 +165,6 @@ arguments
     opts.PolarFactor (1,1) double {mustBePositive} = 1.098
     opts.AxialFactor (1,1) double {mustBePositive} = 0.753
     opts.DayLength (1,1) double {mustBePositive, mustBeFinite} = 86400
-    opts.Omega double {mustBeScalarOrEmpty, mustBePositive} = []
 end
 E = resolveEarth(opts.Earth);
 if isempty(opts.kn)
@@ -203,14 +196,6 @@ polarScale = -opts.PolarFactor * r2m / ((1 + k2) * sqrt(3/5) * (E.C - E.A)) * ma
 axialScale = -opts.AxialFactor * r2m * 2 * sqrt(5) / ((1 + k2) * 3 * E.C);
 % L0 in ms: dLOD per unit chi3 (IERS Conventions 2010, Glossary and eq. 7.21)
 L0 = opts.DayLength;
-if ~isempty(opts.Omega)
-    warning('shLowLevel:rotationExcitation:omegaDeprecated', ...
-        ['Omega is deprecated since 10.4.0: dLOD now scales with the ' ...
-        'nominal length of day L0 = 86400 s (IERS Conventions 2010). ' ...
-        'This call uses L0 = 2 pi / Omega = %.6g s; pass DayLength ' ...
-        'instead.'], 2 * pi / opts.Omega);
-    L0 = 2 * pi / opts.Omega;
-end
 lodScale = L0 * 1e3;
 
 removed = [0, 0, NaN];

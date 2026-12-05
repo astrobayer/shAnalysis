@@ -41,8 +41,6 @@ function [kernel, radialExp, units] = kernelFactors(quantity, nmax, GM, R, opts)
 %                    (deformation_up only; user-supplied)
 %     opts.RhoEarth  (1,1) double = 5517   mean Earth density [kg/m^3]
 %     opts.RhoWater  (1,1) double = 1000   water density [kg/m^3]
-%     opts.rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0.
-%     opts.rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in 11.0.0.
 %     opts.Height    (1,1) double = 0      [m] evaluation height above R:
 %                    multiplies the potential-type kernels by the upward-
 %                    continuation attenuation (R/r)^p with r = R+Height
@@ -87,9 +85,6 @@ function [kernel, radialExp, units] = kernelFactors(quantity, nmax, GM, R, opts)
 %         hn does not cover degrees 0..nmax
 %     shLowLevel:kernelFactors:badLoveNumbers
 %         1+kn vanishes at some degree - the load kernel divides by it
-%     shLowLevel:kernelFactors:deprecatedName
-%         warning - rho_ave or rho_water was given; its value is used as
-%         RhoEarth or RhoWater, which replace them
 %
 %   Claude (Fable 5), 2026-08-07 (v2.3 same day); radialExp output
 %   Claude (Opus 5), 2026-08-22 (v3.30.0).
@@ -105,20 +100,6 @@ arguments
     opts.RhoEarth (1,1) double = 5517
     opts.RhoWater (1,1) double = 1000
     opts.Height (1,1) double {mustBeNonnegative} = 0
-    opts.rho_ave (1,1) double
-    opts.rho_water (1,1) double
-end
-if isfield(opts, 'rho_ave')
-    warning('shLowLevel:kernelFactors:deprecatedName', ...
-        ['rho_ave is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass RhoEarth instead.']);
-    opts.RhoEarth = opts.rho_ave;
-end
-if isfield(opts, 'rho_water')
-    warning('shLowLevel:kernelFactors:deprecatedName', ...
-        ['rho_water is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass RhoWater instead.']);
-    opts.RhoWater = opts.rho_water;
 end
 
 % Love-number contract (audit F-13/F-19): a short vector used to die as

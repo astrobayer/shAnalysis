@@ -30,9 +30,6 @@ function [Cn, info] = normalFieldCS(nmax, opts)
 %                       J2 rather than f; the preset carries the
 %                       standard derived 1/f = 298.257222101 (Moritz
 %                       2000) so one code path serves both.
-%     a (unset)  DEPRECATED since 10.5.0: use SemiMajorAxis; removed in 11.0.0.
-%     f (unset)  DEPRECATED since 10.5.0: use Flattening; removed in 11.0.0.
-%     omega (unset)  DEPRECATED since 10.5.0: use AngularVelocity; removed in 11.0.0.
 %   Outputs
 %     Cn    (nmax+1,1) double  Cbar_{n,0} (zero at odd/omitted degrees;
 %           Cn(1) = 1 represents the central GM/r term - subtract it
@@ -58,11 +55,6 @@ function [Cn, info] = normalFieldCS(nmax, opts)
 %   difference ~4.2e-9 in Cbar20 between zero-tide and tide-free. Not
 %   converted silently; check your model's convention.
 %
-%   Error identifiers
-%     shLowLevel:normalFieldCS:deprecatedName
-%         warning - a, f or omega was given; its value is used as
-%         SemiMajorAxis, Flattening or AngularVelocity, which replace them
-%
 %   Claude (Fable 5), 2026-08-07 (v2.4).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
@@ -73,27 +65,6 @@ arguments
     opts.SemiMajorAxis (1,1) double = NaN
     opts.Flattening (1,1) double = NaN
     opts.AngularVelocity (1,1) double = NaN
-    opts.a (1,1) double
-    opts.f (1,1) double
-    opts.omega (1,1) double
-end
-if isfield(opts, 'a')
-    warning('shLowLevel:normalFieldCS:deprecatedName', ...
-        ['a is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass SemiMajorAxis instead.']);
-    opts.SemiMajorAxis = opts.a;
-end
-if isfield(opts, 'f')
-    warning('shLowLevel:normalFieldCS:deprecatedName', ...
-        ['f is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass Flattening instead.']);
-    opts.Flattening = opts.f;
-end
-if isfield(opts, 'omega')
-    warning('shLowLevel:normalFieldCS:deprecatedName', ...
-        ['omega is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass AngularVelocity instead.']);
-    opts.AngularVelocity = opts.omega;
 end
 switch opts.System
     case "WGS84"   % NIMA TR8350.2 defining constants
