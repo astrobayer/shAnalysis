@@ -357,8 +357,8 @@ end
 
 function testAddDegree1NoEpochID(testCase)
 g = shCoefficients(zeros(3), zeros(3));
-tn = struct('epoch', 2008.29, 'C10', 1e-10, 'C11', 2e-10, 'S11', 3e-10, ...
-    'sigC10', 1e-12, 'sigC11', 1e-12, 'sigS11', 1e-12);
+tn = struct('epochs', 2008.29, 'C10', 1e-10, 'C11', 2e-10, 'S11', 3e-10, ...
+    'sigmaC10', 1e-12, 'sigmaC11', 1e-12, 'sigmaS11', 1e-12);
 verifyError(testCase, @() g.addDegree1(tn), 'shCoefficients:addDegree1:noEpoch');
 end
 
@@ -820,7 +820,7 @@ copyfile(src, fullfile(fol, 'ITSG-Grace2018_n60_2008-05.gfc'));
     Degree1File = tn13, Filter = "gauss300", Quiet = true);
 verifyEqual(testCase, ts.nEpochs, 2);
 verifyEqual(testCase, numel(rep.steps), 4);      % read/TN14/deg1/filter
-verifyTrue(testCase, contains(rep.version, "shAnalysis"));
+verifyEqual(testCase, rep.version.Name, "shAnalysis");   % D-002: a struct
 verifyTrue(testCase, any(contains(string(ts.history), "gaussian", ...
     'IgnoreCase', true)) || numel(ts.history) >= 3);
 % GIA: with t0 = first epoch, only the second epoch shifts
@@ -2014,8 +2014,8 @@ end
 % graphics handles the plot helpers promise.
 
 function testShippedGravisFolderResolvesToTheShippedCopies(testCase)
-% gravisDataFolder before 10.6.0; testWP28ShippedGravisFolder holds the
-% deprecated old name
+% gravisDataFolder before 10.6.0 (removed in 11.0.0, which
+% testWP28ShippedGravisFolder pins)
 p = shLowLevel.shippedGravisFolder();
 verifyClass(testCase, p, 'string');
 verifyTrue(testCase, isfolder(p), 'the shipped data/gravis folder must exist');
@@ -3335,7 +3335,7 @@ verifyFalse(testCase, ismember('chi3', tbl.Properties.VariableNames), ...
     'the axial term must be refused without a TN-14 C20');
 
 % with a TN-14 table the axial term comes from the table C20
-tn = struct('epoch', ts.epochs, ...
+tn = struct('epochs', ts.epochs, ...
     'C20', -4.8416e-4 + 1e-10 * sin(ts.epochs), ...
     'sigmaC20', 1e-12 * ones(12, 1), 'C30', NaN(12, 1), ...
     'sigmaC30', NaN(12, 1));
@@ -5179,8 +5179,8 @@ function testDrivenGuardsOfClassMethodsE(testCase)
 %   refuses zero epochs itself); the window of mean holds 12 monthly
 %   epochs in a 6-year Range, coverage 12*(1/12)/6 = 0.17 < 0.5, with
 %   12 >= the 6 parameters "model" needs, so the call finishes.
-tn = struct('epoch', 2008.29, 'C10', 1e-10, 'C11', 2e-10, 'S11', 3e-10, ...
-    'sigC10', 1e-12, 'sigC11', 1e-12, 'sigS11', 1e-12);
+tn = struct('epochs', 2008.29, 'C10', 1e-10, 'C11', 2e-10, 'S11', 3e-10, ...
+    'sigmaC10', 1e-12, 'sigmaC11', 1e-12, 'sigmaS11', 1e-12);
 % nmax 0: a 1 x 1 model cannot hold degree 1
 g0 = shCoefficients(0, 0, Epoch = 2008.29);
 verifyError(testCase, @() g0.addDegree1(tn), ...
@@ -6014,98 +6014,93 @@ end
 % ------------------------------------- WP27: one name per quantity (10.5.0)
 
 function testWP27GaussianRadiusKm(testCase)
-% A-001: shGaussianWeights/shGaussianFilter R [km] -> RadiusKm
-Wn = shLowLevel.shGaussianWeights(60, 400, RadiusKm = 6371);
-Wo = verifyWarning(testCase, @() shLowLevel.shGaussianWeights(60, 400, R = 6371), ...
-    'shLowLevel:shGaussianWeights:deprecatedName');
-verifyEqual(testCase, Wo, Wn);
+% A-001: shGaussianWeights/shGaussianFilter R [km] -> RadiusKm. Since 11.0.0
+% R is removed; it is a prefix of RadiusKm, so it raises removedName.
 verifyEqual(testCase, shLowLevel.shGaussianWeights(60, 400, RadiusKm = 6378.1363), ...
     shLowLevel.shGaussianWeights(60, 400));
+verifyError(testCase, @() shLowLevel.shGaussianWeights(60, 400, R = 6371), ...
+    'shLowLevel:shGaussianWeights:removedName');
 C = randn(31); S = randn(31);
 [Cn, Sn, Wfn] = shLowLevel.shGaussianFilter(C, S, 300, RadiusKm = 6371);
-[Co, So, Wfo] = verifyWarning(testCase, @() shLowLevel.shGaussianFilter(C, S, 300, R = 6371), ...
-    'shLowLevel:shGaussianFilter:deprecatedName');
-verifyEqual(testCase, {Co, So, Wfo}, {Cn, Sn, Wfn});
+verifyEqual(testCase, Wfn, shLowLevel.shGaussianWeights(30, 300, RadiusKm = 6371));
+verifyEqual(testCase, {Cn, Sn}, {C .* Wfn, S .* Wfn});
+verifyError(testCase, @() shLowLevel.shGaussianFilter(C, S, 300, R = 6371), ...
+    'shLowLevel:shGaussianFilter:removedName');
 [Cd, ~, Wd] = shLowLevel.shGaussianFilter(C, S, 300);
 verifyEqual(testCase, Wd, shLowLevel.shGaussianWeights(30, 300));
 verifyEqual(testCase, Cd, C .* Wd);
-% the alias warns once: the filter forwards only RadiusKm
-lastwarn('');
-w = warning('off', 'shLowLevel:shGaussianFilter:deprecatedName');
-cl = onCleanup(@() warning(w));
-shLowLevel.shGaussianFilter(C, S, 300, R = 6371);
-[~, id] = lastwarn();
-verifyNotEqual(testCase, id, 'shLowLevel:shGaussianWeights:deprecatedName');
 end
 
 function testWP27RhoWaterRhoEarth(testCase)
-% A-002: rho_water -> RhoWater, rho_ave -> RhoEarth in every +shLowLevel declaration
+% A-002: rho_water -> RhoWater, rho_ave -> RhoEarth in every +shLowLevel
+% declaration. Since 11.0.0 the old names are removed: MATLAB refuses them.
 L = 8; kn = -0.05 * ones(L + 1, 1); kn(1) = 0; hn = -0.3 * ones(L + 1, 1);
 GM = 3.986004415e14; R = 6378136.3;
 C = 1e-9 * randn(L + 1); S = 1e-9 * randn(L + 1); C(1) = 0; S(:, 1) = 0;
 lat = -60:30:60; lon = 0:45:315;
-% kernelFactors
+id = 'MATLAB:TooManyInputs';
+% kernelFactors: the new names reach the kernel
 kNew = shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, RhoEarth = 5500, RhoWater = 1025);
-kOld = verifyWarning(testCase, @() shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, ...
-    rho_ave = 5500, rho_water = 1025), ...
-    'shLowLevel:kernelFactors:deprecatedName');
-verifyEqual(testCase, kOld, kNew);
+verifyNotEqual(testCase, kNew, shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn));
+verifyError(testCase, @() shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, ...
+    rho_ave = 5500), id);
+verifyError(testCase, @() shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, ...
+    rho_water = 1025), id);
 % shSynthesis
 gNew = shLowLevel.shSynthesis(C, S, GM, R, lat, lon, Quantity = 'ewh', kn = kn, ...
     RhoEarth = 5500, RhoWater = 1025);
-gOld = verifyWarning(testCase, @() shLowLevel.shSynthesis(C, S, GM, R, lat, lon, ...
-    Quantity = 'ewh', kn = kn, rho_ave = 5500, rho_water = 1025), ...
-    'shLowLevel:shSynthesis:deprecatedName');
-verifyEqual(testCase, gOld, gNew);
+verifyNotEqual(testCase, gNew, shLowLevel.shSynthesis(C, S, GM, R, lat, lon, ...
+    Quantity = 'ewh', kn = kn));
+verifyError(testCase, @() shLowLevel.shSynthesis(C, S, GM, R, lat, lon, ...
+    Quantity = 'ewh', kn = kn, rho_ave = 5500, rho_water = 1025), id);
 % shSynthesisGradient
-[eN, nN] = shLowLevel.shSynthesisGradient(C, S, GM, R, lat, lon, Quantity = "ewh", ...
+shLowLevel.shSynthesisGradient(C, S, GM, R, lat, lon, Quantity = "ewh", ...
     kn = kn, RhoEarth = 5500, RhoWater = 1025);
-[eO, nO] = verifyWarning(testCase, @() shLowLevel.shSynthesisGradient(C, S, GM, R, lat, ...
-    lon, Quantity = "ewh", kn = kn, rho_ave = 5500, rho_water = 1025), ...
-    'shLowLevel:shSynthesisGradient:deprecatedName');
-verifyEqual(testCase, {eO, nO}, {eN, nN});
+verifyError(testCase, @() shLowLevel.shSynthesisGradient(C, S, GM, R, lat, ...
+    lon, Quantity = "ewh", kn = kn, rho_ave = 5500, rho_water = 1025), id);
 % shAnalysisGrid
 latG = linspace(-85, 85, 18); lonG = 0:10:350;
 grid = shLowLevel.shSynthesis(C, S, GM, R, latG, lonG, Quantity = 'ewh', kn = kn);
-[CaN, SaN] = shLowLevel.shAnalysisGrid(grid, latG, lonG, L, Quantity = 'ewh', kn = kn, ...
+shLowLevel.shAnalysisGrid(grid, latG, lonG, L, Quantity = 'ewh', kn = kn, ...
     RhoEarth = 5500, RhoWater = 1025);
-[CaO, SaO] = verifyWarning(testCase, @() shLowLevel.shAnalysisGrid(grid, latG, lonG, L, ...
-    Quantity = 'ewh', kn = kn, rho_ave = 5500, rho_water = 1025), ...
-    'shLowLevel:shAnalysisGrid:deprecatedName');
-verifyEqual(testCase, {CaO, SaO}, {CaN, SaN});
+verifyError(testCase, @() shLowLevel.shAnalysisGrid(grid, latG, lonG, L, ...
+    Quantity = 'ewh', kn = kn, rho_ave = 5500, rho_water = 1025), id);
 % seaLevelFingerprint
 idx = shLowLevel.shIndex(L, Nmin = 0);
 ocean = @(la, lo) double(abs(la) < 40);
 land = @(la, lo) -100 * double(la > 60);
-[SN, ~, iN] = shLowLevel.seaLevelFingerprint(land, ocean, idx, kn = kn, hn = hn, ...
+shLowLevel.seaLevelFingerprint(land, ocean, idx, kn = kn, hn = hn, ...
     RhoEarth = 5500, RhoWater = 1025);
-[SO, ~, iO] = verifyWarning(testCase, @() shLowLevel.seaLevelFingerprint(land, ocean, idx, ...
-    kn = kn, hn = hn, rho_ave = 5500, rho_water = 1025), ...
-    'shLowLevel:seaLevelFingerprint:deprecatedName');
-verifyEqual(testCase, {SO, iO}, {SN, iN});
+verifyError(testCase, @() shLowLevel.seaLevelFingerprint(land, ocean, idx, ...
+    kn = kn, hn = hn, rho_ave = 5500, rho_water = 1025), id);
 end
 
 function testWP27BprGravity(testCase)
-% A-002: bprCompare G -> Gravity
+% A-002: bprCompare G -> Gravity. Since 11.0.0 G is removed; it is a prefix
+% of Gravity, so it raises removedName.
 t = (2003:1/12:2006)';
 obp.lat = (-10:5:10)'; obp.lon = (0:5:20)'; obp.epochs = t;
 obp.grid = repmat(reshape(sin(2 * pi * t), 1, 1, []), 5, 5, 1) + ...
     0.01 * reshape(cos(5 * t), 1, 1, []);
 st = struct('lat', 1, 'lon', 6, 'epochs', t, 'value', 0.9 * sin(2 * pi * t) + 0.05 * cos(3 * t));
 rN = shLowLevel.bprCompare(obp, st, Gravity = 9.81);
-rO = verifyWarning(testCase, @() shLowLevel.bprCompare(obp, st, G = 9.81), ...
-    'shLowLevel:bprCompare:deprecatedName');
-verifyEqual(testCase, rO, rN);
+verifyNotEqual(testCase, rN, shLowLevel.bprCompare(obp, st, Gravity = 9.7));
+verifyError(testCase, @() shLowLevel.bprCompare(obp, st, G = 9.81), ...
+    'shLowLevel:bprCompare:removedName');
 end
 
 function testWP27NormalFieldEllipsoidNames(testCase)
-% A-003: normalFieldCS a/f/omega -> SemiMajorAxis/Flattening/AngularVelocity
-[CN, iN] = shLowLevel.normalFieldCS(8, SemiMajorAxis = 6378136, ...
+% A-003: normalFieldCS a/f/omega -> SemiMajorAxis/Flattening/AngularVelocity.
+% Since 11.0.0 a and f (prefixes) raise removedName, omega is refused by MATLAB.
+[~, iN] = shLowLevel.normalFieldCS(8, SemiMajorAxis = 6378136, ...
     Flattening = 1/298.25, AngularVelocity = 7.2921e-5);
-[CO, iO] = verifyWarning(testCase, @() shLowLevel.normalFieldCS(8, a = 6378136, ...
-    f = 1/298.25, omega = 7.2921e-5), 'shLowLevel:normalFieldCS:deprecatedName');
-verifyEqual(testCase, {CO, iO}, {CN, iN});
 verifyEqual(testCase, [iN.a, iN.f, iN.omega], [6378136, 1/298.25, 7.2921e-5]);
+verifyError(testCase, @() shLowLevel.normalFieldCS(8, a = 6378136), ...
+    'shLowLevel:normalFieldCS:removedName');
+verifyError(testCase, @() shLowLevel.normalFieldCS(8, f = 1/298.25), ...
+    'shLowLevel:normalFieldCS:removedName');
+verifyError(testCase, @() shLowLevel.normalFieldCS(8, omega = 7.2921e-5), ...
+    'MATLAB:TooManyInputs');
 % NaN still means "the System's value"
 [C0, i0] = shLowLevel.normalFieldCS(8, SemiMajorAxis = NaN);
 [CD, iD] = shLowLevel.normalFieldCS(8);
@@ -6113,16 +6108,19 @@ verifyEqual(testCase, {C0, i0}, {CD, iD});
 end
 
 function testWP27DesignFilterKaulaRMS(testCase)
-% A-004: designFilter Kaula -> KaulaRMS
+% A-004: designFilter Kaula -> KaulaRMS. Since 11.0.0 Kaula is removed; it is
+% a prefix of KaulaRMS, so it raises removedName.
 sc = 1e-11 * ones(11); sc(:, 1) = 1e-11;
 [WN, iN] = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-6);
-[WO, iO] = verifyWarning(testCase, @() shLowLevel.designFilter(sc, sc, Kaula = 1e-6), ...
-    'shLowLevel:designFilter:deprecatedName');
-verifyEqual(testCase, {WO, iO}, {WN, iN});
+[W2, i2] = shLowLevel.designFilter(sc, sc, KaulaRMS = 1e-5);
+verifyNotEqual(testCase, {WN, iN}, {W2, i2});
+verifyError(testCase, @() shLowLevel.designFilter(sc, sc, Kaula = 1e-6), ...
+    'shLowLevel:designFilter:removedName');
 end
 
 function testWP27SynthesisPointsQuantity(testCase)
-% A-005: synthesisPoints Quantity "disturbance"/"anomaly" -> "gravity_*"
+% A-005: synthesisPoints Quantity "disturbance"/"anomaly" -> "gravity_*".
+% Since 11.0.0 the short values are no longer members of the set.
 C = zeros(5); S = zeros(5); C(3, 1) = -4.84165e-4; C(4, 2) = 2e-6; S(5, 3) = 1e-6;
 GM = 3.986004415e14; R = 6378136.3;
 la = [10; -20; 45]; lo = [100; 200; 300]; r = R + [0; 450e3; 1e3];
@@ -6130,15 +6128,15 @@ for q = ["disturbance", "anomaly"]
     for m = ["direct", "clenshaw"]
         vN = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, r, ...
             Quantity = "gravity_" + q, Method = m);
-        vO = verifyWarning(testCase, @() shLowLevel.synthesisPoints(C, S, GM, R, la, lo, ...
-            r, Quantity = q, Method = m), 'shLowLevel:synthesisPoints:deprecatedName');
-        verifyEqual(testCase, vO, vN);
+        verifySize(testCase, vN, [3 1]);
+        verifyError(testCase, @() shLowLevel.synthesisPoints(C, S, GM, R, la, lo, ...
+            r, Quantity = q, Method = m), 'MATLAB:validators:mustBeMember');
     end
 end
 end
 
 function testWP27ReadSINEXIdx(testCase)
-% A-006: readSINEX Index -> Idx
+% A-006: readSINEX Index -> Idx. Since 11.0.0 Index is refused by MATLAB.
 f = [tempname '.snx'];
 cl = onCleanup(@() delete(f));
 fid = fopen(f, 'w');
@@ -6151,25 +6149,26 @@ fclose(fid);
 idx = struct('n', [2; 2; 2], 'm', [1; 0; 1], 'cs', [1; 0; 0], 'P', 3);
 for only = ["all", "estimate"]
     sN = shLowLevel.readSINEX(f, Idx = idx, Only = only);
-    sO = verifyWarning(testCase, @() shLowLevel.readSINEX(f, Index = idx, Only = only), ...
-        'shLowLevel:readSINEX:deprecatedName');
-    verifyEqual(testCase, sO, sN);
+    verifyEqual(testCase, sN.x, [2.0e-10; -4.84e-04; 1.0e-10]);   % IDX order
+    verifyError(testCase, @() shLowLevel.readSINEX(f, Index = idx, Only = only), ...
+        'MATLAB:TooManyInputs');
 end
 end
 
 function testWP27NeqCombineReturnCov(testCase)
-% A-007: neqCombine Covariance (logical) -> ReturnCov
+% A-007: neqCombine Covariance (logical) -> ReturnCov. Since 11.0.0
+% Covariance is refused by MATLAB.
 A = [4 1; 1 3]; B = [5 0.5; 0.5 2];
 neqs = [struct('N', A, 'b', [1; 2]), struct('N', B, 'b', [0.5; 1])];
-[xN, oN] = shLowLevel.neqCombine(neqs, Weights = [1; 2], ReturnCov = true);
-[xO, oO] = verifyWarning(testCase, @() shLowLevel.neqCombine(neqs, Weights = [1; 2], ...
-    Covariance = true), 'shLowLevel:neqCombine:deprecatedName');
-verifyEqual(testCase, {xO, oO}, {xN, oN});
+[~, oN] = shLowLevel.neqCombine(neqs, Weights = [1; 2], ReturnCov = true);
 verifyTrue(testCase, isfield(oN, 'Cx'));
+verifyError(testCase, @() shLowLevel.neqCombine(neqs, Weights = [1; 2], ...
+    Covariance = true), 'MATLAB:TooManyInputs');
 end
 
 function testWP27BackgroundErrorCovShrinkage(testCase)
-% A-008: backgroundErrorCov Shrink -> Shrinkage
+% A-008: backgroundErrorCov Shrink -> Shrinkage. Since 11.0.0 Shrink is
+% removed; it is a prefix of Shrinkage, so it raises removedName.
 rng(7);
 T = 6; n1 = 4;
 ts = cell(1, 2);
@@ -6184,14 +6183,15 @@ for j = 1:2
 end
 tsA = ts{1}; tsB = ts{2};
 [CN, iN] = shLowLevel.backgroundErrorCov(tsA, tsB, Shrinkage = 0.2);
-[CO, iO] = verifyWarning(testCase, @() shLowLevel.backgroundErrorCov(tsA, tsB, ...
-    Shrink = 0.2), 'shLowLevel:backgroundErrorCov:deprecatedName');
-verifyEqual(testCase, {CO, iO}, {CN, iN});
+[C0, i0] = shLowLevel.backgroundErrorCov(tsA, tsB, Shrinkage = 0);
+verifyNotEqual(testCase, {CN, iN}, {C0, i0});
+verifyError(testCase, @() shLowLevel.backgroundErrorCov(tsA, tsB, Shrink = 0.2), ...
+    'shLowLevel:backgroundErrorCov:removedName');
 end
 
 function testWP27Minus2LogLik(testCase)
 %TESTWP27MINUS2LOGLIK A-009: kalmanFilter and regionalKalman return
-%   minus2LogLik beside the deprecated negLogLik, the same value.
+%   minus2LogLik; the deprecated negLogLik was removed in 11.0.0.
 rng(2701);
 P = 3; T = 8;
 model = struct('Phi', {{0.8 * eye(P)}}, 'Q', 0.1 * eye(P), ...
@@ -6202,11 +6202,11 @@ for t = [1:3, 5:T]                                 % epoch 4 is a gap
     obs(t).R = 0.5 * ones(P, 1);
 end
 f = shLowLevel.kalmanFilter(model, obs, Likelihood = true);
-verifyEqual(testCase, f.minus2LogLik, f.negLogLik);
 verifySize(testCase, f.minus2LogLik, [1 T]);
+verifyFalse(testCase, isfield(f, 'negLogLik'));
 f0 = shLowLevel.kalmanFilter(model, obs);
-verifyEqual(testCase, f0.minus2LogLik, f0.negLogLik);
 verifyEmpty(testCase, f0.minus2LogLik);
+verifyFalse(testCase, isfield(f0, 'negLogLik'));
 % regionalKalman: an SH basis at nmax 2 (P = 6 without degrees 0, 1)
 idx = shLowLevel.shIndex(2);
 Pk = idx.P;
@@ -6217,14 +6217,14 @@ tsObs = vecSeriesWP27(1e-10 * randn(Pk, 24), 2005 + ((1:24)' - 0.5) / 12, ...
 B = shLowLevel.regionalBasis(idx, [], Type = "sh");
 [~, out] = shLowLevel.regionalKalman(tsObs, B, ModelSeries = tsm, ...
     Climatology = false);
-verifyEqual(testCase, out.minus2LogLik, out.negLogLik);
 verifyTrue(testCase, isscalar(out.minus2LogLik) && isfinite(out.minus2LogLik));
+verifyFalse(testCase, isfield(out, 'negLogLik'));
 end
 
 function testWP27ReadTN13Fields(testCase)
-%TESTWP27READTN13FIELDS A-010/A-011: readTN13's epochStart, epochStop,
-%   epochs, sigmaC10, sigmaC11, sigmaS11 equal t0, t1, epoch, sigC10,
-%   sigC11, sigS11.
+%TESTWP27READTN13FIELDS A-010/A-011: readTN13 returns epochStart, epochStop,
+%   epochs, sigmaC10, sigmaC11, sigmaS11; the deprecated t0, t1, epoch,
+%   sigC10, sigC11, sigS11 were removed in 11.0.0.
 d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
 fn = fullfile(d, 'TN-13_TEST.txt');
 fid = fopen(fn, 'w');
@@ -6239,19 +6239,18 @@ fprintf(fid, ['GRCOF2 1 1  5.0e-10  6.0e-10  1.5e-11 1.6e-11  ' ...
     '20050201.0000 20050228.2359\n']);
 fclose(fid);
 tn = shLowLevel.readTN13(fn);
-verifyEqual(testCase, tn.epochStart, tn.t0);
-verifyEqual(testCase, tn.epochStop, tn.t1);
-verifyEqual(testCase, tn.epochs, tn.epoch);
-verifyEqual(testCase, tn.sigmaC10, tn.sigC10);
-verifyEqual(testCase, tn.sigmaC11, tn.sigC11);
-verifyEqual(testCase, tn.sigmaS11, tn.sigS11);
+verifyTrue(testCase, all(tn.epochStart < tn.epochs & tn.epochs < tn.epochStop));
+verifyEqual(testCase, tn.sigmaC10, [1.1e-11; 1.4e-11]);
+verifyEqual(testCase, tn.sigmaC11, [1.2e-11; 1.5e-11]);
 verifyEqual(testCase, tn.sigmaS11, [1.3e-11; 1.6e-11]);
+old = ["t0", "t1", "epoch", "sigC10", "sigC11", "sigS11"];
+verifyFalse(testCase, any(isfield(tn, old)), 'a removed field is still written');
 end
 
 function testWP27EpochsVectorFields(testCase)
 %TESTWP27EPOCHSVECTORFIELDS A-011: readTN14 and readMascon return the
-%   epoch vector as epochs beside the deprecated epoch, and readMascon the
-%   path read as file beside the deprecated name.
+%   epoch vector as epochs, and readMascon the path read as file; the
+%   deprecated epoch and name were removed in 11.0.0.
 d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
 fn = fullfile(d, 'TN-14_TEST.txt');
 fid = fopen(fn, 'w');
@@ -6262,8 +6261,8 @@ fprintf(fid, ['53402.0 2005.0849 -4.8417e-04 1.1 0.5 NaN NaN NaN ' ...
     '53429.0 2005.1589\n']);
 fclose(fid);
 tn = shLowLevel.readTN14(fn);
-verifyEqual(testCase, tn.epochs, tn.epoch);
 verifySize(testCase, tn.epochs, [2 1]);
+verifyFalse(testCase, isfield(tn, 'epoch'));
 nc = fullfile(d, 'mascon_test.nc');
 lat = (-60:30:60)'; lon = (15:30:345)'; tDays = [1095.5; 1125.0; 1154.5];
 nccreate(nc, 'lat', Dimensions = {'lat', numel(lat)});
@@ -6277,28 +6276,27 @@ ncwrite(nc, 'lwe_thickness', reshape(1:numel(lon) * numel(lat) * 3, ...
     numel(lon), numel(lat), 3));
 ncwriteatt(nc, 'lwe_thickness', 'units', 'cm');
 mas = shLowLevel.readMascon(nc);
-verifyEqual(testCase, mas.epochs, mas.epoch);
 verifySize(testCase, mas.epochs, [3 1]);
-verifyEqual(testCase, mas.file, mas.name);
 verifyEqual(testCase, mas.file, string(nc));
+verifyFalse(testCase, any(isfield(mas, ["epoch", "name"])));
 end
 
 function testWP27FileFields(testCase)
-%TESTWP27FILEFIELDS A-011: readLoveNumbers' info.file equals the
-%   deprecated info.source, the path of the file read.
+%TESTWP27FILEFIELDS A-011: readLoveNumbers' info.file is the path of the
+%   file read; the deprecated info.source was removed in 11.0.0.
 d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
 fn = fullfile(d, 'love_test.txt');
 writematrix([(0:4)', [0; 0.02; -0.3; -0.19; -0.13]], fn, Delimiter = ' ', ...
     FileType = 'text');
 [LN, info] = shLowLevel.readLoveNumbers(fn);
-verifyEqual(testCase, info.file, info.source);
 verifyEqual(testCase, info.file, string(fn));
+verifyFalse(testCase, isfield(info, 'source'));
 verifyEqual(testCase, LN.n, (0:4)');
 end
 
 function testWP27GridScalingNEpochs(testCase)
-%TESTWP27GRIDSCALINGNEPOCHS A-011: gridScaling's info.nEpochs equals the
-%   deprecated info.epochs, the count of epochs regressed.
+%TESTWP27GRIDSCALINGNEPOCHS A-011: gridScaling's info.nEpochs is the count
+%   of epochs regressed; the deprecated info.epochs was removed in 11.0.0.
 ws = warning('off', 'shLowLevel:leakageCorrect:unregularised');
 cw = onCleanup(@() warning(ws));
 lat = (-87.5:5:87.5)'; lon = (2.5:5:357.5)';
@@ -6307,16 +6305,16 @@ blob = exp(-((LA - 45).^2 + (LO - 90).^2) / 200);
 model = blob .* reshape(1 + 0.4 * sin(2 * pi * (0:11) / 12), 1, 1, []);
 [~, info] = shLowLevel.gridScaling(model, lat, lon, Filter = "gauss500", ...
     Nmax = 20, Quiet = true);
-verifyEqual(testCase, info.nEpochs, info.epochs);
 verifyEqual(testCase, info.nEpochs, 12);
+verifyFalse(testCase, isfield(info, 'epochs'));
 end
 
 function testWP27AnnualAmpPhaseDay(testCase)
-%TESTWP27ANNUALAMPPHASEDAY A-012: seaLevelBudget's annualPhaseDay equals
-%   the deprecated annualPhase and is the day of year of the maximum of a
-%   synthetic sinusoid of known peak day (fraction of the year times
-%   365.25, counted from 0 at the start of the year); the formula twsChain
-%   applies to its phase [rad] gives the same day.
+%TESTWP27ANNUALAMPPHASEDAY A-012: seaLevelBudget's annualPhaseDay is the
+%   day of year of the maximum of a synthetic sinusoid of known peak day
+%   (fraction of the year times 365.25, counted from 0 at the start of the
+%   year); the formula twsChain applies to its phase [rad] gives the same
+%   day. The deprecated annualPhase was removed in 11.0.0.
 t = 2005 + ((1:144)' - 0.5) / 12;
 for peakDay = [40.25, 200.5, 350]
     sl = 3 * cos(2 * pi * (t - peakDay / 365.25));      % peak at peakDay
@@ -6324,7 +6322,7 @@ for peakDay = [40.25, 200.5, 350]
     steric = struct('epochs', t, 'value', zeros(size(t)));
     total = struct('epochs', t, 'value', mass.value + 0.1 * cos(4 * pi * t));
     rep = shLowLevel.seaLevelBudget(mass, total, steric);
-    verifyEqual(testCase, rep.annualPhaseDay, rep.annualPhase);
+    verifyFalse(testCase, isfield(rep, 'annualPhase'));
     verifyEqual(testCase, rep.annualPhaseDay(1), peakDay, AbsTol = 1e-9);
     verifyEqual(testCase, rep.annualAmp(1), 3, RelTol = 1e-12);
     % twsChain's conversion of its phase atan2(b, a) [rad], the fit of
@@ -6339,12 +6337,12 @@ end
 end
 
 function testWP27TwsChainAnnualFields(testCase)
-%TESTWP27TWSCHAINANNUALFIELDS A-012: twsChain's annualAmp equals the
-%   deprecated amplitude, its annualPhaseDay is mod(phase/(2 pi)*365.25,
-%   365.25) exactly, and that day is the maximum of the annual term
-%   refitted independently from out.series (a brute-force search over the
-%   year). Synthetic GSM-2 months of 2005 (the shipped GravIS tables cover
-%   them) with an annual degree-0 term.
+%TESTWP27TWSCHAINANNUALFIELDS A-012: twsChain's annualPhaseDay is the
+%   maximum of the annual term refitted independently from out.series (a
+%   brute-force search over the year) and annualAmp its amplitude; the
+%   deprecated amplitude and phase were removed in 11.0.0. Synthetic GSM-2
+%   months of 2005 (the shipped GravIS tables cover them) with an annual
+%   degree-0 term.
 d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
 n1 = 7;
 rng(2712);
@@ -6360,9 +6358,7 @@ for k = 1:12
 end
 out = shLowLevel.twsChain(d, kn = zeros(n1, 1), Filter = "none", ...
     Basins = "Elbe River", GridStep = 5, GIAFile = "", Quiet = true);
-verifyEqual(testCase, out.annualAmp, out.amplitude);
-verifyEqual(testCase, out.annualPhaseDay, ...
-    mod(out.phase / (2 * pi) * 365.25, 365.25));
+verifyFalse(testCase, any(isfield(out, ["amplitude", "phase"])));
 ep = out.epochs;
 A = [ones(size(ep)), ep - mean(ep), cos(2 * pi * ep), sin(2 * pi * ep), ...
     cos(4 * pi * ep), sin(4 * pi * ep)];
@@ -6374,8 +6370,8 @@ verifyEqual(testCase, out.annualAmp(1), hypot(x(3), x(4)), RelTol = 1e-10);
 end
 
 function testWP27OceanChainAnnualAmp(testCase)
-%TESTWP27OCEANCHAINANNUALAMP A-012: oceanChain's annualAmp equals the
-%   deprecated ampAnnual [mm].
+%TESTWP27OCEANCHAINANNUALAMP A-012: oceanChain returns annualAmp [mm]; the
+%   deprecated ampAnnual was removed in 11.0.0.
 d = tempname; mkdir(d); c = onCleanup(@() rmdir(d, 's'));
 nmax = 6; n1 = nmax + 1;
 first = [1 32 60 91 121 152 182 213]; last = [31 59 90 120 151 181 212 243];
@@ -6388,8 +6384,8 @@ for k = 1:numel(first)
         first(k), last(k))), Sidecar = false);
 end
 out = shLowLevel.oceanChain(d, kn = zeros(n1, 1), OceanMask = @(la, lo) la < 0, ...
-    GridStep = 10, CoastBufferKm = 0, Filter = "none");
-verifyEqual(testCase, out.annualAmp, out.ampAnnual);
+    GridStep = 10, CoastBufferKm = 0, Filter = "none", Quiet = true);
+verifyFalse(testCase, isfield(out, 'ampAnnual'));
 verifyTrue(testCase, isscalar(out.annualAmp) && isfinite(out.annualAmp));
 end
 
@@ -6412,104 +6408,107 @@ end
 
 function testWP27ClassRhoWaterRhoEarth(testCase)
 %TESTWP27CLASSRHOWATERRHOEARTH A-002 on the classes: every shCoefficients
-%   and shSeries method declaring rho_ave/rho_water translates them to
-%   RhoEarth/RhoWater under its own identifier and warns exactly once.
+%   and shSeries method declaring RhoEarth/RhoWater forwards them to the
+%   lane, and since 11.0.0 refuses rho_ave/rho_water (MATLAB's own error).
 [g, ts, kn] = wp27ClassFixture();
 lat = -60:30:60; lon = 0:45:315;
 nv = {'RhoEarth', 5500, 'RhoWater', 1025};
-ov = {'rho_ave', 5500, 'rho_water', 1025};
+id = 'MATLAB:TooManyInputs';
 cases = {
-    'shCoefficients:synthesis:deprecatedName', 3, ...
-        @(o) g.synthesis(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
-    'shCoefficients:gradient:deprecatedName', 2, ...
-        @(o) g.gradient(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
-    'shCoefficients:toGrid:deprecatedName', 1, @(o) g.toGrid(lat, lon, 'kn', kn, o{:})
-    'shSeries:toGrid:deprecatedName', 1, @(o) ts.toGrid(lat, lon, 'kn', kn, o{:})
-    'shSeries:gradient:deprecatedName', 2, ...
-        @(o) ts.gradient(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
+    3, @(o) g.synthesis(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
+    2, @(o) g.gradient(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
+    1, @(o) g.toGrid(lat, lon, 'kn', kn, o{:})
+    1, @(o) ts.toGrid(lat, lon, 'kn', kn, o{:})
+    2, @(o) ts.gradient(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
     };
 for k = 1:size(cases, 1)
-    [id, nout, f] = cases{k, :};
-    outN = cell(1, nout);
+    [nout, f] = cases{k, :};
+    outN = cell(1, nout); out0 = cell(1, nout);
     [outN{:}] = f(nv);
-    outO = wp27WarnsOnce(testCase, @() f(ov), id, nout, 2);
-    verifyEqual(testCase, outO, outN, id);
+    [out0{:}] = f({});
+    verifyNotEqual(testCase, outN, out0, func2str(f));
+    verifyError(testCase, @() f({'rho_ave', 5500}), id);
+    verifyError(testCase, @() f({'rho_water', 1025}), id);
 end
 % the static analysis
 [LO, LA] = meshgrid(5:10:355, -85:10:85);
 grid = cosd(LA) .* sind(LO) * 1e-3;
 fa = @(o) shCoefficients.analysis(grid, -85:10:85, 5:10:355, 6, ...
     'Quantity', "ewh", 'kn', kn, o{:});
-[aN, iN] = fa(nv);
-outO = wp27WarnsOnce(testCase, @() fa(ov), ...
-    'shCoefficients:analysis:deprecatedName', 2, 2);
-verifyEqual(testCase, outO, {aN, iN});
-% map translates before it needs geoMap: the warning comes first either way
-verifyWarning(testCase, @() wp27TryMap(g, lat, lon, kn), ...
-    'shCoefficients:map:deprecatedName');
+verifyNotEqual(testCase, fa(nv).C, fa({}).C);
+verifyError(testCase, @() fa({'rho_ave', 5500, 'rho_water', 1025}), id);
+% map validates its arguments before it needs geoMap
+verifyError(testCase, @() g.map(lat, lon, kn = kn, rho_ave = 5500), id);
 end
 
 function testWP27ClassNormalFieldNames(testCase)
 %TESTWP27CLASSNORMALFIELDNAMES A-003 on shCoefficients.subtractNormalField:
-%   a/f/omega -> SemiMajorAxis/Flattening/AngularVelocity, one warning.
+%   SemiMajorAxis/Flattening/AngularVelocity reach the lane; since 11.0.0
+%   a and f (prefixes) raise removedName and omega is refused by MATLAB.
 g = wp27ClassFixture();
-gN = g.subtractNormalField(GM = 3.986004418e14, SemiMajorAxis = 6378136, ...
-    Flattening = 1/298.25, AngularVelocity = 7.2921e-5);
-out = wp27WarnsOnce(testCase, @() g.subtractNormalField(GM = 3.986004418e14, ...
-    a = 6378136, f = 1/298.25, omega = 7.2921e-5), ...
-    'shCoefficients:subtractNormalField:deprecatedName', 1, 3);
-verifyEqual(testCase, out{1}, gN);
+opts = {'GM', 3.986004418e14, 'SemiMajorAxis', 6378136, ...
+    'Flattening', 1/298.25, 'AngularVelocity', 7.2921e-5};
+gN = g.subtractNormalField(opts{:});
 verifyNotEqual(testCase, gN.C, g.subtractNormalField().C);
+verifyError(testCase, @() g.subtractNormalField(a = 6378136), ...
+    'shCoefficients:subtractNormalField:removedName');
+verifyError(testCase, @() g.subtractNormalField(f = 1/298.25), ...
+    'shCoefficients:subtractNormalField:removedName');
+verifyError(testCase, @() g.subtractNormalField(omega = 7.2921e-5), ...
+    'MATLAB:TooManyInputs');
 end
 
 function testWP27ClassDesignFilterKaulaRMS(testCase)
 %TESTWP27CLASSDESIGNFILTERKAULARMS A-004 on shCoefficients.designFilter:
-%   Kaula -> KaulaRMS, one warning.
+%   KaulaRMS reaches the lane; since 11.0.0 Kaula (a prefix) raises
+%   removedName.
 g = wp27ClassFixture();
 [WN, iN] = g.designFilter(KaulaRMS = 1e-6);
-out = wp27WarnsOnce(testCase, @() g.designFilter(Kaula = 1e-6), ...
-    'shCoefficients:designFilter:deprecatedName', 2);
-verifyEqual(testCase, out, {WN, iN});
+[W2, i2] = g.designFilter(KaulaRMS = 1e-5);
+verifyNotEqual(testCase, {WN, iN}, {W2, i2});
+verifyError(testCase, @() g.designFilter(Kaula = 1e-6), ...
+    'shCoefficients:designFilter:removedName');
 end
 
 function testWP27ClassIdxCov(testCase)
-%TESTWP27CLASSIDXCOV A-006/A-007 on shCoefficients.errorMap (Index -> Idx,
-%   Covariance -> Cov) and shCoefficients.vdkApply (Index -> Idx), one
-%   warning per call.
+%TESTWP27CLASSIDXCOV A-006/A-007 on shCoefficients.errorMap (Cov, Idx) and
+%   shCoefficients.vdkApply (Idx); since 11.0.0 Covariance and Index are
+%   refused by MATLAB.
 [g, ~, kn] = wp27ClassFixture();
 lat = -60:30:60; lon = 0:45:315;
 idx = shLowLevel.shIndex(g.nmax);
 M = diag(shLowLevel.vecFromCS(g.sigmaC, g.sigmaS, idx) .^ 2) * 2;
 sN = g.errorMap(lat, lon, Cov = M, Idx = idx, Quantity = "ewh", kn = kn);
-out = wp27WarnsOnce(testCase, @() g.errorMap(lat, lon, Covariance = M, ...
-    Index = idx, Quantity = "ewh", kn = kn), 'shCoefficients:errorMap:deprecatedName', ...
-    1, 2);
-verifyEqual(testCase, out{1}, sN);
 verifyNotEqual(testCase, sN, g.errorMap(lat, lon, Quantity = "ewh", kn = kn));
+id = 'MATLAB:TooManyInputs';
+verifyError(testCase, @() g.errorMap(lat, lon, Covariance = M, Idx = idx, ...
+    Quantity = "ewh", kn = kn), id);
+verifyError(testCase, @() g.errorMap(lat, lon, Cov = M, Index = idx, ...
+    Quantity = "ewh", kn = kn), id);
 idx2 = shLowLevel.shIndex(g.nmax, Nmin = 3);
 N = diag(1 ./ (1e-12 * idx2.n.^2).^2);
-[fN, iN] = g.vdkApply(N, [1e-9, -2], Idx = idx2, Alpha = 1);
-out = wp27WarnsOnce(testCase, @() g.vdkApply(N, [1e-9, -2], Index = idx2, ...
-    Alpha = 1), 'shCoefficients:vdkApply:deprecatedName', 2);
-verifyEqual(testCase, out, {fN, iN});
+g.vdkApply(N, [1e-9, -2], Idx = idx2, Alpha = 1);
+verifyError(testCase, @() g.vdkApply(N, [1e-9, -2], Index = idx2, Alpha = 1), id);
 end
 
 function testWP27ClassBackgroundErrorCovShrinkage(testCase)
 %TESTWP27CLASSBACKGROUNDERRORCOVSHRINKAGE A-008 on
-%   shSeries.backgroundErrorCov: Shrink -> Shrinkage, one warning.
+%   shSeries.backgroundErrorCov: Shrinkage reaches the lane; since 11.0.0
+%   Shrink (a prefix) raises removedName.
 [~, ts] = wp27ClassFixture();
 tsB = ts.gaussian(300);
 [CN, iN] = ts.backgroundErrorCov(tsB, Shrinkage = 0.2);
-out = wp27WarnsOnce(testCase, @() ts.backgroundErrorCov(tsB, Shrink = 0.2), ...
-    'shSeries:backgroundErrorCov:deprecatedName', 2);
-verifyEqual(testCase, out, {CN, iN});
+[CL, iL] = shLowLevel.backgroundErrorCov(ts, tsB, Shrinkage = 0.2);
+verifyEqual(testCase, {CN, iN}, {CL, iL});
+verifyError(testCase, @() ts.backgroundErrorCov(tsB, Shrink = 0.2), ...
+    'shSeries:backgroundErrorCov:removedName');
 end
 
 function testWP27ClassDegree1TableFields(testCase)
 %TESTWP27CLASSDEGREE1TABLEFIELDS A-010/A-011 in addDegree1 and applyTN14:
-%   they read epochs/sigmaC10/sigmaC11/sigmaS11, a struct with only the
-%   deprecated fields still works in 10.5.x, and estimateDegree1 emits the
-%   new fields beside the old ones.
+%   they read epochs/sigmaC10/sigmaC11/sigmaS11; since 11.0.0 a struct with
+%   only the old fields fails with MATLAB's unknown-field error, and
+%   estimateDegree1 emits only the new fields.
 g = wp27ClassFixture();
 new13 = struct('epochs', [2005.4; 2005.5], 'C10', [1e-10; 2e-10], ...
     'C11', [3e-10; 4e-10], 'S11', [5e-10; 6e-10], 'sigmaC10', [1e-11; 2e-11], ...
@@ -6519,15 +6518,15 @@ old13 = struct('epoch', new13.epochs, 'C10', new13.C10, 'C11', new13.C11, ...
     'sigS11', new13.sigmaS11);
 gN = g.addDegree1(new13);
 verifyEqual(testCase, gN.sigmaS(2, 2), 6e-11);
-verifyEqual(testCase, verifyWarningFree(testCase, @() g.addDegree1(old13)), gN);
+verifyError(testCase, @() g.addDegree1(old13), 'MATLAB:nonExistentField');
 new14 = struct('epochs', [2005.4; 2005.5], 'C20', [-4.84e-4; -4.841e-4], ...
     'sigmaC20', [1e-11; 2e-11], 'C30', [NaN; 9.5e-7], 'sigmaC30', [NaN; 3e-11]);
 old14 = rmfield(new14, 'epochs');
 old14.epoch = new14.epochs;
 tN = g.applyTN14(new14);
 verifyEqual(testCase, tN.C(3, 1), -4.841e-4);
-verifyEqual(testCase, verifyWarningFree(testCase, @() g.applyTN14(old14)), tN);
-% estimateDegree1: the new fields equal the deprecated ones
+verifyError(testCase, @() g.applyTN14(old14), 'MATLAB:nonExistentField');
+% estimateDegree1: only the new fields
 lat = -89:4:89; lon = 0:4:356;
 [LO, LA] = meshgrid(lon, lat);
 kn = [0; 0.021; -0.3054; -0.1960; zeros(17, 1)];
@@ -6536,12 +6535,11 @@ ocean = ~(((LA > 10) & (LA < 70) & (LO > 250) & (LO < 350)) | ...
 [~, ts] = wp27ClassFixture();
 d1 = shLowLevel.estimateDegree1(ts, ocean, kn = kn, LatDeg = lat, LonDeg = lon, ...
     OceanModel = zeros(numel(lat), numel(lon)));
-verifyEqual(testCase, d1.epochs, d1.epoch);
-verifyEqual(testCase, d1.epochStart, d1.t0);
-verifyEqual(testCase, d1.epochStop, d1.t1);
-verifyEqual(testCase, d1.sigmaC10, d1.sigC10);
-verifyEqual(testCase, d1.sigmaC11, d1.sigC11);
-verifyEqual(testCase, d1.sigmaS11, d1.sigS11);
+verifyEqual(testCase, numel(d1.epochs), ts.nEpochs);
+verifyTrue(testCase, all(isfield(d1, ["epochStart", "epochStop", "sigmaC10", ...
+    "sigmaC11", "sigmaS11"])));
+verifyFalse(testCase, any(isfield(d1, ["epoch", "t0", "t1", "sigC10", "sigC11", ...
+    "sigS11"])));
 end
 
 function [g, ts, kn] = wp27ClassFixture()
@@ -6560,52 +6558,30 @@ ts = shSeries([g; shCoefficients(0.9 * C, 1.1 * S, SigmaC = sig, ...
 kn = [0; 0.021; -0.3054; -0.1960; -0.13 * ones(n1, 1)];
 end
 
-function out = wp27WarnsOnce(testCase, f, id, nout, nNames)
-%WP27WARNSONCE F issues ID once per deprecated name passed (NNAMES,
-%   default 1) and no other warning: a class wrapper forwards only the new
-%   name, so the lane it calls stays silent. Returns F's first NOUT outputs.
-import matlab.unittest.constraints.IssuesWarnings
-if nargin < 5, nNames = 1; end
-verifyThat(testCase, f, IssuesWarnings(repmat({id}, 1, nNames), ...
-    'RespectingSet', true, 'RespectingCount', true));
-out = cell(1, nout);
-[out{:}] = verifyWarning(testCase, f, id);
-end
-
-function wp27TryMap(g, lat, lon, kn)
-%WP27TRYMAP g.map with the deprecated names; without geoMap it then stops
-%   at requireGeoMap, with geoMap it draws - the figure is closed.
-before = findall(groot, 'Type', 'figure');
-try
-    g.map(lat, lon, kn = kn, rho_ave = 5500, rho_water = 1025);
-catch
-end
-close(setdiff(findall(groot, 'Type', 'figure'), before));
-end
-
 
 % ------------------------------- WP28: interface consistency (10.6.0)
 
 function testWP28HydroExtremeIndexModeIsMethod(testCase)
-%TESTWP28HYDROEXTREMEINDEXMODEISMETHOD A-016: Mode is deprecated for Method;
-%   the old name warns and gives the identical result, for every method.
+%TESTWP28HYDROEXTREMEINDEXMODEISMETHOD A-016: Method selects the index; the
+%   deprecated Mode was removed in 11.0.0 and is refused by MATLAB.
 ep = 2003 + ((0:119)' + 0.5) / 12;
 x = sin(2 * pi * ep) + 0.01 * (1:120)';
-for m = ["DSI", "WSDI", "StorageDeficit"]
-    [Zn, in] = shLowLevel.hydroExtremeIndex(x, ep, Method = m);
-    [Zo, io] = verifyWarning(testCase, ...
-        @() shLowLevel.hydroExtremeIndex(x, ep, Mode = m), ...
-        'shLowLevel:hydroExtremeIndex:deprecatedName');
-    verifyEqual(testCase, Zo, Zn);
-    verifyEqual(testCase, io, in);
+Z = cell(1, 3);
+ms = ["DSI", "WSDI", "StorageDeficit"];
+for k = 1:3
+    Z{k} = shLowLevel.hydroExtremeIndex(x, ep, Method = ms(k));
+    verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Mode = ms(k)), ...
+        'MATLAB:TooManyInputs');
 end
-verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Mode = "SPI"), ...
+verifyNotEqual(testCase, Z{1}, Z{3});
+verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Method = "SPI"), ...
     'MATLAB:validators:mustBeMember');
 end
 
 function testWP28LeakageDataDrivenMethodIsVariant(testCase)
-%TESTWP28LEAKAGEDATADRIVENMETHODISVARIANT A-016: leakageDataDriven's Method is
-%   deprecated for Variant; the old name warns and gives the identical result.
+%TESTWP28LEAKAGEDATADRIVENMETHODISVARIANT A-016: leakageDataDriven's Variant
+%   selects the variant; the deprecated Method was removed in 11.0.0 and is
+%   refused by MATLAB.
 lat = linspace(-89, 89, 17);
 lon = (0:17) * (360/18);
 [LO, LA] = meshgrid(lon, lat);
@@ -6618,20 +6594,18 @@ for k = 1:T
         0.03 * cos(2*pi*t(k) + 1) * (1 - mask) .* cosd(LA);
 end
 for v = ["deviation", "scale"]
-    [fn, in] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = mask, Variant = v);
-    [fo, io] = verifyWarning(testCase, @() shLowLevel.leakageDataDriven(g, ...
-        lat, lon, Mask = mask, Method = v), ...
-        'shLowLevel:leakageDataDriven:deprecatedName');
-    verifyEqual(testCase, fo, fn);
-    verifyEqual(testCase, io, in);
+    [~, in] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = mask, Variant = v);
     verifyEqual(testCase, in.method, v);
+    verifyError(testCase, @() shLowLevel.leakageDataDriven(g, lat, lon, ...
+        Mask = mask, Method = v), 'MATLAB:TooManyInputs');
 end
 end
 
 function testWP28DownloadDataPauseRetriesRenamed(testCase)
-%TESTWP28DOWNLOADDATAPAUSERETRIESRENAMED A-019: downloadData's Pause and
-%   Retries are deprecated for PauseSec and RateLimitRetries; each old name
-%   warns, and the offline ICGEM lane (a local archive) gives the same files.
+%TESTWP28DOWNLOADDATAPAUSERETRIESRENAMED A-019: downloadData takes PauseSec
+%   and RateLimitRetries (the offline ICGEM lane, a local archive, fetches
+%   with them); since 11.0.0 Pause (a prefix of PauseSec) raises removedName
+%   and Retries is refused by MATLAB.
 src = fullfile(shLowLevel.testDataDir(), 'ITSG-Grace2018_n60_2008-04.gfc');
 mir = tempname; mkdir(mir);
 c1 = onCleanup(@() rmdir(mir, 's')); %#ok<NASGU>
@@ -6646,35 +6620,29 @@ FL = table(1, nm, string(fullfile(mir, nm)), ...
     'VariableNames', {'idx', 'name', 'url'});
 base = {'Quiet', true, 'MaxTries', 1, 'FileList', FL};
 dN = tempname; cN = onCleanup(@() rmdir(dN, 's')); %#ok<NASGU>
-[fN, iN] = shLowLevel.downloadData("icgem", row, base{:}, Dest = dN, ...
+fN = shLowLevel.downloadData("icgem", row, base{:}, Dest = dN, ...
     PauseSec = 0, RateLimitRetries = 0);
-dP = tempname; cP = onCleanup(@() rmdir(dP, 's')); %#ok<NASGU>
-[fP, iP] = verifyWarning(testCase, @() shLowLevel.downloadData("icgem", row, ...
-    base{:}, Dest = dP, Pause = 0, RateLimitRetries = 0), ...
-    'shLowLevel:downloadData:deprecatedName');
-dR = tempname; cR = onCleanup(@() rmdir(dR, 's')); %#ok<NASGU>
-[fR, iR] = verifyWarning(testCase, @() shLowLevel.downloadData("icgem", row, ...
-    base{:}, Dest = dR, PauseSec = 0, Retries = 0), ...
-    'shLowLevel:downloadData:deprecatedName');
-verifyEqual(testCase, erase(fP, dP), erase(fN, dN));
-verifyEqual(testCase, erase(fR, dR), erase(fN, dN));
-verifyEqual(testCase, iP.modes, iN.modes);
-verifyEqual(testCase, iR.modes, iN.modes);
 verifyNotEmpty(testCase, fN);
+dP = tempname;
+verifyError(testCase, @() shLowLevel.downloadData("icgem", row, base{:}, ...
+    Dest = dP, Pause = 0), 'shLowLevel:downloadData:removedName');
+verifyError(testCase, @() shLowLevel.downloadData("icgem", row, base{:}, ...
+    Dest = dP, Retries = 0), 'MATLAB:TooManyInputs');
+verifyFalse(testCase, isfolder(dP), 'a refused call must not create Dest');
 end
 
 function testWP28SafeMovePauseIsBaseDelay(testCase)
-%TESTWP28SAFEMOVEPAUSEISBASEDELAY A-019: safeMove's Pause is deprecated for
-%   BaseDelay; the old name warns and moves the file as the new one does.
+%TESTWP28SAFEMOVEPAUSEISBASEDELAY A-019: safeMove takes BaseDelay; the
+%   deprecated Pause was removed in 11.0.0 and is refused by MATLAB before
+%   anything moves.
 d = tempname; mkdir(d);
 c = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
 a = fullfile(d, 'a.bin'); b = fullfile(d, 'b.bin');
 writematrix(1, a, 'FileType', 'text');
-nN = shLowLevel.safeMove(a, b, BaseDelay = 0.1);
-writematrix(1, a, 'FileType', 'text');
-nO = verifyWarning(testCase, @() shLowLevel.safeMove(a, b, Pause = 0.1), ...
-    'shLowLevel:safeMove:deprecatedName');
-verifyEqual(testCase, nO, nN);
+verifyError(testCase, @() shLowLevel.safeMove(a, b, Pause = 0.1), ...
+    'MATLAB:TooManyInputs');
+verifyTrue(testCase, isfile(a) && ~isfile(b));
+shLowLevel.safeMove(a, b, BaseDelay = 0.1);
 verifyTrue(testCase, isfile(b) && ~isfile(a));
 end
 
@@ -6744,33 +6712,23 @@ verifyError(testCase, @() g.spectrum(Ax = ax, Colour = "r"), ...
 end
 
 function testWP28SeriesMatchToleranceDeprecated(testCase)
-%TESTWP28SERIESMATCHTOLERANCEDEPRECATED compareSeries and shSeries.compare:
-%   MatchTolerance warns deprecatedName and gives exactly what Tolerance
-%   with the same value gives; the class wrapper warns once, with its own id.
+%TESTWP28SERIESMATCHTOLERANCEDEPRECATED compareSeries and shSeries.compare
+%   take Tolerance (default 0.02 yr); the deprecated MatchTolerance was
+%   removed in 11.0.0 and is refused by MATLAB in both.
 tsA = wp28SeriesFixture(4, 24, 281);
 tsB = wp28SeriesFixture(4, 24, 282);
 idx = shLowLevel.shIndex(4);
 b = ones(idx.P, 1);
 rNew = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx, Tolerance = 0.03);
-rOld = verifyWarning(testCase, @() shLowLevel.compareSeries({tsA, tsB}, ...
-    Basin = b, Idx = idx, MatchTolerance = 0.03), ...
-    'shLowLevel:compareSeries:deprecatedName');
-verifyEqual(testCase, rOld, rNew);
+verifyError(testCase, @() shLowLevel.compareSeries({tsA, tsB}, ...
+    Basin = b, Idx = idx, MatchTolerance = 0.03), 'MATLAB:TooManyInputs');
 rDef = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx);
 rDef2 = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx, Tolerance = 0.02);
-verifyEqual(testCase, rDef, rDef2, 'the default Tolerance is 0.02 yr, as MatchTolerance was');
+verifyEqual(testCase, rDef, rDef2, 'the default Tolerance is 0.02 yr');
 cNew = tsA.compare(tsB, Basin = b, Idx = idx, Tolerance = 0.03);
 verifyEqual(testCase, cNew, rNew, 'ts.compare is not the lane');
-cOld = verifyWarning(testCase, @() tsA.compare(tsB, Basin = b, Idx = idx, ...
-    MatchTolerance = 0.03), 'shSeries:compare:deprecatedName');
-verifyEqual(testCase, cOld, rNew);
-% the wrapper translates before forwarding, so the lane does not warn again
-lastwarn('');
-warning('off', 'shSeries:compare:deprecatedName');
-cleanup = onCleanup(@() warning('on', 'shSeries:compare:deprecatedName'));
-tsA.compare(tsB, Basin = b, Idx = idx, MatchTolerance = 0.03);
-[~, id] = lastwarn;
-verifyNotEqual(testCase, id, 'shLowLevel:compareSeries:deprecatedName');
+verifyError(testCase, @() tsA.compare(tsB, Basin = b, Idx = idx, ...
+    MatchTolerance = 0.03), 'MATLAB:TooManyInputs');
 end
 
 function testWP28SeriesCompareDeclaredOptions(testCase)
@@ -6789,9 +6747,9 @@ verifyError(testCase, @() tsA.compare(tsB, Bogus = 1), ...
 end
 
 function testWP28SeriesSecondSigmaDeprecated(testCase)
-%TESTWP28SERIESSECONDSIGMADEPRECATED kalmanChain and shSeries.kalman:
-%   SecondNoise warns deprecatedName and gives exactly what SecondSigma
-%   with the same value gives.
+%TESTWP28SERIESSECONDSIGMADEPRECATED kalmanChain and shSeries.kalman take
+%   SecondSigma; the deprecated SecondNoise was removed in 11.0.0 and is
+%   refused by MATLAB in both.
 tsObs = wp28SeriesFixture(3, 36, 285);
 tsSec = wp28SeriesFixture(3, 36, 286);
 tsModel = wp28SeriesFixture(3, 60, 287);
@@ -6799,47 +6757,47 @@ sig = 1e-11 * ones(4, 1);
 args = {'ModelSeries', tsModel, 'SecondSeries', tsSec, 'MinOverlap', 12, ...
     'SecondTolerance', 0.02};
 [aN, rN] = shLowLevel.kalmanChain(tsObs, args{:}, SecondSigma = sig);
-[aO, rO] = verifyWarning(testCase, @() shLowLevel.kalmanChain(tsObs, args{:}, ...
-    SecondNoise = sig), 'shLowLevel:kalmanChain:deprecatedName');
-verifyEqual(testCase, aO, aN);
-verifyEqual(testCase, rO, rN);
 verifyEqual(testCase, rN.second.sigma, [0; 0; 1e-11; 1e-11]);
-[bO, iO] = verifyWarning(testCase, @() tsObs.kalman(args{:}, SecondNoise = sig), ...
-    'shSeries:kalman:deprecatedName');
-verifyEqual(testCase, bO, aN);
-verifyEqual(testCase, iO, rN);
+verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, args{:}, ...
+    SecondNoise = sig), 'MATLAB:TooManyInputs');
+[bN, iN] = tsObs.kalman(args{:}, SecondSigma = sig);
+verifyEqual(testCase, bN, aN);
+verifyEqual(testCase, iN, rN);
+verifyError(testCase, @() tsObs.kalman(args{:}, SecondNoise = sig), ...
+    'MATLAB:TooManyInputs');
 verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, args{:}, ...
     SecondSigma = [1 2 3]), 'shLowLevel:kalmanChain:badSecondNoise');
 end
 
 function testWP28SeriesCombineCentersSigma2(testCase)
 %TESTWP28SERIESCOMBINECENTERSSIGMA2 A-020: combineCenters' info carries
-%   sigma2 and w, equal to the deprecated s2 and weights.
+%   sigma2 and w; the deprecated s2 and weights were removed in 11.0.0.
 tc = cell(1, 3);
 for c = 1:3
     tc{c} = wp28SeriesFixture(4, 12, 290 + c);
 end
 [~, info] = shLowLevel.combineCenters(tc, MaxIter = 2);
-verifyEqual(testCase, info.sigma2, info.s2);
-verifyEqual(testCase, info.w, info.weights);
+verifyTrue(testCase, all(isfield(info, ["sigma2", "w"])));
+verifyFalse(testCase, any(isfield(info, ["s2", "weights"])));
 end
 
 function testWP28SeriesClimatologyEvalAt(testCase)
-%TESTWP28SERIESCLIMATOLOGYEVALAT A-027: shClimatology.eval warns
-%   deprecatedName and returns exactly evalAt's field.
+%TESTWP28SERIESCLIMATOLOGYEVALAT A-027: shClimatology.evalAt evaluates the
+%   model; the deprecated eval was removed in 11.0.0.
 clim = wp28SeriesFixture(4, 24, 295).climatology(Periods = 0.5 / 1.1);
 g1 = clim.evalAt(2006.37);
-g0 = verifyWarning(testCase, @() clim.eval(2006.37), ...
-    'shClimatology:eval:deprecatedName');
-verifyEqual(testCase, g0, g1);
+verifyClass(testCase, g1, 'shCoefficients');
+verifyEqual(testCase, g1.epoch, 2006.37);
+verifyFalse(testCase, ismethod(clim, 'eval'));
+verifyError(testCase, @() clim.eval(2006.37), 'MATLAB:noSuchMethodOrField');
 end
 
 function testWP28SeriesTrendBreaksFC(testCase)
-%TESTWP28SERIESTRENDBREAKSFC A-028: trendBreaks' FC and pValueC equal the
-%   deprecated F and pValue.
+%TESTWP28SERIESTRENDBREAKSFC A-028: trendBreaks returns FC and pValueC; the
+%   deprecated F and pValue were removed in 11.0.0.
 out = wp28SeriesFixture(3, 36, 296).trendBreaks(Breaks = 2006.5);
-verifyEqual(testCase, out.FC, out.F);
-verifyEqual(testCase, out.pValueC, out.pValue);
+verifyTrue(testCase, all(isfield(out, ["FC", "pValueC"])));
+verifyFalse(testCase, any(isfield(out, ["F", "pValue"])));
 end
 
 function testWP28SeriesConstructorSizes(testCase)
@@ -6906,10 +6864,9 @@ verifyEqual(testCase, string(i3.algorithm), "operator", 'Algorithm is not forwar
 end
 
 function testWP28SeriesLeakageDataDrivenVariant(testCase)
-%TESTWP28SERIESLEAKAGEDATADRIVENVARIANT A-016: ts.leakageDataDriven declares
-%   Variant; the deprecated Method warns once, with the shSeries identifier
-%   (the wrapper forwards only Variant, so the lane does not warn again),
-%   and gives exactly what Variant with the same value gives.
+%TESTWP28SERIESLEAKAGEDATADRIVENVARIANT A-016: ts.leakageDataDriven
+%   declares Variant and forwards it; the deprecated Method was removed in
+%   11.0.0 and is refused by MATLAB at the method.
 ts = wp28SeriesFixture(4, 24, 298);
 lat = linspace(-80, 80, 17);
 lon = (0:23) * 15;
@@ -6918,31 +6875,24 @@ mask = double(cosd(LA) .* cosd(LO - 40) >= cosd(30));
 kn = [0; 0.021; -0.3054; -0.1960; -0.1336];
 a = {'Mask', mask, 'Filter', "gauss500", 'kn', kn};
 for v = ["deviation", "scale"]
-    [fN, iN] = ts.leakageDataDriven(lat, lon, a{:}, Variant = v);
-    [fO, iO] = verifyWarning(testCase, @() ts.leakageDataDriven(lat, lon, a{:}, ...
-        Method = v), 'shSeries:leakageDataDriven:deprecatedName');
-    verifyEqual(testCase, fO, fN);
-    verifyEqual(testCase, iO, iN);
+    [~, iN] = ts.leakageDataDriven(lat, lon, a{:}, Variant = v);
     verifyEqual(testCase, iN.method, v);
+    verifyError(testCase, @() ts.leakageDataDriven(lat, lon, a{:}, Method = v), ...
+        'MATLAB:TooManyInputs');
 end
-ws = warning('off', 'shSeries:leakageDataDriven:deprecatedName');
-c = onCleanup(@() warning(ws)); %#ok<NASGU>
-verifyWarningFree(testCase, @() ts.leakageDataDriven(lat, lon, a{:}, ...
-    Method = "scale"));
 end
 
 function testWP28ShippedGravisFolder(testCase)
 %TESTWP28SHIPPEDGRAVISFOLDER A-018: shippedGravisFolder returns the shipped
-%   data/gravis folder; the old name gravisDataFolder warns
-%   shLowLevel:gravisDataFolder:deprecatedName and returns the same path.
+%   data/gravis folder; the old name gravisDataFolder was removed in 11.0.0.
 p = shLowLevel.shippedGravisFolder();
 verifyClass(testCase, p, 'string');
 verifyTrue(testCase, isscalar(p) && isfolder(p));
 verifyTrue(testCase, endsWith(p, fullfile('data', 'gravis')));
 verifyTrue(testCase, isfile(fullfile(p, "basins_rivbas.json")));
-old = verifyWarning(testCase, @() shLowLevel.gravisDataFolder(), ...
-    'shLowLevel:gravisDataFolder:deprecatedName');
-verifyEqual(testCase, old, p);
+verifyEmpty(testCase, which('shLowLevel.gravisDataFolder'));
+verifyError(testCase, @() shLowLevel.gravisDataFolder(), ...
+    'MATLAB:undefinedVarOrClass');
 end
 
 function testWP28GravisFolderOption(testCase)
@@ -7052,7 +7002,7 @@ for k = 1:numel(first)
 end
 GM0 = 3.986004415e14; R0 = 6378136.3;
 a = {'kn', zeros(n1, 1), 'OceanMask', @(la, lo) la < 0, 'GridStep', 10, ...
-    'CoastBufferKm', 0, 'Filter', "none"};
+    'CoastBufferKm', 0, 'Filter', "none", 'Quiet', true};
 [o0, r0] = shLowLevel.oceanChain(d, a{:});
 [o1, r1] = shLowLevel.oceanChain(d, a{:}, GM = GM0, R = R0);
 verifyEqual(testCase, o1, o0);
@@ -7060,7 +7010,7 @@ verifyEqual(testCase, r1, r0);
 o2 = shLowLevel.oceanChain(d, a{:}, R = 2 * R0);
 verifyEqual(testCase, o2.oceanArea, 4 * o0.oceanArea, RelTol = 1e-15);
 b = {'kn', zeros(n1, 1), 'OceanMask', @(la, lo) la < 0, 'GridStep', 10, ...
-    'GADFolder', gadD};
+    'GADFolder', gadD, 'Quiet', true};
 [p0, q0] = shLowLevel.obpChain(d, b{:});
 [p1, q1] = shLowLevel.obpChain(d, b{:}, GM = GM0, R = R0);
 verifyEqual(testCase, p1, p0);
@@ -7501,4 +7451,166 @@ end
 function u107Bad(f)
 %U107BAD Write a file that is no product of any lane.
 fid = fopen(f, 'w'); fprintf(fid, 'not a product file\n'); fclose(fid);
+end
+
+% ------------------------------------------------------- 11.0.0: removed names
+% A removed option name that is not a prefix of a remaining one fails with
+% MATLAB's own unknown-argument error (MATLAB:TooManyInputs). A removed name
+% that IS such a prefix would be taken silently as the longer option, so it
+% stays declared, without a default, only to raise <pkg>:<function>:removedName.
+
+function testV11NormalFieldA(testCase)
+%TESTV11NORMALFIELDA normalFieldCS a (a prefix of AngularVelocity) raises
+%   removedName for any value; AngularVelocity itself is unaffected.
+verifyError(testCase, @() shLowLevel.normalFieldCS(8, a = 6378136), ...
+    'shLowLevel:normalFieldCS:removedName');
+% any value reaches the error (no validator on the tombstone)
+verifyError(testCase, @() shLowLevel.normalFieldCS(8, a = "x"), ...
+    'shLowLevel:normalFieldCS:removedName');
+% the exact match wins: a is not read as AngularVelocity
+[~, info] = shLowLevel.normalFieldCS(8, AngularVelocity = 7.2921e-5);
+verifyEqual(testCase, info.omega, 7.2921e-5);
+end
+
+function testV11NormalFieldF(testCase)
+%TESTV11NORMALFIELDF normalFieldCS f (a prefix of Flattening) raises removedName.
+verifyError(testCase, @() shLowLevel.normalFieldCS(8, f = 1/298.25), ...
+    'shLowLevel:normalFieldCS:removedName');
+end
+
+function testV11NormalFieldOmegaUnknown(testCase)
+%TESTV11NORMALFIELDOMEGAUNKNOWN normalFieldCS omega is no prefix: MATLAB refuses it.
+verifyError(testCase, @() shLowLevel.normalFieldCS(8, omega = 7.2921e-5), ...
+    'MATLAB:TooManyInputs');
+end
+
+function testV11BprCompareG(testCase)
+%TESTV11BPRCOMPAREG bprCompare G (a prefix of Gravity) raises removedName.
+t = (2003:1/12:2006)';
+obp.lat = (-10:5:10)'; obp.lon = (0:5:20)'; obp.epochs = t;
+obp.grid = repmat(reshape(sin(2 * pi * t), 1, 1, []), 5, 5, 1);
+st = struct('lat', 1, 'lon', 6, 'epochs', t, 'value', sin(2 * pi * t));
+verifyError(testCase, @() shLowLevel.bprCompare(obp, st, G = 9.81), ...
+    'shLowLevel:bprCompare:removedName');
+verifyError(testCase, @() shLowLevel.bprCompare(obp, st, G = -1), ...
+    'shLowLevel:bprCompare:removedName');
+end
+
+function testV11DesignFilterKaula(testCase)
+%TESTV11DESIGNFILTERKAULA designFilter Kaula (a prefix of KaulaRMS) raises
+%   removedName.
+sc = 1e-11 * ones(11);
+verifyError(testCase, @() shLowLevel.designFilter(sc, sc, Kaula = 1e-6), ...
+    'shLowLevel:designFilter:removedName');
+verifyError(testCase, @() shLowLevel.designFilter(sc, sc, Kaula = -1), ...
+    'shLowLevel:designFilter:removedName');
+end
+
+function testV11GaussianWeightsR(testCase)
+%TESTV11GAUSSIANWEIGHTSR shGaussianWeights R (a prefix of RadiusKm) raises
+%   removedName.
+verifyError(testCase, @() shLowLevel.shGaussianWeights(60, 400, R = 6371), ...
+    'shLowLevel:shGaussianWeights:removedName');
+% RadiusKm still works and is not ambiguous with R
+verifyEqual(testCase, shLowLevel.shGaussianWeights(60, 400, RadiusKm = 6378.1363), ...
+    shLowLevel.shGaussianWeights(60, 400));
+end
+
+function testV11GaussianFilterR(testCase)
+%TESTV11GAUSSIANFILTERR shGaussianFilter R raises removedName once, from the
+%   function the user called, with the documented message.
+C = randn(31);
+try
+    shLowLevel.shGaussianFilter(C, C, 300, R = 6371);
+    ME = [];
+catch ME
+end
+verifyNotEmpty(testCase, ME);
+verifyEqual(testCase, ME.identifier, 'shLowLevel:shGaussianFilter:removedName');
+verifyEqual(testCase, ME.message, 'R was removed in 11.0.0; use RadiusKm.');
+verifyEmpty(testCase, ME.cause);
+verifyEqual(testCase, ME.stack(1).name, 'shGaussianFilter');
+[Cf, ~, Wn] = shLowLevel.shGaussianFilter(C, C, 300, RadiusKm = 6371);
+verifyEqual(testCase, Wn, shLowLevel.shGaussianWeights(30, 300, RadiusKm = 6371));
+verifyEqual(testCase, Cf, C .* Wn);
+end
+
+function testV11BackgroundErrorCovShrinkRemoved(testCase)
+%TESTV11BACKGROUNDERRORCOVSHRINKREMOVED Shrink is not taken as a prefix of
+%   Shrinkage: it raises removedName.
+verifyError(testCase, @() shLowLevel.backgroundErrorCov([], [], Shrink = 0.3), ...
+    'shLowLevel:backgroundErrorCov:removedName');
+end
+
+function testV11DownloadDataPauseRemoved(testCase)
+%TESTV11DOWNLOADDATAPAUSEREMOVED Pause is not taken as a prefix of PauseSec:
+%   it raises removedName before anything touches the network or disk.
+verifyError(testCase, @() shLowLevel.downloadData("tn", Pause = 1), ...
+    'shLowLevel:downloadData:removedName');
+end
+
+function testV11SubtractNormalFieldRemovedA(tc)
+%TESTV11SUBTRACTNORMALFIELDREMOVEDA the class wrapper keeps the a guard.
+verifyError(tc, @() v11Field().subtractNormalField(a = 6378137), ...
+    'shCoefficients:subtractNormalField:removedName');
+end
+
+function testV11SubtractNormalFieldRemovedF(tc)
+%TESTV11SUBTRACTNORMALFIELDREMOVEDF the class wrapper keeps the f guard.
+verifyError(tc, @() v11Field().subtractNormalField(f = 1/298.257), ...
+    'shCoefficients:subtractNormalField:removedName');
+end
+
+function testV11DesignFilterRemovedKaula(tc)
+%TESTV11DESIGNFILTERREMOVEDKAULA the class wrapper keeps the Kaula guard.
+verifyError(tc, @() v11Field().designFilter(Kaula = 1e-6), ...
+    'shCoefficients:designFilter:removedName');
+end
+
+function testV11BackgroundErrorCovRemovedShrink(tc)
+%TESTV11BACKGROUNDERRORCOVREMOVEDSHRINK the class wrapper keeps the Shrink guard.
+verifyError(tc, @() v11Series(12).backgroundErrorCov(v11Series(12), Shrink = 0.2), ...
+    'shSeries:backgroundErrorCov:removedName');
+end
+
+function testV11SeriesObjectArrayRefusesOptions(tc)
+%TESTV11SERIESOBJECTARRAYREFUSESOPTIONS D-009: the object-array form refuses
+%   name-value options instead of ignoring them.
+arr = [v11Field(); v11Field()];
+verifyError(tc, @() shSeries(arr, GM = 3.9e14), 'shSeries:shSeries:badInput');
+end
+
+function testV11GridHandoverBadMeta(tc)
+%TESTV11GRIDHANDOVERBADMETA D-007: META must carry exactly the ten fields;
+%   a missing one and an unknown one are each refused with badMeta, and the
+%   exact set is accepted.
+Z = zeros(2, 3); lat = [-45 45]; lon = [0 120 240];
+meta = struct("units", "m", "latType", "geodetic", "quantity", "ewh", ...
+    "productType", "GSM", "name", "", "epoch", 2008.29, "c00", 0, ...
+    "history", string.empty(0, 1), "nmax", 6, "nmin", 0);
+b = shLowLevel.gridHandover(Z, lat, lon, meta);
+verifyEqual(tc, b.FieldKind, "anomaly");
+verifyError(tc, @() shLowLevel.gridHandover(Z, lat, lon, rmfield(meta, 'nmin')), ...
+    'shLowLevel:gridHandover:badMeta');
+extra = meta; extra.Epoch = 2008.29;           % the output's spelling, not META's
+verifyError(tc, @() shLowLevel.gridHandover(Z, lat, lon, extra), ...
+    'shLowLevel:gridHandover:badMeta');
+end
+
+function g = v11Field()
+%V11FIELD A small full field with sigmas at nmax 8.
+rng(42);
+C = tril(randn(9)) * 1e-9; S = tril(randn(9), -1) * 1e-9; C(1,1) = 1;
+g = shCoefficients(C, S, Epoch = 2008.29, ProductType = "GSM", ...
+    SigmaC = tril(ones(9)) * 1e-11, SigmaS = tril(ones(9), -1) * 1e-11);
+end
+
+function ts = v11Series(T)
+%V11SERIES A T-epoch monthly series of scaled copies of v11Field.
+arr = shCoefficients.empty(0, 1);
+g = v11Field();
+for k = 1:T
+    arr(k, 1) = shCoefficients(g.C * (1 + k / 100), g.S, Epoch = 2005 + k / 12);
+end
+ts = shSeries(arr);
 end
