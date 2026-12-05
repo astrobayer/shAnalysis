@@ -7248,3 +7248,257 @@ function wp28CleanUp(src, dest)
 if isfile(src), delete(src); end
 if isfolder(dest), rmdir(dest, 's'); end
 end
+
+% ------------------------------------------------ 10.7.0: C-018 one N/b reader, C-019 one fetch-verify-swap
+
+function testU107C018SinexFormWinsOverNb(testCase)
+% A readSINEX NEQ with a non-empty M wins over N/b in all three functions
+% (neqCombine used to prefer N/b).
+[idx, Nnb, bnb, Ns, xs] = u107NeqFixture();
+sx = struct('M', Ns, 'x', xs, 'kind', 'NEQ', 'stats', struct('wsos', 9, 'nobs', 90));
+both = sx; both.N = Nnb; both.b = bnb; both.ltpl = 1; both.nobs = 2;
+xb = shLowLevel.neqCombine(both, Weights = 1);
+verifyTrue(testCase, isequal(xb, shLowLevel.neqCombine(sx, Weights = 1)));
+verifyFalse(testCase, isequal(xb, shLowLevel.neqCombine( ...
+    struct('N', Nnb, 'b', bnb), Weights = 1)));
+obs = struct('n', 2, 'm', 0, 'cs', 0, 'value', 1e-3, 'sigma', 1e-2);
+verifyTrue(testCase, isequal(shLowLevel.neqAddCoefficients(both, idx, obs), ...
+    shLowLevel.neqAddCoefficients(sx, idx, obs)));
+B = shLowLevel.regionalBasis(idx, [], Type = "sh");
+rb = shLowLevel.regionalNEQ(B, "neq", NEQ = both);
+verifyTrue(testCase, isequal(rb, shLowLevel.regionalNEQ(B, "neq", NEQ = sx)));
+verifyEqual(testCase, [rb.ltpl, rb.nobs], [9, 90]);
+end
+
+function testU107C018StatisticsAreReadEachOnItsOwn(testCase)
+% wsos and nobs are each read on their own, NaN when absent or empty
+% (neqAddCoefficients used to need both; an empty wsos broke neqCombine).
+[idx, ~, ~, Ns, xs] = u107NeqFixture();
+sx = @(st) struct('M', Ns, 'x', xs, 'kind', 'NEQ', 'stats', st);
+obs = struct('n', 2, 'm', 0, 'cs', 0, 'value', 1e-3, 'sigma', 1e-2);
+q = shLowLevel.neqAddCoefficients(sx(struct('wsos', 9)), idx, obs);
+verifyEqual(testCase, q.ltpl, 9 + (1 / 1e-2 ^ 2) * 1e-3 ^ 2);  % the code's own expression
+verifyFalse(testCase, isfield(q, 'nobs'));
+q = shLowLevel.neqAddCoefficients(sx(struct('nobs', 90)), idx, obs);
+verifyEqual(testCase, q.nobs, 91);
+verifyFalse(testCase, isfield(q, 'ltpl'));
+for bad = {[], NaN}
+    q = shLowLevel.neqAddCoefficients(struct('N', Ns, 'b', Ns * xs, ...
+        'ltpl', bad{1}, 'nobs', 90), idx, obs);
+    verifyFalse(testCase, isfield(q, 'ltpl'));
+    verifyEqual(testCase, q.nobs, 91);
+end
+B = shLowLevel.regionalBasis(idx, [], Type = "sh");
+r = shLowLevel.regionalNEQ(B, "neq", NEQ = sx(struct('wsos', [], 'nobs', 7)));
+verifyTrue(testCase, isnan(r.ltpl));
+verifyEqual(testCase, r.nobs, 7);
+e = sx(struct('wsos', [], 'nobs', 90));
+verifyEqual(testCase, shLowLevel.neqCombine(e, Weights = 1), ...
+    shLowLevel.neqCombine(sx(struct([])), Weights = 1));
+verifyError(testCase, @() shLowLevel.neqCombine([e, e]), ...
+    'shLowLevel:neqCombine:needStats');
+end
+
+function testU107C018EmptyNIsNoNormalEquation(testCase)
+% Empty N and b are no normal equation: each function's own identifier.
+[idx, Nnb] = u107NeqFixture();
+e = struct('N', [], 'b', []);
+verifyError(testCase, @() shLowLevel.neqCombine(e, Weights = 1), ...
+    'shLowLevel:neqCombine:badInput');
+verifyError(testCase, @() shLowLevel.neqCombine(struct('N', Nnb), Weights = 1), ...
+    'shLowLevel:neqCombine:badInput');
+obs = struct('n', 2, 'm', 0, 'cs', 0, 'value', 1e-3, 'sigma', 1e-2);
+verifyError(testCase, @() shLowLevel.neqAddCoefficients(e, idx, obs), ...
+    'shLowLevel:neqAddCoefficients:badNeq');
+B = shLowLevel.regionalBasis(idx, [], Type = "sh");
+verifyError(testCase, @() shLowLevel.regionalNEQ(B, "neq", NEQ = e), ...
+    'shLowLevel:regionalNEQ:missingInput');
+end
+
+function testU107C018CovarianceIsNeverANormalMatrix(testCase)
+% An M without kind 'NEQ' (a COVA result) is never read as a normal matrix
+% (regionalNEQ used to accept it); with N/b beside it, N/b is used.
+[idx, Nnb, bnb, Ns, xs] = u107NeqFixture();
+cova = struct('M', inv(Ns), 'x', xs, 'kind', 'COVA', ...
+    'stats', struct('wsos', 9, 'nobs', 90));
+obs = struct('n', 2, 'm', 0, 'cs', 0, 'value', 1e-3, 'sigma', 1e-2);
+B = shLowLevel.regionalBasis(idx, [], Type = "sh");
+verifyError(testCase, @() shLowLevel.neqCombine(cova, Weights = 1), ...
+    'shLowLevel:neqCombine:notNEQ');
+verifyError(testCase, @() shLowLevel.neqAddCoefficients(cova, idx, obs), ...
+    'shLowLevel:neqAddCoefficients:badNeq');
+verifyError(testCase, @() shLowLevel.regionalNEQ(B, "neq", NEQ = cova), ...
+    'shLowLevel:regionalNEQ:missingInput');
+verifyError(testCase, @() shLowLevel.regionalNEQ(B, "neq", ...
+    NEQ = rmfield(cova, 'kind')), 'shLowLevel:regionalNEQ:missingInput');
+nb = struct('N', Nnb, 'b', bnb);
+withNb = cova; withNb.N = Nnb; withNb.b = bnb;
+verifyTrue(testCase, isequal(shLowLevel.neqCombine(withNb, Weights = 1), ...
+    shLowLevel.neqCombine(nb, Weights = 1)));
+verifyTrue(testCase, isequal(shLowLevel.neqAddCoefficients(withNb, idx, obs), ...
+    shLowLevel.neqAddCoefficients(nb, idx, obs)));
+rc = shLowLevel.regionalNEQ(B, "neq", NEQ = withNb);
+verifyTrue(testCase, isequal(rc.N, shLowLevel.regionalNEQ(B, "neq", NEQ = nb).N));
+verifyTrue(testCase, isnan(rc.ltpl) && isnan(rc.nobs));
+end
+
+function [idx, Nnb, bnb, Ns, xs] = u107NeqFixture()
+%U107NEQFIXTURE Two different positive definite normal equations on shIndex(3).
+idx = shLowLevel.shIndex(3);
+P = idx.P;
+rng(7);
+A = randn(P + 5, P); Nnb = A' * A + eye(P); Nnb = (Nnb + Nnb') / 2;
+A = randn(P + 5, P); Ns = A' * A + eye(P); Ns = (Ns + Ns') / 2;
+bnb = randn(P, 1);
+xs = Ns \ randn(P, 1);
+end
+
+function testU107MirrorMissingWarnsInEveryLane(tc)
+%TESTU107MIRRORMISSINGWARNSINEVERYLANE 10.7.0 (C-019): a file a local mirror
+%   lacks warns shLowLevel:downloadData:mirrorMissing in every lane and is in
+%   info.failed as "NAME (shLowLevel:downloadData:mirrorMissing): not in
+%   mirror: PATH" ("itsg": in info.missing). Before, only "tn" warned
+%   (tnFailed, Quiet = false) and "itsg" did not check the mirror at all.
+mir = u107Folder(tc); dst = u107Folder(tc);
+id = 'shLowLevel:downloadData:mirrorMissing';
+nmD = shLowLevel.ddkNames();
+[~, i1] = verifyWarning(tc, @() shLowLevel.downloadData("ddk", 2, Dest = dst, ...
+    BaseURL = mir, Quiet = true), id);
+verifyEqual(tc, i1.failed, nmD(2) + " (" + id + "): not in mirror: " ...
+    + string(fullfile(mir, nmD(2))));
+[~, i2] = verifyWarning(tc, @() shLowLevel.downloadData("tn", "CSR", TN14 = false, ...
+    Dest = dst, BaseURL = mir, Quiet = true), id);
+verifyTrue(tc, startsWith(i2.failed, "TN-13_GEOC_CSR_RL06.3.txt (" + id + "): "), i2.failed);
+[~, i3] = verifyWarning(tc, @() shLowLevel.downloadData("loveNumbers", ...
+    "loadLoveNumbers_ak135.txt", Dest = dst, BaseURL = mir, Quiet = true), id);
+verifyNumElements(tc, i3.failed, 1);
+[~, i4] = verifyWarning(tc, @() shLowLevel.downloadData("mascon", "x.nc", ...
+    Dest = dst, BaseURL = mir, Quiet = true), id);
+verifyEqual(tc, i4.failed, "x.nc (" + id + "): not in mirror: " ...
+    + string(fullfile(mir, "x.nc")));
+mkdir(fullfile(mir, 'basins'));
+[~, i5] = verifyWarning(tc, @() shLowLevel.downloadData("gravis", "basins", ...
+    Dest = dst, BaseURL = mir, Quiet = true), id);
+verifyNumElements(tc, i5.failed, 3);
+[f6, i6] = verifyWarning(tc, @() shLowLevel.downloadData("itsg", "2008-04", ...
+    Release = "ITSG-Grace2018", Dest = dst, BaseURL = mir, Quiet = true), id);
+verifyEmpty(tc, f6);
+verifyEqual(tc, i6.missing, "2008-04");
+verifyEmpty(tc, i6.failed);
+end
+
+function testU107OneFailureEntryFormat(tc)
+%TESTU107ONEFAILUREENTRYFORMAT 10.7.0 (C-019): a file that fails its check
+%   is "NAME (<identifier>): <message>" in every lane. Before, "ddk" and
+%   "tn" wrote "NAME (<identifier>: <message>)".
+td = shLowLevel.testDataDir();
+mir = u107Folder(tc); dst = u107Folder(tc);
+nmD = shLowLevel.ddkNames();
+u107Bad(fullfile(mir, nmD(1)));
+u107Bad(fullfile(mir, "TN-13_GEOC_JPL_RL06.3.txt"));
+[~, i1] = shLowLevel.downloadData("ddk", 1, Dest = dst, BaseURL = mir, Quiet = true);
+verifyTrue(tc, startsWith(i1.failed, nmD(1) + " (shLowLevel:readDDK:"), i1.failed);
+verifyFalse(tc, endsWith(i1.failed, ")"), i1.failed);
+[~, i2] = shLowLevel.downloadData("tn", "JPL", TN14 = false, Dest = dst, ...
+    BaseURL = mir, Quiet = true);
+verifyTrue(tc, startsWith(i2.failed, ...
+    "TN-13_GEOC_JPL_RL06.3.txt (shLowLevel:readTN13:noData): No GRCOF2"), i2.failed);
+verifyEqual(tc, numel(dir(fullfile(dst, '*.part'))), 0);
+verifyTrue(tc, isfolder(td));
+end
+
+function testU107FailedRefreshKeepsAndRechecks(tc)
+%TESTU107FAILEDREFRESHKEEPSANDRECHECKS 10.7.0 (C-019): a refresh that fails
+%   warns updateFailed ("NAME: message") in every lane, keeps the file on
+%   disk and checks it again: kept (info.skipped) when it passes, in
+%   info.failed with the re-check's identifier when it does not ("itsg":
+%   info.missing). Before, only "tn" checked again, "tn" and "itsg" warned
+%   nothing, and "ddk" warned "DDKk: message".
+td = shLowLevel.testDataDir();
+good = fullfile(td, 'Wbd_2-120.a_1d12p_4');
+mir = u107Folder(tc); dst = u107Folder(tc);
+nmD = shLowLevel.ddkNames();
+u107Bad(fullfile(mir, nmD(5))); u107Bad(fullfile(mir, nmD(6)));
+copyfile(good, fullfile(dst, nmD(5)));               % passes the re-check
+u107Bad(fullfile(dst, nmD(6)));                      % does not
+[f, i] = verifyWarning(tc, @() shLowLevel.downloadData("ddk", [5 6], Dest = dst, ...
+    BaseURL = mir, Update = true, Quiet = true), 'shLowLevel:downloadData:updateFailed');
+verifyEqual(tc, f, string(fullfile(dst, nmD(5))));
+verifyEqual(tc, i.skipped, f);
+verifyEmpty(tc, i.updated);
+verifyTrue(tc, startsWith(i.failed, nmD(6) + " (shLowLevel:readDDK:"), i.failed);
+verifyTrue(tc, isfile(fullfile(dst, nmD(6))));       % never deleted
+verifyEqual(tc, numel(dir(fullfile(dst, '*.part'))), 0);
+% the warning text is "NAME: message"
+w = evalc(['warning(''off'', ''backtrace''); shLowLevel.downloadData("ddk", 6, ' ...
+    'Dest = dst, BaseURL = mir, Update = true, Quiet = true);']);
+verifyTrue(tc, contains(w, "Warning: " + nmD(6) + ": Expected"), w);
+% itsg: the same; a failed re-check books the month as missing
+src = fullfile(td, 'ITSG-Grace2018_n60_2008-04.gfc');
+m96 = fullfile(mir, 'ITSG-Grace2018', 'monthly', 'monthly_n96'); mkdir(m96);
+f96 = @(m) "ITSG-Grace2018_n96_2008-" + m + ".gfc";
+u107Bad(fullfile(m96, f96("04"))); u107Bad(fullfile(m96, f96("05")));
+copyfile(src, fullfile(dst, f96("04")));
+u107Bad(fullfile(dst, f96("05")));
+[f2, i2] = verifyWarning(tc, @() shLowLevel.downloadData("itsg", ...
+    ["2008-04", "2008-05"], Release = "ITSG-Grace2018", Dest = dst, BaseURL = mir, ...
+    Update = true, Quiet = true), 'shLowLevel:downloadData:updateFailed');
+verifyEqual(tc, f2, string(fullfile(dst, f96("04"))));
+verifyEqual(tc, i2.skipped, f2);
+verifyEqual(tc, i2.missing, "2008-05");
+verifyTrue(tc, isfile(fullfile(dst, f96("05"))));
+end
+
+function testU107SkippedFileIsNotRead(tc)
+%TESTU107SKIPPEDFILEISNOTREAD 10.7.0 (C-019): without Update a file on disk
+%   is skipped unread in every lane, a corrupt one too. Before, "tn" parsed
+%   it again and reported a parse failure (tnFailed).
+mir = u107Folder(tc); dst = u107Folder(tc);
+u107Bad(fullfile(dst, "TN-13_GEOC_CSR_RL06.3.txt"));
+u107Bad(fullfile(dst, "TN-14_C30_C20_SLR_GSFC.txt"));
+[f, i] = verifyWarningFree(tc, @() shLowLevel.downloadData("tn", "CSR", ...
+    Dest = dst, BaseURL = mir, Quiet = false));
+verifyNumElements(tc, f, 2);
+verifyEqual(tc, i.skipped, f);
+verifyEmpty(tc, i.failed);
+end
+
+function testU107SameProgressLines(tc)
+%TESTU107SAMEPROGRESSLINES 10.7.0 (C-019): every lane prints
+%   "  fetching NAME ..." (or "  updating NAME ...") before each transfer
+%   and nothing for a skipped file. Before, each lane had its own line
+%   ("fetching DDKk (NAME, ~10 MB)...", "fetching CSR mascons NAME ...",
+%   "fetching GravIS NAME ...", "fetched NAME" after the transfer for
+%   "loveNumbers" and "itsg").
+td = shLowLevel.testDataDir();
+mir = u107Folder(tc); dst = u107Folder(tc); %#ok<NASGU> evalc reads it
+nmD = shLowLevel.ddkNames();
+copyfile(fullfile(td, 'Wbd_2-120.a_1d12p_4'), fullfile(mir, nmD(3)));
+copyfile(fullfile(td, 'loadLoveNumbers_Gegout97.txt'), mir);
+nc = fullfile(mir, "m.nc");
+nccreate(char(nc), 'v', 'Dimensions', {'n', 2}); ncwrite(char(nc), 'v', [1 2]);
+t1 = evalc('shLowLevel.downloadData("ddk", 3, Dest = dst, BaseURL = mir);');
+verifyTrue(tc, startsWith(t1, "  fetching " + nmD(3) + " ..." + newline), t1);
+t2 = evalc(['shLowLevel.downloadData("loveNumbers", "loadLoveNumbers_Gegout97.txt",' ...
+    ' Dest = dst, BaseURL = mir);']);
+verifyTrue(tc, startsWith(t2, "  fetching loadLoveNumbers_Gegout97.txt ..." + newline), t2);
+t3 = evalc('shLowLevel.downloadData("mascon", "m.nc", Dest = dst, BaseURL = mir);');
+verifyTrue(tc, startsWith(t3, "  fetching m.nc ..." + newline), t3);
+t4 = evalc(['shLowLevel.downloadData("mascon", "m.nc", Dest = dst, BaseURL = mir, ' ...
+    'Update = true);']);
+verifyTrue(tc, startsWith(t4, "  updating m.nc ..." + newline), t4);
+t5 = evalc('shLowLevel.downloadData("mascon", "m.nc", Dest = dst, BaseURL = mir);');
+verifyTrue(tc, startsWith(t5, "downloadData mascon: 0 fetched"), t5);
+end
+
+% ------------------------------------------------------------- helpers
+function d = u107Folder(tc)
+%U107FOLDER A fresh temporary folder, removed when the test ends.
+d = string(tempname); mkdir(d);
+tc.addTeardown(@() rmdir(d, 's'));
+end
+
+function u107Bad(f)
+%U107BAD Write a file that is no product of any lane.
+fid = fopen(f, 'w'); fprintf(fid, 'not a product file\n'); fclose(fid);
+end
