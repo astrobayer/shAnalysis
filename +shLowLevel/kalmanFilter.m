@@ -114,8 +114,7 @@ function filt = kalmanFilter(model, obs, opts)
 %                     each epoch (see Likelihood); 0 in a gap or a
 %                     rejected epoch, which contribute nothing; [] unless
 %                     Likelihood = true
-%           negLogLik DEPRECATED since 10.5.0: use minus2LogLik (the
-%                     same value); removed in 11.0.0
+%   Removed in 11.0.0: filt.negLogLik (use filt.minus2LogLik).
 %
 %   Example
 %     model = shLowLevel.estimateVAR(X, Order=1);
@@ -243,7 +242,7 @@ end
 filt = struct('xf', xf, 'xp', xp, 'contrib', contrib, 'gap', gap, ...
     'qcStat', qcStat, 'qcDof', qcDof, 'qcReject', qcReject, ...
     'P', P, 'order', p, 'storeCov', opts.StoreCov, 'B', B, ...
-    'covFile', covFile, 'negLogLik', m2ll);
+    'covFile', covFile);
 if full
     filt.Pf = Pf; filt.Pp = Pp;
 else

@@ -44,9 +44,8 @@ function out = neqConvert(snx, opts)
 %
 %   Outputs
 %     out   (1,1) struct  SNX with x, sig, M, GM, R and tideSystem
-%           converted - and sigma, the name readSINEX's Only="estimate"
-%           path also gives the sigmas, where SNX has it; n, m, cs, kind,
-%           epoch and stats unchanged
+%           converted; n, m, cs, kind, epoch and stats unchanged.
+%           Removed in 11.0.0: the conversion of a sigma field (use sig)
 %
 %   Example
 %     a = shLowLevel.readSINEX(gfzFile, Idx = idx);
@@ -102,7 +101,7 @@ end
 
 % ---------------------------------------------------------------- local
 function out = rescaleConstants(snx, out, gm2, r2)
-%RESCALECONSTANTS x, sig (and sigma) and M of OUT rescaled from SNX's GM and R to gm2
+%RESCALECONSTANTS x, sig and M of OUT rescaled from SNX's GM and R to gm2
 %   and r2; a NaN target keeps the solution's own value.
 if (isfinite(gm2) && ~isfinite(snx.GM)) || (isfinite(r2) && ~isfinite(snx.R))
     error('shLowLevel:neqConvert:unknownSource', ...
@@ -114,7 +113,6 @@ if ~isfinite(r2), r2 = snx.R; end
 s = (snx.GM / gm2) * (snx.R / r2) .^ snx.n(:);
 out.x = s .* snx.x(:);
 out.sig = s .* snx.sig(:);
-if isfield(snx, 'sigma'), out.sigma = s .* snx.sigma(:); end
 if ~isempty(snx.M)
     if strcmp(snx.kind, 'NEQ')
         out.M = snx.M ./ (s * s.');

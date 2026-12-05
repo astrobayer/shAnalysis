@@ -32,8 +32,6 @@ function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
 %     RhoWater (1000)      water density [kg/m^3]
 %     RhoEarth (5517)      mean Earth density [kg/m^3]
 %     R (6378136.3)        sphere radius [m]
-%     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in 11.0.0.
-%     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0.
 %     OverSample (2)       quadrature refinement (mask fidelity)
 %     MaxIter (50)  maximum sea-level-equation iterations
 %     Tol (1e-8)  convergence threshold on max|dS|, RELATIVE to
@@ -76,9 +74,6 @@ function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
 %     shLowLevel:seaLevelFingerprint:missingLoveNumbers
 %         kn or hn is not given, or the supplied Love numbers do not
 %         cover degrees 0..nmax
-%     shLowLevel:seaLevelFingerprint:deprecatedName
-%         warning - rho_water or rho_ave was given; its value is used as
-%         RhoWater or RhoEarth, which replace them
 %
 %   Claude (Fable 5), 2026-08-07 (v2.4).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
@@ -95,20 +90,6 @@ arguments
     opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
     opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 50
     opts.Tol (1,1) double = 1e-8
-    opts.rho_water (1,1) double
-    opts.rho_ave (1,1) double
-end
-if isfield(opts, 'rho_water')
-    warning('shLowLevel:seaLevelFingerprint:deprecatedName', ...
-        ['rho_water is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass RhoWater instead.']);
-    opts.RhoWater = opts.rho_water;
-end
-if isfield(opts, 'rho_ave')
-    warning('shLowLevel:seaLevelFingerprint:deprecatedName', ...
-        ['rho_ave is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass RhoEarth instead.']);
-    opts.RhoEarth = opts.rho_ave;
 end
 assert(idx.minDegree == 0, 'shLowLevel:seaLevelFingerprint:badIndex', ...
     'idx must use Nmin = 0 (mass conservation needs degrees 0-1).');

@@ -17,11 +17,8 @@ function tn = readTN13(filename)
 %                            years] (readTN14's names)
 %       epochs (K,1) double  interval mid-points [decimal years]
 %       sigmaC10, sigmaC11, sigmaS11 (K,1) double  1-sigma
-%       t0, t1  DEPRECATED since 10.5.0: use epochStart, epochStop;
-%               removed in 11.0.0
-%       epoch   DEPRECATED since 10.5.0: use epochs; removed in 11.0.0
-%       sigC10, sigC11, sigS11  DEPRECATED since 10.5.0: use sigmaC10,
-%               sigmaC11, sigmaS11; removed in 11.0.0
+%   Removed in 11.0.0: t0, t1, epoch, sigC10, sigC11, sigS11 (use
+%   epochStart, epochStop, epochs, sigmaC10, sigmaC11, sigmaS11).
 %
 %   Format assumption (documented): columns are whitespace-separated in
 %   the order above; header lines (anything not starting with GRCOF2)
@@ -71,12 +68,12 @@ end
 key = [[rec.t0]', [rec.t1]'];
 [uk, ~, iu] = unique(key, 'rows', 'stable');
 K = size(uk, 1);
-tn.t0 = shLowLevel.icgemDate2Year(uk(:,1));
-tn.t1 = shLowLevel.icgemDate2Year(uk(:,2));
-tn.epoch = (tn.t0 + tn.t1) / 2;
+tn.epochStart = shLowLevel.icgemDate2Year(uk(:,1));
+tn.epochStop = shLowLevel.icgemDate2Year(uk(:,2));
+tn.epochs = (tn.epochStart + tn.epochStop) / 2;
 z = nan(K, 1);
 tn.C10 = z; tn.C11 = z; tn.S11 = z;
-tn.sigC10 = z; tn.sigC11 = z; tn.sigS11 = z;
+tn.sigmaC10 = z; tn.sigmaC11 = z; tn.sigmaS11 = z;
 for j = 1:numel(rec)
     i = iu(j);
     if rec(j).n ~= 1
@@ -84,16 +81,10 @@ for j = 1:numel(rec)
             'TN-13 must contain only degree-1 lines (got n=%d).', rec(j).n);
     end
     if rec(j).m == 0
-        tn.C10(i) = rec(j).C;    tn.sigC10(i) = rec(j).sC;
+        tn.C10(i) = rec(j).C;    tn.sigmaC10(i) = rec(j).sC;
     else
-        tn.C11(i) = rec(j).C;    tn.sigC11(i) = rec(j).sC;
-        tn.S11(i) = rec(j).S;    tn.sigS11(i) = rec(j).sS;
+        tn.C11(i) = rec(j).C;    tn.sigmaC11(i) = rec(j).sC;
+        tn.S11(i) = rec(j).S;    tn.sigmaS11(i) = rec(j).sS;
     end
 end
-tn.epochStart = tn.t0;
-tn.epochStop = tn.t1;
-tn.epochs = tn.epoch;
-tn.sigmaC10 = tn.sigC10;
-tn.sigmaC11 = tn.sigC11;
-tn.sigmaS11 = tn.sigS11;
 end

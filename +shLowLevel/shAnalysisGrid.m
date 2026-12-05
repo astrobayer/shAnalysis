@@ -40,8 +40,6 @@ function [C, S, info] = shAnalysisGrid(grid, latDeg, lonDeg, nmax, opts)
 %                    the mass quantities
 %     RhoEarth (5517)  mean Earth density [kg/m^3] (mass quantities)
 %     RhoWater (1000)  water density [kg/m^3] (ewh)
-%     rho_ave (unset)  DEPRECATED since 10.5.0: use RhoEarth; removed in 11.0.0.
-%     rho_water (unset)  DEPRECATED since 10.5.0: use RhoWater; removed in 11.0.0.
 %     Weights   "none" (default) | "coslat" - area weighting of rings/
 %               points (recommended for equiangular ring grids: rows are
 %               scaled by sqrt(cos lat), a diagonal approximation of the
@@ -114,9 +112,6 @@ function [C, S, info] = shAnalysisGrid(grid, latDeg, lonDeg, nmax, opts)
 %         the sampling does not determine all coefficients: the normal
 %         equations are singular or numerically so. Reduce nmax or set
 %         Kaula > 0
-%     shLowLevel:shAnalysisGrid:deprecatedName
-%         warning - rho_ave or rho_water was given; its value is used as
-%         RhoEarth or RhoWater, which replace them
 %
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
@@ -141,20 +136,6 @@ arguments
     opts.LatType (1,1) string ...
         {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
     opts.Flattening (1,1) double = 1/298.257223563
-    opts.rho_ave (1,1) double
-    opts.rho_water (1,1) double
-end
-if isfield(opts, 'rho_ave')
-    warning('shLowLevel:shAnalysisGrid:deprecatedName', ...
-        ['rho_ave is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass RhoEarth instead.']);
-    opts.RhoEarth = opts.rho_ave;
-end
-if isfield(opts, 'rho_water')
-    warning('shLowLevel:shAnalysisGrid:deprecatedName', ...
-        ['rho_water is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass RhoWater instead.']);
-    opts.RhoWater = opts.rho_water;
 end
 if opts.LatType == "geodetic"
     % user grids (maps, mascons) are typically geodetic; the estimation

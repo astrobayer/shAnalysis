@@ -36,7 +36,6 @@ function [rep, h] = compareSeries(tsList, opts)
 %   Options
 %     Names (strings(1, 0)) ([])            string array, one per series
 %     Tolerance (0.02)      epoch matching tolerance [yr]
-%     MatchTolerance (unset)  DEPRECATED since 10.6.0: use Tolerance; removed in 11.0.0.
 %     Basin ([]), Idx ([])  P x 1 basin vector + shLowLevel.shIndex struct:
 %                           y = Basin' * coefficient vector per epoch
 %     LatDeg (-88:4:88), LonDeg (0:6:354), Quantity ("geoid"),
@@ -45,6 +44,7 @@ function [rep, h] = compareSeries(tsList, opts)
 %                           kn(1) is degree 0, nmax the common nmax; for
 %                           the mass quantities of the synthesis path
 %     Plot (false)          true opens a new figure with the four panels
+%   Removed in 11.0.0: MatchTolerance (use Tolerance).
 %
 %   Outputs
 %     rep        (1,1) struct  fields:
@@ -82,9 +82,6 @@ function [rep, h] = compareSeries(tsList, opts)
 %     shLowLevel:compareSeries:tooFewEpochs
 %         fewer than 12 epochs are common to all series - the temporal
 %         metrics need them
-%     shLowLevel:compareSeries:deprecatedName
-%         warning - MatchTolerance was given; its value is used as
-%         Tolerance, which replaces it
 %
 %   See also shLowLevel.compareSolutions (rescales GM/R instead),
 %   shLowLevel.threeCorneredHat.
@@ -95,7 +92,6 @@ arguments
     tsList (1,:) cell
     opts.Names string = strings(1, 0)
     opts.Tolerance (1,1) double = 0.02
-    opts.MatchTolerance (1,1) double
     opts.Basin double = []
     opts.Idx = []
     opts.LatDeg (1,:) double = -88:4:88
@@ -104,13 +100,6 @@ arguments
     opts.kn double = []
     opts.Mask = []
     opts.Plot (1,1) logical = false
-end
-if isfield(opts, 'MatchTolerance')
-    warning('shLowLevel:compareSeries:deprecatedName', ...
-        ['MatchTolerance is deprecated since 10.6.0 and will be removed in ' ...
-         '11.0.0; pass Tolerance instead.']);
-    opts.Tolerance = opts.MatchTolerance;
-    opts = rmfield(opts, 'MatchTolerance');
 end
 N = numel(tsList);
 if N < 2

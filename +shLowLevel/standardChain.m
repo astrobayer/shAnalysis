@@ -86,14 +86,15 @@ function [ts, rep] = standardChain(folder, opts)
 %                   (archive members included, sorted by name), as read -
 %                   epochs dropped later are NOT removed from it
 %          steps    (1,K) string  the stages applied, with parameters
-%                   - a row, as in gravisRegionChain and twsChain
-%                   (obpChain and oceanChain return a column)
+%                   - a row, as in gravisRegionChain, obpChain,
+%                   oceanChain and twsChain
 %          nmax     (1,1) double  the degree the chain ran at
 %          epochs   (T,1) double  the epoch grid [decimal years]
-%          version  (1,1) string  "<Name> <Version>" of
-%                   shLowLevel.version() at run time - a string, as in
-%                   obpChain (gravisRegionChain, twsChain and oceanChain
-%                   return the shLowLevel.version() struct)
+%          version  (1,1) struct  shLowLevel.version() at run time
+%                   (Name, Version, Date, Root, Provenance) - a struct,
+%                   as in gravisRegionChain, obpChain, oceanChain and
+%                   twsChain. Changed in 11.0.0: before, the string
+%                   "<Name> <Version>"
 %          created  (1,1) string  when the run happened
 %
 %   Example
@@ -188,9 +189,8 @@ end
 % ---- 5. filter (the spec was read before step 1)
 [ts, steps(end+1)] = applyFilterSpec(ts, fspec);
 if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
-v = shLowLevel.version();
 rep = struct('files', files, 'steps', steps, 'nmax', ts.nmax, ...
-    'epochs', ts.epochs, 'version', string(v.Name + " " + v.Version), ...
+    'epochs', ts.epochs, 'version', shLowLevel.version(), ...
     'created', string(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')));
 end
 
@@ -254,11 +254,11 @@ if kind == "TN-14"
 else
     tab = shLowLevel.readTN13(file);
 end
-[ts, nDrop] = dropUncovered(ts, tab.epoch, opts.Tolerance, ...
+[ts, nDrop] = dropUncovered(ts, tab.epochs, opts.Tolerance, ...
     opts.OnMissing, kind);
 if nDrop > 0
     steps(end+1) = sprintf("dropped %d epoch(s) without a %s record (table %.3f..%.3f)", ...
-        nDrop, kind, min(tab.epoch), max(tab.epoch));
+        nDrop, kind, min(tab.epochs), max(tab.epochs));
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end
 if kind == "TN-14"

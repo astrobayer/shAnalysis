@@ -861,7 +861,7 @@ assumeTrue(tc, isfile(f), sprintf('not a file: %s', f));
 
 mas = shLowLevel.readMascon(f);
 verifyTrue(tc, isfield(mas, 'ewh') && isfield(mas, 'lat') && ...
-    isfield(mas, 'lon') && isfield(mas, 'epoch'));
+    isfield(mas, 'lon') && isfield(mas, 'epochs'));
 verifySize(tc, mas.ewh, [numel(mas.lat), numel(mas.lon), numel(mas.epochs)]);
 
 % a global mascon grid, longitudes wrapped into [0, 360)
@@ -905,9 +905,9 @@ verifyEqual(tc, est.x, full_.x, 'AbsTol', 0);
 verifyEqual(tc, est.kind, 'estimate');
 verifyTrue(tc, isempty(est.M));
 % v5.23.1: the sigmas are in sig, as on the full read (they were only in
-% sigma, which stays as an alias), and Index reorders this path too
+% sigma, an alias removed in 11.0.0), and Idx reorders this path too
 verifyEqual(tc, est.sig, full_.sig, 'AbsTol', 0);
-verifyEqual(tc, est.sigma, est.sig, 'AbsTol', 0);
+verifyFalse(tc, isfield(est, 'sigma'));
 rev = struct('n', flipud(full_.n), 'm', flipud(full_.m), ...
     'cs', flipud(full_.cs), 'P', numel(full_.n));
 estI = shLowLevel.readSINEX(f, Only = "estimate", Idx = rev);

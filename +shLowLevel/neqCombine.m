@@ -47,7 +47,7 @@ function [x, out] = neqCombine(neqs, opts)
 %     Tol (1e-6)        (1 x 1) relative change of all s_i^2 to stop
 %     ReturnCov (false) also return Cx = N^-1 (P x P inverse - costly
 %           for large P, off by default)
-%     Covariance (unset)  DEPRECATED since 10.5.0: use ReturnCov; removed in 11.0.0.
+%   Removed in 11.0.0: Covariance (use ReturnCov).
 %
 %   Outputs
 %     x    (P x 1) double  combined solution
@@ -97,9 +97,6 @@ function [x, out] = neqCombine(neqs, opts)
 %         the VCE iteration, checked because it is cheap
 %     shLowLevel:neqCombine:sizeMismatch
 %         a contribution's N or b does not have the dimension of the first
-%     shLowLevel:neqCombine:deprecatedName
-%         warning - Covariance was given; its value is used as ReturnCov,
-%         which replaces it
 %
 %   References
 %     Foerstner, W. (1979), Ein Verfahren zur Schaetzung von Varianz- und
@@ -123,13 +120,6 @@ arguments
     opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 20
     opts.Tol (1,1) double {mustBePositive} = 1e-6
     opts.ReturnCov (1,1) logical = false
-    opts.Covariance (1,1) logical
-end
-if isfield(opts, 'Covariance')
-    warning('shLowLevel:neqCombine:deprecatedName', ...
-        ['Covariance is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass ReturnCov instead.']);
-    opts.ReturnCov = opts.Covariance;
 end
 
 K = numel(neqs);

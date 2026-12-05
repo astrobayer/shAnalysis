@@ -16,8 +16,7 @@ function snx = readSINEX(filename, opts)
 %   with negligible memory. Returns kind='estimate', M=[], epoch=NaN and
 %   a note; Idx reorders it as below (v5.23.1 - it was ignored),
 %   Output has nothing to act on. The sigmas are in sig, like the full
-%   read; sigma carries the same values, the name this path used before
-%   v5.23.1 (deprecated since 5.23.1, removed in 11.0.0).
+%   read. Removed in 11.0.0: sigma (use sig).
 %
 %   SNX = shLowLevel.readSINEX(..., Idx=IDX) additionally reorders the result
 %   into the shLowLevel.shIndex ordering IDX: SNX.M and SNX.x then match IDX row
@@ -27,9 +26,9 @@ function snx = readSINEX(filename, opts)
 %
 %   Options
 %     Idx     (struct([])) shLowLevel.shIndex struct for reordering
-%     Index (unset)  DEPRECATED since 10.5.0: use Idx; removed in 11.0.0.
 %     Output  ("raw") raw returns the parsed blocks; covariance assembles it from a NEQ solution
 %     Only    ("all") estimate streams only the SOLUTION/ESTIMATE block of large files
+%   Removed in 11.0.0: Index (use Idx).
 %
 %   Outputs
 %     snx  (1,1) struct  the parsed solution, fields
@@ -38,9 +37,6 @@ function snx = readSINEX(filename, opts)
 %                    was given
 %          x, sig    (Q x 1) double  estimates and formal sigmas: the
 %                    last two numeric fields of each estimate line
-%          sigma     (Q x 1) double  same as sig, on the Only="estimate"
-%                    path only; DEPRECATED since 5.23.1: use sig;
-%                    removed in 11.0.0
 %          M         (Q x Q) double  covariance or normal-equation
 %                    matrix, per Output=; [] when absent
 %          kind      (1,:) char  'COVA' | 'NEQ' | '' ('estimate' on
@@ -102,9 +98,6 @@ function snx = readSINEX(filename, opts)
 %         the file holds no SOLUTION/ESTIMATE block
 %     shLowLevel:readSINEX:noEstimates
 %         streaming mode found no SOLUTION/ESTIMATE CN/SN line
-%     shLowLevel:readSINEX:deprecatedName
-%         warning - Index was given; its value is used as Idx, which
-%         replaces it
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07.
@@ -114,19 +107,11 @@ arguments
     opts.Idx struct = struct([])
     opts.Output (1,1) string {mustBeMember(opts.Output, ["raw","covariance"])} = "raw"
     opts.Only (1,1) string {mustBeMember(opts.Only, ["all","estimate"])} = "all"
-    opts.Index struct
-end
-if isfield(opts, 'Index')
-    warning('shLowLevel:readSINEX:deprecatedName', ...
-        ['Index is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass Idx instead.']);
-    opts.Idx = opts.Index;
 end
 if opts.Only == "estimate"
     snx = readEstimateStreaming(filename);       % v2.2: no full-file load
     % v5.23.1: Idx reorders this path too (it was silently ignored)
     snx = reorderToIndex(snx, opts.Idx);
-    snx.sigma = snx.sig;      % deprecated alias since 5.23.1; removed in 11.0.0
     return
 end
 filename = char(filename);
@@ -343,7 +328,6 @@ for r = 1:idx.P
 end
 snx.n = snx.n(perm); snx.m = snx.m(perm); snx.cs = snx.cs(perm);
 snx.x = snx.x(perm); snx.sig = snx.sig(perm);
-if isfield(snx, 'sigma'), snx.sigma = snx.sigma(perm); end
 if ~isempty(snx.M), snx.M = snx.M(perm, perm); end
 end
 
@@ -453,7 +437,7 @@ end
 assert(nEst > 0, 'shLowLevel:readSINEX:noEstimates', ...
     'No SOLUTION/ESTIMATE CN/SN lines found (streaming mode).');
 snx = struct('n', nA(1:nEst), 'm', mA(1:nEst), 'cs', csA(1:nEst), ...
-    'x', xA(1:nEst), 'sig', sigA(1:nEst), 'sigma', sigA(1:nEst), ...
+    'x', xA(1:nEst), 'sig', sigA(1:nEst), ...
     'M', [], 'kind', 'estimate', ...
     'epoch', NaN, ...
     'note', 'streaming Only="estimate": matrix blocks and STATISTICS skipped');

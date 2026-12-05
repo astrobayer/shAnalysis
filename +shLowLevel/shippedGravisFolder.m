@@ -15,6 +15,7 @@ function p = shippedGravisFolder()
 %   shLowLevel.dataLocation("GravisFolder") (<dataFolder>/GravIS), holds
 %   what shLowLevel.downloadData fetched, and no chain reads it on its
 %   own. Named shLowLevel.gravisDataFolder before 10.6.0.
+%   Removed in 11.0.0: shLowLevel.gravisDataFolder (use this function).
 %
 %   Inputs
 %     (none)

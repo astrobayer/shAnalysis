@@ -65,9 +65,12 @@ SYMBOLS = {
     "ln": "load Love number l'_n",
     # ellipsoid and density symbols. GM and R are already uppercase
     # because that is how the constants themselves are written
+    # a and f: since 11.0.0 only the removedName guards of normalFieldCS
+    # and shCoefficients.subtractNormalField declare them (omega went)
     "a": "semi-major axis",
     "f": "flattening",
-    "omega": "Earth rotation rate",
+    # rho_*: since 11.0.0 only the verbatim pre-6.x reference copies in
+    # tests/testCorrectness.m declare them
     "rho_ave": "mean Earth density; the underscore belongs to the symbol",
     "rho_water": "water density; the underscore belongs to the symbol",
     # coordinates, universally lowercase in geodesy
@@ -89,17 +92,19 @@ PREFIX_BASELINE = {
     ("QC", "QCAlpha"),
     ("R", "Regions"),
     ("R", "ResidualRegion"),
-    ("R", "rho_ave"),
+    ("R", "rho_ave"),          # 11.0.0: the reference copies in the tests
     ("R", "rho_water"),
     ("Sidecar", "SidecarExtra"),
     ("TN14", "TN14File"),
     ("Tol", "Tolerance"),
     ("lat", "LatType"),
     # WP27 (10.5.0): an old name kept as a deprecated alias beside the new
-    # name that replaces it. The old name, spelled in full, still matches
-    # exactly; these pairs go with the aliases in 11.0.0. ("R", "Rho*")
-    # is the ("R", "rho_*") pair above under the new spelling and stays.
-    ("Cov", "Covariance"),     # shCoefficients.errorMap
+    # name that replaces it. 11.0.0 removed the aliases, but an old name
+    # that is a prefix of the new one stays declared (no default) only to
+    # raise <pkg>:<function>:removedName - otherwise MATLAB would take it
+    # silently as the new name. So these pairs stay while the guards do.
+    # ("R", "Rho*") is the ("R", "rho_*") pair above under the new
+    # spelling and stays; ("Cov", "Covariance") went with Covariance.
     ("G", "Gravity"),
     ("Kaula", "KaulaRMS"),
     ("R", "RadiusKm"),
@@ -108,7 +113,8 @@ PREFIX_BASELINE = {
     ("Shrink", "Shrinkage"),
     ("a", "AngularVelocity"),
     ("f", "Flattening"),
-    # WP28 (10.6.0): the same, for downloadData's Pause -> PauseSec.
+    # WP28 (10.6.0): the same, for downloadData's Pause -> PauseSec
+    # (a removedName guard since 11.0.0).
     ("Pause", "PauseSec"),
     # WP28 D-004 (10.6.0): obpChain/oceanChain gained the GM and R options,
     # so R now sits beside their RefPeriod and RemoveLandLeakage.

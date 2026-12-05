@@ -4141,19 +4141,19 @@ function testGridHandoverReadsTheFieldKindOffTheIdentity(testCase)
 Z = randn(5, 8);
 lat = linspace(-80, 80, 5);
 lon = linspace(0, 315, 8);
-mk = @(c00) shLowLevel.gridHandover(Z, lat, lon, "m", "geocentric", ...
-    "geoid", "GSM", "test", 2024.1, c00, "history line", 10, 0);
-bFull = mk(1);  bAnom = mk(0);  bMid = mk(0.5);
+mk = @(ep, c00) shLowLevel.gridHandover(Z, lat, lon, struct('units', "m", ...
+    'latType', "geocentric", 'quantity', "geoid", 'productType', "GSM", ...
+    'name', "test", 'epoch', ep, 'c00', c00, 'history', "history line", ...
+    'nmax', 10, 'nmin', 0));
+bFull = mk(2024.1, 1);  bAnom = mk(2024.1, 0);  bMid = mk(2024.1, 0.5);
 verifyEqual(testCase, bFull.FieldKind, "full");
 verifyEqual(testCase, bAnom.FieldKind, "anomaly");
 verifyEqual(testCase, bMid.FieldKind, "unknown");
 % a stack whose kinds disagree is reported as mixed, never decided
-bs = shLowLevel.gridHandover(Z, lat, lon, "m", "geocentric", "geoid", ...
-    "GSM", "test", [2024.1; 2024.2], [1; 0], "history line", 10, 0);
+bs = mk([2024.1; 2024.2], [1; 0]);
 verifyEqual(testCase, bs.FieldKind, "mixed");
 % and agreeing kinds collapse to the one kind
-ba = shLowLevel.gridHandover(Z, lat, lon, "m", "geocentric", "geoid", ...
-    "GSM", "test", [2024.1; 2024.2], [0; 0], "history line", 10, 0);
+ba = mk([2024.1; 2024.2], [0; 0]);
 verifyEqual(testCase, ba.FieldKind, "anomaly");
 end
 
@@ -4162,8 +4162,10 @@ function testGridHandoverCarriesExtremesWithoutJudgingThem(testCase)
 % the fixed colour scale an animation needs. Non-finite values are skipped.
 Z = cat(3, [1 2; 3 4], [-10 0; 5 20]);
 lat = [-45 45]; lon = [0 180];
-b = shLowLevel.gridHandover(Z, lat, lon, "m", "geocentric", "geoid", ...
-    "GSM", "test", [2024.1; 2024.2], [0; 0], "h", 10, 0);
+meta = struct('units', "m", 'latType', "geocentric", 'quantity', "geoid", ...
+    'productType', "GSM", 'name', "test", 'epoch', [2024.1; 2024.2], ...
+    'c00', [0; 0], 'history', "h", 'nmax', 10, 'nmin', 0);
+b = shLowLevel.gridHandover(Z, lat, lon, meta);
 verifyEqual(testCase, b.Zmin, -10, 'AbsTol', 1e-12);
 verifyEqual(testCase, b.Zmax, 20, 'AbsTol', 1e-12);
 verifyEqual(testCase, b.Zmean, mean(Z(:)), 'AbsTol', 1e-12);
@@ -4172,8 +4174,7 @@ verifyEqual(testCase, size(b.lat), [2 1]);
 verifyEqual(testCase, size(b.lon), [1 2]);
 % a NaN in the field does not poison the extremes
 Zn = Z; Zn(1) = NaN;
-bn = shLowLevel.gridHandover(Zn, lat, lon, "m", "geocentric", "geoid", ...
-    "GSM", "test", [2024.1; 2024.2], [0; 0], "h", 10, 0);
+bn = shLowLevel.gridHandover(Zn, lat, lon, meta);
 verifyEqual(testCase, bn.Zmin, -10, 'AbsTol', 1e-12);
 verifyEqual(testCase, bn.Zmax, 20, 'AbsTol', 1e-12);
 end
@@ -5014,7 +5015,7 @@ function testRotationExcitationIERS2010AndLengthOfDay(testCase)
 %   definitions of J2 and H, and dLOD is chi3 times the nominal length of
 %   day L0 = 86400 s (IERS Conventions 2010, Glossary and eq. 7.21; since
 %   10.4.0, before which it was 2 pi / Omega = 86164.1 s, Q5 of the
-%   numerics review of 9.3.1).
+%   numerics review of 9.3.1; Omega was removed in 11.0.0).
 %   Every number is pinned from tools/dev/validate_excitation.py CLAIMs 4
 %   and 5, which also checks C and A against ESMGFZ's own Table 2.1.
 kn = [0; 0.027; -0.301];
@@ -5038,12 +5039,9 @@ verifyGreaterThan(testCase, d.dLOD, 0);
 % dLOD scales with DayLength
 [~, i2] = shLowLevel.rotationExcitation(0, 0, kn = kn, DayLength = 43200);
 verifyEqual(testCase, i2.lodScale, info.lodScale / 2);
-% the deprecated Omega still sets L0 = 2 pi / Omega, the pre-10.4.0 scale,
-% and says so
-[~, i3] = verifyWarning(testCase, @() shLowLevel.rotationExcitation(0, 0, ...
-    kn = kn, Omega = 7.292115e-5), ...
-    'shLowLevel:rotationExcitation:omegaDeprecated');
-verifyEqual(testCase, i3.lodScale, 86164100.637189433, 'RelTol', 1e-14);
+% Omega (deprecated in 10.4.0) was removed in 11.0.0: MATLAB refuses it
+verifyError(testCase, @() shLowLevel.rotationExcitation(0, 0, kn = kn, ...
+    Omega = 7.292115e-5), 'MATLAB:TooManyInputs');
 % without C20 there is no axial term at all
 verifyEmpty(testCase, shLowLevel.rotationExcitation(0, 0, kn = kn).dLOD);
 end
@@ -7597,10 +7595,9 @@ for k = 1:3
 end
 kn = zeros(n1, 1);
 ocean = @(la, lo) la < 0;
-args = {'kn', kn, 'OceanMask', ocean, 'GridStep', 10};
+args = {'kn', kn, 'OceanMask', ocean, 'GridStep', 10, 'Quiet', true};
 [out, rep] = shLowLevel.obpChain(d, args{:}, GADFolder = gadD);
-v = shLowLevel.version();
-verifyEqual(testCase, rep.version, string(v.Name + " " + v.Version));
+verifyEqual(testCase, rep.version, shLowLevel.version());   % D-002: a struct
 verifyEqual(testCase, rep.nEpochs, 3);
 verifyEqual(testCase, rep.nGadRestored, 3);
 verifyEqual(testCase, size(out.grid), [18, 36, 3]);
@@ -7688,12 +7685,13 @@ end
 
 function testOceanChainsForwardQuiet(testCase)
 %TESTOCEANCHAINSFORWARDQUIET v5.23.4: obpChain passes Quiet to gravisL2B,
-%   whose own default is false, so the chain's default Quiet = true used
-%   to leave gravisL2B's stages printed.
+%   whose own default is false, so a chain's Quiet = true used to leave
+%   gravisL2B's stages printed. Since 11.0.0 (D-003) the chain's default is
+%   false, so Quiet = true is passed here.
 d = synthGsmFolder(6, 47); c1 = onCleanup(@() rmIfFolder(d));
 gad = tempname; mkdir(gad); c2 = onCleanup(@() rmIfFolder(gad));
 txt = evalc(['shLowLevel.obpChain(d, kn = zeros(7, 1), ' ...
-    'OceanMask = @(la, lo) la < 0, GridStep = 10, GADFolder = gad);']);
+    'OceanMask = @(la, lo) la < 0, GridStep = 10, GADFolder = gad, Quiet = true);']);
 verifyFalse(testCase, contains(txt, "NFIL mean"), ...
     'gravisL2B printed its stages although Quiet = true');
 end
@@ -9265,8 +9263,11 @@ Sg = randn(L+1, L+1, T) .* tril(ones(L+1), -1) * 1e-10;
 gad = shSeries(Cg, Ss = Sg, Epochs = ep, GM = 3.986004418e14, R = 6378136.6, ...
     ProductType = "GAD");
 out = gsm.restore(gad);
+% the object-array form takes ProductType ("GAD") from its elements and,
+% since 11.0.0 (D-009), refuses it as an option
 byHand = shSeries(arrayfun(@(k) gad.at(k).toReference(GM = gsm.GM, ...
-    R = gsm.R), 1:T), ProductType = "GAD");
+    R = gsm.R), 1:T));
+verifyEqual(testCase, byHand.productType, "GAD");
 ref = gsm.restore(byHand);
 verifyTrue(testCase, isequal(out.Cs, ref.Cs) && isequal(out.Ss, ref.Ss));
 verifyTrue(testCase, any(contains(out.history, "GAD rescaled from")));
@@ -9526,7 +9527,7 @@ for k = 1:numel(first)
         Sidecar = false);
 end
 out = shLowLevel.oceanChain(d, kn = zeros(n1, 1), OceanMask = @(la, lo) la < 0, ...
-    GridStep = 10, CoastBufferKm = 0, Filter = "none");
+    GridStep = 10, CoastBufferKm = 0, Filter = "none", Quiet = true);
 la10 = (-85:10:85)';
 area = R^2 * sum(cosd(la10(la10 < 0))) * 36 * deg2rad(10)^2;
 verifyEqual(testCase, out.oceanArea, area, 'RelTol', 1e-12, ...

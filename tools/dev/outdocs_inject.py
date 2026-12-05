@@ -270,9 +270,6 @@ OUTSPEC = {
 "shClimatology.removeGIA": [
     ("obj", "(1 x 1) shClimatology   GIA rate removed from the trend "
             "component")],
-"shClimatology.eval": [
-    ("g", "(1 x 1) shCoefficients   model field evaluated at the "
-          "epoch")],
 "shClimatology.bias": [
     ("g", "(1 x 1) shCoefficients   bias component with sigmas")],
 "shClimatology.trend": [

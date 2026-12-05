@@ -51,12 +51,12 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %     Shrinkage (0)  (1,1) double in [0, 1]  (1 - Shrinkage) C +
 %                    Shrinkage diag(C), for a full estimate from few
 %                    epochs (the convex blend, as in buildNoiseCov)
-%     Shrink (unset)  DEPRECATED since 10.5.0: use Shrinkage; removed in 11.0.0.
 %     RemoveMean (true)  (1,1) logical  remove the mean difference (a
 %                    systematic offset is not an error covariance)
 %     Nmin (2)       (1,1) double  the first degree of the index
 %     Tolerance (0.5/365.25)  (1,1) double  max |epoch difference| [yr]
 %                    for two epochs to be one
+%   Removed in 11.0.0: Shrink (use Shrinkage).
 %
 %   Outputs
 %     C     (P,P) double  the covariance in shLowLevel.shIndex(nmax, Nmin =
@@ -91,9 +91,10 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %         a series holds NaN or Inf coefficients
 %     shLowLevel:backgroundErrorCov:ambiguousEpochs
 %         an epoch of one series lies within Tolerance of two of the other
-%     shLowLevel:backgroundErrorCov:deprecatedName
-%         warning - Shrink was given; its value is used as Shrinkage,
-%         which replaces it
+%     shLowLevel:backgroundErrorCov:removedName
+%         Shrink was given; it was removed in 11.0.0 (use Shrinkage). It
+%         stays declared only for this error, as MATLAB would otherwise
+%         take it as a prefix of Shrinkage
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-06 (WP9 9i; input checks, divisor and rank 2026-11-12).
@@ -106,13 +107,11 @@ arguments
     opts.RemoveMean (1,1) logical = true
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Tolerance (1,1) double {mustBePositive} = 0.5/365.25
-    opts.Shrink (1,1) double {mustBeInRange(opts.Shrink, 0, 1)}
+    opts.Shrink
 end
 if isfield(opts, 'Shrink')
-    warning('shLowLevel:backgroundErrorCov:deprecatedName', ...
-        ['Shrink is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass Shrinkage instead.']);
-    opts.Shrinkage = opts.Shrink;
+    error('shLowLevel:backgroundErrorCov:removedName', ...
+        'Shrink was removed in 11.0.0; use Shrinkage.');
 end
 checkSeries(tsA, tsB);
 L = tsA.nmax;

@@ -27,7 +27,6 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 %                      coefficient K / n^2 (ignored when DegVar or Signal
 %                      is given). NOT shAnalysisGrid's Kaula, which is a
 %                      multiplier of 1e-5
-%     Kaula (unset)  DEPRECATED since 10.5.0: use KaulaRMS; removed in 11.0.0.
 %     DegVar ([])      (nmax+1 x 1) double  per-coefficient signal
 %                      VARIANCE per degree (overrides KaulaRMS)
 %     Noise ([])       (P x P) double  full noise covariance in
@@ -71,11 +70,11 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 %         Idx has no entry for a (n, m, C/S) triple the filter needs
 %     shLowLevel:designFilter:needIdx
 %         Noise= or Signal= was given without the matching Idx=
+%     shLowLevel:designFilter:removedName
+%         Kaula was given; it was removed in 11.0.0 (use KaulaRMS). Declared
+%         only to raise this, as a prefix of KaulaRMS would otherwise match
 %     shLowLevel:designFilter:sizeMismatch
 %         SigmaC and SigmaS differ in size
-%     shLowLevel:designFilter:deprecatedName
-%         warning - Kaula was given; its value is used as KaulaRMS, which
-%         replaces it
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-10 (v3.1.0).
@@ -90,13 +89,10 @@ arguments
     opts.Idx = []
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Name (1,1) string = "designFilter"
-    opts.Kaula (1,1) double {mustBePositive}
+    opts.Kaula
 end
 if isfield(opts, 'Kaula')
-    warning('shLowLevel:designFilter:deprecatedName', ...
-        ['Kaula is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass KaulaRMS instead.']);
-    opts.KaulaRMS = opts.Kaula;
+    error('shLowLevel:designFilter:removedName', 'Kaula was removed in 11.0.0; use KaulaRMS.');
 end
 fullcov = ~isempty(opts.Noise) || ~isempty(opts.Signal);
 if fullcov && isempty(opts.Idx)

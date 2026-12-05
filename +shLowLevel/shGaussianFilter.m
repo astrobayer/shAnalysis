@@ -16,8 +16,6 @@ function [Cf, Sf, Wn] = shGaussianFilter(C, S, radius_km, opts)
 %     RadiusKm (6378.1363)  (1,1) double  sphere radius [km], passed
 %                    through to shLowLevel.shGaussianWeights (whose
 %                    arguments block holds the default)
-%     R (unset)  DEPRECATED since 10.5.0: use RadiusKm; removed in 11.0.0.
-%                    It was in km, unlike every other R of the toolbox [m]
 %
 %   Outputs
 %     Cf         (nmax+1 x nmax+1) double   smoothed cosine coefficients
@@ -25,9 +23,10 @@ function [Cf, Sf, Wn] = shGaussianFilter(C, S, radius_km, opts)
 %     Wn         (nmax+1 x 1) double   Jekeli degree weights applied
 %
 %   Error identifiers
-%     shLowLevel:shGaussianFilter:deprecatedName
-%         warning - R was given; its value [km] is used as RadiusKm, which
-%         replaces it
+%     shLowLevel:shGaussianFilter:removedName
+%         R was given; it was removed in 11.0.0 (use RadiusKm, the same
+%         value in km). Declared only to raise this, as a prefix of
+%         RadiusKm would otherwise match
 %
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
@@ -37,14 +36,10 @@ arguments
     S
     radius_km
     opts.RadiusKm (1,1) double      % no default: shGaussianWeights holds it
-    opts.R (1,1) double
+    opts.R
 end
 if isfield(opts, 'R')
-    warning('shLowLevel:shGaussianFilter:deprecatedName', ...
-        ['R is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
-         'pass RadiusKm instead (the same value, in km).']);
-    opts.RadiusKm = opts.R;
-    opts = rmfield(opts, 'R');
+    error('shLowLevel:shGaussianFilter:removedName', 'R was removed in 11.0.0; use RadiusKm.');
 end
 nmax = size(C,1) - 1;
 args = namedargs2cell(opts);

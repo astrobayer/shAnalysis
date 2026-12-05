@@ -53,8 +53,11 @@ function [out, rep] = obpChain(folder, opts)
 %                        the sibling chains; R is also the radius of the
 %                        pixel areas of oceanMeanOBP (v10.6.0; the
 %                        defaults are the values used before)
-%     Quiet (true)       (1 x 1) suppress progress output. true here and
-%                        in oceanChain, false in the other chains
+%     Quiet (false)      (1 x 1) suppress progress output: gravisL2B's
+%                        stages, then this chain's own, one per line.
+%                        Changed in 11.0.0: before, the default was true
+%                        (here and in oceanChain only), and Quiet = false
+%                        printed gravisL2B's stages twice
 %
 %   Outputs
 %     out  (1 x 1) struct with fields
@@ -65,13 +68,15 @@ function [out, rep] = obpChain(folder, opts)
 %       oceanMeanOBP (T x 1) area-weighted ocean mean of the anomaly
 %                 [cm] - contains the atmospheric term by definition
 %     rep  (1,1) struct  fields
-%          steps         (K,1) string  the stages applied, with parameters
-%                        - a column, as in oceanChain (gravisRegionChain,
-%                        twsChain and standardChain return a row)
-%          version       (1,1) string  "<Name> <Version>" of
-%                        shLowLevel.version() at run time - a string, as
-%                        in standardChain (gravisRegionChain, twsChain and
-%                        oceanChain return the shLowLevel.version() struct)
+%          steps         (1,K) string  the stages applied, with parameters
+%                        - a row, as in gravisRegionChain, oceanChain,
+%                        standardChain and twsChain. Changed in 11.0.0:
+%                        before, a column (K,1)
+%          version       (1,1) struct  shLowLevel.version() at run time
+%                        (Name, Version, Date, Root, Provenance) - a
+%                        struct, as in gravisRegionChain, oceanChain,
+%                        standardChain and twsChain. Changed in 11.0.0:
+%                        before, the string "<Name> <Version>"
 %          nEpochs       (1,1) double  epochs processed
 %          nGadRestored  (1,1) double  months the GAD restore reached
 %          nRefEpochs    (1,1) double  epochs inside RefPeriod
@@ -119,7 +124,7 @@ arguments
     opts.RefPeriod (1,2) double = [2002.25, 2020.25]
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
-    opts.Quiet (1,1) logical = true
+    opts.Quiet (1,1) logical = false
 end
 % the Filter spec is read FIRST, by the one parser of the vocabulary,
 % so a malformed spec fails before any data is touched (A25)
@@ -150,14 +155,14 @@ if isempty(opts.OceanMask)
 end
 R = opts.R; GM = opts.GM;           % the literals before v10.6.0
 % ---- corrected series (shared core)
-% Quiet reaches gravisL2B too (v5.23.4): its own default is false, so
-% the chain's Quiet = true used to leave its stages printed
+% Quiet reaches gravisL2B too (v5.23.4), which prints its own stages
 l2bArgs = {'GIAEpoch', opts.GIAEpoch, 'GIAFile', opts.GIAFile, ...
     'Quiet', opts.Quiet};
 if ~isempty(opts.SpanEnd), l2bArgs = [l2bArgs, {'SpanEnd', opts.SpanEnd}]; end
 [ts, repL] = shLowLevel.gravisL2B(folder, opts.GravisFolder, l2bArgs{:});
 ep = ts.epochs(:); T = numel(ep);
 steps = repL.steps;
+nL2B = numel(steps);                % gravisL2B has printed these already
 Cs = ts.Cs; Ss = ts.Ss;
 % ---- GAD BEFORE the filter (GravIS Level-3 order)
 [Cs, Ss, nGad] = addGADFolder(Cs, Ss, ep, opts.GADFolder);
@@ -208,11 +213,7 @@ X = reshape(G, [], T);
 omOBP = (wA' * X(mk(:), :))' / sum(wA);
 out = struct('grid', G, 'lat', lat, 'lon', lon, 'epochs', ep, ...
     'refMean', refMean, 'oceanMeanOBP', omOBP);
-% v5.23.1: was shLowLevel.shxVersion(), a name gone since v3.0.0, so
-% every run that got this far failed here; the string form is
-% standardChain's and the one this help documents
-v = shLowLevel.version();
-rep = struct('steps', steps(:), 'version', string(v.Name + " " + v.Version), ...
+rep = struct('steps', steps, 'version', shLowLevel.version(), ...
     'nEpochs', T, 'nGadRestored', nGad, 'nRefEpochs', nnz(inRef));
-if ~opts.Quiet, fprintf('%s\n', steps); end
+if ~opts.Quiet, fprintf('  %s\n', steps(nL2B+1:end)); end
 end

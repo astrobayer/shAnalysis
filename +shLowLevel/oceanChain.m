@@ -116,8 +116,11 @@ function [out, rep] = oceanChain(folder, opts)
 %                        the sibling chains; R is also the radius of the
 %                        pixel areas of oceanArea and trendGt (v10.6.0;
 %                        the defaults are the values used before)
-%     Quiet (true)       (1 x 1) suppress progress output. true here and
-%                        in obpChain, false in the other chains
+%     Quiet (false)      (1 x 1) suppress progress output: gravisL2B's
+%                        stages, then this chain's own, one per line.
+%                        Changed in 11.0.0: before, the default was true
+%                        (here and in obpChain only), and Quiet = false
+%                        printed gravisL2B's stages twice
 %
 %   Outputs
 %     out  (1 x 1) struct with fields
@@ -140,20 +143,18 @@ function [out, rep] = oceanChain(folder, opts)
 %                 SeparateCirculation)
 %       annualAmp (1 x 1) annual amplitude of the ocean mean [mm] (the
 %                 name twsChain and seaLevelBudget use; no annual phase
-%                 is returned)
-%       ampAnnual DEPRECATED since 10.5.0: use annualAmp (the same value,
-%                 [mm]); removed in 11.0.0
+%                 is returned). Removed in 11.0.0: ampAnnual (use
+%                 annualAmp)
 %     rep  (1,1) struct  fields
-%          steps         (K,1) string  the stages applied, with
+%          steps         (1,K) string  the stages applied, with
 %                        parameters, including any dropped or uncovered
-%                        epochs - a column, as in obpChain
-%                        (gravisRegionChain, twsChain and standardChain
-%                        return a row)
+%                        epochs - a row, as in gravisRegionChain,
+%                        obpChain, standardChain and twsChain. Changed in
+%                        11.0.0: before, a column (K,1)
 %          version       (1,1) struct  shLowLevel.version() at run time
 %                        (Name, Version, Date, Root, Provenance) - a
-%                        struct, as in gravisRegionChain and twsChain
-%                        (standardChain and obpChain return the string
-%                        "<Name> <Version>")
+%                        struct, as in gravisRegionChain, obpChain,
+%                        standardChain and twsChain
 %          nEpochs       (1,1) double  epochs processed
 %          nGadRestored  (1,1) double  months the GAD restore reached
 %          nGaaApplied   (1,1) double  months the GAA correction reached
@@ -196,7 +197,7 @@ arguments
     opts.LandLeakIter (1,1) double {mustBePositive} = 1
     opts.GM (1,1) double = 3.986004415e14
     opts.R (1,1) double = 6378136.3
-    opts.Quiet (1,1) logical = true
+    opts.Quiet (1,1) logical = false
 end
 % the Filter spec is read FIRST, by the one parser of the vocabulary,
 % so a malformed spec fails before any data is touched (A25)
@@ -220,14 +221,14 @@ if isempty(opts.OceanMask)
 end
 R = opts.R; GM = opts.GM;           % the literals before v10.6.0
 % ---- corrected series (shared core)
-% Quiet reaches gravisL2B too (v5.23.4): its own default is false, so
-% the chain's Quiet = true used to leave its stages printed
+% Quiet reaches gravisL2B too (v5.23.4), which prints its own stages
 l2bArgs = {'GIAEpoch', opts.GIAEpoch, 'GIAFile', opts.GIAFile, ...
     'Quiet', opts.Quiet};
 if ~isempty(opts.SpanEnd), l2bArgs = [l2bArgs, {'SpanEnd', opts.SpanEnd}]; end
 [ts, repL] = shLowLevel.gravisL2B(folder, opts.GravisFolder, l2bArgs{:});
 ep = ts.epochs(:); T = numel(ep);
 steps = repL.steps;
+nL2B = numel(steps);                % gravisL2B has printed these already
 nGad = 0;
 
 % ---- global synthesis + masks
@@ -324,13 +325,13 @@ steps(end+1) = sprintf(...
     "ocean mean: trend %+.2f mm/yr (%+.1f Gt/yr), amp %.1f mm, sigMon %.4f m", ...
     trend, trendGt, ampAnnual, sigMon);
 out = struct('epochs', ep, 'oceanMean', om, 'trend', trend, ...
-    'trendGt', trendGt, 'trendSigma', trendSigma, 'ampAnnual', ampAnnual, ...
+    'trendGt', trendGt, 'trendSigma', trendSigma, 'annualAmp', ampAnnual, ...
     'sigMon', sigMon, 'oceanArea', oceanArea, ...
     'circulationRMS', circulationRMS, 'nModes', infE.nKeep, ...
-    'lamModes', infE.lam, 'annualAmp', ampAnnual);
-rep = struct('steps', steps(:), 'version', shLowLevel.version(), ...
+    'lamModes', infE.lam);
+rep = struct('steps', steps, 'version', shLowLevel.version(), ...
     'nEpochs', T, 'nGadRestored', nGad, 'nGaaApplied', nGaa);
-if ~opts.Quiet, fprintf('%s\n', steps); end
+if ~opts.Quiet, fprintf('  %s\n', steps(nL2B+1:end)); end
 end
 
 
