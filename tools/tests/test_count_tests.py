@@ -109,7 +109,7 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 646          # WP28: 617 + 29 testContract testWP28* (misc 7, series 8 + 1 integration, chains 6, valid 7); WP27: 594 + 23 testContract testWP27* (opts 9, fields 8, classes 6)
+EXPECTED_RUNS = 647          # 10.6.1: 646 + testKalmanChainFilterOnlyStoresAnyWay
                              # WP21: 577 + 11 testCorrectness (21a-21e 1 each,
                              #   21f 1, Low N 5)
                              # WP20: 553 + 24 (16 testContract: 20a 9, 20b 5,

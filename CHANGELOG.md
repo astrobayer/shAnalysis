@@ -1,5 +1,33 @@
 # Changelog
 
+## [10.6.1] - 2026-12-05 - the open items of the readability review
+
+A PATCH release: the three items the readability review of 10.4.0
+left open that need no decision (CLAUDE.md 4.6).
+
+### Fixed
+- `kalmanChain(..., Smoother = false, StoreCov = "full")` failed with
+  MATLAB:nonExistentField: the no-smoother branch read the diagonals
+  `dPf`, which kalmanFilter keeps only for "diag" and "matfile". It now
+  takes diag(Pf) for "full", which is the same vector element for
+  element, so all three stores give the same series to the last bit.
+- `buildCondFun`: Kvas (2019, p. 34, below eq. 2.120) chooses the
+  taper exp(-psi/psi0) with a half-width of about 1100 km, so his psi0
+  is 1100/ln 2 = 1587 km. The help example now passes
+  `Psi0Km = 1100/log(2)`; the help says `Psi0Km = 1100` would be a
+  762 km half-width.
+- The Kvas (2019) thesis is cited under its title, "Estimation of
+  high-frequency mass variations from satellite data in near
+  real-time" (doi:10.3217/978-3-85125-771-7), in six helps.
+
+### Changed
+- `readSHM` takes `Nmax = []` for no truncation, like NaN, as readDDK
+  and readLoveNumbers do since 10.6.0.
+
+### Tests
+- `testKalmanChainFilterOnlyStoresAnyWay` (fails on 10.6.0); the
+  readSHM test checks `Nmax = []` (fast tier 605 -> 606).
+
 ## [10.6.0] - 2026-12-05 - WP28: interface consistency
 
 A MINOR release: WP28 of the readability review of 10.4.0, the Medium
