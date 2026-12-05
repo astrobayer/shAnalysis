@@ -202,6 +202,7 @@ else
     kernel = shLowLevel.kernelFactors(quantity, nmax, GM, R, kn = opts.kn, ...
         hn = opts.hn, Height = opts.Height, ...
         rho_ave = opts.rho_ave, rho_water = opts.rho_water);
+    qLat = [];                                 % no radial factor on the sphere
 end
 
 % degree-factor-scaled coefficient copies, nmin truncation via zero rows
@@ -252,35 +253,42 @@ if banded
         for j = find(ismember(iu', cc))
             Pk = Pu(:, :, iu(j) - c0 + 1);
             if latRad(j) < 0, Pk = Pk .* parity; end
-            if onEllipsoid
-                Am(:, j) = sum((qLat(:, j) .* KC) .* Pk, 1)';
-                Bm(:, j) = sum((qLat(:, j) .* KS) .* Pk, 1)';
-            else
-                Am(:, j) = sum(KC .* Pk, 1)';
-                Bm(:, j) = sum(KS .* Pk, 1)';
-            end
+            [Am(:, j), Bm(:, j)] = reduceRow(KC, KS, Pk, onEllipsoid, qLat, j);
         end
     end
 else
     for k = 1:nlat
         Pk = P(1:nmax+1, 1:nmax+1, k);
-        if onEllipsoid
-            % the sphere branch below is the pre-v5.5.0 code, untouched,
-            % which is what keeps it bitwise; the ellipsoid scales each
-            % degree row by (R/r(lat_k))^p_n before the same reduction
-            Am(:, k) = sum((qLat(:, k) .* KC) .* Pk, 1)';
-            Bm(:, k) = sum((qLat(:, k) .* KS) .* Pk, 1)';
-        else
-            Am(:, k) = sum(KC .* Pk, 1)';
-            Bm(:, k) = sum(KS .* Pk, 1)';
-        end
+        [Am(:, k), Bm(:, k)] = reduceRow(KC, KS, Pk, onEllipsoid, qLat, k);
     end
 end
 
+useFFT = resolveMethod(opts.Method, lonRad, nlon);
+if useFFT
+    ph  = exp(1i * (0:nmax)' * lonRad(1));
+    Csp = (Am - 1i*Bm) .* ph;                % (nmax+1) x nlat
+    Cpad = zeros(nlon, nlat);
+    bins = mod(0:nmax, nlon) + 1;
+    for mm = 0:nmax
+        Cpad(bins(mm+1), :) = Cpad(bins(mm+1), :) + Csp(mm+1, :);
+    end
+    grid = real(ifft(Cpad, [], 1)).' * nlon;
+else
+    m = (0:nmax)';
+    cosMLon = cos(m * lonRad);               % (nmax+1) x nlon
+    sinMLon = sin(m * lonRad);
+    grid = Am.' * cosMLon + Bm.' * sinMLon;
+end
+
+end
+
+function useFFT = resolveMethod(method0, lonRad, nlon)
+%RESOLVEMETHOD True for the FFT along longitude: "fft", or "auto" on a
+%   uniform full-circle grid; false for "direct" or "auto" elsewhere.
 % method resolution: FFT along longitude for uniform full-circle grids
 % (exact accumulation of aliased orders into mod(m, nlon) bins; validated
 % against the direct sum to 3e-13 in Python), else direct trig product.
-method = lower(opts.Method);
+method = lower(method0);
 if strcmp(method, 'auto')
     useFFT = false;
     if nlon >= 2
@@ -304,23 +312,21 @@ else
     % v5.23.4: any other value used to run the direct path silently, so a
     % typo ("fast", "ftt") was indistinguishable from "direct"
     error('shLowLevel:shSynthesis:badMethod', ...
-        'Method must be "auto", "direct" or "fft" (got "%s").', opts.Method);
+        'Method must be "auto", "direct" or "fft" (got "%s").', method0);
+end
 end
 
-if useFFT
-    ph  = exp(1i * (0:nmax)' * lonRad(1));
-    Csp = (Am - 1i*Bm) .* ph;                % (nmax+1) x nlat
-    Cpad = zeros(nlon, nlat);
-    bins = mod(0:nmax, nlon) + 1;
-    for mm = 0:nmax
-        Cpad(bins(mm+1), :) = Cpad(bins(mm+1), :) + Csp(mm+1, :);
-    end
-    grid = real(ifft(Cpad, [], 1)).' * nlon;
+function [a, b] = reduceRow(KC, KS, Pk, onEllipsoid, qLat, k)
+%REDUCEROW One latitude's per-order sums over degree, Am(:,k) and Bm(:,k);
+%   on the ellipsoid each degree row is first scaled by qLat(:,k).
+if onEllipsoid
+    % the sphere branch below is the pre-v5.5.0 code, untouched,
+    % which is what keeps it bitwise; the ellipsoid scales each
+    % degree row by (R/r(lat_k))^p_n before the same reduction
+    a = sum((qLat(:, k) .* KC) .* Pk, 1)';
+    b = sum((qLat(:, k) .* KS) .* Pk, 1)';
 else
-    m = (0:nmax)';
-    cosMLon = cos(m * lonRad);               % (nmax+1) x nlon
-    sinMLon = sin(m * lonRad);
-    grid = Am.' * cosMLon + Bm.' * sinMLon;
+    a = sum(KC .* Pk, 1)';
+    b = sum(KS .* Pk, 1)';
 end
-
 end
