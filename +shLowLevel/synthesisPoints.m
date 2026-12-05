@@ -7,9 +7,9 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %   longitude [deg] and geocentric radius [m] - satellite altitudes,
 %   scattered stations, profiles - including the upward continuation
 %   (R/r)^n that grid synthesis on the sphere cannot provide:
-%     potential    T   = GM/r     sum_n (R/r)^n     sum_m Pnm (C cos + S sin)
-%     disturbance  dg  = GM/r^2   sum_n (n+1)(R/r)^n ...   ( = -dT/dr )
-%     anomaly      Dg  = GM/r^2   sum_n (n-1)(R/r)^n ...
+%     potential            T  = GM/r    sum_n (R/r)^n  sum_m Pnm (C cos + S sin)
+%     gravity_disturbance  dg = GM/r^2  sum_n (n+1)(R/r)^n ...   ( = -dT/dr )
+%     gravity_anomaly      Dg = GM/r^2  sum_n (n-1)(R/r)^n ...
 %   Fully normalized coefficients, C(n+1,m+1) layout, geocentric
 %   latitudes (house conventions). Python-validated: pinned reference
 %   values at the surface and at 450 km altitude, and the radial
@@ -64,9 +64,13 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %     r       (P,1) double    geocentric radii [m]
 %
 %   Options
-%     Quantity ("potential")  "potential" [m^2/s^2] | "disturbance" |
-%                             "anomaly" (both [m/s^2]; multiply by 1e5
-%                             for mGal)
+%     Quantity ("potential")  "potential" [m^2/s^2] |
+%                             "gravity_disturbance" | "gravity_anomaly"
+%                             (both [m/s^2]; multiply by 1e5 for mGal),
+%                             the names shLowLevel.kernelFactors uses.
+%                             "disturbance" and "anomaly" are DEPRECATED
+%                             since 10.5.0: use "gravity_disturbance" and
+%                             "gravity_anomaly"; removed in 11.0.0
 %     Nmin (2)           first degree included (0 evaluates the
 %                             full field including the central term).
 %                             shSynthesis defaults to 0; pass Nmin when
@@ -91,11 +95,14 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %     C = zeros(3); S = zeros(3); C(3,1) = -4.84165e-4;
 %     GM = 3.986004415e14; R = 6378136.3;
 %     dg = shLowLevel.synthesisPoints(C, S, GM, R, [10; 12], [100; 101], ...
-%         (R + 450e3) * [1; 1], Quantity = "disturbance") * 1e5   % mGal
+%         (R + 450e3) * [1; 1], Quantity = "gravity_disturbance") * 1e5  % mGal
 %
 %   Error identifiers
 %     shLowLevel:synthesisPoints:sizeMismatch
 %         latDeg, lonDeg and r differ in length, or C and S in size
+%     shLowLevel:synthesisPoints:deprecatedName
+%         warning - Quantity was "disturbance" or "anomaly"; it is used as
+%         "gravity_disturbance" or "gravity_anomaly", which replace them
 %
 %   References
 %     Holmes, S.A., Featherstone, W.E. (2002): A unified approach to the
@@ -116,12 +123,19 @@ arguments
     lonDeg (:,1) double
     r (:,1) double {mustBePositive}
     opts.Quantity (1,1) string {mustBeMember(opts.Quantity, ...
-        ["potential", "disturbance", "anomaly"])} = "potential"
+        ["potential", "gravity_disturbance", "gravity_anomaly", ...
+         "disturbance", "anomaly"])} = "potential"
     opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
     opts.Method (1,1) string {mustBeMember(opts.Method, ...
         ["auto", "direct", "clenshaw"])} = "auto"
     opts.ClenshawFrom (1,1) double {mustBeInteger, mustBePositive} = 1
     opts.MaxMemGB (1,1) double {mustBePositive} = 4
+end
+if any(opts.Quantity == ["disturbance", "anomaly"])
+    warning('shLowLevel:synthesisPoints:deprecatedName', ...
+        ['Quantity "%s" is deprecated since 10.5.0 and will be removed in ' ...
+         '11.0.0; pass "gravity_%s" instead.'], opts.Quantity, opts.Quantity);
+    opts.Quantity = "gravity_" + opts.Quantity;
 end
 P = numel(latDeg);
 if numel(lonDeg) ~= P || numel(r) ~= P
@@ -176,9 +190,9 @@ for s = 1:chunk:P
         switch quantity
             case "potential"
                 f = GM / r(k) .* q;
-            case "disturbance"
+            case "gravity_disturbance"
                 f = GM / r(k)^2 .* ((0:nmax)' + 1) .* q;
-            case "anomaly"
+            case "gravity_anomaly"
                 f = GM / r(k)^2 .* ((0:nmax)' - 1) .* q;
         end
         inner = sum(Pnm .* (C .* cm + S .* sm), 2);  % per-degree sums
@@ -232,9 +246,9 @@ q = (R ./ rr) .^ nvec;                      % (nmax+1) x P
 switch quantity
     case "potential"
         f = (GM ./ rr) .* q;
-    case "disturbance"
+    case "gravity_disturbance"
         f = (GM ./ rr.^2) .* (nvec + 1) .* q;
-    case "anomaly"
+    case "gravity_anomaly"
         f = (GM ./ rr.^2) .* (nvec - 1) .* q;
 end
 f(1:n0, :) = 0;                             % Nmin truncation
