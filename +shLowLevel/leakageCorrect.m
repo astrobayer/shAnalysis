@@ -83,7 +83,10 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %             wrong is the one way to make the correction meaningless -
 %             it must be the filter actually applied to the data
 %     Mask ([])  (nLat x nLon) logical  confine the solution to these
-%             pixels ([]: unconstrained, global)
+%             pixels ([]: unconstrained, global). A numeric mask is
+%             converted with logical(): every non-zero value counts as
+%             inside, so a fractional catchment function (as
+%             leakageDataDriven takes) is binarised, not weighted
 %     Nmax (NaN)  expansion degree of the intermediate analysis
 %             (NaN: floor((nLat - 1) / 2), the highest degree the grid
 %             supports)
