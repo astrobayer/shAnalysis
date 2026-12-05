@@ -55,8 +55,21 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %          epochs     (T,1) double  the epoch grid [decimal years]
 %          series     (K x T) double  basin means [cm EWH]
 %          trend      (K,1) double  per-basin trend [cm/yr]
-%          amplitude  (K,1) double  annual amplitude [cm]
-%          phase      (K,1) double  annual phase [rad]
+%          annualAmp  (K,1) double  annual amplitude [cm]
+%          annualPhaseDay (K,1) double  day of year of the annual
+%                     maximum, in [0, 365.25): with the fitted annual
+%                     term a*cos(2*pi*t) + b*sin(2*pi*t), t in decimal
+%                     years, annualPhaseDay = mod(atan2(b, a) / (2*pi)
+%                     * 365.25, 365.25), i.e. the fraction of the year
+%                     at the maximum times 365.25 days, counted from 0 at
+%                     the start of the year - seaLevelBudget's convention
+%                     (its T0 = 2000.0 shifts the cosine by whole years
+%                     only)
+%          amplitude  DEPRECATED since 10.5.0: use annualAmp; removed in
+%                     11.0.0
+%          phase      DEPRECATED since 10.5.0: use annualPhaseDay; the
+%                     same phase atan2(b, a) in [rad], (-pi, pi]; removed
+%                     in 11.0.0
 %     rep  (1,1) struct  fields
 %          steps    (1,K) string  the stages applied, with parameters
 %          filter   (1,1) string  the filter actually used
@@ -238,7 +251,9 @@ if ~opts.Quiet
     end
 end
 out = struct('name', want(:), 'epochs', ep, 'series', series, ...
-    'trend', trend, 'amplitude', amplitude, 'phase', phase);
+    'trend', trend, 'amplitude', amplitude, 'phase', phase, ...
+    'annualAmp', amplitude, ...
+    'annualPhaseDay', mod(phase / (2 * pi) * 365.25, 365.25));
 rep = struct('steps', steps, 'filter', filtName, 'l2b', l2b, ...
     'version', shLowLevel.version(), 'created', string(datetime('now')));
 end
