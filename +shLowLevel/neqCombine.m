@@ -123,6 +123,53 @@ if fixed && numel(opts.Weights) ~= K
 end
 
 % ---- normalize contributions to N, b (, ltpl, nobs)
+[Nc, bc, ltpl, nobs, names] = normaliseContributions(neqs);
+P = checkSizes(Nc, bc);
+if ~fixed && (any(isnan(ltpl)) || any(isnan(nobs)))
+    error('shLowLevel:neqCombine:needStats', ...
+        ['VCE needs ltpl and nobs on every contribution (missing on %d ' ...
+         'of %d). Provide them (SINEX +SOLUTION/STATISTICS; readSINEX ' ...
+         'parses it since v3.20) or pass fixed Weights.'], ...
+        nnz(isnan(ltpl) | isnan(nobs)), K);
+end
+
+% ---- iterate
+if fixed
+    s2 = 1 ./ opts.Weights;
+    nIter = 1; converged = true;
+    red = NaN(K, 1);
+else
+    [s2, red, nIter, converged] = vceIterate(Nc, bc, ltpl, nobs, P, opts.MaxIter, opts.Tol);
+end
+[N, b] = accumulate(Nc, bc, s2);
+x = N \ b;
+
+out = struct('sigma2', s2, 'w', 1 ./ s2, 'redundancy', red, ...
+    'nIter', nIter, 'converged', converged, 'N', N, 'names', names);
+if opts.Covariance
+    out.Cx = inv(N);
+end
+if ~fixed && ~converged
+    warning('shLowLevel:neqCombine:noConvergence', ...
+        'VCE not converged after %d iterations (last rel. change of s^2 above %.1e).', ...
+        opts.MaxIter, opts.Tol);
+end
+end
+
+% ---------------------------------------------------------------- local
+function [N, b] = accumulate(Nc, bc, s2)
+%ACCUMULATE the weighted sums N = sum_i N_i / s2_i and b = sum_i b_i / s2_i.
+N = Nc{1} / s2(1); b = bc{1} / s2(1);
+for i = 2:numel(Nc)
+    N = N + Nc{i} / s2(i);
+    b = b + bc{i} / s2(i);
+end
+end
+
+function [Nc, bc, ltpl, nobs, names] = normaliseContributions(neqs)
+%NORMALISECONTRIBUTIONS each contribution's N, b, ltpl, nobs (NaN where absent) and
+%   name, from either form.
+K = numel(neqs);
 Nc = cell(1, K); bc = cell(1, K);
 ltpl = NaN(K, 1); nobs = NaN(K, 1);
 names = strings(K, 1);
@@ -148,76 +195,49 @@ for i = 1:K
     end
     if isfield(e, 'name') && ~isempty(e.name), names(i) = string(e.name); end
 end
+end
+
+function P = checkSizes(Nc, bc)
+%CHECKSIZES the first contribution's dimension P; refuses any N or b not of it.
 P = size(Nc{1}, 1);
-for i = 1:K
+for i = 1:numel(Nc)
     if ~isequal(size(Nc{i}), [P P]) || numel(bc{i}) ~= P
         error('shLowLevel:neqCombine:sizeMismatch', ...
             'Contribution %d: N must be %d x %d and b %d x 1.', i, P, P, P);
     end
 end
-if ~fixed && (any(isnan(ltpl)) || any(isnan(nobs)))
-    error('shLowLevel:neqCombine:needStats', ...
-        ['VCE needs ltpl and nobs on every contribution (missing on %d ' ...
-         'of %d). Provide them (SINEX +SOLUTION/STATISTICS; readSINEX ' ...
-         'parses it since v3.20) or pass fixed Weights.'], ...
-        nnz(isnan(ltpl) | isnan(nobs)), K);
 end
 
-% ---- iterate
-if fixed
-    s2 = 1 ./ opts.Weights;
-    nIter = 1; converged = true;
-    red = NaN(K, 1);
-else
-    s2 = ones(K, 1);
-    converged = false;
-    red = NaN(K, 1);
-    for nIter = 1:opts.MaxIter
-        [N, b] = accumulate(Nc, bc, s2);
-        x = N \ b;
-        Ninv = inv(N);
-        s2new = zeros(K, 1);
-        for i = 1:K
-            Om = ltpl(i) - 2 * (x.' * bc{i}) + x.' * (Nc{i} * x);
-            red(i) = nobs(i) - trace(Ninv * Nc{i}) / s2(i); %#ok<MINV>
-            if red(i) <= 0
-                error('shLowLevel:neqCombine:nonpositiveRedundancy', ...
-                    ['Contribution %d has partial redundancy %.3g <= 0 - ' ...
-                     'fewer observations than effective parameters. VCE is ' ...
-                     'undefined; fix nobs or pass fixed Weights.'], i, red(i));
-            end
-            s2new(i) = Om / red(i);
+function [s2, red, nIter, converged] = vceIterate(Nc, bc, ltpl, nobs, P, maxIter, tol)
+%VCEITERATE Foerstner/Koch variance components s2 with the partial redundancies red,
+%   iterated until the relative change of every s2 is below tol or maxIter is reached.
+K = numel(Nc);
+s2 = ones(K, 1);
+converged = false;
+red = NaN(K, 1);
+for nIter = 1:maxIter
+    [N, b] = accumulate(Nc, bc, s2);
+    x = N \ b;
+    Ninv = inv(N);
+    s2new = zeros(K, 1);
+    for i = 1:K
+        Om = ltpl(i) - 2 * (x.' * bc{i}) + x.' * (Nc{i} * x);
+        red(i) = nobs(i) - trace(Ninv * Nc{i}) / s2(i); %#ok<MINV>
+        if red(i) <= 0
+            error('shLowLevel:neqCombine:nonpositiveRedundancy', ...
+                ['Contribution %d has partial redundancy %.3g <= 0 - ' ...
+                 'fewer observations than effective parameters. VCE is ' ...
+                 'undefined; fix nobs or pass fixed Weights.'], i, red(i));
         end
-        % invariant: sum(red) == sum(nobs) - P (asserted, cheap insurance)
-        assert(abs(sum(red) - (sum(nobs) - P)) < 1e-6 * max(1, sum(nobs)), ...
-            'shLowLevel:neqCombine:redundancyInvariant', ...
-            'Redundancy invariant violated: numerical breakdown.');
-        if max(abs(s2new - s2) ./ s2) < opts.Tol
-            s2 = s2new; converged = true; break
-        end
-        s2 = s2new;
+        s2new(i) = Om / red(i);
     end
-end
-[N, b] = accumulate(Nc, bc, s2);
-x = N \ b;
-
-out = struct('sigma2', s2, 'w', 1 ./ s2, 'redundancy', red, ...
-    'nIter', nIter, 'converged', converged, 'N', N, 'names', names);
-if opts.Covariance
-    out.Cx = inv(N);
-end
-if ~fixed && ~converged
-    warning('shLowLevel:neqCombine:noConvergence', ...
-        'VCE not converged after %d iterations (last rel. change of s^2 above %.1e).', ...
-        opts.MaxIter, opts.Tol);
-end
-end
-
-% ---------------------------------------------------------------- local
-function [N, b] = accumulate(Nc, bc, s2)
-N = Nc{1} / s2(1); b = bc{1} / s2(1);
-for i = 2:numel(Nc)
-    N = N + Nc{i} / s2(i);
-    b = b + bc{i} / s2(i);
+    % invariant: sum(red) == sum(nobs) - P (asserted, cheap insurance)
+    assert(abs(sum(red) - (sum(nobs) - P)) < 1e-6 * max(1, sum(nobs)), ...
+        'shLowLevel:neqCombine:redundancyInvariant', ...
+        'Redundancy invariant violated: numerical breakdown.');
+    if max(abs(s2new - s2) ./ s2) < tol
+        s2 = s2new; converged = true; break
+    end
+    s2 = s2new;
 end
 end

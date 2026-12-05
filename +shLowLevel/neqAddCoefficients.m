@@ -102,24 +102,47 @@ arguments
 end
 
 % ---- the normal equation
-hasLtpl = false;
-hasNobs = false;
+[N, b, stats] = normalEquationFrom(neq, idx);
+
+% ---- the observations
+[on, om, oc, ov, os] = checkObservations(obs, idx);
+K = numel(on);
+
+% ---- extend the index down to the lowest degree observed
+[N, b, idxOut, pos, added] = extendIndex(N, b, idx, on, om, oc);
+
+% ---- the pseudo-observations
+w = 1 ./ os .^ 2;
+for k = 1:K
+    N(pos(k), pos(k)) = N(pos(k), pos(k)) + w(k);
+    b(pos(k)) = b(pos(k)) + w(k) * ov(k);
+end
+neq = struct('N', N, 'b', b);
+if isfield(stats, 'ltpl'), neq.ltpl = stats.ltpl + sum(w .* ov .^ 2); end
+if isfield(stats, 'nobs'), neq.nobs = stats.nobs + K; end
+info = struct('positions', pos(:), 'added', added, ...
+    'extended', ~isempty(added));
+end
+
+% ---------------------------------------------------------------- local
+function [N, b, stats] = normalEquationFrom(neq, idx)
+%NORMALEQUATIONFROM N and b of NEQ (fields N/b, or a readSINEX NEQ), checked against
+%   IDX; STATS holds the ltpl and nobs NEQ carries, and no field for one it lacks.
+stats = struct();
 if isfield(neq, 'kind') && strcmp(neq.kind, 'NEQ') && isfield(neq, 'M')
     N = neq.M;
     b = neq.M * neq.x(:);
     st = struct([]);
     if isfield(neq, 'stats'), st = neq.stats; end
     if ~isempty(st) && isfield(st, 'wsos') && isfield(st, 'nobs')
-        ltpl = st.wsos;
-        nobs = st.nobs;
-        hasLtpl = true;
-        hasNobs = true;
+        stats.ltpl = st.wsos;
+        stats.nobs = st.nobs;
     end
 elseif isfield(neq, 'N') && isfield(neq, 'b')
     N = neq.N;
     b = neq.b(:);
-    if isfield(neq, 'ltpl'), ltpl = neq.ltpl; hasLtpl = true; end
-    if isfield(neq, 'nobs'), nobs = neq.nobs; hasNobs = true; end
+    if isfield(neq, 'ltpl'), stats.ltpl = neq.ltpl; end
+    if isfield(neq, 'nobs'), stats.nobs = neq.nobs; end
 else
     error('shLowLevel:neqAddCoefficients:badNeq', ...
         'NEQ needs fields N and b, or a readSINEX result of kind ''NEQ''.');
@@ -130,8 +153,11 @@ if ~isequal(size(N), [P P]) || numel(b) ~= P || ~all(isfinite(N(:))) ...
     error('shLowLevel:neqAddCoefficients:badNeq', ...
         'N must be %d x %d and b %d x 1, finite, in the order of IDX.', P, P, P);
 end
+end
 
-% ---- the observations
+function [on, om, oc, ov, os] = checkObservations(obs, idx)
+%CHECKOBSERVATIONS the fields of OBS as columns, refused unless they are coefficients
+%   of degree 1..IDX.Lmax with finite values and finite positive sigmas.
 need = {'n', 'm', 'cs', 'value', 'sigma'};
 if ~all(isfield(obs, need))
     error('shLowLevel:neqAddCoefficients:badObs', ...
@@ -160,8 +186,11 @@ if any(on > idx.Lmax) || any(on < 1)
     error('shLowLevel:neqAddCoefficients:outOfRange', ...
         'Observed degrees must lie in 1..%d (IDX.Lmax).', idx.Lmax);
 end
+end
 
-% ---- extend the index down to the lowest degree observed
+function [N, b, idxOut, pos, added] = extendIndex(N, b, idx, on, om, oc)
+%EXTENDINDEX pad N and b down to the lowest degree observed, and the observations'
+%   positions; refuses a padded coefficient that no observation covers.
 idxOut = idx;
 added = zeros(0, 1);
 nlow = min(on);
@@ -183,16 +212,4 @@ if ~all(ismember(added, pos))
          'does not observe; observe every one of them.'], nlow, ...
         numel(setdiff(added, pos)));
 end
-
-% ---- the pseudo-observations
-w = 1 ./ os .^ 2;
-for k = 1:K
-    N(pos(k), pos(k)) = N(pos(k), pos(k)) + w(k);
-    b(pos(k)) = b(pos(k)) + w(k) * ov(k);
-end
-neq = struct('N', N, 'b', b);
-if hasLtpl, neq.ltpl = ltpl + sum(w .* ov .^ 2); end
-if hasNobs, neq.nobs = nobs + K; end
-info = struct('positions', pos(:), 'added', added, ...
-    'extended', ~isempty(added));
 end
