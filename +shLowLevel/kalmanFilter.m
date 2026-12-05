@@ -106,14 +106,16 @@ function filt = kalmanFilter(model, obs, opts)
 %           qcDof     (1 x T) double   its degrees of freedom
 %           qcReject  (1 x T) logical  epochs rejected; always all-false
 %                     unless QC="reject"
-%           negLogLik (1 x T) double  the -2 log likelihood term of each
-%                     epoch (see Likelihood); 0 in a gap or a rejected
-%                     epoch, which contribute nothing; [] unless
-%                     Likelihood = true
 %           P         (1,1) double  block size
 %           order     (1,1) double  the VAR order
 %           storeCov  (1,1) string  which of the three layouts above is
 %                     filled
+%           minus2LogLik (1 x T) double  the -2 log likelihood term of
+%                     each epoch (see Likelihood); 0 in a gap or a
+%                     rejected epoch, which contribute nothing; [] unless
+%                     Likelihood = true
+%           negLogLik DEPRECATED since 10.5.0: use minus2LogLik (the
+%                     same value); removed in 11.0.0
 %
 %   Example
 %     model = shLowLevel.estimateVAR(X, Order=1);
@@ -188,8 +190,8 @@ gap = false(1, T);
 qcStat = NaN(1, T); qcDof = NaN(1, T); qcReject = false(1, T);
 doQC = opts.QC ~= "none";
 doLik = opts.Likelihood;
-nll = [];
-if doLik, nll = zeros(1, T); end
+m2ll = [];
+if doLik, m2ll = zeros(1, T); end
 
 xPrev = zeros(Pc, 1);
 PPrev = S0;
@@ -218,7 +220,7 @@ for t = 1:T
         if rejected
             qcReject(t) = true;                        % stored as predicted below
         else
-            if doLik, nll(t) = v; end
+            if doLik, m2ll(t) = v; end
             if opts.Contribution, contrib(:, t) = c; end
         end
     end
@@ -240,12 +242,13 @@ end
 filt = struct('xf', xf, 'xp', xp, 'contrib', contrib, 'gap', gap, ...
     'qcStat', qcStat, 'qcDof', qcDof, 'qcReject', qcReject, ...
     'P', P, 'order', p, 'storeCov', opts.StoreCov, 'B', B, ...
-    'covFile', covFile, 'negLogLik', nll);
+    'covFile', covFile, 'negLogLik', m2ll);
 if full
     filt.Pf = Pf; filt.Pp = Pp;
 else
     filt.dPf = dPf; filt.dPp = dPp;
 end
+filt.minus2LogLik = m2ll;
 end
 
 function [B, Q, S0] = companionForm(model)

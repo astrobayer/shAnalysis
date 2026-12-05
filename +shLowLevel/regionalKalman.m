@@ -253,10 +253,8 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                           filter [GB] (disk for "matfile")
 %          background       (1,1) logical  whether a Background was
 %                           removed and restored
-%          negLogLik        (1,1) double  -2 log likelihood of all
-%                           observations given the process model, without
-%                           the terms no model parameter changes
-%                           (kalmanFilter's Likelihood, summed)
+%          negLogLik        DEPRECATED since 10.5.0: use minus2LogLik
+%                           (the same value); removed in 11.0.0
 %          qScale           (nB,1) double  the alphas used (estimated
 %                           with EstimateQScale)
 %          qBlocks          (K,1) double  the block of every coefficient
@@ -284,6 +282,10 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                           exitFlag     (1,1) double  of fminbnd or
 %                                        fminsearch; NaN when not
 %                                        estimated
+%          minus2LogLik     (1,1) double  -2 log likelihood of all
+%                           observations given the process model, without
+%                           the terms no model parameter changes
+%                           (kalmanFilter's Likelihood, summed)
 %
 %   Example
 %     idx = shLowLevel.shIndex(60);
@@ -465,9 +467,9 @@ out = struct('mode', modeName, 'basisType', B.type, 'K', K, ...
     'meanContribution', mean(filt.contrib, 1), ...
     'representation', pinfo.representation, 'model', model, ...
     'basin', basin, 'grid', gridOut, 'memGB', memGB, 'background', hasBg, ...
-    'negLogLik', sum(filt.negLogLik), 'qScale', qs, 'qBlocks', blocks, ...
+    'negLogLik', sum(filt.minus2LogLik), 'qScale', qs, 'qBlocks', blocks, ...
     'qEstimate', qEst, 'processCov', hasProc, 'startCov', hasStart, ...
-    'landMean', landMean);
+    'landMean', landMean, 'minus2LogLik', sum(filt.minus2LogLik));
 end
 
 function hasBg = checkKalmanInputs(obsIn, B, opts)
@@ -724,21 +726,21 @@ lim = log(1e4);
 th0 = log(qs0);
 nB = numel(qs0);
 nEval = 0;
-    function v = nll(th)
+    function v = m2ll(th)
         nEval = nEval + 1;
         m = model;
         m.Q = scaleQ(Q0, exp(th), blocks);
         f = shLowLevel.kalmanFilter(m, obs, StoreCov = "diag", ...
             Contribution = false, Likelihood = true);
-        v = sum(f.negLogLik);
+        v = sum(f.minus2LogLik);
         if ~isfinite(v), v = realmax; end
     end
 if nB == 1
-    [th, ~, flag] = fminbnd(@nll, th0 - lim, th0 + lim, ...
+    [th, ~, flag] = fminbnd(@m2ll, th0 - lim, th0 + lim, ...
         optimset('TolX', 1e-6, 'Display', 'off'));
 else
     phi2th = @(ph) th0 + lim * tanh(ph);
-    [ph, ~, flag] = fminsearch(@(ph) nll(phi2th(ph)), zeros(nB, 1), ...
+    [ph, ~, flag] = fminsearch(@(ph) m2ll(phi2th(ph)), zeros(nB, 1), ...
         optimset('TolX', 1e-6, 'TolFun', 1e-8, 'MaxFunEvals', 400 * nB, ...
         'MaxIter', 400 * nB, 'Display', 'off'));
     th = phi2th(ph);
