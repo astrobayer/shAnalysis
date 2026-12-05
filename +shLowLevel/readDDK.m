@@ -304,7 +304,3 @@ end
 assert(idx0 == pval1, 'shLowLevel:readDDK:badBinary', ...
     'Pack vector not fully consumed (%d of %d).', idx0, pval1);
 end
-
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
-end

@@ -115,13 +115,12 @@ dn = sort(dn);
 tok = regexp(dn, 'GSM-2_(\d{4})(\d{3})-(\d{4})(\d{3})', 'tokens', 'once');
 ok = ~cellfun(@isempty, tok);
 tok = tok(ok);
-yd = @(y) 365 + double(mod(y,4)==0 & (mod(y,100)~=0 | mod(y,400)==0));
 nf = numel(tok); begF = zeros(nf,1); midF = zeros(nf,1);
 for k = 1:nf
     y1 = str2double(tok{k}{1}); d1 = str2double(tok{k}{2});
     y2 = str2double(tok{k}{3}); d2 = str2double(tok{k}{4});
-    begF(k) = y1 + (d1-1)/yd(y1);
-    midF(k) = (begF(k) + y2 + d2/yd(y2)) / 2;
+    begF(k) = y1 + (d1-1)/daysInYear(y1);
+    midF(k) = (begF(k) + y2 + d2/daysInYear(y2)) / 2;
 end
 [midF, si2] = sort(midF); begF = begF(si2);
 keepSpan = true(nf, 1);

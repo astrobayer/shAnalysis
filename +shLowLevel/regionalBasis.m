@@ -493,10 +493,7 @@ end
 function [Proj, rnk] = lsProjector(T, idx, mb, w, qgrid, eigTol)
 % Region-weighted least-squares projector over the buffered mask, from
 % its grid points only: Proj = (T'KT)^+ T'K.
-nLon = numel(qgrid.lonDeg);
-im = find(mb > 0);
-latRow = qgrid.latDeg(ceil(im / nLon));
-lonRow = qgrid.lonDeg(mod(im - 1, nLon) + 1);
+[im, latRow, lonRow] = maskGridPoints(mb, qgrid);
 Ym = shLowLevel.ylm(deg2rad(latRow(:)), deg2rad(lonRow(:)), idx);
 wm = w(im) .* mb(im);
 YT = Ym * T;

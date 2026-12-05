@@ -580,7 +580,7 @@ ts = shSeries(Cs, Ss = Ss, Epochs = epGrid, GM = tsm.GM, R = tsm.R, ...
     SigmaCs = sC, SigmaSs = sS, ProductType = "KALMAN", History = sprintf( ...
     "regionalKalman: %s basis, K = %d, %s mode, VAR(%d), %d epochs (%d gaps), lag %g%s", ...
     B.type, K, modeName, opts.Order, nE, nnz(filt.gap), opts.Lag, ...
-    tern(hasBg, ", background removed and restored", "")));
+    ternary(hasBg, ", background removed and restored", "")));
 
 % ---- the region
 basin = [];
@@ -784,12 +784,9 @@ L = idx.Lmax;
 os = B.region.overSample;
 [~, w, qgrid] = shLowLevel.synthesisMatrix(idx, NLat = os * (L + 1), ...
     NLon = os * (2 * L + 2), GridOnly = true);
-nLon = numel(qgrid.lonDeg);
 core = B.region.core;
-im = find(core > 0);
-lat = qgrid.latDeg(ceil(im / nLon));
+[im, lat, lon] = maskGridPoints(core, qgrid);
 lat = lat(:);
-lon = qgrid.lonDeg(mod(im - 1, nLon) + 1);
 lon = lon(:);
 f = shLowLevel.kernelFactors("ewh", L, tsm.GM, tsm.R, kn = kn);
 Ye = shLowLevel.ylm(deg2rad(lat), deg2rad(lon), idx) .* f(idx.n + 1).';
@@ -813,23 +810,4 @@ for t = 1:numel(ep)
     bC(:, :, t) = bg.Cs(:, :, k);
     bS(:, :, t) = bg.Ss(:, :, k);
 end
-end
-
-function out = tern(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function s = climatologySeries(clim, ts)
-%CLIMATOLOGYSERIES The climatology CLIM evaluated at the epochs of TS, as
-%   an shSeries with TS's constants, so that TS - s is epoch-matched.
-n1 = ts.nmax + 1;
-nT = ts.nEpochs;
-C = zeros(n1, n1, nT);
-S = C;
-for k = 1:nT
-    g = clim.eval(ts.epochs(k));
-    C(:, :, k) = g.C;
-    S(:, :, k) = g.S;
-end
-s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
 end

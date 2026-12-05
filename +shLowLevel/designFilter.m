@@ -167,7 +167,3 @@ for k = 1:numel(nvec)
     sel(k) = hit;
 end
 end
-
-function out = ternary(cond, a, b)
-if cond, out = a; else, out = b; end
-end

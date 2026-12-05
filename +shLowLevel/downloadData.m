@@ -353,10 +353,7 @@ if strlength(opts.Dest) > 0 && insideToolbox(opts.Dest)
          'the data pool: leave Dest empty or give a folder outside it.'], ...
         opts.Dest);
 end
-hopt = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), hopt = [hopt, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+hopt = retryOptions(opts);
 none = strings(1, 0);
 info = struct('product', product, 'dest', "", 'fetched', none, ...
     'updated', none, 'skipped', none, 'failed', none, 'missing', none, ...
@@ -582,10 +579,8 @@ if ~opts.Quiet
     end
 end
 % the options every lane takes, and those of a lane, as the user gave them
-common = {'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), common = [common, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+common = [{'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy}, ...
+    retryOptions(opts)];
 calls = struct('product', {}, 'selection', {}, 'extra', {});
 for p = prods
     mir = {};

@@ -119,15 +119,3 @@ end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
     'failed', failed, 'urls', urls, 'dest', dest);
 end
-
-function c = retryOptions(opts)
-%RETRYOPTIONS The retry options the caller gave, as name-value pairs for
-%   httpFetch; an option not given is not forwarded, so
-%   httpFetch's own default is the only one.
-c = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm)
-        c = [c, {char(nm), opts.(nm)}]; %#ok<AGROW>
-    end
-end
-end

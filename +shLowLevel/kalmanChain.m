@@ -499,7 +499,7 @@ for t = 1:T
 end
 hist = sprintf( ...
     "kalmanChain: %s mode, VAR(%d), %d epochs (%d gaps), smoother=%d", ...
-    tern(solMode, "solution", "neq"), opts.Order, T, nnz(filt.gap), ...
+    ternary(solMode, "solution", "neq"), opts.Order, T, nnz(filt.gap), ...
     opts.Smoother);
 if hasSecond
     hist = [hist, sprintf(", second series: %d epochs, %d of them alone", ...
@@ -515,7 +515,7 @@ else
 end
 
 memGB = 8 * numel(epGrid) * (model.order * P)^2 * 2 * double(opts.Smoother) / 1e9;
-rep = struct('mode', tern(solMode, "solution", "neq"), ...
+rep = struct('mode', ternary(solMode, "solution", "neq"), ...
     'order', opts.Order, 'nEpochs', T, 'nGaps', nnz(filt.gap), ...
     'qcStat', filt.qcStat, 'nRejected', nnz(filt.qcReject), ...
     'specRadius', model.specRadius, ...
@@ -716,23 +716,4 @@ elseif ~isempty(o.l)
 else
     o = struct('l', [], 'R', [], 'N', diag(w), 'b', bb);
 end
-end
-
-function out = tern(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function s = climatologySeries(clim, ts)
-%CLIMATOLOGYSERIES The climatology CLIM evaluated at the epochs of TS, as
-%   an shSeries with TS's constants, so that TS - s is epoch-matched.
-n1 = ts.nmax + 1;
-nT = ts.nEpochs;
-C = zeros(n1, n1, nT);
-S = C;
-for k = 1:nT
-    g = clim.eval(ts.epochs(k));
-    C(:, :, k) = g.C;
-    S(:, :, k) = g.S;
-end
-s = shSeries(C, Ss = S, Epochs = ts.epochs, GM = ts.GM, R = ts.R);
 end

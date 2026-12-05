@@ -249,7 +249,7 @@ end
 tmpl = shSeries(zeros(n1, n1, T), Ss = zeros(n1, n1, T), Epochs = ep, ...
     GM = opts.GM, R = opts.R, History = sprintf( ...
     "neqClimatology: %d monthly normal equations, nmax %d, Sigma_d %s", ...
-    T, opts.Nmax, tern(noDev, "zero", "given")));
+    T, opts.Nmax, ternary(noDev, "zero", "given")));
 clim = shClimatology.fromCoef(coef, t0, tmpl, CoefSigma = coefSig);
 info = struct('epochs', ep, 'nEpochs', T, 't0', t0, 'nmax', opts.Nmax, ...
     'P', P, 'memGB', memGB, 'singular', singularMonth);
@@ -277,8 +277,4 @@ for p = paths(:).'
         files(end + 1, 1) = p; %#ok<AGROW>
     end
 end
-end
-
-function out = tern(c, a, b)
-if c, out = a; else, out = b; end
 end

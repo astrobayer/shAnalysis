@@ -197,10 +197,6 @@ if ~opts.Quiet
 end
 end
 
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
-end
-
 function name = fetchWithBackoff(url, tmpf, opts)
 % download with 429/timeout backoff; local paths copy (mirror/testing).
 % NAME: the file's upstream name - the server's (Content-Disposition) or
@@ -453,18 +449,6 @@ warning('shLowLevel:downloadData:rateLimited', ...
     ['ICGEM rate-limited series %s (HTTP 429): %s; %d files on disk. ' ...
     'Call shLowLevel.downloadData again later: it fetches only what is missing.'], ...
     row.series, what, numel(files));
-end
-
-function c = retryOptions(opts)
-%RETRYOPTIONS The retry options the caller gave, as name-value pairs for
-%   httpFetch; an option not given is not forwarded, so
-%   httpFetch's own default is the only one.
-c = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm)
-        c = [c, {char(nm), opts.(nm)}]; %#ok<AGROW>
-    end
-end
 end
 
 function lab = catalogueLabels(T)

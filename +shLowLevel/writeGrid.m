@@ -129,22 +129,3 @@ if opts.Sidecar
         'units', char(opts.Units), 'latType', char(opts.LatType)));
 end
 end
-
-function writeSidecar(target, extra)
-% provenance JSON sidecar: <target>.provenance.json (v2.7.0)
-v = shLowLevel.version();
-p = struct('tool', sprintf('%s %s (%s)', v.Name, v.Version, v.Date), ...
-    'provenance', v.Provenance, ...
-    'created', char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')), ...
-    'matlab', sprintf('%s / %s', version, computer), ...
-    'file', char(target));
-fn = fieldnames(extra);
-for k = 1:numel(fn), p.(fn{k}) = extra.(fn{k}); end
-fid = fopen(char(string(target) + ".provenance.json"), 'w');
-fprintf(fid, '%s\n', jsonencode(p, 'PrettyPrint', true));
-fclose(fid);
-end
-
-function out = ternary(cond, a, b)
-if cond, out = a; else, out = b; end
-end

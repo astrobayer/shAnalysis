@@ -118,7 +118,7 @@ for k = 1:numel(sel)
 end
 if ~opts.Quiet
     fprintf('%d tutorial(s) in %s%s\n', numel(files), dest, ...
-        stringIf(~isempty(mlx), sprintf(' (+%d .mlx)', numel(mlx))));
+        ternary(~isempty(mlx), sprintf(' (+%d .mlx)', numel(mlx)), ""));
 end
 out = struct('files', files, 'mlx', mlx, 'dest', string(dest), ...
     'converted', converted && opts.Convert);
@@ -178,8 +178,4 @@ end
 if strlength(s) == 0
     s = "case";
 end
-end
-
-function s = stringIf(tf, t)
-if tf, s = t; else, s = ""; end
 end

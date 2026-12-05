@@ -22,10 +22,7 @@ arguments
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
 end
-hopt = {};
-for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm), hopt = [hopt, {char(nm), opts.(nm)}]; end %#ok<AGROW>
-end
+hopt = retryOptions(opts);
 names = shLowLevel.ddkNames();
 dest = opts.Dest;
 if strlength(dest) == 0
@@ -87,8 +84,4 @@ for k = unique(which(:)')
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
     'failed', failed, 'names', names(unique(which(:)')), 'url', base, 'dest', dest);
-end
-
-function s = ternary(tf, a, b)
-if tf, s = a; else, s = b; end
 end
