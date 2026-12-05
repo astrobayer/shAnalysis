@@ -14,26 +14,27 @@ function snx = readSINEX(filename, opts)
 %   line-by-line (gz via Java GZIPInputStream) and skips all matrix
 %   blocks - reads the estimates of a 460-MB n96 NEQ SINEX in seconds
 %   with negligible memory. Returns kind='estimate', M=[], epoch=NaN and
-%   a note; Index reorders it as below (v5.23.1 - it was ignored),
+%   a note; Idx reorders it as below (v5.23.1 - it was ignored),
 %   Output has nothing to act on. The sigmas are in sig, like the full
 %   read; sigma carries the same values, the name this path used before
 %   v5.23.1, kept so existing callers do not break.
 %
-%   SNX = shLowLevel.readSINEX(..., Index=IDX) additionally reorders the result
+%   SNX = shLowLevel.readSINEX(..., Idx=IDX) additionally reorders the result
 %   into the shLowLevel.shIndex ordering IDX: SNX.M and SNX.x then match IDX row
 %   for row, ready for tvANSFilter's opts.NoiseCov (after inverting an
 %   NEQ; see Output='covariance'). Coefficients present in IDX but absent
 %   from the file raise shLowLevel:readSINEX:missingParam.
 %
 %   Options
-%     Index   (struct([])) shLowLevel.shIndex struct for reordering
+%     Idx     (struct([])) shLowLevel.shIndex struct for reordering
+%     Index (unset)  DEPRECATED since 10.5.0: use Idx; removed in 11.0.0.
 %     Output  ("raw") raw returns the parsed blocks; covariance assembles it from a NEQ solution
 %     Only    ("all") estimate streams only the SOLUTION/ESTIMATE block of large files
 %
 %   Outputs
 %     snx  (1,1) struct  the parsed solution, fields
 %          n, m, cs  (Q x 1) double  the parameter list; cs is 0 for C,
-%                    1 for S, in file order or in IDX order when Index
+%                    1 for S, in file order or in IDX order when Idx
 %                    was given
 %          x, sig    (Q x 1) double  estimates and formal sigmas: the
 %                    last two numeric fields of each estimate line
@@ -90,7 +91,7 @@ function snx = readSINEX(filename, opts)
 %     shLowLevel:readSINEX:fileNotFound
 %         the file does not exist or cannot be opened
 %     shLowLevel:readSINEX:missingParam
-%         a coefficient of the supplied Index is not in the file
+%         a coefficient of the supplied Idx is not in the file
 %     shLowLevel:readSINEX:neqNotPD
 %         Output="covariance" was asked of a normal-equation matrix that
 %         is not positive definite
@@ -98,20 +99,30 @@ function snx = readSINEX(filename, opts)
 %         the file holds no SOLUTION/ESTIMATE block
 %     shLowLevel:readSINEX:noEstimates
 %         streaming mode found no SOLUTION/ESTIMATE CN/SN line
+%     shLowLevel:readSINEX:deprecatedName
+%         warning - Index was given; its value is used as Idx, which
+%         replaces it
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07.
 
 arguments
     filename {mustBeTextScalar}
-    opts.Index struct = struct([])
+    opts.Idx struct = struct([])
     opts.Output (1,1) string {mustBeMember(opts.Output, ["raw","covariance"])} = "raw"
     opts.Only (1,1) string {mustBeMember(opts.Only, ["all","estimate"])} = "all"
+    opts.Index struct
+end
+if isfield(opts, 'Index')
+    warning('shLowLevel:readSINEX:deprecatedName', ...
+        ['Index is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass Idx instead.']);
+    opts.Idx = opts.Index;
 end
 if opts.Only == "estimate"
     snx = readEstimateStreaming(filename);       % v2.2: no full-file load
-    % v5.23.1: Index reorders this path too (it was silently ignored)
-    snx = reorderToIndex(snx, opts.Index);
+    % v5.23.1: Idx reorders this path too (it was silently ignored)
+    snx = reorderToIndex(snx, opts.Idx);
     return
 end
 filename = char(filename);
@@ -143,7 +154,7 @@ if opts.Output == "covariance" && strcmp(kind, 'NEQ') && ~isempty(M)
 end
 
 % ---- optional reordering to a shIndex ordering
-snx = reorderToIndex(snx, opts.Index);
+snx = reorderToIndex(snx, opts.Idx);
 end
 
 % ---------------------------------------------------------------- local
@@ -314,7 +325,7 @@ end
 
 function snx = reorderToIndex(snx, idx)
 %REORDERTOINDEX Reorder a parsed solution into a shIndex ordering.
-%   One home for both read paths; a no-op for an empty Index.
+%   One home for both read paths; a no-op for an empty Idx.
 if isempty(fieldnames(idx)), return, end
 perm = zeros(idx.P, 1);
 for r = 1:idx.P

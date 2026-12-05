@@ -2,7 +2,7 @@ function h = plotCovariance(M, idx, opts)
 %PLOTCOVARIANCE Covariance/correlation image with order-block boundaries.
 %
 %   H = shLowLevel.plotCovariance(M, IDX) shows a P x P covariance (e.g. from
-%   shLowLevel.readSINEX with Index=IDX) as an image in shIndex ordering, with
+%   shLowLevel.readSINEX with Idx=IDX) as an image in shIndex ordering, with
 %   the (order, C/S) block boundaries drawn - the one-look check of how
 %   good the block-diagonal approximation (tvANS block path, DDK
 %   structure) is for THIS matrix.

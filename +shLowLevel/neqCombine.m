@@ -39,8 +39,9 @@ function [x, out] = neqCombine(neqs, opts)
 %           assumptions
 %     MaxIter (20)      (1 x 1) VCE iteration cap
 %     Tol (1e-6)        (1 x 1) relative change of all s_i^2 to stop
-%     Covariance (false) also return Cx = N^-1 (P x P inverse - costly
+%     ReturnCov (false) also return Cx = N^-1 (P x P inverse - costly
 %           for large P, off by default)
+%     Covariance (unset)  DEPRECATED since 10.5.0: use ReturnCov; removed in 11.0.0.
 %
 %   Outputs
 %     x    (P x 1) double  combined solution
@@ -53,12 +54,12 @@ function [x, out] = neqCombine(neqs, opts)
 %          nIter       (1,1) double   VCE iterations used
 %          converged   (1,1) logical  whether it converged
 %          N           (P x P) double  the combined normal matrix
-%          Cx          (P x P) double  its inverse; Covariance=true only
+%          Cx          (P x P) double  its inverse; ReturnCov=true only
 %          names       (K x 1) string  the contributor labels
 %
 %   Example  % two centers, same month, same background
-%     a = shLowLevel.readSINEX(fileA, Index = idx);
-%     b = shLowLevel.readSINEX(fileB, Index = idx);
+%     a = shLowLevel.readSINEX(fileA, Idx = idx);
+%     b = shLowLevel.readSINEX(fileB, Idx = idx);
 %     [x, out] = shLowLevel.neqCombine([a, b]);
 %     disp(out.sigma2')          % who carries how much noise power
 %
@@ -88,6 +89,9 @@ function [x, out] = neqCombine(neqs, opts)
 %         the VCE iteration, checked because it is cheap
 %     shLowLevel:neqCombine:sizeMismatch
 %         a contribution's N or b does not have the dimension of the first
+%     shLowLevel:neqCombine:deprecatedName
+%         warning - Covariance was given; its value is used as ReturnCov,
+%         which replaces it
 %
 %   References
 %     Foerstner, W. (1979), Ein Verfahren zur Schaetzung von Varianz- und
@@ -109,7 +113,14 @@ arguments
     opts.Weights (:,1) double = []
     opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 20
     opts.Tol (1,1) double {mustBePositive} = 1e-6
-    opts.Covariance (1,1) logical = false
+    opts.ReturnCov (1,1) logical = false
+    opts.Covariance (1,1) logical
+end
+if isfield(opts, 'Covariance')
+    warning('shLowLevel:neqCombine:deprecatedName', ...
+        ['Covariance is deprecated since 10.5.0 and will be removed in 11.0.0; ' ...
+         'pass ReturnCov instead.']);
+    opts.ReturnCov = opts.Covariance;
 end
 
 K = numel(neqs);
@@ -146,7 +157,7 @@ x = N \ b;
 
 out = struct('sigma2', s2, 'w', 1 ./ s2, 'redundancy', red, ...
     'nIter', nIter, 'converged', converged, 'N', N, 'names', names);
-if opts.Covariance
+if opts.ReturnCov
     out.Cx = inv(N);
 end
 if ~fixed && ~converged

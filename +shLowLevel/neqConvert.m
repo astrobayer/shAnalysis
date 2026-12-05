@@ -49,8 +49,8 @@ function out = neqConvert(snx, opts)
 %           epoch and stats unchanged
 %
 %   Example
-%     a = shLowLevel.readSINEX(gfzFile, Index = idx);
-%     b = shLowLevel.readSINEX(itsgFile, Index = idx);
+%     a = shLowLevel.readSINEX(gfzFile, Idx = idx);
+%     b = shLowLevel.readSINEX(itsgFile, Idx = idx);
 %     a = shLowLevel.neqConvert(a, GM = b.GM, R = b.R, ...
 %         TideSystem = b.tideSystem, PermanentTide = -4.1736e-9);
 %     x = shLowLevel.neqCombine([a, b]);
