@@ -44,8 +44,10 @@ function [f, info] = buildCondFun(idx, opts)
 %     Psi0Km (Inf)   (1 x 1) double  the e-folding distance psi0 [km]
 %          of the taper exp(-psi/psi0), used as given: the correlation
 %          falls to 1/e at psi0 and to 1/2 at the half-width psi0 ln 2
-%          (0.69 psi0). Inf disables the taper. The example's
-%          Psi0Km = 1100 is psi0 = 1100 km, a half-width of 762 km
+%          (0.69 psi0). Inf disables the taper. Kvas (2019, p. 34,
+%          below eq. 2.120) chose psi0 for a half-width of about
+%          1100 km, i.e. Psi0Km = 1100/log(2) = 1587 km, as in the
+%          example; Psi0Km = 1100 would be a half-width of 762 km
 %     Regions ([])   region assignment for the block mask: a function
 %          handle id = fun(latDeg, lonDeg) (array-valued, numeric ids;
 %          e.g. @(la, lo) la >= 0) or an (M x 1) numeric vector on the
@@ -88,7 +90,8 @@ function [f, info] = buildCondFun(idx, opts)
 %     kn  = LN.kn;
 %     idx = shLowLevel.shIndex(40);
 %     land = @(la, lo) double(landMaskFun(la, lo));   % your land/ocean rule
-%     cf  = shLowLevel.buildCondFun(idx, kn=kn, Psi0Km=1100, Regions=land);
+%     cf  = shLowLevel.buildCondFun(idx, kn=kn, Psi0Km=1100/log(2), ...
+%         Regions=land);                       % Kvas' 1100 km half-width
 %     model = shLowLevel.estimateVAR(X, Order=1, CondFun=cf);
 %
 %   Memory/cost: precomputes G, Fq (M x P each) and W (M x M); Lmax 40
@@ -110,7 +113,8 @@ function [f, info] = buildCondFun(idx, opts)
 %
 %   References
 %     Kvas, A. (2019), Estimation of high-frequency mass variations from
-%       satellite gravimetry, PhD thesis, TU Graz, Sec. 2.4, eqs.
+%       satellite data in near real-time, PhD thesis, TU Graz
+%       (Verlag der TU Graz 2020, doi:10.3217/978-3-85125-771-7), Sec. 2.4, eqs.
 %       (2.117)-(2.120).
 %     Horn, R. A., Johnson, C. R. (1985), Matrix analysis, Cambridge
 %       University Press (the Schur product theorem).

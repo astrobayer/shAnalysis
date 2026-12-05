@@ -267,7 +267,8 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
 %       der Satellitenmission GRACE, DGK C-683.
 %     Kvas, A. (2019), Estimation of high-frequency mass variations from
-%       satellite gravimetry, PhD thesis, TU Graz.
+%       satellite data in near real-time, PhD thesis, TU Graz
+%       (Verlag der TU Graz 2020, doi:10.3217/978-3-85125-771-7).
 %
 %   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
 %

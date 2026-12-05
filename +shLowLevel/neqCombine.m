@@ -99,7 +99,8 @@ function [x, out] = neqCombine(neqs, opts)
 %     Koch, K.-R. (1999), Parameter estimation and hypothesis testing in
 %       linear models, 2nd ed., Springer (variance component estimation).
 %     Kvas, A. (2019), Estimation of high-frequency mass variations from
-%       satellite gravimetry, PhD thesis, TU Graz, Secs. 2.1-2.2.
+%       satellite data in near real-time, PhD thesis, TU Graz
+%       (Verlag der TU Graz 2020, doi:10.3217/978-3-85125-771-7), Secs. 2.1-2.2.
 %     Jaeggi, A., Meyer, U., Lasser, M., et al. (2020), International
 %       Combination Service for Time-Variable Gravity Fields (COST-G):
 %       start of operational phase and future perspectives (the COST-G
