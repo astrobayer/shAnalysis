@@ -128,102 +128,9 @@ methods
             opts.History string = string.empty(0,1)
         end
         if isa(in, 'shCoefficients')
-            arr = in(:);
-            T = numel(arr);
-            nm = arr(1).nmax;
-            for k = 2:T
-                if arr(k).nmax ~= nm
-                    error('shSeries:shSeries:sizeMismatch', ...
-                        'All epochs must share nmax (epoch %d has %d, expected %d) - truncate first.', ...
-                        k, arr(k).nmax, nm);
-                end
-                if constantsDiffer(arr(1).GM, arr(1).R, arr(k).GM, arr(k).R)
-                    error('shSeries:shSeries:constantsMismatch', ...
-                        'GM/R differ within the series (epoch %d).', k);
-                end
-            end
-            obj.Cs = zeros(nm+1, nm+1, T);
-            obj.Ss = zeros(nm+1, nm+1, T);
-            hasSig = all(arrayfun(@(g) ~isempty(g.sigmaC), arr));
-            if hasSig
-                obj.sigmaCs = zeros(nm+1, nm+1, T);
-                obj.sigmaSs = zeros(nm+1, nm+1, T);
-            end
-            ep = zeros(T,1); nmv = strings(T,1);
-            for k = 1:T
-                obj.Cs(:,:,k) = arr(k).C;
-                obj.Ss(:,:,k) = arr(k).S;
-                if hasSig
-                    obj.sigmaCs(:,:,k) = arr(k).sigmaC;
-                    obj.sigmaSs(:,:,k) = arr(k).sigmaS;
-                end
-                ep(k) = arr(k).epoch;
-                nmv(k) = arr(k).name;
-            end
-            [ep, ord] = sortWithNaN(ep);
-            obj.Cs = obj.Cs(:,:,ord); obj.Ss = obj.Ss(:,:,ord);
-            if hasSig
-                obj.sigmaCs = obj.sigmaCs(:,:,ord);
-                obj.sigmaSs = obj.sigmaSs(:,:,ord);
-            end
-            obj.epochs = ep;
-            obj.names = nmv(ord);
-            obj.GM = arr(1).GM; obj.R = arr(1).R;
-            obj.productType = arr(1).productType;
-            obj.tideSystem = "unknown";
-            for k = 1:T
-                [obj.tideSystem, clash] = mergeTideSystem(obj.tideSystem, ...
-                    arr(k).tideSystem);
-                if clash
-                    error('shSeries:shSeries:tideMismatch', '%s', ...
-                        tideMismatchText(obj.tideSystem, arr(k).tideSystem, ...
-                        sprintf('epoch %d', k)));
-                end
-            end
-            obj.history = sprintf("series from %d shCoefficients (Nmax=%d)", T, nm);
+            obj = fromCoefficientArray(obj, in(:));
         else
-            % raw-stack form
-            obj.Cs = in;
-            obj.Ss = opts.Ss;
-            if isempty(obj.Ss) || ~isequal(size(obj.Cs), size(obj.Ss)) ...
-                    || size(in,1) ~= size(in,2)
-                error('shSeries:shSeries:badInput', ...
-                    'Raw-stack form requires square Cs and matching Ss=... stacks.');
-            end
-            T = size(in, 3);
-            if isempty(opts.Epochs)
-                error('shSeries:shSeries:badInput', 'Raw-stack form requires Epochs=...');
-            end
-            if numel(opts.Epochs) ~= T
-                error('shSeries:shSeries:badInput', 'numel(Epochs) must equal size(Cs,3).');
-            end
-            obj.GM = opts.GM; obj.R = opts.R;
-            obj.productType = opts.ProductType;
-            obj.tideSystem = opts.TideSystem;
-            obj.names = opts.Names;
-            obj.sigmaCs = opts.SigmaCs; obj.sigmaSs = opts.SigmaSs;
-            % epoch-sorted, as the object-array form: every stack with one
-            % layer per epoch and the names follow the same permutation
-            % (left untouched when the epochs are already in order)
-            [ep, ord] = sortWithNaN(opts.Epochs);
-            obj.epochs = ep;
-            if ~isequal(ord(:), (1:T)')
-                obj.Cs = obj.Cs(:,:,ord); obj.Ss = obj.Ss(:,:,ord);
-                if size(obj.sigmaCs, 3) == T && ~isempty(obj.sigmaCs)
-                    obj.sigmaCs = obj.sigmaCs(:,:,ord);
-                end
-                if size(obj.sigmaSs, 3) == T && ~isempty(obj.sigmaSs)
-                    obj.sigmaSs = obj.sigmaSs(:,:,ord);
-                end
-                if numel(obj.names) == T
-                    obj.names = obj.names(ord);
-                end
-            end
-            if isempty(opts.History)
-                obj.history = sprintf("series from raw stacks (T=%d)", T);
-            else
-                obj.history = opts.History;
-            end
+            obj = fromStacks(obj, in, opts);
         end
     end
 
@@ -433,35 +340,7 @@ methods
             ss(nS < 2) = NaN;
             ep = mean(sub.epochs, 'omitnan');
         else
-            nPar = 6 + 2 * numel(opts.Periods);
-            if sub.nEpochs < nPar
-                error('shSeries:mean:tooFewEpochs', ...
-                    ['Estimator="model" needs >= %d epochs inside the ' ...
-                     'window for %d parameters (got %d).'], ...
-                    nPar, nPar, sub.nEpochs);
-            end
-            tm = 0.5 * (rg(1) + rg(2));
-            D = rg(2) - rg(1);
-            X = sub.flatten();                          % (2*Nc) x T
-            [~, ~, coef, A, ~, resVar] = shLowLevel.fitDeterministicModel( ...
-                X, sub.epochs, T0 = tm, Periods = opts.Periods);
-            pers = [1, 0.5, opts.Periods];
-            sFac = sincPi(D ./ pers);
-            u = zeros(1, nPar);                         % integral weights
-            u(1) = 1;                                   % bias
-            u(3:2:end) = sFac;                          % cosine terms
-            Xm = u * coef;                              % 1 x (2*Nc)
-            q = u / (A.' * A) * u.';                    % cofactor of the mean
-            rv = resVar;
-            rv(rv < 0) = 0;                     % NaN (no dof) stays NaN
-            Xs = sqrt(rv * max(q, 0));
-            Nc = (sub.nmax + 1)^2; n1 = sub.nmax + 1;
-            Cm = reshape(Xm(1:Nc), n1, n1);
-            Sm = reshape(Xm(Nc+1:end), n1, n1);
-            sc = reshape(Xs(1:Nc), n1, n1);
-            ss = reshape(Xs(Nc+1:end), n1, n1);
-            ep = tm;
-            atten = [pers(:), sFac(:)];
+            [Cm, Sm, sc, ss, ep, atten] = modelWindowMean(sub, rg, opts.Periods);
         end
 
         info = meanWindowInfo(sub, rg, obj.nEpochs, nDropped, ...
@@ -993,19 +872,7 @@ methods
         end
         % a model with other GM/R (GravIS ICE-6G_D: R = 6378136.46) is
         % converted to the series' constants first, as toReference does
-        giaNote = strings(0, 1);
-        if gia.GM ~= obj.GM || gia.R ~= obj.R
-            giaNote(end+1) = sprintf(['GIA model rescaled from GM=%.10e, ' ...
-                'R=%.4f to GM=%.10e, R=%.4f'], gia.GM, gia.R, obj.GM, obj.R);
-            gia = gia.toReference(GM = obj.GM, R = obj.R);
-        end
-        if isa(opts.Sigma, 'shCoefficients') && ...
-                (opts.Sigma.GM ~= obj.GM || opts.Sigma.R ~= obj.R)
-            giaNote(end+1) = sprintf(['GIA Sigma rescaled from GM=%.10e, ' ...
-                'R=%.4f to GM=%.10e, R=%.4f'], opts.Sigma.GM, opts.Sigma.R, ...
-                obj.GM, obj.R);
-            opts.Sigma = opts.Sigma.toReference(GM = obj.GM, R = obj.R);
-        end
+        [gia, opts.Sigma, giaNote] = giaToSeriesConstants(obj, gia, opts.Sigma);
         t0 = opts.T0;
         if isnan(t0), t0 = mean(obj.epochs); end
         n1 = obj.nmax + 1;
@@ -1015,24 +882,7 @@ methods
         gS(1:nc, 1:nc) = gia.S(1:nc, 1:nc);
 
         % rate sigmas: explicit Sigma wins, else the model's own
-        sC = []; sS = [];
-        if ~isempty(opts.Sigma)
-            sig = opts.Sigma;
-            if ~isa(sig, 'shCoefficients')
-                error('shSeries:removeGIA:badSigma', ...
-                    'Sigma must be an shCoefficients of rate uncertainties.');
-            end
-            if size(sig.C, 1) ~= size(sig.C, 2) || ...
-                    size(sig.C, 1) ~= size(gia.C, 1)
-                error('shSeries:removeGIA:badSigma', ...
-                    ['Sigma is %dx%d but the GIA model is %dx%d; they must ' ...
-                     'match.'], size(sig.C, 1), size(sig.C, 2), ...
-                    size(gia.C, 1), size(gia.C, 2));
-            end
-            sC = sig.C; sS = sig.S;
-        elseif ~isempty(gia.sigmaC)
-            sC = gia.sigmaC; sS = gia.sigmaS;
-        end
+        [sC, sS] = giaRateSigma(opts.Sigma, gia);
 
         out = obj;
         for k = 1:obj.nEpochs
@@ -1051,37 +901,8 @@ methods
                 "GIA model zero-padded above degree %d", nc - 1);
         end
 
-        rC = zeros(n1); rS = zeros(n1);
         emptyBefore = isempty(obj.sigmaCs);
-        if isempty(sC)
-            out.history(end+1) = ...
-                "GIA rate applied as EXACT - no model sigma was supplied";
-        else
-            ns = min(n1, size(sC, 1));
-            rC(1:ns, 1:ns) = sC(1:ns, 1:ns);
-            rS(1:ns, 1:ns) = sS(1:ns, 1:ns);
-            if emptyBefore
-                out.sigmaCs = zeros(n1, n1, obj.nEpochs);
-                out.sigmaSs = zeros(n1, n1, obj.nEpochs);
-            end
-            for k = 1:obj.nEpochs
-                dt = obj.epochs(k) - t0;
-                out.sigmaCs(:, :, k) = sqrt(out.sigmaCs(:, :, k).^2 ...
-                    + (rC * dt).^2);
-                out.sigmaSs(:, :, k) = sqrt(out.sigmaSs(:, :, k).^2 ...
-                    + (rS * dt).^2);
-            end
-            if emptyBefore
-                out.history(end+1) = ...
-                    "sigma stacks hold the GIA term ALONE (series had none)";
-            else
-                out.history(end+1) = ...
-                    "GIA rate sigma added in quadrature per epoch";
-            end
-            out.history(end+1) = ...
-                "GIA sigma is FULLY CORRELATED across epochs - use " + ...
-                "info.rateSigmaC/S for a trend, not the per-epoch stacks";
-        end
+        [out, rC, rS] = addGiaRateSigma(out, sC, sS, t0, emptyBefore);
         info = struct('t0', t0, 'rateSigmaC', rC, 'rateSigmaS', rS, ...
             'propagated', ~isempty(sC), ...
             'sigmaWasEmpty', emptyBefore && ~isempty(sC), ...
@@ -3286,11 +3107,225 @@ methods (Access = private)
 end
 end
 
+function obj = fromCoefficientArray(obj, arr)
+%FROMCOEFFICIENTARRAY The shSeries constructor's object-array form: stack the
+%   epochs of an shCoefficients array, sort them by epoch, merge the tide systems.
+T = numel(arr);
+nm = arr(1).nmax;
+for k = 2:T
+    if arr(k).nmax ~= nm
+        error('shSeries:shSeries:sizeMismatch', ...
+            'All epochs must share nmax (epoch %d has %d, expected %d) - truncate first.', ...
+            k, arr(k).nmax, nm);
+    end
+    if constantsDiffer(arr(1).GM, arr(1).R, arr(k).GM, arr(k).R)
+        error('shSeries:shSeries:constantsMismatch', ...
+            'GM/R differ within the series (epoch %d).', k);
+    end
+end
+obj.Cs = zeros(nm+1, nm+1, T);
+obj.Ss = zeros(nm+1, nm+1, T);
+hasSig = all(arrayfun(@(g) ~isempty(g.sigmaC), arr));
+if hasSig
+    obj.sigmaCs = zeros(nm+1, nm+1, T);
+    obj.sigmaSs = zeros(nm+1, nm+1, T);
+end
+ep = zeros(T,1); nmv = strings(T,1);
+for k = 1:T
+    obj.Cs(:,:,k) = arr(k).C;
+    obj.Ss(:,:,k) = arr(k).S;
+    if hasSig
+        obj.sigmaCs(:,:,k) = arr(k).sigmaC;
+        obj.sigmaSs(:,:,k) = arr(k).sigmaS;
+    end
+    ep(k) = arr(k).epoch;
+    nmv(k) = arr(k).name;
+end
+[ep, ord] = sortWithNaN(ep);
+obj.Cs = obj.Cs(:,:,ord); obj.Ss = obj.Ss(:,:,ord);
+if hasSig
+    obj.sigmaCs = obj.sigmaCs(:,:,ord);
+    obj.sigmaSs = obj.sigmaSs(:,:,ord);
+end
+obj.epochs = ep;
+obj.names = nmv(ord);
+obj.GM = arr(1).GM; obj.R = arr(1).R;
+obj.productType = arr(1).productType;
+obj.tideSystem = "unknown";
+for k = 1:T
+    [obj.tideSystem, clash] = mergeTideSystem(obj.tideSystem, ...
+        arr(k).tideSystem);
+    if clash
+        error('shSeries:shSeries:tideMismatch', '%s', ...
+            tideMismatchText(obj.tideSystem, arr(k).tideSystem, ...
+            sprintf('epoch %d', k)));
+    end
+end
+obj.history = sprintf("series from %d shCoefficients (Nmax=%d)", T, nm);
+end
+
+function obj = fromStacks(obj, in, opts)
+%FROMSTACKS The shSeries constructor's raw-stack form: Cs, Ss= and Epochs=,
+%   checked, then sorted into ascending epoch order with every stack and name.
+obj.Cs = in;
+obj.Ss = opts.Ss;
+if isempty(obj.Ss) || ~isequal(size(obj.Cs), size(obj.Ss)) ...
+        || size(in,1) ~= size(in,2)
+    error('shSeries:shSeries:badInput', ...
+        'Raw-stack form requires square Cs and matching Ss=... stacks.');
+end
+T = size(in, 3);
+if isempty(opts.Epochs)
+    error('shSeries:shSeries:badInput', 'Raw-stack form requires Epochs=...');
+end
+if numel(opts.Epochs) ~= T
+    error('shSeries:shSeries:badInput', 'numel(Epochs) must equal size(Cs,3).');
+end
+obj.GM = opts.GM; obj.R = opts.R;
+obj.productType = opts.ProductType;
+obj.tideSystem = opts.TideSystem;
+obj.names = opts.Names;
+obj.sigmaCs = opts.SigmaCs; obj.sigmaSs = opts.SigmaSs;
+% epoch-sorted, as the object-array form: every stack with one
+% layer per epoch and the names follow the same permutation
+% (left untouched when the epochs are already in order)
+[ep, ord] = sortWithNaN(opts.Epochs);
+obj.epochs = ep;
+if ~isequal(ord(:), (1:T)')
+    obj.Cs = obj.Cs(:,:,ord); obj.Ss = obj.Ss(:,:,ord);
+    if size(obj.sigmaCs, 3) == T && ~isempty(obj.sigmaCs)
+        obj.sigmaCs = obj.sigmaCs(:,:,ord);
+    end
+    if size(obj.sigmaSs, 3) == T && ~isempty(obj.sigmaSs)
+        obj.sigmaSs = obj.sigmaSs(:,:,ord);
+    end
+    if numel(obj.names) == T
+        obj.names = obj.names(ord);
+    end
+end
+if isempty(opts.History)
+    obj.history = sprintf("series from raw stacks (T=%d)", T);
+else
+    obj.history = opts.History;
+end
+end
+
 function y = sincPi(x)
 % sin(pi*x)./(pi*x), 1 at x = 0. Base MATLAB: sinc is Signal Processing.
 y = ones(size(x));
 nz = x ~= 0;
 y(nz) = sin(pi * x(nz)) ./ (pi * x(nz));
+end
+
+function [Cm, Sm, sc, ss, ep, atten] = modelWindowMean(sub, rg, periods)
+%MODELWINDOWMEAN shSeries.mean's Estimator="model": fit the deterministic model
+%   about the window centre and integrate it exactly over the window RG.
+nPar = 6 + 2 * numel(periods);
+if sub.nEpochs < nPar
+    error('shSeries:mean:tooFewEpochs', ...
+        ['Estimator="model" needs >= %d epochs inside the ' ...
+         'window for %d parameters (got %d).'], ...
+        nPar, nPar, sub.nEpochs);
+end
+tm = 0.5 * (rg(1) + rg(2));
+D = rg(2) - rg(1);
+X = sub.flatten();                          % (2*Nc) x T
+[~, ~, coef, A, ~, resVar] = shLowLevel.fitDeterministicModel( ...
+    X, sub.epochs, T0 = tm, Periods = periods);
+pers = [1, 0.5, periods];
+sFac = sincPi(D ./ pers);
+u = zeros(1, nPar);                         % integral weights
+u(1) = 1;                                   % bias
+u(3:2:end) = sFac;                          % cosine terms
+Xm = u * coef;                              % 1 x (2*Nc)
+q = u / (A.' * A) * u.';                    % cofactor of the mean
+rv = resVar;
+rv(rv < 0) = 0;                     % NaN (no dof) stays NaN
+Xs = sqrt(rv * max(q, 0));
+Nc = (sub.nmax + 1)^2; n1 = sub.nmax + 1;
+Cm = reshape(Xm(1:Nc), n1, n1);
+Sm = reshape(Xm(Nc+1:end), n1, n1);
+sc = reshape(Xs(1:Nc), n1, n1);
+ss = reshape(Xs(Nc+1:end), n1, n1);
+ep = tm;
+atten = [pers(:), sFac(:)];
+end
+
+function [gia, sigma, giaNote] = giaToSeriesConstants(ts, gia, sigma)
+%GIATOSERIESCONSTANTS shSeries.removeGIA: convert the GIA model and its Sigma
+%   to the series' GM and R (toReference), with one history note each.
+giaNote = strings(0, 1);
+if gia.GM ~= ts.GM || gia.R ~= ts.R
+    giaNote(end+1) = sprintf(['GIA model rescaled from GM=%.10e, ' ...
+        'R=%.4f to GM=%.10e, R=%.4f'], gia.GM, gia.R, ts.GM, ts.R);
+    gia = gia.toReference(GM = ts.GM, R = ts.R);
+end
+if isa(sigma, 'shCoefficients') && ...
+        (sigma.GM ~= ts.GM || sigma.R ~= ts.R)
+    giaNote(end+1) = sprintf(['GIA Sigma rescaled from GM=%.10e, ' ...
+        'R=%.4f to GM=%.10e, R=%.4f'], sigma.GM, sigma.R, ...
+        ts.GM, ts.R);
+    sigma = sigma.toReference(GM = ts.GM, R = ts.R);
+end
+end
+
+function [sC, sS] = giaRateSigma(sigma, gia)
+%GIARATESIGMA shSeries.removeGIA: the GIA rate 1-sigma, from Sigma= when given
+%   (checked against the model's size), else the model's own; [] when neither.
+sC = []; sS = [];
+if ~isempty(sigma)
+    sig = sigma;
+    if ~isa(sig, 'shCoefficients')
+        error('shSeries:removeGIA:badSigma', ...
+            'Sigma must be an shCoefficients of rate uncertainties.');
+    end
+    if size(sig.C, 1) ~= size(sig.C, 2) || ...
+            size(sig.C, 1) ~= size(gia.C, 1)
+        error('shSeries:removeGIA:badSigma', ...
+            ['Sigma is %dx%d but the GIA model is %dx%d; they must ' ...
+             'match.'], size(sig.C, 1), size(sig.C, 2), ...
+            size(gia.C, 1), size(gia.C, 2));
+    end
+    sC = sig.C; sS = sig.S;
+elseif ~isempty(gia.sigmaC)
+    sC = gia.sigmaC; sS = gia.sigmaS;
+end
+end
+
+function [out, rC, rS] = addGiaRateSigma(out, sC, sS, t0, emptyBefore)
+%ADDGIARATESIGMA shSeries.removeGIA: add sigmaRate * (t - t0) in quadrature to
+%   the sigma stacks and record it; RC/RS are the rate sigmas on the series' nmax.
+n1 = out.nmax + 1;
+rC = zeros(n1); rS = zeros(n1);
+if isempty(sC)
+    out.history(end+1) = ...
+        "GIA rate applied as EXACT - no model sigma was supplied";
+else
+    ns = min(n1, size(sC, 1));
+    rC(1:ns, 1:ns) = sC(1:ns, 1:ns);
+    rS(1:ns, 1:ns) = sS(1:ns, 1:ns);
+    if emptyBefore
+        out.sigmaCs = zeros(n1, n1, out.nEpochs);
+        out.sigmaSs = zeros(n1, n1, out.nEpochs);
+    end
+    for k = 1:out.nEpochs
+        dt = out.epochs(k) - t0;
+        out.sigmaCs(:, :, k) = sqrt(out.sigmaCs(:, :, k).^2 ...
+            + (rC * dt).^2);
+        out.sigmaSs(:, :, k) = sqrt(out.sigmaSs(:, :, k).^2 ...
+            + (rS * dt).^2);
+    end
+    if emptyBefore
+        out.history(end+1) = ...
+            "sigma stacks hold the GIA term ALONE (series had none)";
+    else
+        out.history(end+1) = ...
+            "GIA rate sigma added in quadrature per epoch";
+    end
+    out.history(end+1) = ...
+        "GIA sigma is FULLY CORRELATED across epochs - use " + ...
+        "info.rateSigmaC/S for a trend, not the per-epoch stacks";
+end
 end
 
 function rg = rangeToYears(rg)
