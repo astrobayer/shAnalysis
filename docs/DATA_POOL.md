@@ -103,9 +103,10 @@ download function, which you call yourself, and each writes the files exactly as
 download by hand would (section 2): `referenceSystem.downloadData` (EOP, SPICE),
 `shLowLevel.downloadData` (shAnalysis: the ITSG and ICGEM series, TN, DDK, GAX, GravIS,
 the Love numbers and CSR's mascons into `GravityField/`), `NonGravForces.downloadData`
-(NonGravForces' products) and `gracefoReading.downloadL1b` / `gracefoReading.downloadL1a`
-(the GRACE-FO Level-1B and Level-1A archives from ISDC into `GRACEFO/L1B/RL04/` and
-`GRACEFO/L1A/RL04/`).
+(NonGravForces' products) and `gracefoReading.downloadL1b` / `gracefoReading.downloadL1a` /
+`gracefoReading.downloadItsg` (the GRACE-FO Level-1B and Level-1A archives from ISDC into
+`GRACEFO/L1B/RL04/` and `GRACEFO/L1A/RL04/`, and TU Graz's daily orbit products into
+`ITSG/operational/<sat>/<product>/<yyyy>/`).
 
 ## 5. What a setup does
 
