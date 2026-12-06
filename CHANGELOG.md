@@ -1,5 +1,21 @@
 # Changelog
 
+## [11.0.1] - 2026-12-06 - the data-pool convention amended: gracefoReading.downloadItsg
+
+A PATCH release: documentation only, no function changes.
+
+### Documentation
+- `docs/DATA_POOL.md` section 4 follows the convention as amended on
+  2026-12-05 (Matthias, "All approved"; gracefoReading HANDOVER O-76),
+  sections 1-5 copied verbatim (SHA-256 `d7b421ad...79c8`): section 4
+  names `gracefoReading.downloadItsg`, TU Graz's daily orbit products
+  into `ITSG/operational/<sat>/<product>/<yyyy>/`. Section 6 is
+  unchanged; no shAnalysis product is affected.
+
+### Verdict
+- Tier B for the toolbox (no MATLAB file changed except `Contents.m`'s
+  version line); the gates and their self-tests pass.
+
 ## [11.0.0] - 2026-12-05 - the deprecated names removed; four held-back changes
 
 A MAJOR release (CLAUDE.md 6.1, 2026-12-05 "10.7.0 merged; 11.0.0
