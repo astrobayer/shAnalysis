@@ -23,15 +23,17 @@ function [files, info] = downloadData(product, selection, opts)
 %   solutions (n40) into series/itsg/<release>/daily_kalman/daily_n40/
 %   <yyyy> instead. Product chooses what of a month is fetched (v12.1.0):
 %   "monthly" (the default), "daily", "sinex" (the monthly normal
-%   equations, <release>/monthly/normals_SINEX, ~0.46 GB a month),
-%   "background" (<release>/monthly/monthly_background), several of them,
+%   equations, <release>/monthly/normals_SINEX/monthly_n<96|120>, 0.46 GB
+%   a month at n96, 1.1 GB at n120), "background" (<release>/monthly/
+%   monthly_background, 12 models a month), several of them,
 %   or "all" for the four. SINEX and background files are not named
 %   here: every file of the release's folder whose name carries the
 %   month (YYYY-MM) is taken, as the server's listing shows it. MONTHS =
 %   "all" is refused when Product includes "daily" (allDaily): give years,
 %   e.g. downloadData("itsg", 2002:2026, Product = "all"). Nmax applies to
-%   the monthly solutions; the daily ones are n40, and the SINEX and
-%   background files are taken at whatever degree the folder holds.
+%   the monthly solutions and to the SINEX normal equations (96 or 120:
+%   there is no n60 one); the daily ones are n40, and the background
+%   files are taken at whatever degree the folder holds.
 %   Below series/itsg the pool is then itself a mirror of
 %   ftp.tugraz.at/pub/ITSG/GRACE, usable as BaseURL; the monthly folders
 %   of both releases are read as one series by
@@ -188,9 +190,10 @@ function [files, info] = downloadData(product, selection, opts)
 %                      every failed attempt; not forwarded when omitted.
 %                      Not used by "gax", by List = true, or with a Proxy
 %     Nmax (NaN)       (1,1) double  "itsg": 60 | 96 | 120 for the monthly
-%                      solutions, NaN = 96; the daily ones are n40 only
-%                      (Nmax reaches them only when Product is "daily"
-%                      alone), and "sinex" and "background" ignore it
+%                      solutions, 96 | 120 for "sinex" (v12.1.1), NaN = 96;
+%                      the daily ones are n40 only (Nmax reaches them only
+%                      when Product is "daily" alone), and "background"
+%                      ignores it
 %     Daily (false)    (1,1) logical  "itsg": the daily Kalman solutions;
 %                      MONTHS = "all" is refused for them (tens of GB).
 %                      The same as Product = "daily"; with any other
@@ -300,7 +303,9 @@ function [files, info] = downloadData(product, selection, opts)
 %     shLowLevel:downloadData:badMonth
 %         "itsg": a year outside 2002..2100, or a month not "YYYY-MM"
 %     shLowLevel:downloadData:badNmax
-%         "itsg": Nmax not one the product is released at
+%         "itsg": Nmax not one the product is released at (Nmax = 60
+%         with a Product that includes "sinex" is refused before any
+%         product is fetched)
 %     shLowLevel:downloadData:allDaily
 %         "itsg": MONTHS = "all" with Daily = true, or with a Product
 %         that includes "daily"
@@ -384,7 +389,8 @@ function [files, info] = downloadData(product, selection, opts)
 %   2026-11-30 (v9.1.0); "gravis", "loveNumbers", "mascon" and "all" 2026-12-01
 %   (v9.2.0); the ICGEM series archive kept as downloaded 2026-12-01
 %   (v9.3.0); the ITSG server layout 2026-12-09 (v12.0.0); the ITSG
-%   Product option 2026-12-09 (v12.1.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   Product option 2026-12-09 (v12.1.0); the SINEX folder per degree
+%   2026-12-09 (v12.1.1). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
@@ -459,6 +465,11 @@ switch product
             error('shLowLevel:downloadData:allDaily', ...
                 ['MONTHS = "all" with a Product that includes "daily" ' ...
                  'would fetch tens of GB; give years, e.g. 2002:2026.']);
+        end
+        if any(prods == "sinex") && opts.Nmax == 60
+            error('shLowLevel:downloadData:badNmax', ...
+                ['The SINEX normal equations are released at n96 and n120 ' ...
+                 'only; give Nmax = 96 or 120, or fetch "sinex" separately.']);
         end
         files = strings(1, 0);
         for p = prods

@@ -30,7 +30,7 @@ function folder = dataFolder(removedArg, opts)
 %                                 pool instead: setup_shAnalysis(DataPool = POOL).
 %
 %   Layout: series/itsg/ laid out like ftp.tugraz.at/pub/ITSG/GRACE
-%   (v12.0.0: <release>/monthly/{monthly_n<N>,normals_SINEX,
+%   (v12.0.0: <release>/monthly/{monthly_n<N>,normals_SINEX/monthly_n<N>,
 %   monthly_background}, <release>/daily_kalman/daily_n40/<yyyy>; before,
 %   series/itsg/{monthly,daily,sinex,background}, no longer read),
 %   series/<icgem-name>, series/GAX/<product> for temporal products;

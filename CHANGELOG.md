@@ -1,5 +1,32 @@
 # Changelog
 
+## [12.1.1] - 2026-12-09 - the ITSG SINEX folder per degree
+
+A PATCH release. `downloadData("itsg", "all", Product = "sinex")` failed
+with `emptyFolder` on the real server: `normals_SINEX` holds no files,
+only the folders `monthly_n96` and `monthly_n120`, and the lane of 12.1.0
+read `normals_SINEX` itself. 12.1.0 was built without the server's listing
+(the proxy refused TU Graz), and its test mirror carried the same guess.
+The listing was read for this release (2026-12-09):
+`<release>/monthly/normals_SINEX/monthly_n<96|120>/<release>_n<N>_<yyyy-mm>.snx.gz`
+(0.46 GB a month at n96, 1.1 GB at n120; 162 months of ITSG-Grace2018 and
+98 of ITSG-Grace_operational), and `<release>/monthly/monthly_background/
+model_<name>_<yyyy-mm>.gfc`, 12 models a month, flat as 12.1.0 assumed.
+
+### Fixed
+- `Product = "sinex"` reads `normals_SINEX/monthly_n<Nmax>` and lands
+  there below `series/itsg`; `Nmax` (96 by default, or 120) chooses the
+  degree. `Nmax = 60` is refused (`badNmax`: there is no n60 normal
+  equation), and with several Products before any of them is fetched.
+- `downloadData("itsg", List = true)` lists one `sinex` row per degree
+  folder, with its `nmax`.
+- `dataCatalogue`, `docs/DATA_POOL.md`, `kalmanChain`, `dataFolder`, the
+  README and `kalman.html` name the degree folder; the realdata test
+  `testUserSuppliedSINEXFiles` reads `normals_SINEX/monthly_n*`.
+- `testDownloadITSGProducts`' mirror has the server's layout and names.
+  No SINEX file had been downloaded into the flat `normals_SINEX` by
+  12.1.0 (it failed before fetching), so no pool needs moving.
+
 ## [12.1.0] - 2026-12-09 - every ITSG product through downloadData
 
 A MINOR release (Matthias, 2026-12-09: "Go ahead with the Product option

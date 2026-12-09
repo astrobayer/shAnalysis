@@ -36,7 +36,8 @@ points ask for geoMap, and they say so before doing any work.
   `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
   toolbox - by hand, or with `shLowLevel.downloadData` (v9.1.0), the one
   function that downloads: ITSG monthly and daily solutions, normal
-  equations (SINEX) and background models (`Product`, v12.1.0), ICGEM
+  equations (SINEX, per degree since v12.1.1) and background models
+  (`Product`, v12.1.0), ICGEM
   time-variable series, TN-13/TN-14, DDK filters, AOD1B GAX means,
   GravIS products (the correction tables with the GIA rate, basins,
   grids), the GROOPS Love numbers and CSR's RL06.3 mascon grid, each
@@ -242,7 +243,7 @@ setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
 | `testGravisChainsRealData` | the GravIS folder, a monthly series and the DDK binaries | `SHX_GRAVIS_FOLDER`, `SHX_SERIES_FOLDER`, `SHX_DDK_FOLDER` or the matching preferences, else their defaults (`GravIS`, the ITSG release folders, `DDK`) |
 | `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions (`ESMGFZ/HAM`, `ESMGFZ/SLAM`) and a series | `SHX_EARTHROTATION_FOLDER` or preference `EarthRotationFolder`, plus the series |
 | `testBridgeGapsAgainstGRACE` | an HLSST series such as HLSST_SLR_COMB2023s, and a series | `SHX_BRIDGE_FOLDER` or preference `BridgeFolder`, plus the series |
-| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `<DataFolder>/series/itsg/<release>/monthly/normals_SINEX` |
+| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `<DataFolder>/series/itsg/<release>/monthly/normals_SINEX/monthly_n<96\|120>` |
 | `testUserSuppliedDDKFiles`, `testRealDDKWbdBinaryFullFile` | the released DDK filters (Lmax 120) | `SHX_DDK_FOLDER` or preference `DDKFolder`, else `<DataFolder>/DDK` |
 
 One speed-tier test needs no data, only time and memory:
