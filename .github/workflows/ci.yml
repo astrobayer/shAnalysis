@@ -120,149 +120,6 @@ permissions:
   pull-requests: read
 
 jobs:
-  # The static gates need no MATLAB and no licence, so they run on a
-  # GitHub-hosted Linux image. Two things follow. They give back the
-  # Linux coverage lost when the ubuntu-latest matrix leg was dropped -
-  # and for a MATLAB toolbox the realistic platform-specific defect is
-  # filename case, which Windows forgives and Linux does not. And they
-  # report in seconds without occupying the single self-hosted runner,
-  # which is the fast feedback the old in-job ordering was reaching for.
-  #
-  # Deliberately NOT duplicated on the self-hosted leg: running them on
-  # Windows as well adds no signal that the Linux run does not already
-  # give, and would only make the two jobs' results ambiguous.
-  gates:
-    name: gates (ubuntu-latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      # v5.24.1: the workflow guide is a BUILD OUTPUT. 112 committed builds
-      # had made up 43.5 MB of a 72 MB .git, so it is built here on every
-      # run, checked by doc_sync_audit below (SHX_GUIDE_REQUIRED makes a
-      # missing guide a finding) and kept as an artifact; release.yml
-      # builds it again from the tagged commit and attaches it to the
-      # release. A virtual environment, because ubuntu-latest refuses a
-      # system-wide pip install (PEP 668).
-      - name: Build the workflow guide
-        run: |
-          python3 -m venv "$RUNNER_TEMP/guide"
-          "$RUNNER_TEMP/guide/bin/pip" install -q -r tools/dev/guide-requirements.txt
-          "$RUNNER_TEMP/guide/bin/python" tools/dev/make_guide.py
-
-      - name: Documentation completeness audit
-        run: python3 tools/help_audit.py
-
-      - name: Documentation sync audit (help vs html vs guide)
-        env:
-          SHX_GUIDE_REQUIRED: "1"
-        run: python3 tools/doc_sync_audit.py
-
-      - name: No map renderer (geoMap is the single cartographic authority)
-        run: python3 tools/dev/no_map_renderer.py
-
-      # Guards the failure mode the tag arrangement introduced in
-      # v2.9.0: publish a newer fixtures-* tag, forget to bump 'ref:'
-      # below, and CI keeps passing against stale data. Needs the
-      # checkout's persisted credentials for git ls-remote.
-      # Restores the guarantee that used to hold by construction: the
-      # old GitHub-hosted leg ran on base MATLAB, so an accidental
-      # add-on dependency failed at once. A8 carries Parallel Computing
-      # Toolbox, so that guard vanished with the matrix change. This
-      # gate reads the source instead of the environment.
-      - name: Base MATLAB only (no add-on toolboxes)
-        run: python3 tools/toolbox_dependency_audit.py
-
-      # Two NV names differing only by case compile and run in MATLAB
-      # with no warning, leaving one unreachable. The casing sweep is
-      # precisely the operation that can create such a pair, so this
-      # runs BEFORE the sweep, not after.
-      - name: Name-Value casing
-        run: python3 tools/nv_casing_audit.py
-
-      # D1 (v8.0.0): no shipped code, setup, test or workflow downloads.
-      # Also holds the committed excerpts to the plan's limits (D4).
-      - name: No network calls, excerpts within their limits
-        run: python3 tools/network_call_audit.py
-
-      # The gates above are instruments; these are the instruments'
-      # own tests. They were committed in v3.32/v3.33 and never run by
-      # CI, so a gate could have been silently broken by an edit and
-      # nothing would have said so. Each test pairs a fault injection
-      # (the check fires on a defect) with a clean-tree assertion (it
-      # stays silent otherwise).
-      - name: Gate self-tests
-        run: |
-          for t in tools/tests/test_*.py; do
-            echo "== $t"
-            python3 "$t"
-          done
-
-      # The number the self-hosted job's run is checked against. Counting
-      # by hand said 261 and the runner ran 268: '^function test' counts
-      # the script-based entry point and misses testPerformance's nine
-      # bench* rows and the parameterised expansion. Printed here so the
-      # prediction sits next to the run in the same workflow.
-      - name: Declared test count
-        run: python3 tools/dev/count_tests.py
-
-      # Thirteen package functions were named by no test at all, and the
-      # audit could only find that by hand. Coverage BY NAME is a weak
-      # claim - it says a test mentions the entity in executable code,
-      # nothing about what it asserts - but it is the claim that was
-      # unmeasured, and an entity nothing names cannot be covered at all.
-      - name: Public entities named by a test
-        run: python3 tools/dev/name_coverage.py
-
-      # WP7: Contents.m calls the classes "the single point of access".
-      # This measures it: every public +shLowLevel function is reachable
-      # from a class method, or is a named exception with its reason, or
-      # sits in a backlog that may only shrink.
-      - name: Class surface reaches every lane
-        run: python3 tools/dev/class_surface_audit.py
-
-      # A3/A15: seventeen raise sites used another function's identifier,
-      # so a caller could not catch by owner. The v4.0.0 sweep fixed them;
-      # this keeps them fixed, and holds the same line for the help block
-      # in both directions - raised implies documented, documented implies
-      # raised.
-      - name: Error identifier ownership
-        run: python3 tools/error_id_audit.py
-
-      # A19: opApply documented mode values its arguments block rejected.
-      # Reads api_data.py, where each option is already paired with its own
-      # allowed set and its own help row - grepping the source for quoted
-      # words near an option name was 24/25 false positives.
-      - name: Documented option values are accepted
-        run: python3 tools/dev/option_values_audit.py
-
-      # The generated reference pages are DERIVED from the help blocks.
-      # A page that drifted from its source is the failure this toolbox
-      # already shipped once: a correct version stamp on help text
-      # twenty-one revisions old.
-      - name: Reference pages match the help blocks
-        run: python3 tools/dev/refpages_audit.py
-
-      - name: Examples tab matches the demo registry
-        run: python3 tools/dev/make_demos.py --check
-
-      # WP2 step 1: the speed budgets are only as good as their
-      # bookkeeping. A budgetCase declared without a workload() arm passes
-      # every other static check here and then fails on the runner with
-      # unknownCase - a CI round a Tier-B session cannot see coming.
-      - name: Speed budgets are declared, armed and baselined
-        run: python3 tools/dev/perf_baseline_audit.py
-
-      - name: Keep the built guide
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 (node24)
-        with:
-          name: workflow-guide
-          path: docs/shAnalysis_workflow_guide.pdf
-          if-no-files-found: error
-          retention-days: 30
-
   # THE MATLAB SUITE on the local runner, through the organisation's shared
   # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
   # checkout and the upload live there. Check: "local / MATLAB local".
@@ -271,12 +128,47 @@ jobs:
   # longer. The closed-loop degrees and months of a manual run reach the
   # suite as SHX_CLOSEDLOOP_*, set by the command.
   local:
-    needs: gates          # the Python gates first, MATLAB only after them
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
     with:
+      # THE STATIC GATES, in Git Bash on A8 before MATLAB starts (6.1,
+      # 2026-12-09: one A8 job per pull request; a hosted job "gates" until
+      # then). The same gates in the same order, so a finding stops the job
+      # before the licence is touched. The guide (v5.24.1: a build output)
+      # is built in a venv - reportlab and matplotlib, from the newest of
+      # Python 3.13 / 3.12 the py launcher has, else python3 - and checked
+      # by doc_sync_audit with SHX_GUIDE_REQUIRED; release.yml builds it
+      # again from the tagged commit. The gates are standard-library Python.
+      script: |
+        PYBASE=""
+        for v in 3.13 3.12; do
+          if py -$v --version >/dev/null 2>&1; then PYBASE="py -$v"; break; fi
+        done
+        if [ -z "$PYBASE" ]; then PYBASE=python3; fi
+        $PYBASE -m venv "$RUNNER_TEMP/guide"
+        "$RUNNER_TEMP/guide/Scripts/python" -m pip install -q --disable-pip-version-check -r tools/dev/guide-requirements.txt
+        "$RUNNER_TEMP/guide/Scripts/python" tools/dev/make_guide.py
+        python3 tools/help_audit.py
+        SHX_GUIDE_REQUIRED=1 python3 tools/doc_sync_audit.py
+        python3 tools/dev/no_map_renderer.py
+        python3 tools/toolbox_dependency_audit.py
+        python3 tools/nv_casing_audit.py
+        python3 tools/network_call_audit.py
+        for t in tools/tests/test_*.py; do
+          echo "== $t"
+          python3 "$t"
+        done
+        python3 tools/dev/count_tests.py
+        python3 tools/dev/name_coverage.py
+        python3 tools/dev/class_surface_audit.py
+        python3 tools/error_id_audit.py
+        python3 tools/dev/option_values_audit.py
+        python3 tools/dev/refpages_audit.py
+        python3 tools/dev/make_demos.py --check
+        python3 tools/dev/perf_baseline_audit.py
       timeout-minutes: ${{ (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast') && 60 || 8 }}
       artifact-name: test-results-self-hosted
       artifacts: |
+        docs/shAnalysis_workflow_guide.pdf
         tests/perf_log.csv
         tests/closedloop_log.csv
         tests/profile_log.csv

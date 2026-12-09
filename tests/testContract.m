@@ -1459,13 +1459,17 @@ verifyTrue(testCase, contains(txt, "tools/doc_sync_audit.py"), ...
 % minimum means a reordering cannot slip the gate behind MATLAB by
 % introducing a new first step.
 iGate = strfind(txt, "tools/doc_sync_audit.py");
-% Since 6.3.1 the MATLAB job is a call of the organisation's shared local
-% workflow, which holds the probe and the run itself: its `uses:` line is
-% the first MATLAB step this file names.
+% Since 11.0.2 (2026-12-09) the gates are the `script:` of the shared
+% local workflow, which runs them in Git Bash BEFORE its MATLAB steps:
+% the gate must sit between the `script: |` and the `command: |` of that
+% call, and no matlab-actions step may come first in this file.
+iScript = strfind(txt, "      script: |");
+iCmd = strfind(txt, "      command: |");
 iML = [strfind(txt, "uses: matlab-actions/"), ...
-       strfind(txt, "uses: astrobayer/ci-actions/matlab-probe"), ...
-       strfind(txt, "uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml")];
-verifyTrue(testCase, ~isempty(iML) && iGate(1) < min(iML), ...
+       strfind(txt, "uses: astrobayer/ci-actions/matlab-probe")];
+verifyTrue(testCase, ~isempty(iGate) && ~isempty(iScript) && ~isempty(iCmd) ...
+    && iScript(1) < iGate(1) && iGate(1) < iCmd(1) ...
+    && (isempty(iML) || iGate(1) < min(iML)), ...
     'doc_sync_audit.py must run before the first MATLAB step');
 end
 
