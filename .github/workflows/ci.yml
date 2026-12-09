@@ -128,7 +128,7 @@ jobs:
   # longer. The closed-loop degrees and months of a manual run reach the
   # suite as SHX_CLOSEDLOOP_*, set by the command.
   local:
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.1
     with:
       # THE STATIC GATES, in Git Bash on A8 before MATLAB starts (6.1,
       # 2026-12-09: one A8 job per pull request; a hosted job "gates" until

@@ -33,7 +33,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool' ||
       github.event.label.name == 'prune-pool'
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.1
     with:
       timeout-minutes: 30
       command: |
