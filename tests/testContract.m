@@ -1070,8 +1070,11 @@ function testDataLocationsDefaultBelowTheDataFolder(testCase)
 %   location resolves environment > preference > a default below
 %   shLowLevel.dataFolder, and the default counts only where it exists -
 %   absent is "", never an error, and nothing is created. The names are
-%   the fetchers' (series/itsg/monthly, DDK) and the pool's (GravIS,
-%   mascon); the mascon file is the first .nc by name. The fixtures'
+%   the fetchers' (series/itsg/<release>/monthly/monthly_n96 since
+%   v12.0.0, DDK) and the pool's (GravIS, mascon); the mascon file is the
+%   first .nc by name. SeriesFolder is every ITSG release folder that
+%   exists, ITSG-Grace2018 first, and a value set as a pathsep list comes
+%   back split; the flat series/itsg/monthly of before v12.0.0 is not read. The fixtures'
 %   default is the pool's Fixtures/shAnalysis (v7.0.0), before the
 %   6.6.0 <dataFolder>/test_data, which is read for one release.
 %   testDataDir takes the default before its toolbox fallback, and
@@ -1105,7 +1108,11 @@ for k = 1:numel(names)
 end
 verifyFalse(testCase, isfolder(root));
 % each default, once it is there
-sub = {fullfile('series', 'itsg', 'monthly'), 'mascon', 'GravIS', 'DDK'};
+sub = {fullfile('series', 'itsg', 'ITSG-Grace2018', 'monthly', 'monthly_n96'), ...
+    'mascon', 'GravIS', 'DDK'};
+mkdir(fullfile(root, 'series', 'itsg', 'monthly'));    % the old flat folder
+verifyEqual(testCase, shLowLevel.dataLocation("SeriesFolder"), "", ...
+    'the flat series/itsg/monthly is not read since v12.0.0');
 for k = 1:numel(sub), mkdir(fullfile(root, sub{k})); end
 % a mascon folder without a .nc holds no mascon file
 verifyEqual(testCase, shLowLevel.dataLocation("MasconFile"), "");
@@ -1120,6 +1127,23 @@ end
 verifyEqual(testCase, shLowLevel.testDataDir(), excerpts);
 s = setup_shAnalysis(DryRun = true, Quiet = true);
 verifyEqual(testCase, s.locations, names + " = " + want + "   (default)");
+% both releases, in the order Grace2018, operational
+op = string(fullfile(root, 'series', 'itsg', 'ITSG-Grace_operational', ...
+    'monthly', 'monthly_n96'));
+mkdir(op);
+[p, src] = shLowLevel.dataLocation("SeriesFolder");
+verifyEqual(testCase, p, [want(1), op]);
+verifyEqual(testCase, src, "default");
+s = setup_shAnalysis(DryRun = true, Quiet = true);
+verifyEqual(testCase, s.locations(1), "SeriesFolder = " + want(1) + ...
+    pathsep + op + "   (default)");
+% a list set in the environment comes back split; MustExist needs all
+setenv('SHX_SERIES_FOLDER', op + pathsep + want(1));
+verifyEqual(testCase, shLowLevel.dataLocation("SeriesFolder"), [op, want(1)]);
+setenv('SHX_SERIES_FOLDER', op + pathsep + fullfile(tempname, 'nothing'));
+verifyEqual(testCase, shLowLevel.dataLocation("SeriesFolder", MustExist = true), ...
+    [want(1), op]);
+setenv('SHX_SERIES_FOLDER', '');
 % the preference wins over the default, the environment over both
 alt = tempname; mkdir(alt); c2 = onCleanup(@() rmIfFolder(alt)); %#ok<NASGU>
 setpref('shAnalysis', 'DDKFolder', alt);
@@ -1173,9 +1197,20 @@ tn = fullfile(df, 'TN'); mkdir(tn);
 writeText(fullfile(tn, 'README'), "not a TN file");
 verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "tn"));
 writeText(fullfile(tn, 'TN-14_C30_C20_SLR_GSFC.txt'), "x");
+% the flat folder of before v12.0.0 does not count; the server's does
 mkdir(fullfile(df, 'series', 'itsg', 'monthly'));
 writeText(fullfile(df, 'series', 'itsg', 'monthly', 'a.gfc'), "x");
+verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "itsgMonthly"));
+m96 = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly', 'monthly_n96');
+mkdir(m96); writeText(fullfile(m96, 'a.gfc'), "x");
+sx = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly', 'normals_SINEX');
+mkdir(sx); writeText(fullfile(sx, 'a.snx.gz'), "x");
+dk = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'daily_kalman', 'daily_n40', '2008');
+mkdir(dk); writeText(fullfile(dk, 'b.gfc'), "x");
 [cat, L] = shLowLevel.dataCatalogue();
+verifyTrue(testCase, cat2present(cat, "itsgSinex") && cat2present(cat, "itsgDaily"));
+verifyFalse(testCase, cat2present(cat, "itsgBackground"), ...
+    'a monthly_n96 or daily file is not a background model');
 verifyTrue(testCase, cat2present(cat, "tn") && cat2present(cat, "itsgMonthly"));
 verifyFalse(testCase, cat2present(cat, "icgemSeries"));   % itsg is not a series
 verifyTrue(testCase, any(L == "  [ok]      " + cat([cat.id] == "tn").name + ...
@@ -1223,6 +1258,64 @@ end
 cat = shLowLevel.dataCatalogue(DataPool = "");
 verifyEqual(testCase, folder, [cat.folder]', 'folders: DATA_POOL.md 6.1 vs dataCatalogue');
 verifyEqual(testCase, from, [cat.from]', 'sources: DATA_POOL.md 6.1 vs dataCatalogue');
+end
+
+function testFromFolderReadsSeveralFoldersFirstWins(testCase)
+%TESTFROMFOLDERREADSSEVERALFOLDERSFIRSTWINS v12.0.0: one series from a list
+%   of folders, as shLowLevel.dataLocation("SeriesFolder") returns the two
+%   ITSG releases. shLowLevel.seriesFiles lists every folder; an epoch two
+%   folders hold is taken from the FIRST of the list, so the order says
+%   which release wins; one folder reads exactly as before; standardChain
+%   takes the list as it is. Folder A holds the Grace2018 file as
+%   2008-04 and 2008-05, folder B the operational file as 2008-05 and
+%   2008-06: the two 2008-05 fields differ, so which one was taken shows.
+td = shLowLevel.testDataDir();
+g18 = fullfile(td, 'ITSG-Grace2018_n60_2008-04.gfc');
+gop = fullfile(td, 'ITSG-Grace_operational_n60_2025-12.gfc');
+a = string(tempname); b = string(tempname); e = string(tempname);
+mkdir(a); mkdir(b); mkdir(e);
+ca = onCleanup(@() rmIfFolder(a)); %#ok<NASGU>
+cb = onCleanup(@() rmIfFolder(b)); %#ok<NASGU>
+ce = onCleanup(@() rmIfFolder(e)); %#ok<NASGU>
+copyfile(g18, fullfile(a, 'ITSG-Grace2018_n60_2008-04.gfc'));
+copyfile(g18, fullfile(a, 'ITSG-Grace2018_n60_2008-05.gfc'));
+copyfile(gop, fullfile(b, 'ITSG-Grace_operational_n60_2008-05.gfc'));
+copyfile(gop, fullfile(b, 'ITSG-Grace_operational_n60_2008-06.gfc'));
+C18 = shCoefficients.read(g18).C;
+Cop = shCoefficients.read(gop).C;
+assumeFalse(testCase, isequal(C18, Cop), 'the two fixtures must differ');
+f = shLowLevel.seriesFiles([a, b]);
+verifyNumElements(testCase, f, 4);
+verifyEqual(testCase, regexprep(f, '^.*[\\/]', ''), sort(regexprep(f, '^.*[\\/]', '')));
+ts = shSeries.fromFolder([a, b]);
+verifyEqual(testCase, ts.nEpochs, 3);
+verifyEqual(testCase, ts.epochs, 2008 + ([4; 5; 6] - 0.5) / 12, 'AbsTol', 1e-12);
+verifyEqual(testCase, ts.Cs(:, :, 2), C18, 'the first folder wins 2008-05');
+verifyEqual(testCase, ts.Cs(:, :, 3), Cop);
+tr = shSeries.fromFolder([b, a]);
+verifyEqual(testCase, tr.nEpochs, 3);
+verifyEqual(testCase, tr.Cs(:, :, 2), Cop, 'reversed: the other folder wins');
+% one folder: the path of before v12.0.0, bit for bit
+t1 = shSeries.fromFolder(a);
+t0 = shSeries.read(fullfile(a, '*.gfc*'));
+verifyTrue(testCase, isequaln(t1.Cs, t0.Cs) && isequaln(t1.epochs, t0.epochs) ...
+    && isequal(t1.names, t0.names));
+% Truncate and Pattern apply in every folder (dir() wildcards: * and ?
+% only); both folders match 2008-05, and the first wins it
+tt = shSeries.fromFolder([a, b], Pattern = "*_2008-05.gfc", Truncate = 10);
+verifyEqual(testCase, [tt.nEpochs, tt.nmax], [1, 10]);
+verifyEqual(testCase, tt.Cs(:, :, 1), C18(1:11, 1:11));
+% the chain takes the list
+[tc3, rep] = shLowLevel.standardChain([a, b], TN14 = false, Degree1 = "none", ...
+    Filter = "none", Quiet = true);
+verifyEqual(testCase, tc3.nEpochs, 3);
+verifyNumElements(testCase, rep.files, 4);
+% refusals: a folder of the list that is not there, a list without files
+verifyError(testCase, @() shSeries.fromFolder([a, fullfile(e, "gone")]), ...
+    'shSeries:fromFolder:noFiles');
+verifyError(testCase, @() shSeries.fromFolder([e, e]), 'shSeries:fromFolder:noFiles');
+verifyError(testCase, @() shLowLevel.seriesFiles([a, fullfile(e, "gone")]), ...
+    'shLowLevel:seriesFiles:noFolder');
 end
 
 function tf = cat2present(cat, id)
@@ -1716,21 +1809,21 @@ function testGravisChainsRealData(testCase)
 % survive sessions without touching the environment:
 %   setpref("shAnalysis", "GravisFolder", "E:/.../GravIS") etc.
 % since v6.6.0 also the defaults below the data folder (GravIS/,
-% series/itsg/monthly/, DDK/): shLowLevel.dataLocation
+% the ITSG release folders since v12.0.0, DDK/): shLowLevel.dataLocation
 gf = shLowLevel.dataLocation("GravisFolder");
 [sf, sfSource] = shLowLevel.dataLocation("SeriesFolder");
 df = shLowLevel.dataLocation("DDKFolder");
-assumeTrue(testCase, strlength(gf) > 0 && strlength(sf) > 0 && strlength(df) > 0, ...
+assumeTrue(testCase, strlength(gf) > 0 && all(strlength(sf) > 0) && strlength(df) > 0, ...
     ['set SHX_* env vars or setpref("shAnalysis", ...) preferences ' ...
      '(GravisFolder/SeriesFolder/DDKFolder), or fill their defaults ' ...
      'below shLowLevel.dataFolder, to enable']);
 % the anchor belongs to the COST-G GSM series twsChain reads (gravisL2B's
-% "GSM-2_*.gfc*"); the default series/itsg/monthly holds ITSG files, so a
+% "GSM-2_*.gfc*"); the default ITSG release folders hold ITSG files, so a
 % default without that series filters - a folder set by hand that lacks it
 % still errors, as before (v6.6.0, found on the local runner)
 if sfSource == "default"
     assumeNotEmpty(testCase, shLowLevel.seriesFiles(sf, Pattern = "GSM-2_*.gfc*"), ...
-        ['the default series folder ' + sf + ' holds no GSM-2_*.gfc* ' ...
+        ['the default series folder ' + strjoin(sf, pathsep) + ' holds no GSM-2_*.gfc* ' ...
          'files (the COST-G series the anchor was measured on); set ' ...
          'SeriesFolder to that series to enable']);
 end

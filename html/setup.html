@@ -135,7 +135,9 @@ when <code class="inline">SHX_CLOSEDLOOP_NMAX</code> (e.g. <code class="inline">
 or the <code class="inline">ClosedLoopNmax</code> preference is set; on CI, run the workflow by hand
 with the tier <code class="inline">speed</code> and the input <code class="inline">closed_loop_nmax</code>.</p>
 <p>The four locations need not be given. Left unset, each defaults to a place below the data
-folder when that place exists: <code class="inline">series/itsg/monthly</code>,
+folder when that place exists: the ITSG release folders
+<code class="inline">series/itsg/&lt;release&gt;/monthly/monthly_n96</code> (laid out like the
+TU Graz server since 12.0.0, read as one series),
 <code class="inline">DDK</code>, <code class="inline">GravIS</code> and the first
 <code class="inline">.nc</code> in <code class="inline">mascon</code>. The order is the setup
 option, the environment variable, the preference, the default;

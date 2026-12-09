@@ -3146,19 +3146,27 @@ methods (Static)
         obj = shSeries(arr);
     end
 
-    function obj = fromFolder(folder, opts)
+    function obj = fromFolder(folders, opts)
         %FROMFOLDER Read every matching gfc file in a folder as a series.
         %   TS = shSeries.fromFolder(FOLDER)
         %   TS = shSeries.fromFolder(dest, Pattern="*n96*.gfc*", Truncate=60)
         %   Convenience wrapper around shSeries.read (sorted by epoch);
-        %   reads, e.g., the ITSG monthly solutions you placed in
-        %   <dataFolder>/series/itsg/monthly (setup_shAnalysis says where
-        %   to download them), or an ICGEM series folder that holds the
-        %   series' .zip as downloaded: the members of the archives in
-        %   FOLDER are read too (shLowLevel.seriesFiles), nothing has to
-        %   be unpacked.
+        %   reads, e.g., the ITSG monthly solutions in
+        %   <dataFolder>/series/itsg/<release>/monthly/monthly_n96
+        %   (setup_shAnalysis says where to download them), or an ICGEM
+        %   series folder that holds the series' .zip as downloaded: the
+        %   members of the archives in FOLDER are read too
+        %   (shLowLevel.seriesFiles), nothing has to be unpacked.
+        %   TS = shSeries.fromFolder([FOLDER1, FOLDER2, ...]) reads one
+        %   series from several folders (v12.0.0), e.g. the two ITSG
+        %   releases shLowLevel.dataLocation("SeriesFolder") returns:
+        %     ts = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));
+        %   An epoch that more than one folder holds is taken from the
+        %   FIRST folder of the list and dropped from the others, so the
+        %   order of the list says which release wins where they overlap.
+        %   Within one folder nothing is dropped, as before.
         %   Outputs
-        %     obj        (1 x 1) shSeries   all gfc(.gz) files of a folder, epoch-sorted
+        %     obj        (1 x 1) shSeries   all gfc(.gz) files of the folder(s), epoch-sorted
         %
         %   Options
         %     Pattern ("*.gfc*")  file pattern inside FOLDER
@@ -3167,17 +3175,44 @@ methods (Static)
         %
         %   Error identifiers
         %     shSeries:fromFolder:noFiles
-        %         FOLDER is not a folder
+        %         FOLDER (or one of the folders) is not a folder, or a
+        %         list of folders holds no matching file
         %
         arguments
-            folder (1,1) string
+            folders (1,:) string {mustBeNonempty}
             opts.Pattern (1,1) string = "*.gfc*"
             opts.Truncate (1,1) double = NaN
         end
-        assert(isfolder(folder), 'shSeries:fromFolder:noFiles', ...
-            'Not a folder: %s', folder);
-        obj = shSeries.read(string(fullfile(char(folder), ...
-            char(opts.Pattern))), Truncate = opts.Truncate);
+        for fo = folders
+            assert(isfolder(fo), 'shSeries:fromFolder:noFiles', ...
+                'Not a folder: %s', fo);
+        end
+        if isscalar(folders)
+            obj = shSeries.read(string(fullfile(char(folders), ...
+                char(opts.Pattern))), Truncate = opts.Truncate);
+            return
+        end
+        % several folders (v12.0.0): read each, the first folder wins an epoch
+        arr = shCoefficients.empty(0, 1);
+        seen = zeros(0, 1);
+        for fo = folders
+            list = shLowLevel.seriesFiles(fo, Pattern = opts.Pattern);
+            list = list(~endsWith(list, ".provenance.json"));
+            here = zeros(0, 1);
+            for k = 1:numel(list)
+                g = shCoefficients.read(list(k));
+                if any(seen == g.epoch), continue; end
+                if ~isnan(opts.Truncate), g = g.truncate(opts.Truncate); end
+                arr(end+1, 1) = g; %#ok<AGROW>
+                here(end+1, 1) = g.epoch; %#ok<AGROW>
+            end
+            seen = [seen; here]; %#ok<AGROW>
+        end
+        if isempty(arr)
+            error('shSeries:fromFolder:noFiles', ...
+                'No file matching %s in %s.', opts.Pattern, strjoin(folders, ", "));
+        end
+        obj = shSeries(arr);
     end
 end
 

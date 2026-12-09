@@ -51,7 +51,9 @@ points ask for geoMap, and they say so before doing any work.
   frozen in `data/gravis`. The pool root is resolved as in every
   astrobayer toolbox: the `DataPool` argument, the `DATAPOOL`
   environment variable, the preference `astrobayer/dataPool`. The data
-  locations default below the data folder (`series/itsg/monthly`,
+  locations default below the data folder (the ITSG release folders
+  `series/itsg/<release>/monthly/monthly_n96`, laid out like the TU Graz
+  server since 12.0.0 and read as one series,
   `DDK`, `GravIS`, `mascon`; `shLowLevel.dataLocation`), or persist
   across sessions via
   `setup_shAnalysis(SeriesFolder=..., GravisFolder=..., DDKFolder=...)`.
@@ -233,13 +235,13 @@ setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
 
 | Test | Needs | Looks in |
 |---|---|---|
-| `testPublishedTrendOnARealSeries` | monthly GSM `.gfc` files, > 24 epochs | `SHX_SERIES_FOLDER` or preference `SeriesFolder`, else `<DataFolder>/series/itsg/monthly` |
+| `testPublishedTrendOnARealSeries` | monthly GSM `.gfc` files, > 24 epochs | `SHX_SERIES_FOLDER` or preference `SeriesFolder`, else the ITSG release folders `<DataFolder>/series/itsg/<release>/monthly/monthly_n96` |
 | `testMasconReaderOnARealFile` | a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC | `SHX_MASCON_FILE` or preference `MasconFile`, else the first `.nc` in `<DataFolder>/mascon` |
 | `testReadGridOnTheGravISGrid` | the GravIS Level-3 TWS grid | `SHX_GRAVIS_FOLDER` or preference `GravisFolder`, else `<DataFolder>/GravIS` |
-| `testGravisChainsRealData` | the GravIS folder, a monthly series and the DDK binaries | `SHX_GRAVIS_FOLDER`, `SHX_SERIES_FOLDER`, `SHX_DDK_FOLDER` or the matching preferences, else their defaults (`GravIS`, `series/itsg/monthly`, `DDK`) |
+| `testGravisChainsRealData` | the GravIS folder, a monthly series and the DDK binaries | `SHX_GRAVIS_FOLDER`, `SHX_SERIES_FOLDER`, `SHX_DDK_FOLDER` or the matching preferences, else their defaults (`GravIS`, the ITSG release folders, `DDK`) |
 | `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions (`ESMGFZ/HAM`, `ESMGFZ/SLAM`) and a series | `SHX_EARTHROTATION_FOLDER` or preference `EarthRotationFolder`, plus the series |
 | `testBridgeGapsAgainstGRACE` | an HLSST series such as HLSST_SLR_COMB2023s, and a series | `SHX_BRIDGE_FOLDER` or preference `BridgeFolder`, plus the series |
-| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `<DataFolder>/series/itsg/sinex` |
+| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `<DataFolder>/series/itsg/<release>/monthly/normals_SINEX` |
 | `testUserSuppliedDDKFiles`, `testRealDDKWbdBinaryFullFile` | the released DDK filters (Lmax 120) | `SHX_DDK_FOLDER` or preference `DDKFolder`, else `<DataFolder>/DDK` |
 
 One speed-tier test needs no data, only time and memory:

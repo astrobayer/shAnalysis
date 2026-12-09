@@ -154,14 +154,28 @@ while the archive is unchanged, and refuses an archive that cannot be
 opened with `shLowLevel:seriesFiles:badArchive`. Nothing is extracted
 into a product folder.
 
+Below `series/itsg/` the folders are those of the server
+(`https://ftp.tugraz.at/pub/ITSG/GRACE/`, v12.0.0): `<release>` is
+`ITSG-Grace2018` or `ITSG-Grace_operational`, and each product keeps the
+server's folder - `monthly/monthly_n<60|96|120>/`,
+`monthly/normals_SINEX/`, `monthly/monthly_background/`,
+`daily_kalman/daily_n40/<yyyy>/`. A recursive download of the server
+lands where the readers look, and `series/itsg/` is itself a mirror
+`downloadData` accepts as `BaseURL`. `shLowLevel.dataLocation("SeriesFolder")`
+returns the `monthly_n96` folders of both releases that exist, and
+`shSeries.fromFolder`, `shLowLevel.seriesFiles` and `standardChain` read
+them as one series; where both hold a month, the first folder of the
+list (ITSG-Grace2018) wins. The flat folders of before v12.0.0 are not
+read (6.6).
+
 | Folder below the pool | Content | Download from | Files | Licence |
 |---|---|---|---|---|
 | `GravityField/TN/` | TN-13 geocenter and TN-14 C20/C30 | https://isdc-data.gfz.de/grace-fo/DOCUMENTS/TECHNICAL_NOTES/ | `TN-13_GEOC_<CSR\|GFZ\|JPL>_RL06.3.txt`, `TN-14_C30_C20_SLR_GSFC.txt` (~0.2 MB) | public technical notes of GFZ, CSR, JPL, NASA GSFC |
 | `GravityField/DDK/` | DDK1-DDK8 decorrelation filters | https://github.com/strawpants/GRACE-filter/tree/master/data/DDK | `Wbd_2-120.a_<1d14\|1d13\|1d12\|5d11\|1d11\|5d10\|1d10\|5d9>p_4` (DDK1..DDK8, 9.8 MB each) | MIT (R. Rietbroek) |
-| `GravityField/series/itsg/monthly/` | ITSG-Grace2018 and ITSG-Grace_operational monthly | https://ftp.tugraz.at/pub/ITSG/GRACE/<ITSG-Grace2018\|ITSG-Grace_operational>/monthly/monthly_n<60\|96\|120>/ | `ITSG-Grace*_n<nmax>_<yyyy-mm>.gfc` (~0.45 MB a month at n96) | TU Graz; cite ITSG-Grace2018 / ITSG-Grace_operational |
-| `GravityField/series/itsg/daily/` | ITSG daily Kalman solutions | https://ftp.tugraz.at/pub/ITSG/GRACE/ITSG-Grace2018/daily_kalman/daily_n40/<yyyy>/ | `ITSG-Grace2018_Kalman_n40_<yyyy-mm-dd>.gfc` | TU Graz |
-| `GravityField/series/itsg/sinex/` | ITSG monthly normal equations (SINEX) | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/normals_SINEX/ | `ITSG-*_n96_<yyyy-mm>.snx.gz` (~0.46 GB a month, as downloaded: readSINEX reads the .gz) | TU Graz |
-| `GravityField/series/itsg/background/` | ITSG monthly-mean background models | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/monthly_background/ | the per-month background `.gfc` files | TU Graz |
+| `GravityField/series/itsg/<ITSG-Grace2018\|ITSG-Grace_operational>/monthly/monthly_n<60\|96\|120>/` | ITSG-Grace2018 and ITSG-Grace_operational monthly | https://ftp.tugraz.at/pub/ITSG/GRACE/<ITSG-Grace2018\|ITSG-Grace_operational>/monthly/monthly_n<60\|96\|120>/ | `ITSG-Grace*_n<nmax>_<yyyy-mm>.gfc` (~0.45 MB a month at n96) | TU Graz; cite ITSG-Grace2018 / ITSG-Grace_operational |
+| `GravityField/series/itsg/<release>/daily_kalman/daily_n40/<yyyy>/` | ITSG daily Kalman solutions | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/daily_kalman/daily_n40/<yyyy>/ | `<release>_Kalman_n40_<yyyy-mm-dd>.gfc` | TU Graz |
+| `GravityField/series/itsg/<release>/monthly/normals_SINEX/` | ITSG monthly normal equations (SINEX) | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/normals_SINEX/ | `ITSG-*_n96_<yyyy-mm>.snx.gz` (~0.46 GB a month, as downloaded: readSINEX reads the .gz) | TU Graz |
+| `GravityField/series/itsg/<release>/monthly/monthly_background/` | ITSG monthly-mean background models | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/monthly_background/ | the per-month background `.gfc` files | TU Graz |
 | `GravityField/series/<group_center_series>/` | ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...) | https://icgem.gfz.de/series | the series' `.zip` archive as downloaded (the server's name), or its monthly `.gfc` files; one folder per series | the producing centre's (ICGEM lists it) |
 | `GravityField/series/GAX/` | AOD1B GAA/GAB/GAC/GAD monthly means | https://icgem.gfz.de/series (GAX products) | one folder per product: `GAX/GAA`, `GAX/GAB`, `GAX/GAC`, `GAX/GAD` | GFZ (AOD1B) |
 | `GravityField/static/` | ICGEM static models | https://icgem.gfz.de/tom_longtime | `<model>.gfc` | the producing centre's (ICGEM lists it) |
@@ -198,7 +212,8 @@ only); lgdToolbox and orbitintegration read its `GravityField/`.
 The fast tests read only these. Nothing goes to `<pool>/Fixtures/shAnalysis`
 any more, and neither that folder nor `<dataFolder>/test_data` is read
 (v9.0.0): place your own SINEX files and released DDK filters in
-`series/itsg/sinex/` and `DDK/`, where the realdata tests read them.
+`series/itsg/<release>/monthly/normals_SINEX/` and `DDK/`, where the
+realdata tests read them.
 
 ### 6.5 Old names, removed in 9.0.0
 
@@ -217,3 +232,22 @@ The `SHX_*` environment variables and the location preferences
 (`SeriesFolder`, `MasconFile`, `GravisFolder`, `DDKFolder`) stay: they
 override the defaults below the pool. `SHX_TESTDATA_FOLDER` and the
 `TestDataFolder` preference are no longer read (v8.0.0).
+
+### 6.6 The ITSG folders of before 12.0.0
+
+v12.0.0 lays `series/itsg/` out like the server (6.1). The flat folders
+of v3.16 to v11 are not read any more, with no fallback; move their
+files once, by name, without renaming them:
+
+| Before 12.0.0 | Since 12.0.0 |
+|---|---|
+| `series/itsg/monthly/ITSG-Grace2018_n<N>_<yyyy-mm>.gfc` | `series/itsg/ITSG-Grace2018/monthly/monthly_n<N>/` |
+| `series/itsg/monthly/ITSG-Grace_operational_n<N>_<yyyy-mm>.gfc` | `series/itsg/ITSG-Grace_operational/monthly/monthly_n<N>/` |
+| `series/itsg/daily/<release>_Kalman_n40_<yyyy>-<mm>-<dd>.gfc` | `series/itsg/<release>/daily_kalman/daily_n40/<yyyy>/` |
+| `series/itsg/sinex/<release>_n96_<yyyy-mm>.snx.gz` | `series/itsg/<release>/monthly/normals_SINEX/` |
+| `series/itsg/background/` (one release's background models) | `series/itsg/<release>/monthly/monthly_background/` |
+
+The release and the degree are in every file name, so the target of a
+file follows from its name. A value set with `setup_shAnalysis(SeriesFolder = ...)`,
+`SHX_SERIES_FOLDER` or the `SeriesFolder` preference still wins over the
+default, and may now list several folders separated by `pathsep`.

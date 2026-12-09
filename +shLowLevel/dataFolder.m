@@ -29,7 +29,10 @@ function folder = dataFolder(removedArg, opts)
 %                                 shLowLevel:dataFolder:removed. Set the
 %                                 pool instead: setup_shAnalysis(DataPool = POOL).
 %
-%   Layout since v3.16: series/itsg/{monthly,daily,sinex,background},
+%   Layout: series/itsg/ laid out like ftp.tugraz.at/pub/ITSG/GRACE
+%   (v12.0.0: <release>/monthly/{monthly_n<N>,normals_SINEX,
+%   monthly_background}, <release>/daily_kalman/daily_n40/<yyyy>; before,
+%   series/itsg/{monthly,daily,sinex,background}, no longer read),
 %   series/<icgem-name>, series/GAX/<product> for temporal products;
 %   static/ for static models; DDK/, TN/ and loveNumbers/ for
 %   auxiliaries. Folder names are case-exact, as docs/DATA_POOL.md
@@ -43,7 +46,8 @@ function folder = dataFolder(removedArg, opts)
 %   The opt-in data locations default below this folder (v6.6.0), when
 %   neither their setup_shAnalysis option, their environment variable
 %   nor their preference is set and the place exists:
-%     SeriesFolder    series/itsg/monthly
+%     SeriesFolder    series/itsg/<ITSG-Grace2018|ITSG-Grace_operational>/
+%                     monthly/monthly_n96, those that exist (v12.0.0)
 %     DDKFolder       DDK
 %     GravisFolder    GravIS
 %     MasconFile      the first *.nc, by name, in mascon

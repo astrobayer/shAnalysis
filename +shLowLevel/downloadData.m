@@ -10,7 +10,9 @@ function [files, info] = downloadData(product, selection, opts)
 %   find it by default. Nothing is ever written into the toolbox folder.
 %
 %   FILES = shLowLevel.downloadData("itsg", MONTHS) downloads ITSG monthly
-%   solutions from TU Graz into series/itsg/monthly: MONTHS is a vector
+%   solutions from TU Graz into series/itsg/<release>/monthly/
+%   monthly_n<Nmax>, the server's own folders (v12.0.0; before, one flat
+%   series/itsg/monthly, which is no longer read): MONTHS is a vector
 %   of years (each expands to twelve months), a string array "YYYY-MM",
 %   or "all" - every month the release folders list at Nmax. Months
 %   before 2017-07 come from ITSG-Grace2018, later ones from
@@ -18,7 +20,11 @@ function [files, info] = downloadData(product, selection, opts)
 %   obtained are reported in info.missing, not raised: those the server
 %   does not offer (the 2017-07..2018-05 gap, dropouts) and those whose
 %   download or check failed alike. Daily = true takes the daily Kalman
-%   solutions (n40) into series/itsg/daily instead.
+%   solutions (n40) into series/itsg/<release>/daily_kalman/daily_n40/
+%   <yyyy> instead. Below series/itsg the pool is then itself a mirror of
+%   ftp.tugraz.at/pub/ITSG/GRACE, usable as BaseURL; the monthly folders
+%   of both releases are read as one series by
+%   shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder")).
 %   FILES = shLowLevel.downloadData("icgem", SERIES) downloads a whole
 %   ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...)
 %   into series/<group_center_series>: SERIES is a series name (exact,
@@ -131,7 +137,9 @@ function [files, info] = downloadData(product, selection, opts)
 %                      of docs/DATA_POOL.md 6.1 for the product. A folder
 %                      inside the toolbox is refused. For "icgem" a given
 %                      Dest receives the series' files directly, without
-%                      the per-series subfolder. Not taken by "all", which
+%                      the per-series subfolder; for "itsg" a given Dest
+%                      receives the files flat, without the server's
+%                      release and product folders. Not taken by "all", which
 %                      writes every product to its pool folder
 %     Update (false)   (1,1) logical  download present files again (safe
 %                      swap: verified before it replaces the old file)
@@ -219,7 +227,9 @@ function [files, info] = downloadData(product, selection, opts)
 %            product  (1,1) string  the product
 %            dest     (1,1) string  the target folder ("icgem" without
 %                     Dest: the series root, each series in its own
-%                     folder below it; List = true: "")
+%                     folder below it; "itsg" without Dest: series/itsg,
+%                     the files in the server's folders below it;
+%                     List = true: "")
 %            fetched  (1,:) string  files downloaded by this call
 %            updated  (1,:) string  files replaced by a fresh copy
 %            skipped  (1,:) string  files left as they were (present, or
@@ -343,7 +353,7 @@ function [files, info] = downloadData(product, selection, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-30 (v9.1.0); "gravis", "loveNumbers", "mascon" and "all" 2026-12-01
 %   (v9.2.0); the ICGEM series archive kept as downloaded 2026-12-01
-%   (v9.3.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   (v9.3.0); the ITSG server layout 2026-12-09 (v12.0.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
