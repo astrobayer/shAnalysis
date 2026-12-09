@@ -1,5 +1,25 @@
 # Changelog
 
+## [11.0.2] - 2026-12-09 - one A8 job per pull request
+
+A PATCH release: CI and one test's reading of the workflow, no function changes.
+
+### CI
+- The hosted job `gates` is gone. Its gates run, in the same order, as the
+  `script` of `matlab-local.yml@v2.1.0`, in Git Bash on A8 before MATLAB
+  starts; the guide is built in a venv there and checked by
+  `doc_sync_audit` with `SHX_GUIDE_REQUIRED`, and uploaded with the
+  job's artifacts. The required check is `local / MATLAB local` alone
+  (Matthias, 2026-12-09: hosted minutes are spent where asked for, the
+  work done on A8 as much as possible).
+- What is given up: the Linux run of the gates, and with it the
+  filename-case coverage Windows forgives.
+
+### Tests
+- `testContract/testDocSyncAuditIsWired` reads the new layout: the gate
+  must sit in the `script:` of the shared workflow's call, before its
+  `command:`. Same count.
+
 ## [11.0.1] - 2026-12-06 - the data-pool convention amended: gracefoReading.downloadItsg
 
 A PATCH release: documentation only, no function changes.

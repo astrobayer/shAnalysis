@@ -26,13 +26,13 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **10.4.0**, 04-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **11.0.2**, 09-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 134 `+shLowLevel` functions (+20 private), 3 root functions. 99 of the 134 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule); v9.2.0 added the GravIS, Love-number and CSR mascon lanes and `"all"`; v9.3.0 added `seriesFiles` (series folders read as downloaded, archives included) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **580 methods / 594 runs**: Correctness 298, Contract 190, Robustness 69, Science 9, Performance 14 methods (28 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 553** (every PR; committed excerpts only), realdata 10, speed 31 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
 | Python oracles | 42 `tools/dev/validate_*.py` (+ `regional_oracle_lib.py`, shared by the WP8 oracles) + `tools/audit/*` | listing |
 | Docs | **25** hand-written `html/*.html` (24 per-entity duplicates retired in v5.0.1, WP6 stage 3; `regionalBasis.html` added in v5.14.0; `fetchITSG.html` and `icgemSeries.html` retired in v8.0.0) + **247 generated `html/ref/*.html`** (one per entity + index, `make_refpages.py`), one shared `html/shAnalysis.css`, `helptoc.xml`, `info.xml`, guide PDF (built by CI and attached to each GitHub release since v5.24.1, not committed - `doc_sync_audit` refuses a tracked copy), generated `html/apiReference.html`. `docs/` holds `apiExamples.json` and, where it was built, the PDF - no HTML page lives outside `html/` (gated). | listing |
-| CI | `gates` job on ubuntu (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, network_call_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + the fast tier on A8/R2026a (`timeout-minutes` 8); no fixture checkout since v8.0.0 - the excerpts are committed in `tests/data/excerpts`; realdata and speed on `workflow_dispatch` (input `tier`) | `.github/workflows/ci.yml` |
+| CI | one job, `local / MATLAB local` on A8 (11.0.2): the gates in Git Bash before MATLAB (help_audit, doc_sync_audit, no_map_renderer, toolbox_dependency_audit, nv_casing_audit, network_call_audit, gate self-tests `tools/tests/`, `count_tests`, `name_coverage`, `class_surface_audit`, `error_id_audit`, `option_values_audit`, `refpages_audit`, `make_demos --check`, `perf_baseline_audit`) + the fast tier on A8/R2026a (`timeout-minutes` 8); no fixture checkout since v8.0.0 - the excerpts are committed in `tests/data/excerpts`; realdata and speed on `workflow_dispatch` (input `tier`) | `.github/workflows/ci.yml` |
 | Namespace | `+shLowLevel` (renamed from `+shx` in v3.0.0). Any memory saying `shx.*` is stale. | README §History |
 
 ### 1.1 Already implemented — do NOT propose again
@@ -915,6 +915,13 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-09 — **11.0.2: one A8 job per pull request** (Matthias, 2026-12-09:
+  "The work is consuming too many resources on Github ... The work shall
+  be done on the A8 runner as much as possible"). The hosted `gates` job is
+  the `script` of `matlab-local.yml@v2.1.0`, same gates, same order; the
+  required check is `local / MATLAB local` alone. Given up: the Linux run
+  of the gates (filename case). `testDocSyncAuditIsWired` reads the new
+  layout; PATCH, no function changes.
 - 2026-12-06 — **11.0.1: the convention amended for gracefoReading.downloadItsg**
   (Matthias, "All approved", 2026-12-05; gracefoReading HANDOVER O-76; asked
   for from lgdToolbox R-140). `docs/DATA_POOL.md` sections 1-5 copied verbatim

@@ -5,8 +5,8 @@ title: "shAnalysis: spherical harmonic analysis for GRACE/GRACE-FO in MATLAB"
 authors:
   - family-names: "Weigelt"
     given-names: "Matthias"
-version: "11.0.1"
-date-released: 2026-12-06
+version: "11.0.2"
+date-released: 2026-12-09
 doi: "10.5281/zenodo.21871298"
 repository-code: "https://github.com/astrobayer/shAnalysis"
 license: MIT
