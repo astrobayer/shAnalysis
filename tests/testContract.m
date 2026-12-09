@@ -1300,9 +1300,11 @@ t1 = shSeries.fromFolder(a);
 t0 = shSeries.read(fullfile(a, '*.gfc*'));
 verifyTrue(testCase, isequaln(t1.Cs, t0.Cs) && isequaln(t1.epochs, t0.epochs) ...
     && isequal(t1.names, t0.names));
-% Truncate and Pattern apply in every folder
-tt = shSeries.fromFolder([a, b], Pattern = "*_2008-0[56].gfc", Truncate = 10);
-verifyEqual(testCase, [tt.nEpochs, tt.nmax], [2, 10]);
+% Truncate and Pattern apply in every folder (dir() wildcards: * and ?
+% only); both folders match 2008-05, and the first wins it
+tt = shSeries.fromFolder([a, b], Pattern = "*_2008-05.gfc", Truncate = 10);
+verifyEqual(testCase, [tt.nEpochs, tt.nmax], [1, 10]);
+verifyEqual(testCase, tt.Cs(:, :, 1), C18(1:11, 1:11));
 % the chain takes the list
 [tc3, rep] = shLowLevel.standardChain([a, b], TN14 = false, Degree1 = "none", ...
     Filter = "none", Quiet = true);
