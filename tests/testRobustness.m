@@ -1686,6 +1686,89 @@ verifyEqual(tc, [sf, srcL], [string(fileparts(want(1))), "default"]);
 verifyEqual(tc, shSeries.fromFolder(sf).nEpochs, 2);
 end
 
+function testDownloadITSGProducts(tc)
+%TESTDOWNLOADITSGPRODUCTS v12.1.0, Product on the ITSG lane: "sinex" and
+%   "background" take every file of <release>/monthly/normals_SINEX or
+%   monthly_background whose name carries the month, as the folder lists
+%   it, into the same folders below series/itsg; a SINEX file that is an
+%   error page is refused and its month is missing; several Products
+%   report "<product> <month>"; "all" is the four; "all" months with
+%   daily (allDaily), Daily beside another Product (badProduct), an
+%   unlisted product folder (emptyFolder) and Product under "all"
+%   (allOption) are refused; List shows the two folders.
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror)); %#ok<NASGU>
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname;
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+rel = fullfile(mir, 'ITSG-Grace2018', 'monthly');
+m96 = fullfile(rel, 'monthly_n96'); mkdir(m96);
+copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-04.gfc'));
+dk = fullfile(mir, 'ITSG-Grace2018', 'daily_kalman', 'daily_n40', '2008');
+mkdir(dk);
+copyfile(fullfile(d, 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc'), dk);
+sx = fullfile(rel, 'normals_SINEX'); mkdir(sx);
+tmp = tempname; mkdir(tmp);
+c2 = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
+for m = ["2008-04", "2008-05"]
+    txt = fullfile(tmp, "ITSG-Grace2018_n96_" + m + ".snx");
+    fid = fopen(txt, 'w'); fprintf(fid, '%%=SNX 2.02 ITSG\n%%ENDSNX\n'); fclose(fid);
+    gzip(char(txt), sx);
+end
+fid = fopen(fullfile(sx, 'ITSG-Grace2018_n96_2008-06.snx.gz'), 'w');
+fprintf(fid, '<html><body>Not Found</body></html>\n'); fclose(fid);
+fid = fopen(fullfile(sx, 'README.txt'), 'w'); fprintf(fid, '2008-04\n'); fclose(fid);
+bg = fullfile(rel, 'monthly_background'); mkdir(bg);
+bgNames = ["ITSG-Grace2018_background_aod1b_2008-04.gfc", ...
+    "ITSG-Grace2018_background_oceanTide_2008-04.gfc"];
+for b = bgNames
+    copyfile(src, fullfile(bg, b));
+end
+[df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+root = string(fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly'));
+% "sinex", every month listed: the error page is refused, README is no product
+[f, i1] = shLowLevel.downloadData("itsg", "all", Product = "sinex", ...
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+verifyEqual(tc, f, root + filesep + "normals_SINEX" + filesep + ...
+    ["ITSG-Grace2018_n96_2008-04.snx.gz", "ITSG-Grace2018_n96_2008-05.snx.gz"]);
+verifyEqual(tc, i1.missing, "2008-06");
+verifyFalse(tc, isfile(fullfile(root, 'normals_SINEX', 'ITSG-Grace2018_n96_2008-06.snx.gz')));
+% "background": every file of the month, routed to ITSG-Grace2018 by epoch
+f = shLowLevel.downloadData("itsg", "2008-04", Product = "background", ...
+    BaseURL = mir, Quiet = true);
+verifyEqual(tc, sort(f), sort(root + filesep + "monthly_background" + filesep + bgNames));
+% several products: one list of files, "<product> <month>" for what is missing
+[f, i3] = shLowLevel.downloadData("itsg", ["2008-04", "2008-07"], ...
+    Product = ["sinex", "monthly"], Release = "ITSG-Grace2018", ...
+    BaseURL = mir, Quiet = true);
+verifyEqual(tc, f, [root + filesep + "monthly_n96" + filesep + ...
+    "ITSG-Grace2018_n96_2008-04.gfc", root + filesep + "normals_SINEX" + ...
+    filesep + "ITSG-Grace2018_n96_2008-04.snx.gz"]);
+verifyEqual(tc, i3.missing, ["monthly 2008-07", "sinex 2008-07"]);
+% "all" is the four; the daily product books its days
+[f, i4] = shLowLevel.downloadData("itsg", "2008-04", Product = "all", ...
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+verifyNumElements(tc, f, 5);
+verifyNumElements(tc, i4.fetched, 1);          % the daily file; the rest was there
+verifyEqual(tc, nnz(startsWith(i4.missing, "daily 2008-04-")), 29);
+% refusals
+verifyError(tc, @() shLowLevel.downloadData("itsg", "all", Product = "all", ...
+    BaseURL = mir, Quiet = true), 'shLowLevel:downloadData:allDaily');
+verifyError(tc, @() shLowLevel.downloadData("itsg", "2008-04", Daily = true, ...
+    Product = "sinex", BaseURL = mir, Quiet = true), ...
+    'shLowLevel:downloadData:badProduct');
+verifyError(tc, @() shLowLevel.downloadData("itsg", "all", Product = "background", ...
+    Release = "ITSG-Grace_operational", BaseURL = mir, Quiet = true), ...
+    'shLowLevel:downloadData:emptyFolder');
+verifyError(tc, @() shLowLevel.downloadData("all", Product = "sinex", Quiet = true), ...
+    'shLowLevel:downloadData:allOption');
+% the catalogue lists the two folders
+T = shLowLevel.downloadData("itsg", List = true, BaseURL = mir);
+verifyEqual(tc, sort(T.product(T.release == "ITSG-Grace2018"))', ...
+    ["background", "daily", "monthly", "sinex"]);
+end
+
 function restoreSeriesLocation(envBack, hadPref, prefBack)
 %RESTORESERIESLOCATION Put SHX_SERIES_FOLDER and the SeriesFolder preference back.
 setenv('SHX_SERIES_FOLDER', envBack);

@@ -1,5 +1,51 @@
 # Changelog
 
+## [12.1.0] - 2026-12-09 - every ITSG product through downloadData
+
+A MINOR release (Matthias, 2026-12-09: "Go ahead with the Product option
+as 12.1.0"): `downloadData("itsg", ...)` fetched the monthly solutions at
+one degree or, with `Daily = true`, the daily ones; the SINEX normal
+equations and the background models had no lane since 9.1.0.
+
+### Added
+- `shLowLevel.downloadData("itsg", MONTHS, Product = ...)`: `"monthly"`
+  (the default, as before), `"daily"`, `"sinex"`
+  (`<release>/monthly/normals_SINEX`), `"background"`
+  (`<release>/monthly/monthly_background`), several of them, or `"all"`
+  for the four. Each lands in the server's folder below `series/itsg`
+  (a given `Dest` stays flat). `downloadData("itsg", 2002:2026,
+  Product = "all")` takes every ITSG product at the default degree in
+  one call.
+- SINEX and background files are not named by the lane: every file of the
+  release's folder whose name carries the month (`YYYY-MM`) is taken, as
+  the server's listing shows it (`*.snx`, `*.snx.gz`; `*.gfc`,
+  `*.gfc.gz`). The names were not readable from the session that built
+  this (TU Graz refused the proxy), so a listing is the only way that
+  cannot guess a name wrong. A month routes to its release by epoch as
+  the monthly solutions do. A SINEX file is checked for gzip magic (not
+  read: ~0.46 GB a month, `readSINEX` reads it where it is used); a
+  background file is read with `shReadGFC`.
+- With several Products, `info.missing` holds `"<product> <month>"`
+  (`"sinex 2010-01"`); with one it is unchanged.
+- `downloadData("itsg", List = true)` lists `sinex` and `background`
+  rows where a release has those folders.
+
+### Unchanged, on purpose
+- `downloadData("all")` still takes the ITSG monthly solutions only, and
+  refuses `Product` (`allOption`): the SINEX files alone are ~0.46 GB a
+  month, and a call that updated the pool would have started to fetch
+  them. `MONTHS = "all"` stays refused for the daily product
+  (`allDaily`), now also when `Product` includes `"daily"`.
+- `Daily = true` is `Product = "daily"`; beside any other Product it is
+  refused (`badProduct`).
+
+### Tests
+- `testRobustness/testDownloadITSGProducts` (new): a local mirror with
+  SINEX, background, monthly and daily files; the refusals; the listing.
+
+### Verdict
+- Tier B: static gates and their self-tests; nothing run in MATLAB.
+
 ## [12.0.0] - 2026-12-09 - the ITSG folders laid out like the server
 
 A MAJOR release: the default ITSG folders move, and the old flat folders

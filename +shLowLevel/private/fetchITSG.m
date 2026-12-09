@@ -1,12 +1,17 @@
 function [files, info] = fetchITSG(months, opts)
-%FETCHITSG ITSG monthly or daily solutions from TU Graz (downloadData's lane).
+%FETCHITSG ITSG solutions, normal equations or background models from TU Graz (downloadData's lane).
 %
 %   Package-private: called by shLowLevel.downloadData("itsg", ...), which
 %   documents the behaviour, the options and the error identifiers.
 %   Restored from shLowLevel.fetchITSG of v7.0.0 (deleted in v8.0.0); the
 %   Catalog selection and the pre-v3.16 layout warning were not restored.
 %
-%   months  numeric years, "YYYY-MM" strings, or "all" (monthly only)
+%   months  numeric years, "YYYY-MM" strings, or "all" (not daily)
+%   Sampling  "monthly" | "daily" (one file per month or day, its name
+%           built here) | "sinex" | "background" (v12.1.0: every file of
+%           <release>/monthly/normals_SINEX or monthly_background whose
+%           name carries the month, found in the folder's listing - their
+%           names are not built, so no guessed name can miss)
 %   files   (1,:) string  present files (new + updated + kept)
 %   info    (1,1) struct  fetched, updated, skipped (paths), missing
 %           (months or days not obtained: not offered, or failed to
@@ -20,12 +25,15 @@ function [files, info] = fetchITSG(months, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4); restored as a private lane by Claude (Opus 5.5),
-%   2026-11-30 (v9.1.0); the server's folder layout 2026-12-09 (v12.0.0).
+%   2026-11-30 (v9.1.0); the server's folder layout 2026-12-09 (v12.0.0);
+%   the SINEX normal equations and the background models 2026-12-09
+%   (v12.1.0).
 arguments
     months = ""
     opts.Dest (1,1) string = ""
     opts.Nmax (1,1) double = NaN
-    opts.Sampling (1,1) string = "monthly"
+    opts.Sampling (1,1) string {mustBeMember(opts.Sampling, ...
+        ["monthly", "daily", "sinex", "background"])} = "monthly"
     opts.Timeout (1,1) double = 60
     opts.Proxy (1,1) string = ""
     opts.Update (1,1) logical = false
@@ -36,13 +44,14 @@ arguments
     opts.BaseDelay (1,1) double
 end
 daily = opts.Sampling == "daily";
+listed = any(opts.Sampling == ["sinex", "background"]);
 if isnan(opts.Nmax)
     if daily, opts.Nmax = 40; else, opts.Nmax = 96; end
 end
 if daily
     assert(opts.Nmax == 40, 'shLowLevel:downloadData:badNmax', ...
         'Daily Kalman solutions are released at n40 only.');
-else
+elseif ~listed                % SINEX and background take what is listed
     assert(any(opts.Nmax == [60, 96, 120]), 'shLowLevel:downloadData:badNmax', ...
         'Monthly solutions: Nmax must be 60, 96, or 120.');
 end
@@ -54,7 +63,6 @@ end
 hopt = retryOptions(opts);
 base = opts.BaseURL;
 localBase = isfolder(base);
-mm = resolveMonths(months, opts, daily, base, localBase);
 % v12.0.0: without Dest every file lands below series/itsg in the
 % server's own folders (<release>/monthly/monthly_n<N>/,
 % <release>/daily_kalman/daily_n40/<yyyy>/), so the pool folder is itself
@@ -65,6 +73,12 @@ if serverLayout
     dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'itsg'));
 end
 if ~isfolder(dest), mkdir(dest); end
+if listed
+    [files, info] = fetchListed(months, opts, hopt, base, localBase, ...
+        dest, serverLayout);
+    return
+end
+mm = resolveMonths(months, opts, daily, base, localBase);
 
 files = strings(1, 0); fetched = files; skipped = files; missing = files;
 updated = files;
@@ -79,14 +93,7 @@ end
 for m = mm
     y = str2double(extractBefore(m, 5));
     mo = str2double(extractAfter(m, 5));
-    frac = y + (mo - 0.5) / 12;
-    if strlength(opts.Release) > 0
-        rel = opts.Release;                      % explicit: no mixing
-    elseif frac < 2017.5
-        rel = "ITSG-Grace2018";
-    else
-        rel = "ITSG-Grace_operational";
-    end
+    rel = releaseOf(m, opts);
     if daily
         days = 1:eomday(y, mo);
     else
@@ -192,4 +199,170 @@ else
     assert(all(ok), 'shLowLevel:downloadData:badMonth', ...
         'Months must be numeric years or "YYYY-MM" strings.');
 end
+end
+
+function rel = releaseOf(m, opts)
+%RELEASEOF The release a month "YYYY-MM" comes from: opts.Release when
+%   given (no mixing), else ITSG-Grace2018 before 2017-07 and
+%   ITSG-Grace_operational from then on.
+y = str2double(extractBefore(m, 5));
+mo = str2double(extractAfter(m, 5));
+frac = y + (mo - 0.5) / 12;
+if strlength(opts.Release) > 0
+    rel = opts.Release;                          % explicit: no mixing
+elseif frac < 2017.5
+    rel = "ITSG-Grace2018";
+else
+    rel = "ITSG-Grace_operational";
+end
+end
+
+function [files, info] = fetchListed(months, opts, hopt, base, localBase, ...
+        dest, serverLayout)
+%FETCHLISTED The SINEX normal equations or the background models of the
+%   months (v12.1.0): every file of <release>/monthly/normals_SINEX
+%   (*.snx, *.snx.gz) or <release>/monthly/monthly_background (*.gfc,
+%   *.gfc.gz) whose name carries the month as YYYY-MM, found in the
+%   folder's listing, read once per release. A month routes to its
+%   release as the monthly solutions do. A month with no such file, or
+%   with a file that did not arrive or pass its check, is in
+%   info.missing; a release folder that cannot be listed leaves its
+%   months there too. "all" takes every month the listings carry and
+%   refuses (emptyFolder) when they carry none. SINEX files are checked
+%   for gzip magic (or, unpacked, not to be an HTML page), not read: one
+%   is ~0.46 GB, and readSINEX reads it where it is used; a background
+%   file is read with shReadGFC.
+if opts.Sampling == "sinex"
+    leaf = 'normals_SINEX';
+    keep = '\.snx(\.gz)?$';
+else
+    leaf = 'monthly_background';
+    keep = '\.gfc(\.gz)?$';
+end
+isAll = (isstring(months) || ischar(months)) && isscalar(string(months)) ...
+    && string(months) == "all";
+if isAll
+    mm = strings(1, 0);
+else
+    mm = resolveMonths(months, opts, false, base, localBase);
+end
+if strlength(opts.Release) > 0
+    rels = opts.Release;
+elseif isAll
+    rels = ["ITSG-Grace2018", "ITSG-Grace_operational"];
+else
+    rels = unique(string(arrayfun(@(m) char(releaseOf(m, opts)), mm, ...
+        'UniformOutput', false)), 'stable');
+end
+names = strings(1, 0); nmonth = names; nrel = names; unlisted = names;
+for rr = rels
+    folder = sprintf("%s/%s/monthly/%s", base, rr, leaf);
+    try
+        nm = folderNames(folder, localBase, opts.Timeout);
+    catch err
+        unlisted(end+1) = rr + " (" + string(err.identifier) + "): " ...
+            + string(err.message); %#ok<AGROW>
+        continue
+    end
+    nm = nm(~cellfun('isempty', regexp(cellstr(nm), keep, 'once')));
+    mo = reshape(string(regexp(cellstr(nm), '(?<!\d)\d{4}-\d{2}(?!\d)', ...
+        'match', 'once')), 1, []);
+    ok = strlength(mo) > 0;
+    names = [names, nm(ok)]; nmonth = [nmonth, mo(ok)]; %#ok<AGROW>
+    nrel = [nrel, repmat(rr, 1, nnz(ok))]; %#ok<AGROW>
+end
+if ~opts.Quiet
+    for u = unlisted
+        fprintf('  %s not listed: %s\n', leaf, u);
+    end
+end
+if isAll
+    mm = sort(unique(nmonth));
+    if isempty(mm)
+        why = "";
+        if ~isempty(unlisted), why = newline + strjoin(unlisted, newline); end
+        error('shLowLevel:downloadData:emptyFolder', ...
+            'No %s file listed in %s/<release>/monthly/%s.%s', ...
+            opts.Sampling, base, leaf, why);
+    end
+end
+s = struct('files', strings(1, 0), 'fetched', strings(1, 0), ...
+    'updated', strings(1, 0), 'skipped', strings(1, 0));
+missing = strings(1, 0);
+for m = mm
+    rel = releaseOf(m, opts);
+    sel = names(nrel == rel & nmonth == m);
+    if isempty(sel)
+        missing(end+1) = m; %#ok<AGROW>
+        if ~opts.Quiet
+            fprintf('  missing %s %s (not listed)\n', opts.Sampling, m);
+        end
+        continue
+    end
+    sub = {char(rel), 'monthly', leaf};
+    for fn = sel
+        url = sprintf("%s/%s/%s", base, strjoin(sub, '/'), fn);
+        if serverLayout
+            fd = fullfile(char(dest), sub{:});
+            if ~isfolder(fd), mkdir(fd); end
+            fp = string(fullfile(fd, fn));
+        else
+            fp = string(fullfile(dest, fn));
+        end
+        if opts.Sampling == "sinex"
+            check = @(f) checkProductFile(f, fn);
+        else
+            check = @(f) shLowLevel.shReadGFC(f);
+        end
+        r = fetchVerifySwap(url, fp, fn, check, localBase, hopt, opts);
+        if r.refreshFailed
+            warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
+        elseif r.mirrorMissing
+            warning('shLowLevel:downloadData:mirrorMissing', '%s', r.warning);
+        end
+        switch r.status
+            case "fetched", s.fetched(end+1) = fp; s.files(end+1) = fp;
+            case "updated", s.updated(end+1) = fp; s.files(end+1) = fp;
+            case {"skipped", "kept"}, s.skipped(end+1) = fp; s.files(end+1) = fp;
+            otherwise
+                missing(end+1) = m; %#ok<AGROW>
+                if ~opts.Quiet
+                    fprintf('  missing %s %s (%s)\n', opts.Sampling, m, r.entry);
+                end
+        end
+    end
+end
+files = s.files;
+info = struct('fetched', s.fetched, 'updated', s.updated, ...
+    'skipped', s.skipped, 'missing', unique(missing, 'stable'), ...
+    'dest', dest, 'base', base);
+end
+
+function names = folderNames(folder, local, timeout)
+%FOLDERNAMES The file names in FOLDER: a local folder's files, or the
+%   last path segment of every link of the server's listing that does not
+%   end in "/" (a subfolder). Errors when the folder cannot be read.
+if local
+    d = dir(char(folder));
+    if isempty(d) && ~isfolder(folder)
+        error('shLowLevel:downloadData:mirrorMissing', ...
+            'not in mirror: %s', folder);
+    end
+    names = reshape(string({d(~[d.isdir]).name}), 1, []);
+    return
+end
+html = "";
+for wfTry = 1:4
+    try
+        html = webread(folder + "/", weboptions('Timeout', timeout));
+        break
+    catch wfME
+        if wfTry == 4, rethrow(wfME); end
+        pause(httpRetryDelay(wfTry, NaN));
+    end
+end
+tok = regexp(char(html), 'href="([^"?#]+)"', 'tokens');
+h = string(cellfun(@(t) t{1}, tok, 'UniformOutput', false));
+h = h(~endsWith(h, "/"));
+names = reshape(unique(string(regexprep(cellstr(h), '^.*/', '')), 'stable'), 1, []);
 end

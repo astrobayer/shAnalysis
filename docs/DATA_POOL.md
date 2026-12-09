@@ -166,7 +166,9 @@ returns the `monthly_n96` folders of both releases that exist, and
 `shSeries.fromFolder`, `shLowLevel.seriesFiles` and `standardChain` read
 them as one series; where both hold a month, the first folder of the
 list (ITSG-Grace2018) wins. The flat folders of before v12.0.0 are not
-read (6.6).
+read (6.6). `downloadData("itsg", ..., Product = ...)` fills all four
+(v12.1.0); the SINEX and background files are taken by month from the
+folder's listing, under the server's names.
 
 | Folder below the pool | Content | Download from | Files | Licence |
 |---|---|---|---|---|
