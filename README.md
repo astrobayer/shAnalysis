@@ -35,7 +35,8 @@ points ask for geoMap, and they say so before doing any work.
   nothing** (v8.0.0): the data go into the data pool,
   `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
   toolbox - by hand, or with `shLowLevel.downloadData` (v9.1.0), the one
-  function that downloads: ITSG monthly and daily solutions, ICGEM
+  function that downloads: ITSG monthly and daily solutions, normal
+  equations (SINEX) and background models (`Product`, v12.1.0), ICGEM
   time-variable series, TN-13/TN-14, DDK filters, AOD1B GAX means,
   GravIS products (the correction tables with the GIA rate, basins,
   grids), the GROOPS Love numbers and CSR's RL06.3 mascon grid, each

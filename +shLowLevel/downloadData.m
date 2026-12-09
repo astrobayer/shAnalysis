@@ -21,7 +21,18 @@ function [files, info] = downloadData(product, selection, opts)
 %   does not offer (the 2017-07..2018-05 gap, dropouts) and those whose
 %   download or check failed alike. Daily = true takes the daily Kalman
 %   solutions (n40) into series/itsg/<release>/daily_kalman/daily_n40/
-%   <yyyy> instead. Below series/itsg the pool is then itself a mirror of
+%   <yyyy> instead. Product chooses what of a month is fetched (v12.1.0):
+%   "monthly" (the default), "daily", "sinex" (the monthly normal
+%   equations, <release>/monthly/normals_SINEX, ~0.46 GB a month),
+%   "background" (<release>/monthly/monthly_background), several of them,
+%   or "all" for the four. SINEX and background files are not named
+%   here: every file of the release's folder whose name carries the
+%   month (YYYY-MM) is taken, as the server's listing shows it. MONTHS =
+%   "all" is refused when Product includes "daily" (allDaily): give years,
+%   e.g. downloadData("itsg", 2002:2026, Product = "all"). Nmax applies to
+%   the monthly solutions; the daily ones are n40, and the SINEX and
+%   background files are taken at whatever degree the folder holds.
+%   Below series/itsg the pool is then itself a mirror of
 %   ftp.tugraz.at/pub/ITSG/GRACE, usable as BaseURL; the monthly folders
 %   of both releases are read as one series by
 %   shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder")).
@@ -75,7 +86,9 @@ function [files, info] = downloadData(product, selection, opts)
 %   Earthdata login and are not downloaded.
 %   FILES = shLowLevel.downloadData("all") downloads or updates every
 %   product above into the pool with its default selection: ITSG monthly
-%   "all" at Nmax, every ICGEM series, TN-13/14, DDK1-8, GAD and GAA, the
+%   "all" at Nmax (the monthly solutions only - the SINEX normal
+%   equations alone are ~0.46 GB a month; fetch the other ITSG products
+%   with "itsg" and Product), every ICGEM series, TN-13/14, DDK1-8, GAD and GAA, the
 %   GravIS default items, every Love number file, the CSR mascon grid.
 %   TN-13/14 and the GravIS correction tables, which change under the
 %   same file name, are always refreshed; everything else present is
@@ -176,8 +189,16 @@ function [files, info] = downloadData(product, selection, opts)
 %                      Not used by "gax", by List = true, or with a Proxy
 %     Nmax (NaN)       (1,1) double  "itsg": 60 | 96 | 120 for the monthly
 %                      solutions, NaN = 96; the daily ones are n40 only
+%                      (Nmax reaches them only when Product is "daily"
+%                      alone), and "sinex" and "background" ignore it
 %     Daily (false)    (1,1) logical  "itsg": the daily Kalman solutions;
-%                      MONTHS = "all" is refused for them (tens of GB)
+%                      MONTHS = "all" is refused for them (tens of GB).
+%                      The same as Product = "daily"; with any other
+%                      Product but the default it is refused (badProduct)
+%     Product ("monthly")  (1,:) string  "itsg": "monthly" | "daily" |
+%                      "sinex" | "background" | "all" - the ITSG products
+%                      to fetch for each month, several allowed; "all" is
+%                      the four. Not taken by "all" (v12.1.0)
 %     Release ("")     (1,1) string  not taken by "all"; "itsg": "ITSG-Grace2018" |
 %                      "ITSG-Grace_operational" pins every month to that
 %                      release ("" routes by epoch); "tn": the TN-13
@@ -220,7 +241,8 @@ function [files, info] = downloadData(product, selection, opts)
 %            archive itself where it was taken whole (v9.3.0), its
 %            members are read with shLowLevel.seriesFiles. With
 %            List = true, the catalogue
-%            table instead (itsg: idx, release, product, nmax, url;
+%            table instead (itsg: idx, release, product ("monthly" |
+%            "daily" | "static" | "sinex" | "background"), nmax, url;
 %            icgem: idx, group, center, series, path, url, zip; a series
 %            path: idx, name, url)
 %     info   (1,1) struct  fields
@@ -238,7 +260,9 @@ function [files, info] = downloadData(product, selection, opts)
 %                     ("NAME (identifier): message")
 %            missing  (1,:) string  "itsg": months (days) not obtained,
 %                     whether not offered or failed to download or parse;
-%                     "itsg" reports these here, not in failed
+%                     "itsg" reports these here, not in failed. With
+%                     several Products each entry is "<product> <month>",
+%                     e.g. "sinex 2010-01"
 %            modes    (1,:) string  "icgem": per selected series, the path
 %                     taken - "archive" | "files" | "present" | "model"
 %            source   (1,1) string  the server or mirror read
@@ -248,6 +272,8 @@ function [files, info] = downloadData(product, selection, opts)
 %
 %   Example
 %     shLowLevel.downloadData("itsg", "all");                % all months, n96
+%     shLowLevel.downloadData("itsg", "all", Product = ["sinex", "background"]);
+%     shLowLevel.downloadData("itsg", 2002:2026, Product = "all");  % every ITSG product
 %     shLowLevel.downloadData("tn", Update = true);          % refresh TN-13/14
 %     shLowLevel.downloadData("ddk", 3);
 %     shLowLevel.downloadData("gravis");                     % aux, basins, TWS grid
@@ -276,9 +302,12 @@ function [files, info] = downloadData(product, selection, opts)
 %     shLowLevel:downloadData:badNmax
 %         "itsg": Nmax not one the product is released at
 %     shLowLevel:downloadData:allDaily
-%         "itsg": MONTHS = "all" with Daily = true
+%         "itsg": MONTHS = "all" with Daily = true, or with a Product
+%         that includes "daily"
 %     shLowLevel:downloadData:emptyFolder
-%         "itsg": MONTHS = "all" and the release folder lists no .gfc
+%         "itsg": MONTHS = "all" and the release folder lists no .gfc;
+%         "sinex", "background": no release folder lists a file of the
+%         product
 %     shLowLevel:downloadData:noITSGRelease
 %         "itsg", List = true: no ITSG release under the base URL
 %     shLowLevel:downloadData:notFound
@@ -306,7 +335,8 @@ function [files, info] = downloadData(product, selection, opts)
 %         warning - "tn" with Quiet = false: the entries of info.failed,
 %         listed once more
 %     shLowLevel:downloadData:badProduct
-%         "gax": a product other than GAA/GAB/GAC/GAD
+%         "gax": a product other than GAA/GAB/GAC/GAD; "itsg": Daily =
+%         true with a Product other than "monthly" or "daily"
 %     shLowLevel:downloadData:noGAXFiles
 %         "gax": a product listed on none of the GAXSeries pages
 %     shLowLevel:downloadData:tooManyFailures
@@ -326,7 +356,7 @@ function [files, info] = downloadData(product, selection, opts)
 %     shLowLevel:downloadData:badAllProduct
 %         "all": a product that is not one of the eight
 %     shLowLevel:downloadData:allOption
-%         "all" with Dest, List, Release, Daily, Catalogue or FileList,
+%         "all" with Dest, List, Release, Daily, Product, Catalogue or FileList,
 %         or with a BaseURL that is not a local folder
 %     shLowLevel:downloadData:mirrorMissing
 %         warning - a local mirror lacks a requested file ("NAME: not in
@@ -353,7 +383,8 @@ function [files, info] = downloadData(product, selection, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-30 (v9.1.0); "gravis", "loveNumbers", "mascon" and "all" 2026-12-01
 %   (v9.2.0); the ICGEM series archive kept as downloaded 2026-12-01
-%   (v9.3.0); the ITSG server layout 2026-12-09 (v12.0.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   (v9.3.0); the ITSG server layout 2026-12-09 (v12.0.0); the ITSG
+%   Product option 2026-12-09 (v12.1.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
@@ -372,6 +403,8 @@ arguments
     opts.BaseDelay (1,1) double {mustBePositive}
     opts.Nmax (1,1) double = NaN
     opts.Daily (1,1) logical = false
+    opts.Product (1,:) string {mustBeNonempty, mustBeMember(opts.Product, ...
+        ["monthly", "daily", "sinex", "background", "all"])} = "monthly"
     opts.Release (1,1) string = ""
     opts.TN14 (1,1) logical = true
     opts.Mode (1,1) string {mustBeMember(opts.Mode, ...
@@ -414,16 +447,36 @@ end
 
 switch product
     case "itsg"
-        o = {'Nmax', opts.Nmax, 'Release', opts.Release, ...
+        prods = itsgProducts(opts);
+        o = {'Release', opts.Release, ...
             'Timeout', timeoutOr(opts, 60), 'Proxy', opts.Proxy, ...
             'Update', opts.Update, 'Quiet', opts.Quiet, 'Dest', opts.Dest};
-        if opts.Daily, o = [o, {'Sampling', "daily"}]; end
         if strlength(opts.BaseURL) > 0, o = [o, {'BaseURL', opts.BaseURL}]; end
         if isempty(selection), selection = ""; end
-        [files, r] = fetchITSG(selection, o{:}, hopt{:});
-        info.dest = r.dest; info.source = r.base;
-        info.fetched = r.fetched; info.updated = r.updated;
-        info.skipped = r.skipped; info.missing = r.missing;
+        several = numel(prods) > 1;
+        if several && any(prods == "daily") && isscalar(string(selection)) ...
+                && string(selection) == "all"
+            error('shLowLevel:downloadData:allDaily', ...
+                ['MONTHS = "all" with a Product that includes "daily" ' ...
+                 'would fetch tens of GB; give years, e.g. 2002:2026.']);
+        end
+        files = strings(1, 0);
+        for p = prods
+            nm = opts.Nmax;
+            if p == "daily" && several, nm = NaN; end   % n40, whatever Nmax
+            [f, r] = fetchITSG(selection, o{:}, 'Nmax', nm, 'Sampling', p, ...
+                hopt{:});
+            files = [files, reshape(string(f), 1, [])]; %#ok<AGROW>
+            info.dest = r.dest; info.source = r.base;
+            info.fetched = [info.fetched, r.fetched];
+            info.updated = [info.updated, r.updated];
+            info.skipped = [info.skipped, r.skipped];
+            if several
+                info.missing = [info.missing, p + " " + r.missing];
+            else
+                info.missing = r.missing;
+            end
+        end
 
     case "icgem"
         if isempty(selection) || ((isstring(selection) || ischar(selection)) ...
@@ -598,6 +651,9 @@ end
 prods = allP(ismember(allP, prods));            % the fixed order
 taken = ["Dest", "List", "Release", "Daily", "Catalogue", "FileList"];
 given = taken(arrayfun(@(n) isfield(opts, n) && ~isDefault(opts.(n)), taken));
+if ~isequal(opts.Product, "monthly")
+    given = [given, "Product"];
+end
 if ~isempty(given)
     error('shLowLevel:downloadData:allOption', ...
         ['%s is not taken by "all": every product goes to its pool ' ...
@@ -684,6 +740,25 @@ if ~opts.Quiet
         numel(info.updated), numel(info.skipped), numel(info.failed), ...
         numel(info.missing), info.dest);
 end
+end
+
+function prods = itsgProducts(opts)
+%ITSGPRODUCTS The ITSG products Product and Daily select, in the fixed
+%   order monthly, daily, sinex, background; Daily = true is Product =
+%   "daily" and is refused beside any other Product but the default.
+order = ["monthly", "daily", "sinex", "background"];
+want = opts.Product;
+if any(want == "all"), want = order; end
+if opts.Daily
+    if ~all(want == "monthly" | want == "daily")
+        error('shLowLevel:downloadData:badProduct', ...
+            ['Daily = true is Product = "daily"; it cannot be combined ' ...
+             'with Product = "%s". Give Product alone.'], ...
+            strjoin(opts.Product, '", "'));
+    end
+    want = "daily";
+end
+prods = order(ismember(order, want));
 end
 
 function tf = isDefault(v)

@@ -4,7 +4,10 @@ function [T, info] = listITSG(opts)
 %   Package-private: called only through shLowLevel.downloadData, which
 %   documents the behaviour, the options and the error identifiers.
 %
-%   T  idx, release, product ("monthly" | "daily" | "static"), nmax, url.
+%   T  idx, release, product ("monthly" | "daily" | "static" | "sinex" |
+%      "background"), nmax, url. "sinex" and "background" are the
+%      monthly folders normals_SINEX and monthly_background (v12.1.0),
+%      nmax NaN.
 %   BaseURL may be a local mirror folder, walked instead of scraped.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
@@ -35,6 +38,12 @@ for r = rel
             if isfinite(nm)
                 rows(end+1, :) = {r, "monthly", nm, ...
                     join([base, r, "monthly", v], "/")}; %#ok<AGROW>
+            end
+        end
+        for pv = ["normals_SINEX", "sinex"; "monthly_background", "background"]'
+            if any(mv == pv(1))
+                rows(end+1, :) = {r, pv(2), NaN, ...
+                    join([base, r, "monthly", pv(1)], "/")}; %#ok<AGROW>
             end
         end
     end

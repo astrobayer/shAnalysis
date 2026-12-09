@@ -2,7 +2,8 @@ function checkProductFile(f, name)
 %CHECKPRODUCTFILE Refuse a download that is not the product it is named as.
 %
 %   Package-private: called only through shLowLevel.downloadData's lanes
-%   (fetchGravIS, fetchMascon), which keep a fresh copy only when this
+%   (fetchGravIS, fetchMascon, and fetchITSG for the SINEX normal
+%   equations since v12.1.0), which keep a fresh copy only when this
 %   returns. Refused, with shLowLevel:downloadData:badFile: an empty file;
 %   an HTML page under a data name (a server's error page with status
 %   200); a .nc without netCDF magic or whose header ncinfo cannot read; a
