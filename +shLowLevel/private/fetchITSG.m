@@ -9,8 +9,9 @@ function [files, info] = fetchITSG(months, opts)
 %   months  numeric years, "YYYY-MM" strings, or "all" (not daily)
 %   Sampling  "monthly" | "daily" (one file per month or day, its name
 %           built here) | "sinex" | "background" (v12.1.0: every file of
-%           <release>/monthly/normals_SINEX or monthly_background whose
-%           name carries the month, found in the folder's listing - their
+%           <release>/monthly/normals_SINEX/monthly_n<Nmax> (v12.1.1; Nmax
+%           96 or 120) or <release>/monthly/monthly_background whose name
+%           carries the month, found in the folder's listing - their
 %           names are not built, so no guessed name can miss)
 %   files   (1,:) string  present files (new + updated + kept)
 %   info    (1,1) struct  fetched, updated, skipped (paths), missing
@@ -27,7 +28,8 @@ function [files, info] = fetchITSG(months, opts)
 %   2026-08-07 (v2.4); restored as a private lane by Claude (Opus 5.5),
 %   2026-11-30 (v9.1.0); the server's folder layout 2026-12-09 (v12.0.0);
 %   the SINEX normal equations and the background models 2026-12-09
-%   (v12.1.0).
+%   (v12.1.0); the SINEX folder per degree, read from the server's
+%   listing, 2026-12-09 (v12.1.1).
 arguments
     months = ""
     opts.Dest (1,1) string = ""
@@ -51,7 +53,12 @@ end
 if daily
     assert(opts.Nmax == 40, 'shLowLevel:downloadData:badNmax', ...
         'Daily Kalman solutions are released at n40 only.');
-elseif ~listed                % SINEX and background take what is listed
+elseif opts.Sampling == "sinex"
+    % normals_SINEX holds monthly_n96 and monthly_n120 (the server's
+    % listing, 2026-12-09); there is no n60 normal equation
+    assert(any(opts.Nmax == [96, 120]), 'shLowLevel:downloadData:badNmax', ...
+        'The SINEX normal equations are released at n96 and n120 only.');
+elseif ~listed                % the background models take what is listed
     assert(any(opts.Nmax == [60, 96, 120]), 'shLowLevel:downloadData:badNmax', ...
         'Monthly solutions: Nmax must be 60, 96, or 120.');
 end
@@ -220,9 +227,11 @@ end
 function [files, info] = fetchListed(months, opts, hopt, base, localBase, ...
         dest, serverLayout)
 %FETCHLISTED The SINEX normal equations or the background models of the
-%   months (v12.1.0): every file of <release>/monthly/normals_SINEX
-%   (*.snx, *.snx.gz) or <release>/monthly/monthly_background (*.gfc,
-%   *.gfc.gz) whose name carries the month as YYYY-MM, found in the
+%   months (v12.1.0): every file of <release>/monthly/normals_SINEX/
+%   monthly_n<Nmax> (*.snx, *.snx.gz; v12.1.1: the folder holds one
+%   subfolder per degree, not the files) or <release>/monthly/
+%   monthly_background (*.gfc, *.gfc.gz) whose name carries the month as
+%   YYYY-MM, found in the
 %   folder's listing, read once per release. A month routes to its
 %   release as the monthly solutions do. A month with no such file, or
 %   with a file that did not arrive or pass its check, is in
@@ -233,12 +242,13 @@ function [files, info] = fetchListed(months, opts, hopt, base, localBase, ...
 %   is ~0.46 GB, and readSINEX reads it where it is used; a background
 %   file is read with shReadGFC.
 if opts.Sampling == "sinex"
-    leaf = 'normals_SINEX';
+    leaf = {'normals_SINEX', sprintf('monthly_n%d', opts.Nmax)};
     keep = '\.snx(\.gz)?$';
 else
-    leaf = 'monthly_background';
+    leaf = {'monthly_background'};
     keep = '\.gfc(\.gz)?$';
 end
+leafURL = strjoin(leaf, '/');
 isAll = (isstring(months) || ischar(months)) && isscalar(string(months)) ...
     && string(months) == "all";
 if isAll
@@ -256,7 +266,7 @@ else
 end
 names = strings(1, 0); nmonth = names; nrel = names; unlisted = names;
 for rr = rels
-    folder = sprintf("%s/%s/monthly/%s", base, rr, leaf);
+    folder = sprintf("%s/%s/monthly/%s", base, rr, leafURL);
     try
         nm = folderNames(folder, localBase, opts.Timeout);
     catch err
@@ -273,7 +283,7 @@ for rr = rels
 end
 if ~opts.Quiet
     for u = unlisted
-        fprintf('  %s not listed: %s\n', leaf, u);
+        fprintf('  %s not listed: %s\n', leafURL, u);
     end
 end
 if isAll
@@ -283,7 +293,7 @@ if isAll
         if ~isempty(unlisted), why = newline + strjoin(unlisted, newline); end
         error('shLowLevel:downloadData:emptyFolder', ...
             'No %s file listed in %s/<release>/monthly/%s.%s', ...
-            opts.Sampling, base, leaf, why);
+            opts.Sampling, base, leafURL, why);
     end
 end
 s = struct('files', strings(1, 0), 'fetched', strings(1, 0), ...
@@ -299,7 +309,7 @@ for m = mm
         end
         continue
     end
-    sub = {char(rel), 'monthly', leaf};
+    sub = [{char(rel), 'monthly'}, leaf];
     for fn = sel
         url = sprintf("%s/%s/%s", base, strjoin(sub, '/'), fn);
         if serverLayout

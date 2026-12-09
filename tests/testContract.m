@@ -1203,7 +1203,7 @@ writeText(fullfile(df, 'series', 'itsg', 'monthly', 'a.gfc'), "x");
 verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "itsgMonthly"));
 m96 = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly', 'monthly_n96');
 mkdir(m96); writeText(fullfile(m96, 'a.gfc'), "x");
-sx = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly', 'normals_SINEX');
+sx = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly', 'normals_SINEX', 'monthly_n96');
 mkdir(sx); writeText(fullfile(sx, 'a.snx.gz'), "x");
 dk = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'daily_kalman', 'daily_n40', '2008');
 mkdir(dk); writeText(fullfile(dk, 'b.gfc'), "x");

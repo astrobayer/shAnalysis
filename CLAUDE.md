@@ -26,7 +26,7 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **12.1.0**, 09-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **12.1.1**, 09-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 134 `+shLowLevel` functions (+20 private), 3 root functions. 99 of the 134 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule); v9.2.0 added the GravIS, Love-number and CSR mascon lanes and `"all"`; v9.3.0 added `seriesFiles` (series folders read as downloaded, archives included) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **580 methods / 594 runs**: Correctness 298, Contract 190, Robustness 69, Science 9, Performance 14 methods (28 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 553** (every PR; committed excerpts only), realdata 10, speed 31 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
@@ -915,6 +915,21 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-09 — **12.1.1: the ITSG SINEX folder per degree, read from the
+  server** (Matthias, 2026-12-09, reporting `downloadData("itsg", "all",
+  Product = ["monthly", "sinex", "background"])` failing with
+  `emptyFolder`). 12.1.0 guessed that `normals_SINEX` holds the files; the
+  listing, read this time through the environment "astrobayer toolboxes"
+  (ftp.tugraz.at allowed), shows only `monthly_n96/` and `monthly_n120/`
+  in it, the files `<release>_n<N>_<yyyy-mm>.snx.gz` below. The lane
+  reads `normals_SINEX/monthly_n<Nmax>`; `Nmax = 60` is refused, and
+  with several Products before anything is fetched, rather than silently
+  taking n96 for the SINEX beside an n60 monthly series. The background
+  folder is flat as guessed (12 `model_<name>_<yyyy-mm>.gfc` a month).
+  The 12.1.0 test mirror held the guess, so it passed (6.3: a test built
+  from the code's own assumption cannot see it). PATCH: a documented call
+  that failed now works; `Nmax = 60` with "sinex", ignored before, is
+  refused, but no such call ever downloaded a file.
 - 2026-12-09 — **12.1.0: every ITSG product through `downloadData`**
   (Matthias, 2026-12-09: "Go ahead with the Product option as 12.1.0", on
   the proposal of a `Product` option for the ITSG lane). `Product =
@@ -1896,7 +1911,8 @@ The last releases only; the full board, in version order, is
 | v11.0.0 (the deprecated names of 10.4.0-10.6.0 removed, removedName guards for the prefix names, D-002/D-003/D-007/D-009, migration table in CHANGELOG; MAJOR) | ☑ 15 CI gates + api_audit + mlint (46 files) + make_demos + 15 self-test suites, 0 findings, on a clean clone (tripwires 674 runs, 42 class methods); guide built | ◑ **Tier A on MATTHIASPC**: fast tier predicted 633 (618 + 15), ran 633 - 633 passed, 0 failed, 6 warnings as before; with the current names every lane's probe is isequaln to 10.7.0 | ☑ A8 run 47518394276 on `08519e9e`: 633 tests (fast tier), all passed; gates green | ☑ #205 → `36854484`, released |
 | v11.0.1 (DATA_POOL.md section 4 amended: gracefoReading.downloadItsg, O-76; doc only) | ☑ gates as listed in §3.4 + make_demos + self-test suites, 0 findings (PR body) | ◑ **Tier B** for the toolbox (no MATLAB file changed but `Contents.m`'s version line); count unchanged | ◐ pending | ◐ pending |
 | v12.0.0 (the ITSG folders laid out like the server; `SeriesFolder` a folder list; `fromFolder`/`seriesFiles`/`standardChain` take a list, the first folder wins an epoch; MAJOR) | ☑ 16 gates + mlint (17 files) + make_demos + 15 self-test suites, 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 676 runs (Contract 267, Robustness 70), fast tier 635. ☑ **A8 at `d97fd0a`: 635 tests (fast tier), all passed** after one red round (`dir()` takes no `[56]`, fixed in the test) | ☑ PR #210 | ☑ #210 → `d0d41ff`, released |
-| v12.1.0 (`downloadData("itsg", ..., Product = ...)`: SINEX and background by listing, several products, "all"; MINOR) | ☑ gates of §3.4 + mlint + make_demos + self-test suites, 0 findings (see PR) | ◑ **Tier B** (no MATLAB in the session); predicted 677 runs (Robustness 71), fast tier 636. The new test has not run | ◐ pending | ◐ pending |
+| v12.1.0 (`downloadData("itsg", ..., Product = ...)`: SINEX and background by listing, several products, "all"; MINOR) | ☑ gates of §3.4 + mlint + make_demos + self-test suites, 0 findings (see PR) | ◑ **Tier B** (no MATLAB in the session); predicted 677 runs (Robustness 71), fast tier 636. ☑ A8 green on PR #211; the SINEX lane then failed on the real server (12.1.1) | ☑ PR #211 | ☑ #211 → `dc50f21`, released |
+| v12.1.1 (the ITSG SINEX folder per degree, `normals_SINEX/monthly_n<96\|120>`, read from the server's listing; `Nmax = 60` with "sinex" refused; PATCH) | ☑ gates of §3.4 + mlint + make_demos + self-test suites, 0 findings (see PR) | ◑ **Tier B** (no MATLAB in the session); no test method added: 677 runs, fast tier 636. The extended test has not run | ◐ pending | ◐ pending |
 | v9.3.0 (the data pool as downloaded: `seriesFiles`, the ICGEM series `.zip` kept and read in place, DATA_POOL.md sections 1-5 revised) | ☑ 18 gates + mlint (14 files) + make_demos + 15 self-test suites (290 passed, 1 skipped), 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 515 runs (Robustness 66); CI pending | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |
@@ -1928,6 +1944,7 @@ One line per rule; the incident behind each, with its numbers, is in
 - Identity tests need an identifiable, stationary model, asserted in the test; two rounding paths through an explosive one drift.
 - A dense product rounds differently for a different row count; compare routes where the product is exact.
 - Write error identifiers whole in tests - the PINS and DRIVEN rules read literals.
+- A mirror test built from the code's own guess of a server layout passes with it; read the real listing before writing the fixture (12.1.1).
 - Tripwire counts in the self-tests (`EXPECTED_RUNS`, raising-method counts) move with the surface; bump them with a comment.
 
 **Gates and instruments**
