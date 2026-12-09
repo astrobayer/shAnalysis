@@ -316,7 +316,8 @@ story += tbl(["Test", "What it needs", "Where it looks"], [
     ["testPublishedTrendOnARealSeries (testScience)",
      "a folder of monthly GSM .gfc files, more than 24 epochs",
      "SHX_SERIES_FOLDER or preference SeriesFolder, else "
-     "&lt;DataFolder&gt;/series/itsg/monthly"],
+     "the ITSG release folders &lt;DataFolder&gt;/series/itsg/"
+     "&lt;release&gt;/monthly/monthly_n96"],
     ["testMasconReaderOnARealFile (testRobustness)",
      "a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC",
      "SHX_MASCON_FILE or preference MasconFile, else the first .nc "
@@ -329,7 +330,7 @@ story += tbl(["Test", "What it needs", "Where it looks"], [
      "the GravIS folder, a monthly series and the DDK binaries",
      "SHX_GRAVIS_FOLDER, SHX_SERIES_FOLDER and SHX_DDK_FOLDER, or the "
      "preferences GravisFolder, SeriesFolder and DDKFolder, else their "
-     "defaults (GravIS, series/itsg/monthly, DDK)"],
+     "defaults (GravIS, the ITSG release folders, DDK)"],
     ["testExcitationAgainstESMGFZ (testScience)",
      "the ESMGFZ angular momentum functions (ESMGFZ/HAM, ESMGFZ/SLAM) "
      "and a monthly series",
@@ -340,7 +341,7 @@ story += tbl(["Test", "What it needs", "Where it looks"], [
      "SHX_BRIDGE_FOLDER or preference BridgeFolder, plus the series"],
     ["testUserSuppliedSINEXFiles (testRobustness)",
      "ITSG monthly SINEX files (*.snx, *.snx.gz)",
-     "&lt;DataFolder&gt;/series/itsg/sinex"],
+     "&lt;DataFolder&gt;/series/itsg/&lt;release&gt;/monthly/normals_SINEX"],
     ["testUserSuppliedDDKFiles, testRealDDKWbdBinaryFullFile "
      "(testRobustness)",
      "the released DDK filters (Lmax 120)",
@@ -981,8 +982,8 @@ story += [para("21. Time-variable decorrelation: the VDK/VADER filter "
                "(b) the resulting gain damps degrees where noise wins. "
                "VDK recomputes the gain every month from the measured N."),
           *code("""idx = shLowLevel.shIndex(96, Nmin= 2);
-f = fullfile(shLowLevel.dataFolder(), "series", "itsg", "sinex", ...
-    "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB, downloaded by hand
+f = fullfile(shLowLevel.dataFolder(), "series", "itsg", "ITSG-Grace_operational", ...
+    "monthly", "normals_SINEX", "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB
 snx = shLowLevel.readSINEX(f, Idx = idx);          % N + x in idx order
 [ab, ~] = shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs);
 xf = shLowLevel.vdkApply(snx.x, snx.M, idx.n, ab(6, :), Alpha = 1);""")]
@@ -1102,7 +1103,8 @@ story += [para("26. Daily solutions and near-real-time monitoring "
                "(v3.14 stage 2)", "h2"),
           para("Monthly fields cannot see a two-week flood wave. The ITSG "
                "daily Kalman solutions (n40, one gfc per day, in "
-               "&lt;DataFolder&gt;/series/itsg/daily) can &mdash; Gouweleeuw et al. "
+               "&lt;DataFolder&gt;/series/itsg/&lt;release&gt;/daily_kalman/daily_n40/"
+               "&lt;yyyy&gt;) can &mdash; Gouweleeuw et al. "
                "(2018) tracked major Ganges&ndash;Brahmaputra floods this "
                "way. hydroExtremeIndex switches automatically to a "
                "day-of-year climatology on daily input: means per exact "
@@ -2343,7 +2345,7 @@ shLowLevel.dataFolder()                       % <DATAPOOL>/GravityField by defau
 fprintf("%s\\n", lines);                       % [ok] / [missing], as setup prints
 W5 = shLowLevel.readDDK("DDK5");              % by name, from <DataFolder>/DDK
 g = shCoefficients.read(fullfile(shLowLevel.dataFolder(), "static", "EGM2008.gfc"));
-ts = shSeries.fromFolder(fullfile(shLowLevel.dataFolder(), "series", "itsg", "monthly"));
+ts = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));   % both ITSG releases
 """)
 story += [para("The setup downloads nothing. The catalogue names, for each "
                "of the twelve products below &lt;pool&gt;/GravityField, the "
@@ -3035,10 +3037,11 @@ story += [para("<b>The SINEX and background products.</b> The ITSG "
                "are NOT the AOD1B GAX split - dealiasing is the closest "
                "GAC counterpart and no GAD substitute. Both are "
                "downloaded by hand into &lt;DataFolder&gt;/series/itsg/"
-               "sinex and .../background (the catalogue gives the "
-               "server folders).")]
-story += code("""s = fullfile(shLowLevel.dataFolder(), "series", "itsg", "sinex", ...
-    "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB
+               "&lt;release&gt;/monthly/normals_SINEX and "
+               ".../monthly_background, the server's own folders "
+               "(v12.0.0).")]
+story += code("""s = fullfile(shLowLevel.dataFolder(), "series", "itsg", "ITSG-Grace_operational", ...
+    "monthly", "normals_SINEX", "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB
 snx = shLowLevel.readSINEX(s, Only = "estimate");""")
 story += [para("<b>VDK decorrelation - the reason the SINEX product "
                "matters.</b> With the monthly normal-equation matrices "
@@ -3090,7 +3093,8 @@ story += [para("<b>Flood and drought indices per cell or basin.</b> "
                "sigma option (1.4826 MAD) survives single corrupt "
                "months that inflate the classical sigma sixfold. "
                "STAGE 2 is live too: on the ITSG daily Kalman "
-               "solutions (&lt;DataFolder&gt;/series/itsg/daily, 365 files/yr, "
+               "solutions (&lt;DataFolder&gt;/series/itsg/&lt;release&gt;/daily_kalman/"
+               "daily_n40/&lt;yyyy&gt;, 365 files/yr, "
                "n40) the index switches to a day-of-year climatology "
                "- per-DOY means, sigma from the RESIDUALS in a "
                "circular 31-day window that wraps December into "
@@ -3127,9 +3131,10 @@ story += [para("<b>Offline by design.</b> No chain ever fetches: "
                "setpref-persistent) and dataFolder() - the data "
                "pool's GravityField folder - as the root for "
                "fetch targets; at the bottom the shipped freezes. The "
-               "on-disk layout since v3.16 is uniform: temporal "
-               "products under series/ (series/itsg/monthly|daily|"
-               "sinex|background, series/&lt;group&gt;_&lt;center&gt;_&lt;series&gt; "
+               "on-disk layout is uniform: temporal "
+               "products under series/ (series/itsg/ laid out like the "
+               "TU Graz server since v12.0.0, &lt;release&gt;/monthly/"
+               "monthly_n96 and so on; series/&lt;group&gt;_&lt;center&gt;_&lt;series&gt; "
                "for an ICGEM series, "
                "series/GAX/&lt;product&gt;), static models under "
                "static/, auxiliaries under DDK/ and TN/; the fetchers "
@@ -3507,7 +3512,8 @@ story += bullets([
     "(v2.5; 256 paired months each, cross-provider C10 correlation "
     "0.995); SINEX against ITSG monthly files and synthetic fixtures "
     "&mdash; COST-G/other SINEX dialects may need parser tweaks (put "
-    "SINEX files into &lt;DataFolder&gt;/series/itsg/sinex; the "
+    "SINEX files into &lt;DataFolder&gt;/series/itsg/&lt;release&gt;/"
+    "monthly/normals_SINEX; the "
     "realdata discovery test picks them up).",
     "DDK: all eight released Wbd binaries parsed and gain-ordering "
     "validated (v2.5); a discovery test re-checks whatever subset is "

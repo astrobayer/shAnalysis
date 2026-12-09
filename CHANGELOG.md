@@ -1,5 +1,72 @@
 # Changelog
 
+## [12.0.0] - 2026-12-09 - the ITSG folders laid out like the server
+
+A MAJOR release: the default ITSG folders move, and the old flat folders
+are not read any more (Matthias, 2026-12-09: "Go ahead with the ITSG
+server layout as 12.0.0"). Before it, `series/itsg/monthly` mixed both
+releases and every degree in one folder, beside `daily`, `sinex` and
+`background`; `docs/DATA_POOL.md` section 2 says the folders below a
+product are the server's.
+
+### Changed
+- `shLowLevel.downloadData("itsg", ...)` without `Dest` writes below
+  `<dataFolder>/series/itsg` in the folders of
+  `ftp.tugraz.at/pub/ITSG/GRACE`: `<release>/monthly/monthly_n<N>/`, and
+  with `Daily = true` `<release>/daily_kalman/daily_n40/<yyyy>/`.
+  `info.dest` is `series/itsg`. A given `Dest` still receives the files
+  flat. The pool's `series/itsg` is then itself a mirror that `BaseURL`
+  accepts.
+- `shLowLevel.dataLocation("SeriesFolder")` defaults to the `monthly_n96`
+  folders of `ITSG-Grace2018` and `ITSG-Grace_operational` that exist, in
+  that order: a 1 x K string. A value in `SHX_SERIES_FOLDER`, the
+  `SeriesFolder` preference or `setup_shAnalysis(SeriesFolder = ...)` may
+  list folders separated by `pathsep` and comes back split; `MustExist`
+  needs every folder of a list.
+- `shLowLevel.dataCatalogue` and `docs/DATA_POOL.md` 6.1 name the server's
+  folders for the four ITSG products (monthly, daily, `normals_SINEX`,
+  `monthly_background`). A folder with placeholders counts a file only
+  in a folder of that shape (`<a|b>` one of the names, `<word>` any
+  folder), so a SINEX or daily file no longer marks the monthly product
+  present. The daily row names `<release>`, as the lane writes it.
+
+### Added
+- `shSeries.fromFolder`, `shLowLevel.seriesFiles` and
+  `shLowLevel.standardChain` take a list of folders, read as one series.
+  An epoch held by more than one folder is taken from the FIRST folder
+  of the list (with the default, ITSG-Grace2018 wins an overlap, as
+  `downloadData`'s routing by epoch did); within one folder nothing is
+  dropped. One folder is read as before.
+- `docs/DATA_POOL.md` 6.6: where each file of the old folders goes.
+
+### Fixed
+- `standardChain(Reference = ...)` read the series' tide system from
+  `fullfile(folder, <first file name>)`, which missed a member of a
+  series archive; it reads the first file by its full path.
+
+### Migration (no fallback)
+| Before 12.0.0 | Since 12.0.0 |
+|---|---|
+| `series/itsg/monthly/<release>_n<N>_<yyyy-mm>.gfc` | `series/itsg/<release>/monthly/monthly_n<N>/` |
+| `series/itsg/daily/<release>_Kalman_n40_<yyyy-mm-dd>.gfc` | `series/itsg/<release>/daily_kalman/daily_n40/<yyyy>/` |
+| `series/itsg/sinex/*.snx.gz` | `series/itsg/<release>/monthly/normals_SINEX/` |
+| `series/itsg/background/` | `series/itsg/<release>/monthly/monthly_background/` |
+| `dataLocation("SeriesFolder")` returns one folder | returns 1 x K folders; pass it on unchanged |
+
+The server names of `normals_SINEX` and `monthly_background` are those
+the catalogue already used; the live listing was not reachable from the
+session that built this release.
+
+### Tests
+- `testContract/testFromFolderReadsSeveralFoldersFirstWins` (new);
+  `testRobustness/testDownloadITSGIntoTheServerLayout` (new);
+  `testDataLocationsDefaultBelowTheDataFolder` and
+  `testSetupPrintsTheDataCatalogue` follow the new folders and pin that
+  the flat ones are not read; the real-data tests take a folder list.
+
+### Verdict
+- Tier B: static gates and their self-tests; nothing run in MATLAB.
+
 ## [11.0.2] - 2026-12-09 - one A8 job per pull request
 
 A PATCH release: CI and one test's reading of the workflow, no function changes.

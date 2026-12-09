@@ -78,7 +78,8 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 %     Climatology ("auto") "monthly" | "doy" | "auto" (daily data -
 %                         median epoch spacing < 20 days - selects
 %                         "doy"). The DOY mode is stage 2: daily
-%                         Kalman solutions (<dataFolder>/series/itsg/daily)
+%                         Kalman solutions (<dataFolder>/series/itsg/
+%                         <release>/daily_kalman/daily_n40/<yyyy>)
 %                         track short-lived floods that monthly
 %                         solutions miss (Gouweleeuw et al. 2018,
 %                         Ganges-Brahmaputra). Two-stage construction,

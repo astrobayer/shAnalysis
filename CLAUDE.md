@@ -26,7 +26,7 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **11.0.2**, 09-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **12.0.0**, 09-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 134 `+shLowLevel` functions (+20 private), 3 root functions. 99 of the 134 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule); v9.2.0 added the GravIS, Love-number and CSR mascon lanes and `"all"`; v9.3.0 added `seriesFiles` (series folders read as downloaded, archives included) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **580 methods / 594 runs**: Correctness 298, Contract 190, Robustness 69, Science 9, Performance 14 methods (28 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 553** (every PR; committed excerpts only), realdata 10, speed 31 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
@@ -915,6 +915,24 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-09 — **12.0.0: the ITSG folders laid out like the server** (Matthias,
+  2026-12-09: "Go ahead with the ITSG server layout as 12.0.0", on a
+  proposal answering "setup expects ITSG-Grace2018 at series\itsg\monthly
+  but there are monthly products of different kind and also SINEX
+  files"). `series/itsg/` mirrors `ftp.tugraz.at/pub/ITSG/GRACE`
+  (`<release>/monthly/monthly_n<N>`, `normals_SINEX`, `monthly_background`,
+  `daily_kalman/daily_n40/<yyyy>`), as DATA_POOL.md section 2 already asked;
+  the flat folders are not read, no fallback (MAJOR). Because one series
+  now spans two release folders, `SeriesFolder` is a 1 x K list
+  (`pathsep` in the variable or preference) and `fromFolder`,
+  `seriesFiles` and `standardChain` take a list. **An epoch held by two
+  folders comes from the first** - the default order puts ITSG-Grace2018
+  first, which is what `downloadData`'s routing by epoch (before 2017-07)
+  did; within one folder nothing is dropped, as before. A given `Dest`
+  stays flat. The names `normals_SINEX` and `monthly_background` are the
+  catalogue's; TU Graz was refused by the sandbox proxy, so the live
+  listing was not read. Branch `claude/clever-lamport-r8ml34` (the
+  session's assigned branch) instead of §3's `wp<N>-<slug>`.
 - 2026-12-09 — **11.0.2: one A8 job per pull request** (Matthias, 2026-12-09:
   "The work is consuming too many resources on Github ... The work shall
   be done on the A8 runner as much as possible"). The hosted `gates` job is
@@ -1863,6 +1881,7 @@ The last releases only; the full board, in version order, is
 | v10.7.0 (C-018 one N/b reader, C-019 one fetch-verify-swap, C-021 one day-of-year convention, as ruled 2026-12-05; MINOR) | ☑ 15 CI gates + api_audit + mlint (23 files) + make_demos + 15 self-test suites, 0 findings, on a clean clone (tripwire 659 runs); guide built | ◑ **Tier A on MATTHIASPC**: fast tier predicted 618 (606 + 12), ran 618 - 618 passed, 0 failed, 6 warnings as before; the 12 testU107* fail on 10.6.1; base-vs-new probes move only what the rulings name (C-021: bounds by half a day, mid-epochs by rounding, +-59 s across leap/common year ends) | ☑ A8 run 47511812760 on `6025b78b`: 618 tests (fast tier), all passed; gates green | ☑ #204 → `8c833f71`, released |
 | v11.0.0 (the deprecated names of 10.4.0-10.6.0 removed, removedName guards for the prefix names, D-002/D-003/D-007/D-009, migration table in CHANGELOG; MAJOR) | ☑ 15 CI gates + api_audit + mlint (46 files) + make_demos + 15 self-test suites, 0 findings, on a clean clone (tripwires 674 runs, 42 class methods); guide built | ◑ **Tier A on MATTHIASPC**: fast tier predicted 633 (618 + 15), ran 633 - 633 passed, 0 failed, 6 warnings as before; with the current names every lane's probe is isequaln to 10.7.0 | ☑ A8 run 47518394276 on `08519e9e`: 633 tests (fast tier), all passed; gates green | ☑ #205 → `36854484`, released |
 | v11.0.1 (DATA_POOL.md section 4 amended: gracefoReading.downloadItsg, O-76; doc only) | ☑ gates as listed in §3.4 + make_demos + self-test suites, 0 findings (PR body) | ◑ **Tier B** for the toolbox (no MATLAB file changed but `Contents.m`'s version line); count unchanged | ◐ pending | ◐ pending |
+| v12.0.0 (the ITSG folders laid out like the server; `SeriesFolder` a folder list; `fromFolder`/`seriesFiles`/`standardChain` take a list, the first folder wins an epoch; MAJOR) | ☑ 16 gates + mlint (17 files) + make_demos + 15 self-test suites, 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 676 runs (Contract 267, Robustness 70), fast tier 635. The two new tests have not run | ◐ pending | ◐ pending |
 | v9.3.0 (the data pool as downloaded: `seriesFiles`, the ICGEM series `.zip` kept and read in place, DATA_POOL.md sections 1-5 revised) | ☑ 18 gates + mlint (14 files) + make_demos + 15 self-test suites (290 passed, 1 skipped), 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 515 runs (Robustness 66); CI pending | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |

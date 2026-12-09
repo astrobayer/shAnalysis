@@ -18,9 +18,12 @@ function [ts, rep] = standardChain(folder, opts)
 %   overridden with explicit paths for reproducible pipelines.
 %
 %   Inputs
-%     folder  (1,1) string  folder of monthly .gfc(.gz) files, or of
+%     folder  (1,K) string  folder of monthly .gfc(.gz) files, or of
 %             the series' .zip as downloaded (shLowLevel.seriesFiles
-%             reads its members, v9.3.0)
+%             reads its members, v9.3.0); or several folders read as one
+%             series (v12.0.0), e.g. shLowLevel.dataLocation("SeriesFolder")
+%             - an epoch two folders hold comes from the first
+%             (shSeries.fromFolder)
 %
 %   Options
 %     Pattern ("*.gfc*")   file pattern for shSeries.fromFolder
@@ -132,9 +135,9 @@ function [ts, rep] = standardChain(folder, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-10 (v3.1.0). Reference added 2026-11-26 (v6.4.0) with the
-%   help of Claude (Opus 5.5).
+%   help of Claude (Opus 5.5). Folder lists 2026-12-09 (v12.0.0).
 arguments
-    folder (1,1) string
+    folder (1,:) string {mustBeNonempty}
     opts.Pattern (1,1) string = "*.gfc*"
     opts.Truncate (1,1) double = NaN
     opts.TN14 (1,1) logical = true
@@ -179,7 +182,7 @@ if opts.Degree1 ~= "none"
 end
 % ---- 4. the static reference (v6.4.0), then GIA
 if ~isempty(opts.Reference)
-    [ts, steps(end+1)] = subtractReference(ts, opts.Reference, folder, files);
+    [ts, steps(end+1)] = subtractReference(ts, opts.Reference, f);
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end
 if ~isempty(opts.GIA)
@@ -195,7 +198,7 @@ rep = struct('files', files, 'steps', steps, 'nmax', ts.nmax, ...
 end
 
 % ------------------------------------------------------------- helpers
-function [ts, step] = subtractReference(ts, ref, folder, files)
+function [ts, step] = subtractReference(ts, ref, f)
 %SUBTRACTREFERENCE ts minus a full static field, on the series' nmax, GM and R.
 if (ischar(ref) || isstring(ref)) && isscalar(string(ref))
     if ~isfile(ref)
@@ -213,8 +216,10 @@ if ref.nmax < ts.nmax
          'cannot be removed.'], ref.nmax, ts.nmax);
 end
 own = "unknown";
-if ~isempty(files)
-    own = shCoefficients.read(fullfile(char(folder), char(files(1)))).tideSystem;
+if ~isempty(f)
+    % the first file as listed, by its full path: a member of an archive
+    % or of the second of several folders is read where it lies (v12.0.0)
+    own = shCoefficients.read(f(1)).tideSystem;
 end
 if own ~= "unknown" && ref.tideSystem ~= "unknown" && own ~= ref.tideSystem
     error('shLowLevel:standardChain:tideSystem', ...

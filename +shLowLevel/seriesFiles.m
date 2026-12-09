@@ -9,6 +9,12 @@ function [files, archive] = seriesFiles(folder, opts)
 %   .zip archive that ICGEM serves, or both. Nothing has to be unpacked,
 %   renamed or sorted; shSeries.read, shSeries.fromFolder and the chains
 %   that read a series folder list it through this function.
+%   FILES = shLowLevel.seriesFiles([FOLDER1, FOLDER2, ...]) lists several
+%   folders as one (v12.0.0), e.g. the two ITSG release folders
+%   shLowLevel.dataLocation("SeriesFolder") returns: each is listed as
+%   above, and the files of all of them are sorted by name together.
+%   Nothing is dropped here; shSeries.fromFolder decides about an epoch
+%   two folders both hold.
 %   [FILES, ARCHIVE] = shLowLevel.seriesFiles(FOLDER) also says where
 %   each file came from: the archive's path, or "" for a file that lies
 %   in FOLDER itself.
@@ -29,7 +35,7 @@ function [files, archive] = seriesFiles(folder, opts)
 %   (*.provenance.json).
 %
 %   Inputs
-%     folder  (1,1) string  the series folder
+%     folder  (1,K) string  the series folder, or several (v12.0.0)
 %
 %   Options
 %     Pattern ("*.gfc*")  (1,1) string  dir() pattern for the file names,
@@ -50,7 +56,7 @@ function [files, archive] = seriesFiles(folder, opts)
 %
 %   Error identifiers
 %     shLowLevel:seriesFiles:noFolder
-%         FOLDER is not a folder
+%         FOLDER (or one of the folders) is not a folder
 %     shLowLevel:seriesFiles:badArchive
 %         an archive in FOLDER cannot be extracted: corrupt or truncated
 %         (download it again), or neither the pool's cache nor tempdir
@@ -60,36 +66,48 @@ function [files, archive] = seriesFiles(folder, opts)
 %   shLowLevel.dataCatalogue
 %
 %   Developed by Matthias Weigelt with the help of Claude, 2026-12-01
-%   (v9.3.0).
+%   (v9.3.0); folder lists 2026-12-09 (v12.0.0).
 arguments
-    folder (1,1) string
+    folder (1,:) string {mustBeNonempty}
     opts.Pattern (1,1) string = "*.gfc*"
     opts.DataPool (1,1) string = ""
 end
-if ~isfolder(folder)
-    error('shLowLevel:seriesFiles:noFolder', 'Not a folder: %s', folder);
+for fo = folder
+    if ~isfolder(fo)
+        error('shLowLevel:seriesFiles:noFolder', 'Not a folder: %s', fo);
+    end
 end
-files = listed(dir(fullfile(char(folder), char(opts.Pattern))));
-files = files(~isArchive(files));
-archive = strings(numel(files), 1);
-inDir = listed(dir(char(folder)));
-arch = inDir(isArchive(inDir));
 pool = opts.DataPool;
 if strlength(pool) == 0
     pool = shLowLevel.dataPool(Probe = true);
 end
-for k = 1:numel(arch)
-    c = extractArchive(arch(k), pool);
-    m = listed(dir(fullfile(char(c), '**', char(opts.Pattern))));
-    m = m(~isArchive(m));
-    files = [files; m]; %#ok<AGROW>
-    archive = [archive; repmat(arch(k), numel(m), 1)]; %#ok<AGROW>
+files = strings(0, 1); archive = strings(0, 1);
+for fo = folder
+    [f, a] = oneFolder(fo, opts.Pattern, pool);
+    files = [files; f]; %#ok<AGROW>
+    archive = [archive; a]; %#ok<AGROW>
 end
 names = regexprep(files, '^.*[\\/]', '');
 keep = ~startsWith(names, ".") & ~endsWith(names, ".provenance.json");
 files = files(keep); archive = archive(keep); names = names(keep);
 [~, ord] = sort(names);
 files = files(ord); archive = archive(ord);
+end
+
+function [files, archive] = oneFolder(folder, pattern, pool)
+% the files of one folder and of its archives, unsorted
+files = listed(dir(fullfile(char(folder), char(pattern))));
+files = files(~isArchive(files));
+archive = strings(numel(files), 1);
+inDir = listed(dir(char(folder)));
+arch = inDir(isArchive(inDir));
+for k = 1:numel(arch)
+    c = extractArchive(arch(k), pool);
+    m = listed(dir(fullfile(char(c), '**', char(pattern))));
+    m = m(~isArchive(m));
+    files = [files; m]; %#ok<AGROW>
+    archive = [archive; repmat(arch(k), numel(m), 1)]; %#ok<AGROW>
+end
 end
 
 function p = listed(d)

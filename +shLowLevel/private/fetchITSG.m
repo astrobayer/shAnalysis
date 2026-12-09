@@ -11,14 +11,16 @@ function [files, info] = fetchITSG(months, opts)
 %   info    (1,1) struct  fetched, updated, skipped (paths), missing
 %           (months or days not obtained: not offered, or failed to
 %           download or parse; ITSG books them here, not as failures,
-%           because a gap in the series is expected), dest, base
+%           because a gap in the series is expected), dest (Dest, or
+%           without it the root series/itsg below which the files lie in
+%           the server's folders, v12.0.0), base
 %   Each file goes through fetchVerifySwap, the per-file step every lane
 %   shares (10.7.0, C-019): skip a file on disk unless Update, fetch to
 %   .part, verify, swap; a failed refresh keeps and re-checks the file.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4); restored as a private lane by Claude (Opus 5.5),
-%   2026-11-30 (v9.1.0).
+%   2026-11-30 (v9.1.0); the server's folder layout 2026-12-09 (v12.0.0).
 arguments
     months = ""
     opts.Dest (1,1) string = ""
@@ -53,11 +55,14 @@ hopt = retryOptions(opts);
 base = opts.BaseURL;
 localBase = isfolder(base);
 mm = resolveMonths(months, opts, daily, base, localBase);
+% v12.0.0: without Dest every file lands below series/itsg in the
+% server's own folders (<release>/monthly/monthly_n<N>/,
+% <release>/daily_kalman/daily_n40/<yyyy>/), so the pool folder is itself
+% a mirror of ftp.tugraz.at/pub/ITSG/GRACE; a given Dest stays flat
 dest = opts.Dest;
-if strlength(dest) == 0
-    sub = 'monthly';
-    if daily, sub = 'daily'; end
-    dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'itsg', sub));
+serverLayout = strlength(dest) == 0;
+if serverLayout
+    dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'itsg'));
 end
 if ~isfolder(dest), mkdir(dest); end
 
@@ -91,15 +96,20 @@ for m = mm
         if daily
             tag = sprintf("%s-%02d", m, dd);
             fn = sprintf("%s_Kalman_n40_%s.gfc", rel, tag);
-            url = sprintf("%s/%s/daily_kalman/daily_n40/%04d/%s", ...
-                base, rel, y, fn);
+            sub = {char(rel), 'daily_kalman', 'daily_n40', sprintf('%04d', y)};
         else
             tag = m;
             fn = sprintf("%s_n%d_%s.gfc", rel, opts.Nmax, m);
-            url = sprintf("%s/%s/monthly/monthly_n%d/%s", ...
-                base, rel, opts.Nmax, fn);
+            sub = {char(rel), 'monthly', sprintf('monthly_n%d', opts.Nmax)};
         end
-        fp = string(fullfile(dest, fn));
+        url = sprintf("%s/%s/%s", base, strjoin(sub, '/'), fn);
+        if serverLayout
+            fd = fullfile(char(dest), sub{:});
+            if ~isfolder(fd), mkdir(fd); end
+            fp = string(fullfile(fd, fn));
+        else
+            fp = string(fullfile(dest, fn));
+        end
         r = fetchVerifySwap(url, fp, fn, @(f) shLowLevel.shReadGFC(f), localBase, ...
             hopt, opts);
         if r.refreshFailed

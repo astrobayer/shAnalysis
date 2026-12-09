@@ -39,7 +39,8 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %                   neqCombine applies across ALL centers.
 %     string/char   neq mode: a folder of SINEX files carrying
 %                   +SOLUTION/NORMAL_EQUATION_MATRIX blocks (e.g. ITSG,
-%                   <dataFolder>/series/itsg/sinex). Each file contributes
+%                   <dataFolder>/series/itsg/<release>/monthly/
+%                   normals_SINEX). Each file contributes
 %                   N and b = N * x_est at its epoch. THE NEQS ARE
 %                   TAKEN AS-IS: they refer to the provider's
 %                   background models, so TS is a RESIDUAL series with

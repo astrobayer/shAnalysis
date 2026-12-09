@@ -567,7 +567,8 @@ end
 
 function testUserSuppliedSINEXFiles(tc)
 % realdata (v8.0.0): every *.snx / *.snx.gz in the pool's SINEX folder
-% (<dataFolder>/series/itsg/sinex, docs/DATA_POOL.md 6.1) is parsed and
+% (<dataFolder>/series/itsg/<release>/monthly/normals_SINEX since v12.0.0,
+% docs/DATA_POOL.md 6.1) is parsed and
 % sanity-checked; skips without one (the committed head12 excerpt has
 % its own dedicated test). Until v8.0.0 the files sat in the fixture
 % folder; you place them in the pool (v9.0.0). No unzipping needed - readSINEX
@@ -576,7 +577,7 @@ function testUserSuppliedSINEXFiles(tc)
 % scope and are skipped with a message rather than ground through.
 df = shLowLevel.dataFolder(Probe = true);   % "" where no data pool is set
 assumeTrue(tc, strlength(df) > 0, 'no data pool set');
-dd = fullfile(df, 'series', 'itsg', 'sinex');
+dd = fullfile(df, 'series', 'itsg', '*', 'monthly', 'normals_SINEX');
 f = [dir(fullfile(dd, '*.snx')); dir(fullfile(dd, '*.snx.gz'))];
 assumeTrue(tc, ~isempty(f), "no SINEX files in " + dd);
 maxBytes = 30e6;                                % ~30 MB gz / text cap
@@ -1622,6 +1623,77 @@ c3 = onCleanup(@() rmIfFolder(dstD)); %#ok<NASGU>
     Release = "ITSG-Grace2018", BaseURL = mir, Dest = dstD, Quiet = true);
 verifyEqual(tc, fD, string(fullfile(dstD, 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc')));
 verifyNumElements(tc, iD.missing, 29);
+end
+
+function testDownloadITSGIntoTheServerLayout(tc)
+%TESTDOWNLOADITSGINTOTHESERVERLAYOUT v12.0.0: without Dest the ITSG lane
+%   writes below <dataFolder>/series/itsg in the server's own folders,
+%   <release>/monthly/monthly_n<N>/ and <release>/daily_kalman/daily_n40/
+%   <yyyy>/, reports series/itsg as info.dest, and nothing goes into the
+%   flat series/itsg/monthly of before. The pool folder is then itself a
+%   mirror (BaseURL), and shLowLevel.dataLocation("SeriesFolder") finds
+%   the release folder, which fromFolder reads.
+wsMirror = warning('off', 'shLowLevel:downloadData:mirrorMissing');
+cMirror = onCleanup(@() warning(wsMirror)); %#ok<NASGU>
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname;
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+m96 = fullfile(mir, 'ITSG-Grace2018', 'monthly', 'monthly_n96');
+mkdir(m96);
+copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-04.gfc'));
+copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-05.gfc'));
+dk = fullfile(mir, 'ITSG-Grace2018', 'daily_kalman', 'daily_n40', '2008');
+mkdir(dk);
+copyfile(fullfile(d, 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc'), dk);
+% the series location must come from the default below the pool
+envBack = string(getenv('SHX_SERIES_FOLDER'));
+hadPref = ispref('shAnalysis', 'SeriesFolder');
+prefBack = [];
+if hadPref, prefBack = getpref('shAnalysis', 'SeriesFolder'); end
+setenv('SHX_SERIES_FOLDER', '');
+if hadPref, rmpref('shAnalysis', 'SeriesFolder'); end
+c2 = onCleanup(@() restoreSeriesLocation(envBack, hadPref, prefBack)); %#ok<NASGU>
+[df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+[f, i1] = shLowLevel.downloadData("itsg", ["2008-04", "2008-05"], ...
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+root = string(fullfile(df, 'series', 'itsg'));
+want = string(fullfile(root, 'ITSG-Grace2018', 'monthly', 'monthly_n96', ...
+    ["ITSG-Grace2018_n96_2008-04.gfc", "ITSG-Grace2018_n96_2008-05.gfc"]));
+verifyEqual(tc, f, want);
+verifyEqual(tc, i1.dest, root);
+verifyFalse(tc, isfolder(fullfile(root, 'monthly')), 'no flat folder any more');
+[fD, iD] = shLowLevel.downloadData("itsg", "2008-04", Daily = true, ...
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+verifyEqual(tc, fD, string(fullfile(root, 'ITSG-Grace2018', 'daily_kalman', ...
+    'daily_n40', '2008', 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc')));
+verifyNumElements(tc, iD.missing, 29);
+% a second call skips what is there
+[~, i2] = shLowLevel.downloadData("itsg", ["2008-04", "2008-05"], ...
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+verifyEqual(tc, i2.skipped, want);
+verifyEmpty(tc, i2.fetched);
+% the pool folder is a mirror as it stands
+dst = tempname;
+c3 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+[f3, i3] = shLowLevel.downloadData("itsg", "all", Release = "ITSG-Grace2018", ...
+    BaseURL = root, Dest = dst, Quiet = true);
+verifyNumElements(tc, f3, 2);
+verifyNumElements(tc, i3.fetched, 2);
+% the series location finds it, and reads it
+[sf, srcL] = shLowLevel.dataLocation("SeriesFolder");
+verifyEqual(tc, [sf, srcL], [string(fileparts(want(1))), "default"]);
+verifyEqual(tc, shSeries.fromFolder(sf).nEpochs, 2);
+end
+
+function restoreSeriesLocation(envBack, hadPref, prefBack)
+%RESTORESERIESLOCATION Put SHX_SERIES_FOLDER and the SeriesFolder preference back.
+setenv('SHX_SERIES_FOLDER', envBack);
+if hadPref
+    setpref('shAnalysis', 'SeriesFolder', prefBack);
+elseif ispref('shAnalysis', 'SeriesFolder')
+    rmpref('shAnalysis', 'SeriesFolder');
+end
 end
 
 function testDownloadGravISFromMirror(tc)

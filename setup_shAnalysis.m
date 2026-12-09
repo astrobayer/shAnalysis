@@ -45,7 +45,10 @@ function summary = setup_shAnalysis(opts)
 %   DDKFolder) need not be given: left empty, and with neither their
 %   environment variable nor their preference set, each defaults to a
 %   place in the pool, when that place exists:
-%     SeriesFolder    <dataFolder>/series/itsg/monthly
+%     SeriesFolder    the ITSG monthly n96 folders that exist, in the
+%                     server's layout (v12.0.0): <dataFolder>/series/itsg/
+%                     ITSG-Grace2018/monthly/monthly_n96 and
+%                     .../ITSG-Grace_operational/monthly/monthly_n96
 %     DDKFolder       <dataFolder>/DDK
 %     GravisFolder    <dataFolder>/GravIS
 %     MasconFile      the first *.nc, by name, in <dataFolder>/mascon
@@ -75,13 +78,16 @@ function summary = setup_shAnalysis(opts)
 %                         the stored preference there
 %     DryRun (false)      report the plan and the catalogue only - zero
 %                         side effects
-%     SeriesFolder ("")   folder of monthly .gfc files, exported as the
+%     SeriesFolder ("")   folder of monthly .gfc files, or several
+%                         separated by pathsep (one series across them,
+%                         v12.0.0), exported as the
 %                         SHX_SERIES_FOLDER environment variable AND
 %                         persisted via setpref('shAnalysis',
 %                         'SeriesFolder', ...); the realdata trend,
 %                         chain, excitation and gap-bridging tests read
-%                         it. Empty: the default
-%                         <dataFolder>/series/itsg/monthly, if it exists
+%                         it. Empty: the default, the ITSG release
+%                         folders below <dataFolder>/series/itsg that
+%                         exist (shLowLevel.dataLocation)
 %     MasconFile ("")     a mascon .nc, exported as SHX_MASCON_FILE and
 %                         stored as preference 'MasconFile'. The realdata
 %                         readMascon check reads it: the synthetic fixture
@@ -175,7 +181,8 @@ function summary = setup_shAnalysis(opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.5); the pool by Claude (Opus 5.5), 2026-11-28
 %   (v7.0.0); no downloads, the catalogue 2026-11-29 (v8.0.0); the
-%   one-release options removed 2026-11-30 (v9.0.0).
+%   one-release options removed 2026-11-30 (v9.0.0); SeriesFolder as a
+%   list of folders 2026-12-09 (v12.0.0).
 arguments
     opts.Save (1,1) logical = true
     opts.Docs (1,1) logical = true
@@ -372,7 +379,12 @@ locs = ["SeriesFolder",   "SHX_SERIES_FOLDER",   "folder"
 for li = 1:size(locs, 1)
     val = opts.(locs(li, 1));
     if strlength(val) == 0, continue; end
-    isOk = (locs(li, 3) == "folder" && isfolder(val)) || ...
+    parts = val;
+    if locs(li, 1) == "SeriesFolder"
+        parts = split(val, pathsep)';         % a list (v12.0.0)
+        parts = parts(strlength(parts) > 0);
+    end
+    isOk = (locs(li, 3) == "folder" && all(arrayfun(@isfolder, parts))) || ...
            (locs(li, 3) == "file" && isfile(val));
     if ~isOk
         warning("shAnalysis:setup:no" + locs(li, 1), ...
@@ -399,7 +411,7 @@ for k = 1:numel(names)
     if strlength(p) == 0
         lines(k) = names(k) + " = (absent)";
     else
-        lines(k) = names(k) + " = " + p + "   (" + src + ")";
+        lines(k) = names(k) + " = " + strjoin(p, pathsep) + "   (" + src + ")";
     end
 end
 end

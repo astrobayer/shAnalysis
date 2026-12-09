@@ -186,9 +186,10 @@ function testPublishedTrendOnARealSeries(testCase)
 %   A trend regression needs a monthly SERIES, which is far too large to
 %   ship as a fixture. This test is therefore OPT-IN: point
 %   SHX_SERIES_FOLDER at a folder of monthly .gfc files and it runs.
-%   Since v6.6.0 it also runs when <dataFolder>/series/itsg/monthly
-%   exists (shLowLevel.dataLocation): the folder the fetchers fill is the
-%   series a machine holds. It never downloads; an absent folder filters.
+%   Since v6.6.0 it also runs when the default exists
+%   (shLowLevel.dataLocation): since v12.0.0 the ITSG release folders
+%   <dataFolder>/series/itsg/<release>/monthly/monthly_n96, read as one
+%   series - the folders the fetchers fill are the series a machine holds. It never downloads; an absent folder filters.
 %
 %   What it checks are published, uncontroversial facts rather than a
 %   specific number: Greenland loses mass over the GRACE era (which a
@@ -200,12 +201,12 @@ function testPublishedTrendOnARealSeries(testCase)
 % then the default below the data folder (v6.6.0), as the other
 % real-data tests do
 folder = shLowLevel.dataLocation("SeriesFolder");
-assumeTrue(testCase, strlength(folder) > 0, ...
+assumeTrue(testCase, all(strlength(folder) > 0), ...
     ['set SHX_SERIES_FOLDER (or setup_shAnalysis(SeriesFolder=...)) to ' ...
      'a folder of monthly .gfc files, or fill ' ...
-     '<dataFolder>/series/itsg/monthly, to run this']);
-assumeTrue(testCase, isfolder(folder), ...
-    sprintf('SHX_SERIES_FOLDER is not a folder: %s', folder));
+     '<dataFolder>/series/itsg/<release>/monthly/monthly_n96, to run this']);
+assumeTrue(testCase, all(isfolder(folder)), ...
+    sprintf('SHX_SERIES_FOLDER is not a folder: %s', strjoin(folder, pathsep)));
 
 ts = shSeries.fromFolder(folder);
 assumeGreaterThan(testCase, ts.nEpochs, 24, ...
@@ -262,10 +263,11 @@ function testExcitationAgainstESMGFZ(testCase)
 %   other real-data tests: set SHX_SERIES_FOLDER and
 %   SHX_EARTHROTATION_FOLDER, or the SeriesFolder and EarthRotationFolder
 %   preferences.
-sf = shLowLevel.dataLocation("SeriesFolder");   % default series/itsg/monthly
+sf = shLowLevel.dataLocation("SeriesFolder");   % default: the ITSG release folders
 ef = getenv('SHX_EARTHROTATION_FOLDER');
 if isempty(ef), ef = getpref('shAnalysis', 'EarthRotationFolder', ''); end
-assumeTrue(testCase, isfolder(sf) && isfolder(fullfile(ef, 'ESMGFZ', 'HAM')) ...
+assumeTrue(testCase, all(strlength(sf) > 0) && all(isfolder(sf)) ...
+    && isfolder(fullfile(ef, 'ESMGFZ', 'HAM')) ...
     && isfolder(fullfile(ef, 'ESMGFZ', 'SLAM')), ['set SHX_SERIES_FOLDER ' ...
     '(a GSM series of monthly .gfc files) and SHX_EARTHROTATION_FOLDER ' ...
     '(a folder holding ESMGFZ/HAM and ESMGFZ/SLAM)']);
@@ -273,7 +275,7 @@ d = shxTestDataDir();
 kn = readmatrix(fullfile(d, 'loadLoveNumbers_Gegout97.txt'), ...
     FileType = 'text', NumHeaderLines = 2);
 tn14 = fullfile(d, 'TN-14_C30_C20_SLR_GSFC.txt');
-ts = coveredByTN14(testCase, shSeries.read(fullfile(sf, '*.gfc')), tn14);
+ts = coveredByTN14(testCase, shSeries.fromFolder(sf, Pattern = "*.gfc"), tn14);
 [tbl, info] = ts.excitation(kn = kn, TN14 = tn14);
 [mjdH, ham] = readEAMFolder(fullfile(ef, 'ESMGFZ', 'HAM'), 6);
 [mjdS, slam] = readEAMFolder(fullfile(ef, 'ESMGFZ', 'SLAM'), 3);
@@ -374,14 +376,15 @@ function testBridgeGapsAgainstGRACE(testCase)
 %   error, with room for another GSM series. Opt-in: set SHX_SERIES_FOLDER
 %   and SHX_BRIDGE_FOLDER (the monthly files of an HLSST series), or the
 %   SeriesFolder and BridgeFolder preferences.
-sf = shLowLevel.dataLocation("SeriesFolder");   % default series/itsg/monthly
+sf = shLowLevel.dataLocation("SeriesFolder");   % default: the ITSG release folders
 bf = getenv('SHX_BRIDGE_FOLDER');
 if isempty(bf), bf = getpref('shAnalysis', 'BridgeFolder', ''); end
-assumeTrue(testCase, isfolder(sf) && isfolder(bf), ['set SHX_SERIES_FOLDER ' ...
+assumeTrue(testCase, all(strlength(sf) > 0) && all(isfolder(sf)) ...
+    && isfolder(bf), ['set SHX_SERIES_FOLDER ' ...
     '(a GSM series of monthly .gfc files) and SHX_BRIDGE_FOLDER (the ' ...
     'monthly files of an HLSST series)']);
 tn14 = fullfile(shxTestDataDir(), 'TN-14_C30_C20_SLR_GSFC.txt');
-gr = coveredByTN14(testCase, shSeries.read(fullfile(sf, '*.gfc')), tn14);
+gr = coveredByTN14(testCase, shSeries.fromFolder(sf, Pattern = "*.gfc"), tn14);
 gr = gr.applyTN14(tn14);
 hl = shSeries.read(fullfile(bf, '*.gfc'));
 % the full run: every filled month is one GRACE lacks, and it is flagged

@@ -30,7 +30,8 @@
 cfg.Months    = ["2003-01"];                 % e.g. compose("%d-%02d", ...) spans
 cfg.Nmax      = 96;                          % 96 | 120 (SINEX variants)
 cfg.Alpha     = 1;                           % filter strength (paper Tab. 1)
-cfg.SinexDir  = fullfile(shLowLevel.dataFolder(), "series", "itsg", "sinex");
+cfg.SinexDir  = fullfile(shLowLevel.dataFolder(), "series", "itsg", ...
+    "ITSG-Grace_operational", "monthly", "normals_SINEX");   % v12.0.0 layout
 cfg.OutDir    = fullfile(shLowLevel.dataFolder(), "itsg_vdk");
 cfg.SignalSeriesFolder = "";                 % REQUIRED: pre-filtered (DDK4) series
 cfg.LRange    = [10, 60];                    % Kaula fit range

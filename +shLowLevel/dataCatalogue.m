@@ -19,7 +19,9 @@ function [C, lines] = dataCatalogue(opts)
 %
 %   A product counts as there when its folder holds at least one file
 %   matching one of the product's patterns (searched below the folder
-%   too). An
+%   too). A folder with placeholders (<release>, <a|b>, v12.0.0: the
+%   ITSG products in the server's layout) counts a file only in a folder
+%   of that shape: <a|b> is one of the names, <word> any one folder. An
 %   optional product that is missing is no fault: nothing ever fails
 %   because data are absent.
 %
@@ -41,7 +43,9 @@ function [C, lines] = dataCatalogue(opts)
 %                                   for every product since v9.3.0 (kept
 %                                   as downloaded), the field stays
 %            licence  (1,1) string  the producer's terms
-%            path     (1,1) string  the full folder; "" with no pool
+%            path     (1,1) string  the full folder (for a folder with
+%                                   placeholders the one above the
+%                                   first); "" with no pool
 %            present  (1,1) logical true when a matching file is there
 %     lines  (1,:) string  the printed catalogue
 %
@@ -54,7 +58,8 @@ function [C, lines] = dataCatalogue(opts)
 %   shLowLevel.dataLocation
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-11-29 (v8.0.0); files as downloaded 2026-12-01 (v9.3.0).
+%   2026-11-29 (v8.0.0); files as downloaded 2026-12-01 (v9.3.0); the
+%   ITSG server layout 2026-12-09 (v12.0.0).
 arguments
     opts.DataPool (1,1) string = ""
 end
@@ -76,12 +81,18 @@ end
 for k = 1:numel(C)
     if strlength(pool) == 0, continue; end
     folder = C(k).folder;
-    others = strings(1, 0);
+    others = strings(1, 0); shape = "";
     if contains(folder, "<")
-        % one folder per series: any series folder but the ones the
-        % other rows own counts
+        % a folder with placeholders: a file counts only in a folder of
+        % that shape below the part before the first one (v12.0.0)
+        shape = "^" + templateRegex("<" + extractAfter(folder, "/<")) + "$";
         folder = extractBefore(folder, "/<");
-        others = ["itsg", "GAX"];
+        if C(k).id == "icgemSeries"
+            % one folder per series: any series folder but the ones the
+            % other rows own counts
+            others = ["itsg", "GAX"];
+            shape = "";
+        end
     end
     parts = split(folder, "/");
     r = C(k);
@@ -96,6 +107,11 @@ for k = 1:numel(C)
             rel = extractAfter(string({d.folder}), strlength(r.path) + 1);
             top = extractBefore(rel + filesep, filesep);
             d = d(~ismember(top, others) & strlength(rel) > 0);
+        end
+        if strlength(shape) > 0 && ~isempty(d)
+            rel = replace(extractAfter(string({d.folder}), ...
+                strlength(r.path) + 1), filesep, "/");
+            d = d(~cellfun('isempty', regexp(cellstr(rel), char(shape), 'once')));
         end
         r.present = ~isempty(d);
     end
@@ -121,21 +137,21 @@ c(end+1, :) = row("ddk", "DDK1-DDK8 decorrelation filters", "GravityField/DDK", 
     "Wbd_2-120.a_<1d14|1d13|1d12|5d11|1d11|5d10|1d10|5d9>p_4 (DDK1..DDK8, 9.8 MB each)", ...
     "Wbd_2-120.a_*", "", "MIT (R. Rietbroek)");
 c(end+1, :) = row("itsgMonthly", "ITSG-Grace2018 and ITSG-Grace_operational monthly", ...
-    "GravityField/series/itsg/monthly", ...
+    "GravityField/series/itsg/<ITSG-Grace2018|ITSG-Grace_operational>/monthly/monthly_n<60|96|120>", ...
     itsg + "<ITSG-Grace2018|ITSG-Grace_operational>/monthly/monthly_n<60|96|120>/", ...
     "ITSG-Grace*_n<nmax>_<yyyy-mm>.gfc (~0.45 MB a month at n96)", ...
     "*.gfc", "", "TU Graz; cite ITSG-Grace2018 / ITSG-Grace_operational");
 c(end+1, :) = row("itsgDaily", "ITSG daily Kalman solutions", ...
-    "GravityField/series/itsg/daily", ...
-    itsg + "ITSG-Grace2018/daily_kalman/daily_n40/<yyyy>/", ...
-    "ITSG-Grace2018_Kalman_n40_<yyyy-mm-dd>.gfc", "*.gfc", "", "TU Graz");
+    "GravityField/series/itsg/<release>/daily_kalman/daily_n40/<yyyy>", ...
+    itsg + "<release>/daily_kalman/daily_n40/<yyyy>/", ...
+    "<release>_Kalman_n40_<yyyy-mm-dd>.gfc", "*.gfc", "", "TU Graz");
 c(end+1, :) = row("itsgSinex", "ITSG monthly normal equations (SINEX)", ...
-    "GravityField/series/itsg/sinex", ...
+    "GravityField/series/itsg/<release>/monthly/normals_SINEX", ...
     itsg + "<release>/monthly/normals_SINEX/", ...
     "ITSG-*_n96_<yyyy-mm>.snx.gz (~0.46 GB a month, as downloaded: readSINEX reads the .gz)", ...
     "*.snx*", "", "TU Graz");
 c(end+1, :) = row("itsgBackground", "ITSG monthly-mean background models", ...
-    "GravityField/series/itsg/background", ...
+    "GravityField/series/itsg/<release>/monthly/monthly_background", ...
     itsg + "<release>/monthly/monthly_background/", ...
     "the per-month background .gfc files", "*.gfc", "", "TU Graz");
 c(end+1, :) = row("icgemSeries", "ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...)", ...
@@ -161,6 +177,24 @@ c(end+1, :) = row("mascon", "mascon products", "GravityField/mascon", ...
     "CSR (no login), GSFC, JPL PO.DAAC (Earthdata login)", ...
     "the product's .nc; readMascon reads the first by name", "*.nc", "", ...
     "the producing centre's");
+end
+
+function rx = templateRegex(t)
+% a folder template as a regular expression: <a|b> one of the names,
+% <word> any one folder name, everything else literal
+parts = regexp(char(t), '<[^>]*>', 'split');
+ph = regexp(char(t), '<([^>]*)>', 'tokens');
+rx = string(regexptranslate('escape', parts{1}));
+for j = 1:numel(ph)
+    p = string(ph{j}{1});
+    if contains(p, "|")
+        alt = split(p, "|");
+        rx = rx + "(" + strjoin(string(regexptranslate('escape', cellstr(alt))), "|") + ")";
+    else
+        rx = rx + "[^/]+";
+    end
+    rx = rx + string(regexptranslate('escape', parts{j + 1}));
+end
 end
 
 function r = row(varargin)

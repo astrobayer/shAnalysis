@@ -34,8 +34,9 @@ function reg = demo_shAnalysis(cases, opts)
 %   GRACE-FO 2025-12; D04 adds DDK3 when the pool holds it) - D02/
 %   D04 show the real 17.7-yr mass-change difference with real stripes.
 %   D05/D06 use a real monthly series once you have placed one in the
-%   pool, shLowLevel.dataLocation("SeriesFolder") (default
-%   <dataFolder>/series/itsg/monthly, >= 24 months; the pre-v3.16
+%   pool, shLowLevel.dataLocation("SeriesFolder") (default the ITSG
+%   release folders <dataFolder>/series/itsg/<release>/monthly/
+%   monthly_n96, read as one series, >= 24 months; the pre-v3.16
 %   itsg_series folder is looked in too; setup_shAnalysis says where to
 %   download it). D12/D13/D14
 %   stay synthetic BY DESIGN: they demonstrate recovery of KNOWN truth
@@ -74,6 +75,8 @@ function reg = demo_shAnalysis(cases, opts)
 %         names them. Checked before the first case runs
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+%   The series location as a list of folders: Claude (Opus 5.5),
+%   2026-12-09 (v12.0.0).
 arguments
     cases (1,:) string = "core"
     opts.Visible (1,1) logical = true
@@ -217,19 +220,25 @@ end
 
 function ts = tryRealSeries(Lcut)
 % a real monthly series where the pool holds one: the series location
-% (shLowLevel.dataLocation("SeriesFolder"), default
-% <dataFolder>/series/itsg/monthly), then the pre-v3.16 itsg_series
-% folder; probed, so with no data pool set the demo stays synthetic
+% (shLowLevel.dataLocation("SeriesFolder"), default the ITSG release
+% folders in the server's layout, v12.0.0, read as one series), then the
+% pre-v3.16 itsg_series folder; probed, so with no data pool set the demo
+% stays synthetic
 ts = [];
-cands = strings(1, 0);
+cands = {};
 sf = shLowLevel.dataLocation("SeriesFolder");
-if strlength(sf) > 0, cands(end+1) = sf; end
+if all(strlength(sf) > 0), cands{end+1} = sf; end
 df = shLowLevel.dataFolder(Probe = true);
 if strlength(df) > 0
-    cands(end+1) = string(fullfile(char(df), 'itsg_series'));
+    cands{end+1} = string(fullfile(char(df), 'itsg_series'));
 end
-for d = cands
-    if isfolder(d) && numel(dir(fullfile(d, '*.gfc*'))) >= 24
+for c = 1:numel(cands)
+    d = cands{c};
+    n = 0;
+    for fo = d
+        if isfolder(fo), n = n + numel(dir(fullfile(fo, '*.gfc*'))); end
+    end
+    if all(arrayfun(@isfolder, d)) && n >= 24
         try
             ts = shSeries.fromFolder(d, Truncate = Lcut);
             return
