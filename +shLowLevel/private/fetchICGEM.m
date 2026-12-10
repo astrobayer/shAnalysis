@@ -450,6 +450,15 @@ function [ok, files, info, errA] = archivePath(row, dest, opts, info, listF, mar
 ok = false; files = strings(1, 0); errA = [];
 tmpf = fullfile(char(dest), 'series.zip.part');
 zf = ""; old = "";
+% the single files fetched before (an update): hidden while the new
+% archive is read, since seriesFiles lets a single file win over a
+% member of its name and would hide exactly the members asked about
+loose = have(~endsWith(lower(have), [".zip", ".tgz", ".tar.gz"]));
+hid = strings(size(loose));
+for k = 1:numel(loose)
+    [fo, b, e] = fileparts(char(loose(k)));
+    hid(k) = string(fullfile(fo, ['.' b e]));
+end
 try
     if ~opts.Quiet
         fprintf(['  fetching series archive %s in one request ' ...
@@ -465,6 +474,9 @@ try
         shLowLevel.safeMove(zf, old);
     end
     shLowLevel.safeMove(tmpf, zf);          % as downloaded, not unpacked
+    for k = 1:numel(loose)
+        movefile(char(loose(k)), char(hid(k)));
+    end
     [m, from] = shLowLevel.seriesFiles(dest, Pattern = opts.Files);
     % this archive's members (compared by name: dest may be relative)
     m = m(regexprep(from, '^.*[\\/]', '') == nm);
@@ -473,12 +485,13 @@ try
         row.series, opts.Files);
     shLowLevel.shReadGFC(char(m(1)));       % sanity: archive intact
     if strlength(old) > 0, delete(old); end
-    % single files fetched before (an update) that the archive now holds
+    % a single file the new archive holds goes; the others come back
     mem = regexprep(m, '^.*[\\/]', '');
-    for k = 1:numel(have)
-        [~, b, e] = fileparts(char(have(k)));
-        if ~endsWith(lower(have(k)), ".zip") && ismember(string([b e]), mem)
-            delete(char(have(k)));
+    for k = 1:numel(loose)
+        if ismember(regexprep(loose(k), '^.*[\\/]', ''), mem)
+            delete(char(hid(k)));
+        else
+            movefile(char(hid(k)), char(loose(k)));
         end
     end
     files = reshape(listF(), 1, []);
@@ -494,6 +507,9 @@ try
     end
     ok = true;
 catch errA
+    for k = 1:numel(loose)
+        if isfile(hid(k)), movefile(char(hid(k)), char(loose(k))); end
+    end
     if isfile(tmpf), delete(tmpf), end
     if strlength(zf) > 0 && strlength(old) > 0 && isfile(old)
         shLowLevel.safeMove(old, zf);       % the old archive stays

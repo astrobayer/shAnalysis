@@ -72,7 +72,11 @@ GAX readers do not read; the lane stays on ICGEM.
 ### Not verified
 - Tier B: no MATLAB in the session. The three new tests
   (`testDownloadGAXPerReleaseSeries`, `testDownloadICGEMSeriesUpdateNew`,
-  `testSeriesFilesSingleFileWinsOverMember`) have not run.
+  `testSeriesFilesSingleFileWinsOverMember`) ran first on A8 (`a76d54d`):
+  the second failed - a refreshed archive kept the single file it now
+  holds, because the members were read through `seriesFiles`, whose new
+  rule hid exactly that member behind the single file. The single files
+  are now set aside while the new archive is read.
 - No real GAX archive or update was downloaded in MATLAB; the server
   facts above were read with curl.
 
