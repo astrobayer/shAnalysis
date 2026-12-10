@@ -2154,13 +2154,14 @@ verifyNumElements(tc, f1, 1);
 verifyFalse(tc, isfile(fullfile(dB, names(3))), 'no request after the refused one');
 marker = fullfile(dB, '.fetchICGEM-incomplete');
 verifyTrue(tc, isfile(marker), 'an interrupted folder is marked');
-% (2) the default call resumes: a marked folder is not "present"; the
-% archive is kept beside the file fetched before (v9.3.0)
+% (2) the default call resumes: a marked folder is not "present"; with
+% two of three files missing it takes the archive (one request), and the
+% file fetched before, which the archive holds, goes (v12.2.0; until then
+% it was kept beside the archive, so the month was listed twice)
 [f2, i2] = shLowLevel.downloadData("icgem", row, quick{:}, FileList = FL, Dest = dB);
 verifyEqual(tc, i2.modes, "archive");
 verifyEmpty(tc, i2.failed);
-verifyEqual(tc, sort(f2), sort([string(fullfile(dB, names(1))), ...
-    string(fullfile(dB, 'series.zip'))]));
+verifyEqual(tc, f2, string(fullfile(dB, 'series.zip')));
 verifyFalse(tc, isfile(marker));
 [~, i3] = shLowLevel.downloadData("icgem", row, quick{:}, Dest = dB);
 verifyEqual(tc, i3.modes, "present");

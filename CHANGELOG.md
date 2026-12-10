@@ -56,6 +56,10 @@ GAX readers do not read; the lane stays on ICGEM.
 - An incomplete ICGEM series folder (rate-limited before) is brought up
   to date from its listing, not by fetching the archive again, unless
   more than half of its files are missing.
+- An archive fetched into a series folder removes the single files it
+  holds (before, a file fetched one by one stayed beside the archive and
+  its month was listed twice); `testDownloadICGEMResumesAndStopsWhenRateLimited`
+  pins the new outcome.
 - `shLowLevel.seriesFiles`: a file that lies in the folder wins over an
   archive member of the same name there, so a month is listed once.
 - `dataCatalogue` and `docs/DATA_POOL.md` 6.1 name the new GAX folder; a
