@@ -33,7 +33,8 @@ function folder = dataFolder(removedArg, opts)
 %   (v12.0.0: <release>/monthly/{monthly_n<N>,normals_SINEX/monthly_n<N>,
 %   monthly_background}, <release>/daily_kalman/daily_n40/<yyyy>; before,
 %   series/itsg/{monthly,daily,sinex,background}, no longer read),
-%   series/<icgem-name>, series/GAX/<product> for temporal products;
+%   series/<icgem-name>, series/GAX/<series tag>/<product> (v12.2.0:
+%   one folder per release series) for temporal products;
 %   static/ for static models; DDK/, TN/ and loveNumbers/ for
 %   auxiliaries. Folder names are case-exact, as docs/DATA_POOL.md
 %   section 6.1 and shLowLevel.dataCatalogue (what setup_shAnalysis

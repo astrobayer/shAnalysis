@@ -49,7 +49,16 @@ function [files, info] = downloadData(product, selection, opts)
 %   open it through shLowLevel.seriesFiles. If that request fails, the
 %   series is fetched file by file; a rate-limited download stops and
 %   leaves the folder marked incomplete, and the next call fetches only
-%   what is missing.
+%   what is missing. A series folder that holds the series already is
+%   skipped without a request; Update = "new" (v12.2.0) brings it up to
+%   date instead: ONE request lists the series' page, and only the files
+%   it lists that the folder lacks - as single files or inside its
+%   archive - are fetched, one by one with PauseSec between them, kept
+%   beside the archive (shLowLevel.seriesFiles reads both, a single
+%   file winning over an archive member of its name). More than half of
+%   the listed files missing takes the archive again instead (one
+%   request). A file the server replaced under its old name is not seen
+%   this way: Update = true fetches everything again.
 %   FILES = shLowLevel.downloadData("tn") downloads the TN-13 geocenter
 %   files of GFZ, CSR and JPL and the GSFC TN-14 C20/C30 file into TN;
 %   shLowLevel.downloadData("tn", PROVIDERS) takes a subset of
@@ -58,8 +67,21 @@ function [files, info] = downloadData(product, selection, opts)
 %   filters DDK<LEVELS> (default 1:8, about 9.8 MB each) from
 %   strawpants/GRACE-filter into DDK.
 %   FILES = shLowLevel.downloadData("gax", PRODUCTS) downloads the AOD1B
-%   monthly means (default ["GAD", "GAA"], any of GAA/GAB/GAC/GAD) from
-%   the GFZ series pages at ICGEM into series/GAX/<product>.
+%   monthly means (default ["GAD", "GAA"], any of GAA/GAB/GAC/GAD) of
+%   each ICGEM release series in GAXSeries - every centre's release
+%   carries its own (CSR's hold GAC and GAD only) - into
+%   series/GAX/<series tag>/<product> (v12.2.0; before, every series
+%   into one series/GAX/<product>, which mixed releases). The tag is the
+%   folder name the release's own series gets: its catalogue path with
+%   every character other than a letter, a digit, "_", "-" or "." as
+%   "_", e.g. series/GAX/01_GRACE_CSR_CSR_Release_06/GAD. Each product
+%   is fetched as ICGEM serves it, its archive in ONE request
+%   (<server name>.zip, e.g. CSR_CSR-Release-06_GAX_products_GAD.zip,
+%   kept as downloaded), else its files from the release's page one by
+%   one; Update = "new" updates it as an ICGEM series. A product a
+%   release does not carry is in info.missing as "<series> <product>".
+%   Pass a product folder (or several, e.g. a GRACE and a GRACE-FO
+%   release) as GADFolder/GAAFolder to obpChain and oceanChain.
 %   FILES = shLowLevel.downloadData("gravis", ITEMS) downloads GravIS
 %   products of COST-G from GFZ into GravIS, the folder
 %   shLowLevel.dataLocation("GravisFolder") names. The chains do not
@@ -94,7 +116,9 @@ function [files, info] = downloadData(product, selection, opts)
 %   GravIS default items, every Love number file, the CSR mascon grid.
 %   TN-13/14 and the GravIS correction tables, which change under the
 %   same file name, are always refreshed; everything else present is
-%   skipped, so calling it again fetches only what is new. The grids
+%   skipped, so calling it again fetches only what is new - for the
+%   ICGEM series and the GAX products only with Update = "new", without
+%   which a folder that holds one is skipped whole. The grids
 %   (GravIS TWS, the mascons) are also rewritten monthly under one name,
 %   but at 0.2-0.9 GB each they are refreshed only with Update = true.
 %   shLowLevel.downloadData("all", PRODUCTS) takes a subset, e.g.
@@ -109,8 +133,12 @@ function [files, info] = downloadData(product, selection, opts)
 %   [FILES, INFO] = shLowLevel.downloadData(...) also returns the report.
 %
 %   Updating: a file already on disk is skipped, so calling again with the
-%   same selection ("all" for ITSG, the series for ICGEM) fetches only
-%   what is new upstream. Update = true downloads every selected file
+%   same selection ("all" for ITSG) fetches only what is new upstream. An
+%   ICGEM series or GAX product folder is skipped whole while it holds
+%   anything: Update = "new" compares it with the server's listing and
+%   fetches only the files it lacks (one listing request, then one
+%   request per new file). For the other products "new" is the same as
+%   false. Update = true downloads every selected file
 %   again; a fresh copy replaces the one on disk only after it has been
 %   read back successfully (shReadGFC, readTN13/readTN14, readDDK,
 %   readLoveNumbers, a netCDF/gzip/GeoJSON check for GravIS and the
@@ -156,8 +184,12 @@ function [files, info] = downloadData(product, selection, opts)
 %                      receives the files flat, without the server's
 %                      release and product folders. Not taken by "all", which
 %                      writes every product to its pool folder
-%     Update (false)   (1,1) logical  download present files again (safe
-%                      swap: verified before it replaces the old file)
+%     Update (false)   (1,1) logical | "new"  true: download present
+%                      files again (safe swap: verified before it
+%                      replaces the old file); "new" (v12.2.0): "icgem"
+%                      and "gax" fetch the files the server lists that
+%                      the folder lacks, and leave the rest (the other
+%                      products: as false)
 %     Quiet (false)    (1,1) logical  no progress output and no summary
 %     Timeout (NaN)    (1,1) double  [s] per request; NaN is the product's
 %                      own: 60 for "itsg", "tn" and "loveNumbers", 120 for
@@ -168,8 +200,9 @@ function [files, info] = downloadData(product, selection, opts)
 %                      "http://proxy.uni.de:8080"; "" uses MATLAB's Web
 %                      Preferences. A request through it is tried once
 %                      (MaxTries and BaseDelay do not apply). Not used by
-%                      "gax", by List = true, or by the folder listings
-%                      of "itsg" with MONTHS = "all"
+%                      List = true, by the page listings of "icgem" and
+%                      "gax", or by the folder listings of "itsg" with
+%                      MONTHS = "all"
 %     BaseURL ("")     (1,1) string  another source: for "itsg", "tn",
 %                      "ddk", "gravis", "loveNumbers" and "mascon" a
 %                      server base URL
@@ -179,16 +212,20 @@ function [files, info] = downloadData(product, selection, opts)
 %                      saved catalogue page (local HTML file) read instead
 %                      of the live one; for "all" a mirror ROOT holding
 %                      one such folder per product, named after it
-%                      (<root>/itsg, <root>/tn, ...; "icgem" and "gax"
-%                      read their servers). "" is the producer's server
+%                      (<root>/itsg, <root>/tn, ...; "icgem" reads its
+%                      server); for "gax" (v12.2.0) a server base URL or
+%                      a local mirror folder holding <series path>/
+%                      GAX_products/<product>.zip and/or the files in
+%                      <series path>/GAX_products/<product>/. "" is the
+%                      producer's server
 %     MaxTries (4)     (1,1) double  attempts per request on a transient
 %                      failure (HTTP 429, 5xx, a network error), with
 %                      exponential backoff between them; not forwarded
 %                      when omitted, so the transport's default 4 applies.
-%                      Not used by "gax", by List = true, or with a Proxy
+%                      Not used by List = true or with a Proxy
 %     BaseDelay (2)    (1,1) double  [s] first backoff wait, doubled after
 %                      every failed attempt; not forwarded when omitted.
-%                      Not used by "gax", by List = true, or with a Proxy
+%                      Not used by List = true or with a Proxy
 %     Nmax (NaN)       (1,1) double  "itsg": 60 | 96 | 120 for the monthly
 %                      solutions, 96 | 120 for "sinex" (v12.1.1), NaN = 96;
 %                      the daily ones are n40 only (Nmax reaches them only
@@ -207,11 +244,14 @@ function [files, info] = downloadData(product, selection, opts)
 %                      release ("" routes by epoch); "tn": the TN-13
 %                      release tag in the file name ("" = "RL06.3")
 %     TN14 (true)      (1,1) logical  "tn": also the GSFC TN-14 file
-%     Mode ("auto")    (1,1) string  "icgem": "auto" | "archive" | "files"
-%                      - the whole-series archive first, falling back to
-%                      file by file; or one of the two only. "files"
-%                      compares the server listing with the folder and
-%                      fetches what is missing
+%     Mode ("auto")    (1,1) string  "icgem", "gax": "auto" | "archive" |
+%                      "files" - the whole-series (product) archive
+%                      first, falling back to file by file; or one of the
+%                      two only. "files" compares the server listing with
+%                      the folder (its single files and its archives'
+%                      members) and fetches what is missing. "gax" with a
+%                      FileList, or a mirror without the archive, takes
+%                      "files"
 %     Files ("*.gfc*") (1,1) string  "icgem": the file names to keep;
 %                      the series archive is kept whole and must hold at
 %                      least one member matching it
@@ -223,7 +263,8 @@ function [files, info] = downloadData(product, selection, opts)
 %                      instead of the server listing in per-file mode;
 %                      "gax": the files of the GAXSeries pages, used
 %                      instead of reading them (a url holding
-%                      "GAX_products/<product>/" belongs to that product).
+%                      "<series path>/GAX_products/<product>/", spaces as
+%                      " " or "%20", belongs to that series' product).
 %                      A url that is a local file is copied
 %     PauseSec (NaN)   (1,1) double  [s] wait between downloads, which the
 %                      ICGEM rate limit needs; NaN = 3 for "icgem", 1.5
@@ -232,10 +273,14 @@ function [files, info] = downloadData(product, selection, opts)
 %                      after a rate limit or a timeout, waiting 30, 60,
 %                      120 s; unlike MaxTries, which counts attempts
 %     MaxFailures (5)  (1,1) double  "gax": failures after which a
-%                      product stops, with a warning
+%                      product's file-by-file download stops, with a
+%                      warning; the folder stays marked incomplete
 %     GAXSeries (["01_GRACE/GFZ/GFZ Release 06", "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"])
-%                      (1,:) string  "gax": the ICGEM catalogue paths
-%                      whose pages list the GAX products
+%                      (1,:) string  "gax": the ICGEM catalogue paths of
+%                      the release series whose GAX products are fetched,
+%                      each into its own folder, e.g. "01_GRACE/CSR/CSR
+%                      Release 06" and "01_GRACE/CSR/CSR Release 06.3
+%                      (GFO)" for CSR's
 %   Removed in 11.0.0: Pause, Retries (use PauseSec, RateLimitRetries).
 %
 %   Outputs
@@ -261,13 +306,16 @@ function [files, info] = downloadData(product, selection, opts)
 %                     kept after a failed refresh)
 %            failed   (1,:) string  what did not arrive, with the reason
 %                     ("NAME (identifier): message")
-%            missing  (1,:) string  "itsg": months (days) not obtained,
+%            missing  (1,:) string  "gax": "<series> <product>" a
+%                     release does not carry (v12.2.0);
+%                     "itsg": months (days) not obtained,
 %                     whether not offered or failed to download or parse;
 %                     "itsg" reports these here, not in failed. With
 %                     several Products each entry is "<product> <month>",
 %                     e.g. "sinex 2010-01"
 %            modes    (1,:) string  "icgem": per selected series, the path
-%                     taken - "archive" | "files" | "present" | "model"
+%                     taken - "archive" | "files" | "present" | "model";
+%                     "gax": the same per series and product fetched
 %            source   (1,1) string  the server or mirror read
 %            parts    (1,:) struct  "all": one report of this layout per
 %                     product call (GravIS twice: the tables, then the
@@ -285,6 +333,9 @@ function [files, info] = downloadData(product, selection, opts)
 %     T = shLowLevel.downloadData("icgem", List = true);
 %     T(T.center == "COST-G", ["idx", "series"])
 %     [f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
+%     shLowLevel.downloadData("icgem", "COST-G_RL02", Update = "new"); % new months
+%     shLowLevel.downloadData("gax", ["GAC", "GAD"], GAXSeries = ...
+%         ["01_GRACE/CSR/CSR Release 06", "01_GRACE/CSR/CSR Release 06.3 (GFO)"]);
 %     ts = shSeries.fromFolder(fileparts(f(1)), Pattern = "*.gfc*");
 %
 %   Cite the producer (ITSG-Grace2018/ITSG-Grace_operational, the ICGEM
@@ -332,7 +383,9 @@ function [files, info] = downloadData(product, selection, opts)
 %         "icgem": no file parsed from a series page
 %     shLowLevel:downloadData:rateLimited
 %         warning - ICGEM refused requests (HTTP 429) and the download
-%         stopped; call again later, it fetches only what is missing
+%         stopped; the series (products) not reached yet are not
+%         requested either (v12.2.0). Call again later, with Update =
+%         "new": it fetches only what is missing
 %     shLowLevel:downloadData:updateFailed
 %         warning - a refresh failed ("NAME: message"); the file on disk
 %         stays and is checked again
@@ -343,9 +396,12 @@ function [files, info] = downloadData(product, selection, opts)
 %         "gax": a product other than GAA/GAB/GAC/GAD; "itsg": Daily =
 %         true with a Product other than "monthly" or "daily"
 %     shLowLevel:downloadData:noGAXFiles
-%         "gax": a product listed on none of the GAXSeries pages
+%         "gax": no product offered by any of the GAXSeries (before
+%         v12.2.0: listed on none of their pages)
 %     shLowLevel:downloadData:tooManyFailures
 %         warning - "gax": MaxFailures reached, the product stopped
+%     shLowLevel:downloadData:badUpdate
+%         Update is not false, true or "new"
 %     shLowLevel:downloadData:badGravISItem
 %         "gravis": an item other than aux, basins, tws, obp, ais, gis
 %     shLowLevel:downloadData:noGravISFiles
@@ -390,7 +446,8 @@ function [files, info] = downloadData(product, selection, opts)
 %   (v9.2.0); the ICGEM series archive kept as downloaded 2026-12-01
 %   (v9.3.0); the ITSG server layout 2026-12-09 (v12.0.0); the ITSG
 %   Product option 2026-12-09 (v12.1.0); the SINEX folder per degree
-%   2026-12-09 (v12.1.1). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   2026-12-09 (v12.1.1); GAX per release series and Update = "new"
+%   2026-12-10 (v12.2.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
@@ -400,7 +457,7 @@ arguments
     selection = []
     opts.List (1,1) logical = false
     opts.Dest (1,1) string = ""
-    opts.Update (1,1) logical = false
+    opts.Update (1,1) {mustBeUpdate} = false
     opts.Quiet (1,1) logical = false
     opts.Timeout (1,1) double = NaN
     opts.Proxy (1,1) string = ""
@@ -445,6 +502,10 @@ if product == "all"
     [files, info] = downloadAll(selection, opts, info);
     return
 end
+% Update: false | true | "new" (v12.2.0); the lanes take a logical, and
+% "new" reaches the ICGEM series and GAX lanes as New
+newOnly = isstring(opts.Update) || ischar(opts.Update);
+opts.Update = ~newOnly && logical(opts.Update);
 
 if opts.List
     files = listCatalogue(product, selection, opts);
@@ -504,7 +565,8 @@ switch product
             'Proxy', opts.Proxy, 'Update', opts.Update, ...
             'Quiet', opts.Quiet, 'PauseSec', pause0, 'Retries', opts.RateLimitRetries, ...
             'Type', "temporal", 'Files', opts.Files, 'Mode', opts.Mode, ...
-            'Catalogue', opts.Catalogue, 'FileList', opts.FileList};
+            'Catalogue', opts.Catalogue, 'FileList', opts.FileList, ...
+            'New', newOnly};
         [files, r] = fetchICGEM(selection, o{:}, hopt{:});
         info.dest = opts.Dest;
         if strlength(info.dest) == 0
@@ -551,20 +613,31 @@ switch product
         if ~isempty(selection), prods = string(selection); end
         pause0 = opts.PauseSec;
         if isnan(pause0), pause0 = 1.5; end
-        [files, r] = fetchGAX(opts.Dest, Products = prods, ...
-            Series = opts.GAXSeries, Update = opts.Update, ...
-            MaxFailures = opts.MaxFailures, PauseSec = pause0, ...
+        [files, r] = fetchGAX(opts.Dest, hopt{:}, Products = prods, ...
+            Series = opts.GAXSeries, Update = opts.Update, New = newOnly, ...
+            Mode = opts.Mode, MaxFailures = opts.MaxFailures, ...
+            PauseSec = pause0, Retries = opts.RateLimitRetries, ...
+            Timeout = timeoutOr(opts, 300), BaseURL = opts.BaseURL, Proxy = opts.Proxy, ...
             Quiet = opts.Quiet, FileList = opts.FileList);
         info.dest = opts.Dest;
         if strlength(info.dest) == 0
             info.dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'GAX'));
         end
         info.source = "https://icgem.gfz.de";
-        for k = 1:numel(r.products)
-            info.fetched = [info.fetched, r.products(k).fetched];
-            info.skipped = [info.skipped, r.products(k).skipped];
-            info.failed = [info.failed, r.products(k).failed];
+        if strlength(opts.BaseURL) > 0, info.source = opts.BaseURL; end
+        for k = 1:numel(r.parts)
+            q = r.parts(k);
+            info.fetched = [info.fetched, q.fetched];
+            info.updated = [info.updated, q.refreshed];
+            if q.mode ~= "", info.modes(end+1) = q.mode; end
+            if q.failed == "not offered"
+                info.missing(end+1) = q.series + " " + q.product;
+            elseif q.failed ~= ""
+                info.failed(end+1) = q.series + " " + q.product + " " + q.failed;
+            end
         end
+        info.skipped = setdiff(reshape(string(files), 1, []), ...
+            [info.fetched, info.updated], 'stable');
 
     case "gravis"
         items = ["aux", "basins", "tws"];
@@ -674,7 +747,7 @@ end
 if strlength(opts.BaseURL) > 0 && ~isfolder(opts.BaseURL)
     error('shLowLevel:downloadData:allOption', ...
         ['BaseURL for "all" is a local mirror root holding one folder per ' ...
-         'product (itsg, tn, ddk, gravis, loveNumbers, mascon); %s is ' ...
+         'product (itsg, tn, ddk, gax, gravis, loveNumbers, mascon); %s is ' ...
          'not a folder.'], ...
         opts.BaseURL);
 end
@@ -711,8 +784,9 @@ for p = prods
                 'extra', {[{'TN14', opts.TN14, 'Update', true}, mir]}); %#ok<AGROW>
         case "gax"
             calls(end+1) = struct('product', p, 'selection', [], ...
-                'extra', {{'PauseSec', opts.PauseSec, 'Update', opts.Update, ...
-                'MaxFailures', opts.MaxFailures, 'GAXSeries', opts.GAXSeries}}); %#ok<AGROW>
+                'extra', {[{'PauseSec', opts.PauseSec, 'Update', opts.Update, ...
+                'MaxFailures', opts.MaxFailures, 'GAXSeries', opts.GAXSeries, ...
+                'Mode', opts.Mode, 'RateLimitRetries', opts.RateLimitRetries}, mir]}); %#ok<AGROW>
         case "gravis"   % the correction tables trail the solutions
             calls(end+1) = struct('product', p, 'selection', "aux", ...
                 'extra', {[{'Update', true}, mir]}); %#ok<AGROW>
@@ -776,4 +850,15 @@ function tf = isDefault(v)
 %ISDEFAULT True for the default of the options "all" refuses.
 tf = (isstring(v) && all(strlength(v) == 0)) || (islogical(v) && ~any(v)) ...
     || (istable(v) && isempty(v));
+end
+
+function mustBeUpdate(v)
+%MUSTBEUPDATE Update is false, true or "new".
+ok = (islogical(v) || isnumeric(v)) && isscalar(v) && any(v == [0 1]);
+ok = ok || ((isstring(v) && isscalar(v)) || (ischar(v) && isrow(v))) ...
+    && strcmpi(string(v), "new");
+if ~ok
+    error('shLowLevel:downloadData:badUpdate', ...
+        'Update is false, true or "new".');
+end
 end

@@ -2154,13 +2154,14 @@ verifyNumElements(tc, f1, 1);
 verifyFalse(tc, isfile(fullfile(dB, names(3))), 'no request after the refused one');
 marker = fullfile(dB, '.fetchICGEM-incomplete');
 verifyTrue(tc, isfile(marker), 'an interrupted folder is marked');
-% (2) the default call resumes: a marked folder is not "present"; the
-% archive is kept beside the file fetched before (v9.3.0)
+% (2) the default call resumes: a marked folder is not "present"; with
+% two of three files missing it takes the archive (one request), and the
+% file fetched before, which the archive holds, goes (v12.2.0; until then
+% it was kept beside the archive, so the month was listed twice)
 [f2, i2] = shLowLevel.downloadData("icgem", row, quick{:}, FileList = FL, Dest = dB);
 verifyEqual(tc, i2.modes, "archive");
 verifyEmpty(tc, i2.failed);
-verifyEqual(tc, sort(f2), sort([string(fullfile(dB, names(1))), ...
-    string(fullfile(dB, 'series.zip'))]));
+verifyEqual(tc, f2, string(fullfile(dB, 'series.zip')));
 verifyFalse(tc, isfile(marker));
 [~, i3] = shLowLevel.downloadData("icgem", row, quick{:}, Dest = dB);
 verifyEqual(tc, i3.modes, "present");
@@ -2293,45 +2294,161 @@ verifyEqual(tc, i3.updated, f);
 verifyEmpty(tc, i3.fetched);
 end
 
-function testDownloadGAXFromAFileList(tc)
-%TESTDOWNLOADGAXFROMAFILELIST v9.1.0, the GAX lane of downloadData offline:
-%   FileList replaces the ICGEM series pages, and local urls are copied. A
-%   url belongs to the product named in its "GAX_products/<P>/" segment;
-%   each product gets its own folder; a second call skips; a product the
-%   list does not hold is refused; MaxFailures stops a product with a
-%   warning.
+function testDownloadGAXPerReleaseSeries(tc)
+%TESTDOWNLOADGAXPERRELEASESERIES v12.2.0, the GAX lane offline, against a
+%   local mirror laid out like ICGEM (<series path>/GAX_products/<P>.zip
+%   and <series path>/GAX_products/<P>/<files>): every release series
+%   gets its own folder series tag/product; a product's archive is taken
+%   in one request and kept as downloaded, a product without one file by
+%   file; a product a release does not carry is in info.missing and
+%   leaves no folder; Update = "new" fetches only the file the archive
+%   lacks, beside it, and seriesFiles reads both once; a plain second
+%   call requests nothing; a product no series carries is refused;
+%   MaxFailures stops a product with a warning.
 d = tc.TestData.dataDir;
 src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
 mir = tempname;
 c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
-mkdir(fullfile(mir, 'GAX_products', 'GAD'));
-copyfile(src, fullfile(mir, 'GAX_products', 'GAD', 'GAD-2_2008091-2008121.gfc'));
-copyfile(src, fullfile(mir, 'GAX_products', 'GAD', 'GAD-2_2008122-2008152.gfc'));
-u = string(mir) + "/GAX_products/GAD/" + ["GAD-2_2008091-2008121.gfc"; ...
-    "GAD-2_2008122-2008152.gfc"];
-FL = table((1:2)', ["GAD-2_2008091-2008121.gfc"; "GAD-2_2008122-2008152.gfc"], ...
-    u, 'VariableNames', {'idx', 'name', 'url'});
+csr = "01_GRACE/CSR/CSR Release 06";
+gfz = "01_GRACE/GFZ/GFZ Release 06";
+gd = fullfile(mir, char(csr), 'GAX_products', 'GAD');
+ga = fullfile(mir, char(gfz), 'GAX_products', 'GAA');
+mkdir(gd); mkdir(ga);
+n1 = 'GAD-2_2008091-2008121_GRAC_UTCSR_BC01_0600.gfc';
+n2 = 'GAD-2_2008122-2008152_GRAC_UTCSR_BC01_0600.gfc';
+copyfile(src, fullfile(gd, n1));
+copyfile(src, fullfile(gd, n2));
+copyfile(src, fullfile(ga, 'GAA-2_2008091-2008121_GRAC_GFZOP_BC01_0600.gfc'));
+% the CSR archive was built before its second month appeared
+zip(fullfile(mir, char(csr), 'GAX_products', 'GAD.zip'), fullfile(gd, n1));
 dst = tempname;
 c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
-[f, i1] = shLowLevel.downloadData("gax", "GAD", FileList = FL, Dest = dst, ...
-    PauseSec = 0, Quiet = true);
-verifyNumElements(tc, f, 2);
-verifyNumElements(tc, i1.fetched, 2);
-verifyTrue(tc, all(startsWith(f, string(fullfile(dst, 'GAD')))));
-[~, i2] = shLowLevel.downloadData("gax", "GAD", FileList = FL, Dest = dst, ...
-    PauseSec = 0, Quiet = true);
-verifyNumElements(tc, i2.skipped, 2);
+o = {'GAXSeries', [csr, gfz], 'BaseURL', string(mir), 'Dest', string(dst), ...
+    'PauseSec', 0, 'Quiet', true};
+[f, i1] = shLowLevel.downloadData("gax", ["GAD", "GAA"], o{:});
+csrD = fullfile(dst, '01_GRACE_CSR_CSR_Release_06', 'GAD');
+gfzA = fullfile(dst, '01_GRACE_GFZ_GFZ_Release_06', 'GAA');
+verifyEqual(tc, sort(i1.fetched), sort([string(fullfile(csrD, 'GAD.zip')), ...
+    string(fullfile(gfzA, 'GAA-2_2008091-2008121_GRAC_GFZOP_BC01_0600.gfc'))]));
+verifyEqual(tc, sort(f), sort(i1.fetched));
+verifyEqual(tc, sort(i1.modes), ["archive", "files"]);
+verifyEqual(tc, sort(i1.missing), sort([csr + " GAA", gfz + " GAD"]));
+verifyEmpty(tc, i1.failed);
+verifyFalse(tc, isfolder(fullfile(dst, '01_GRACE_CSR_CSR_Release_06', 'GAA')), ...
+    'a product the release does not carry left a folder');
+% a plain second call: present, nothing requested
+[~, i2] = shLowLevel.downloadData("gax", ["GAD", "GAA"], o{:});
 verifyEmpty(tc, i2.fetched);
-% GAA is on none of the listed pages
-verifyError(tc, @() shLowLevel.downloadData("gax", "GAA", FileList = FL, ...
-    Dest = dst, PauseSec = 0, Quiet = true), 'shLowLevel:downloadData:noGAXFiles');
-% two urls that do not resolve: the first failure reaches MaxFailures = 1
-FLx = FL; FLx.url = string(mir) + "/GAX_products/GAD/missing" + (1:2)' + ".gfc";
-FLx.name = "missing" + (1:2)' + ".gfc";
-[~, i3] = verifyWarning(tc, @() shLowLevel.downloadData("gax", "GAD", ...
-    FileList = FLx, Dest = dst, PauseSec = 0, MaxFailures = 1, Quiet = true), ...
+verifyEqual(tc, i2.modes, ["present", "present"]);
+% Update = "new": the month the archive lacks, as a single file beside it
+[~, i3] = shLowLevel.downloadData("gax", ["GAD", "GAA"], o{:}, Update = "new");
+verifyEqual(tc, i3.fetched, string(fullfile(csrD, n2)));
+verifyEmpty(tc, i3.updated);
+verifyTrue(tc, isfile(fullfile(csrD, 'GAD.zip')), 'the archive was not kept');
+g = shLowLevel.seriesFiles(string(csrD), Pattern = "GAD-2_*.gfc");
+verifyEqual(tc, regexprep(g, '^.*[\\/]', ''), string({n1; n2}));
+% and once more: up to date, nothing fetched
+[~, i4] = shLowLevel.downloadData("gax", "GAD", o{:}, Update = "new");
+verifyEmpty(tc, i4.fetched);
+% a product no series carries
+verifyError(tc, @() shLowLevel.downloadData("gax", "GAB", o{:}), ...
+    'shLowLevel:downloadData:noGAXFiles');
+% two listed files that do not read: the first failure reaches MaxFailures
+dst2 = tempname;
+c3 = onCleanup(@() rmIfFolder(dst2)); %#ok<NASGU>
+lst = fullfile(dst2, 'm', char(csr), 'GAX_products', 'GAD');
+mkdir(lst);
+FL = table((1:2)', ["GAD-2_2009001-2009031_x.gfc"; "GAD-2_2009032-2009059_x.gfc"], ...
+    strings(2, 1), 'VariableNames', {'idx', 'name', 'url'});
+for k = 1:2
+    FL.url(k) = string(fullfile(lst, char(FL.name(k))));
+    fid = fopen(FL.url(k), 'w'); fprintf(fid, 'not a gfc\n'); fclose(fid);
+end
+[~, i5] = verifyWarning(tc, @() shLowLevel.downloadData("gax", "GAD", ...
+    GAXSeries = csr, FileList = FL, Dest = string(fullfile(dst2, 'out')), ...
+    PauseSec = 0, MaxFailures = 1, Quiet = true), ...
     'shLowLevel:downloadData:tooManyFailures');
-verifyNumElements(tc, i3.failed, 1);
+verifyNumElements(tc, i5.failed, 1);
+verifyEmpty(tc, i5.fetched);
+end
+
+function testDownloadICGEMSeriesUpdateNew(tc)
+%TESTDOWNLOADICGEMSERIESUPDATENEW v12.2.0, an ICGEM series kept as its
+%   archive is brought up to date from the listing: Update = "new" fetches
+%   only the files the folder lacks (one of two: a single file beside the
+%   archive), then finds it up to date; with more than half missing it
+%   takes the archive again (one request) and removes the single file the
+%   new archive holds, so no month is read twice. A plain call skips a
+%   present series without reading the listing. Offline: the catalogue
+%   row's zip and the listing are local files.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+nm = "GSM-2_2008" + ["091-2008121"; "122-2008152"; "153-2008182"; ...
+    "183-2008213"; "214-2008244"; "245-2008274"] + "_GRAC_TEST_BA01_0600.gfc";
+for k = 1:6
+    copyfile(src, fullfile(mir, char(nm(k))));
+end
+zf = fullfile(mir, 'series1.zip');
+zip(zf, fullfile(mir, char(nm(1))));
+row = table("99_TEST", "TEST", "Test series", "99_TEST/TEST/Test series", ...
+    "https://example.invalid/sp/x", string(zf), 'VariableNames', ...
+    {'group', 'center', 'series', 'path', 'url', 'zip'});
+list = @(k) table((1:k)', nm(1:k), string(fullfile(mir, cellstr(nm(1:k)))), ...
+    'VariableNames', {'idx', 'name', 'url'});
+dst = string(tempname);
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+o = {'Dest', dst, 'PauseSec', 0, 'Quiet', true};
+[~, i1] = shLowLevel.downloadData("icgem", row, o{:}, FileList = list(2));
+verifyEqual(tc, i1.modes, "archive");
+verifyEqual(tc, i1.fetched, dst + filesep + "series1.zip");
+% a plain call: present, the (here wrong) listing is not read
+[~, i2] = shLowLevel.downloadData("icgem", row, o{:}, FileList = list(4));
+verifyEqual(tc, i2.modes, "present");
+verifyEmpty(tc, i2.fetched);
+% Update = "new": one of two listed missing - fetched as a single file
+[~, i3] = shLowLevel.downloadData("icgem", row, o{:}, FileList = list(2), ...
+    Update = "new");
+verifyEqual(tc, i3.modes, "files");
+verifyEqual(tc, i3.fetched, dst + filesep + nm(2));
+[~, i4] = shLowLevel.downloadData("icgem", row, o{:}, FileList = list(2), ...
+    Update = "new");
+verifyEqual(tc, i4.modes, "present");
+verifyEmpty(tc, i4.fetched);
+% the server's archive has grown to six: four of six missing (the
+% single file is held) is more than half - the archive, one request
+delete(zf);
+zip(zf, fullfile(mir, cellstr(nm)));
+[~, i5] = shLowLevel.downloadData("icgem", row, o{:}, FileList = list(6), ...
+    Update = "new");
+verifyEqual(tc, i5.modes, "archive");
+verifyEqual(tc, i5.updated, dst + filesep + "series1.zip");
+g = shLowLevel.seriesFiles(dst);
+verifyEqual(tc, regexprep(g, '^.*[\\/]', ''), nm);
+verifyEmpty(tc, dir(fullfile(char(dst), 'GSM-2_*.gfc')), ...
+    'a single file the new archive holds was kept');
+verifyError(tc, @() shLowLevel.downloadData("icgem", row, o{:}, ...
+    Update = "yes"), 'shLowLevel:downloadData:badUpdate');
+end
+
+function testSeriesFilesSingleFileWinsOverMember(tc)
+%TESTSERIESFILESSINGLEFILEWINSOVERMEMBER v12.2.0: a file that lies in the
+%   folder and a member of its archive with the same name are listed once,
+%   the single file (archive ""); other members stay.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+w = tempname; mkdir(w);
+c1 = onCleanup(@() rmIfFolder(w)); %#ok<NASGU>
+s = fullfile(w, 'src'); mkdir(s);
+f = fullfile(w, 'series'); mkdir(f);
+copyfile(src, fullfile(s, 'GSM-2_A.gfc'));
+copyfile(src, fullfile(s, 'GSM-2_B.gfc'));
+zip(fullfile(f, 'a.zip'), {fullfile(s, 'GSM-2_A.gfc'), fullfile(s, 'GSM-2_B.gfc')});
+copyfile(src, fullfile(f, 'GSM-2_B.gfc'));
+[g, a] = shLowLevel.seriesFiles(string(f), DataPool = string(fullfile(w, 'pool')));
+verifyEqual(tc, regexprep(g, '^.*[\\/]', ''), ["GSM-2_A.gfc"; "GSM-2_B.gfc"]);
+verifyEqual(tc, regexprep(a, '^.*[\\/]', ''), ["a.zip"; ""]);
 end
 
 % ---- WP19 (numerics review 9.3.1) ----

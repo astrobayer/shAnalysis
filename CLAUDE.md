@@ -26,7 +26,7 @@ says whether it was *read* or *inferred*.
 
 | Fact | Value | Evidence |
 |---|---|---|
-| Version | **12.1.1**, 09-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
+| Version | **12.2.0**, 10-Dec-2026 | `Contents.m` line 2, `CITATION.cff`, `CHANGELOG.md` line 3 agree |
 | Branches | `main` only; `claude/getframe-recapture` and `claude/readshm` are gone (merged/deleted) | `GET /branches` |
 | Public surface | 3 classes / 108 methods, 134 `+shLowLevel` functions (+20 private), 3 root functions. 99 of the 134 are reachable from a class method; each of the other 35 is a named exception with its reason, and the backlog is empty (v5.24.0). v8.0.0 deleted the 12 download functions (`fetch*`, `httpFetch`, `httpRetryDelay`, `listICGEM`, `listITSG`) and added `dataCatalogue`; v9.1.0 added `downloadData`, the one function that downloads, over eleven of those restored as private lanes (`network_call_audit`'s LANE rule); v9.2.0 added the GravIS, Love-number and CSR mascon lanes and `"all"`; v9.3.0 added `seriesFiles` (series folders read as downloaded, archives included) | `tools/dev/api_extract.py`; `tools/dev/class_surface_audit.py` |
 | Tests | 5 classes, **580 methods / 594 runs**: Correctness 298, Contract 190, Robustness 69, Science 9, Performance 14 methods (28 runs, `budgetCase` x14 + `nmaxP` x2). Three tiers since v8.0.0 (`tests/shxTestTier.m`): **fast 553** (every PR; committed excerpts only), realdata 10, speed 31 (dispatch only). What follows is the pre-8.0.0 record of the opt-in filters: on A8 8 filtered out in an ordinary run - the optional real-data fixtures and the opt-in full-size closed loop (v5.27.2), 7 on a manual run that sets `closed_loop_nmax` (the GravIS-grid test joined them in v5.8.0, the ESMGFZ check in v5.11.0, the HLSST check in v5.12.0); on MATTHIASPC only 2 do, because `E:\DATAPOOL` supplies the SINEX files, the GravIS folder and - with `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER` set for the run, no preference is stored - the ESMGFZ and HLSST series. The counter has matched the runner EXACTLY on the last ten green A8 runs and on every local Tier-A run. | `python3 tools/dev/count_tests.py` |
@@ -915,6 +915,40 @@ repeated work, each change held to the captured old code on A8.
 Current entries only; every earlier one is in `tools/dev/RECORD.md` §1,
 verbatim. An entry moves there when it stops describing the current
 state; nothing is deleted.
+- 2026-12-10 — **12.2.0: GAX per release series; `Update = "new"`**
+  (Matthias, 2026-12-10: "each release of CSR, GFZ and JPL has its own GAX
+  product. Please rectify this. I also need an update option ... it shall
+  not require the download of the entire series again. Consider that the
+  server quickly limits the number of connections").
+  - Read first, this time: `icgem.gfz.de` was added to the environment
+    "astrobayer toolboxes" (approved in the session). Every CSR, GFZ and
+    JPL release page lists `<series>/GAX_products/<product>/` (CSR: GAC,
+    GAD only), and the folder URL serves the product as ONE archive under
+    the server's name; a product a release lacks answers 404. ISDC holds
+    the same products as SHM `.gz`, which the GAX readers do not read, so
+    the lane stays on ICGEM.
+  - GAX: `series/GAX/<series tag>/<product>`, the tag of the release's
+    own series folder; each product through `fetchICGEM`'s series path
+    (archive in one request, kept as downloaded; else file by file).
+    `GADFolder`/`GAAFolder` take a folder list so a GRACE and a GRACE-FO
+    release read as one. `fetchFileSet` retired.
+  - `Update = "new"`: one listing request, then only the files the folder
+    lacks, single or as archive members; more than half missing takes the
+    archive (one request beats many); a rate limit now ends the call's
+    remaining selections too. Not seen: a file replaced under its old
+    name (`Update = true` is). `"new"` was chosen over a new option name
+    because the user asked for an update option and `Update` is the one
+    the lanes share; for the lanes that already fetch by name it is
+    `false`.
+  - A single file wins over an archive member of its name in
+    `seriesFiles`, and a fresh archive removes the single files it holds,
+    so no month is read twice.
+  - MINOR, by the 9.3.0 precedent (a series' `files` naming the archive
+    was MINOR there): no documented call stops working, the readers take
+    any folder they are given. What moves: the default GAX folder, a
+    given `Dest`'s layout (`<Dest>/<tag>/<product>`), and the old flat
+    `series/GAX/<product>` no longer counted present by `dataCatalogue`.
+    Matthias' call in the PR, as at 6.0.0/7.0.0.
 - 2026-12-09 — **12.1.1: the ITSG SINEX folder per degree, read from the
   server** (Matthias, 2026-12-09, reporting `downloadData("itsg", "all",
   Product = ["monthly", "sinex", "background"])` failing with
@@ -1912,7 +1946,8 @@ The last releases only; the full board, in version order, is
 | v11.0.1 (DATA_POOL.md section 4 amended: gracefoReading.downloadItsg, O-76; doc only) | ☑ gates as listed in §3.4 + make_demos + self-test suites, 0 findings (PR body) | ◑ **Tier B** for the toolbox (no MATLAB file changed but `Contents.m`'s version line); count unchanged | ◐ pending | ◐ pending |
 | v12.0.0 (the ITSG folders laid out like the server; `SeriesFolder` a folder list; `fromFolder`/`seriesFiles`/`standardChain` take a list, the first folder wins an epoch; MAJOR) | ☑ 16 gates + mlint (17 files) + make_demos + 15 self-test suites, 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 676 runs (Contract 267, Robustness 70), fast tier 635. ☑ **A8 at `d97fd0a`: 635 tests (fast tier), all passed** after one red round (`dir()` takes no `[56]`, fixed in the test) | ☑ PR #210 | ☑ #210 → `d0d41ff`, released |
 | v12.1.0 (`downloadData("itsg", ..., Product = ...)`: SINEX and background by listing, several products, "all"; MINOR) | ☑ gates of §3.4 + mlint + make_demos + self-test suites, 0 findings (see PR) | ◑ **Tier B** (no MATLAB in the session); predicted 677 runs (Robustness 71), fast tier 636. ☑ A8 green on PR #211; the SINEX lane then failed on the real server (12.1.1) | ☑ PR #211 | ☑ #211 → `dc50f21`, released |
-| v12.1.1 (the ITSG SINEX folder per degree, `normals_SINEX/monthly_n<96\|120>`, read from the server's listing; `Nmax = 60` with "sinex" refused; PATCH) | ☑ gates of §3.4 + mlint + make_demos + self-test suites, 0 findings (see PR) | ◑ **Tier B** (no MATLAB in the session); no test method added: 677 runs, fast tier 636. The extended test has not run | ◐ pending | ◐ pending |
+| v12.1.1 (the ITSG SINEX folder per degree, `normals_SINEX/monthly_n<96\|120>`, read from the server's listing; `Nmax = 60` with "sinex" refused; PATCH) | ☑ gates of §3.4 + mlint + make_demos + self-test suites, 0 findings (see PR) | ◑ **Tier B** (no MATLAB in the session); no test method added: 677 runs, fast tier 636. ☑ A8 at `15953e4`: 636 tests (fast tier), all passed; `testDownloadITSGProducts` 0.55 s | ☑ PR #212 | ☑ #212 → `7ef9e4f`, released |
+| v12.2.0 (GAX per release series `series/GAX/<series tag>/<product>`, each product's ICGEM archive in one request; `Update = "new"` for ICGEM series and GAX; a rate limit ends the call; `seriesFiles` single file wins; `GADFolder`/`GAAFolder` lists; MINOR) | ☑ 16 gates + mlint (11 files) + make_demos + 15 self-test suites, 0 findings; guide built | ◑ **Tier B** (no MATLAB in the session); predicted 679 runs (Robustness 73), fast tier 638. The three new tests have not run | ◐ pending | ◐ pending |
 | v9.3.0 (the data pool as downloaded: `seriesFiles`, the ICGEM series `.zip` kept and read in place, DATA_POOL.md sections 1-5 revised) | ☑ 18 gates + mlint (14 files) + make_demos + 15 self-test suites (290 passed, 1 skipped), 0 findings; guide built, stamp checked | ◑ **Tier B** (no MATLAB in the session); predicted 515 runs (Robustness 66); CI pending | ◐ pending | ◐ pending |
 | v7.0.0 (the data-pool convention: `shLowLevel.dataPool`, `<pool>/GravityField`, setup does everything by default - `Save`, `Download = "all"`, `Docs`, `Fixtures` into `<pool>/Fixtures/shAnalysis`, SHA-256 checked) | ☑ 17 gates + mlint (13 files) + make_demos + 15 self-test suites, 0 findings | ◑ **Tier A on MATTHIASPC** (worktree, copied prefdir, savepath stubbed, real pathdef SHA-256 unchanged): predicted 521 runs (Contract 171), ran 521 - 512 passed, 1 filtered (`testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone and the worktree) and 7 speed budgets under ten parallel sessions' load (82 MATLAB processes); an `origin/main` control of `testSpeedBudget` in the same hour failed 9 of 14. The setup tests passed on their first run; the git fixture fetch was run by hand from the clone (19 files, then 19 skipped) and over the network (shallow fetch by SHA with the stored credential, digest matched) | ◐ pending | ◐ pending |
 | v6.0.3 (the fixture list: `tests/data/SOURCES.json`, four `testContract` tests) | ☑ 14 CI gates + mlint + check_api/api_audit/attribution_sweep + 15 self-test files, 0 findings; guide built locally | ☑ **Tier A on MATTHIASPC** (worktree, copied prefdir, `SHX_TESTDATA_FOLDER` = the main clone's fetched fixtures): predicted 503 runs (Contract 163), ran 503, 493 passed, 2 filtered (`testUserSuppliedSINEXFiles`, `testRegionalClosedLoopAtFullSize`), 8 failed outside the change: `testVersionMetadataIsConsistent` (`ver` finds the main clone, 6.0.2 - the worktree name, as at v6.0.0) and seven 1.3x speed budgets on a desktop; an `origin/main` control in the same session failed `legendre_n360`/`n720` alike. The four new tests passed, and seven single-defect injections turned exactly the expected ones red or filtered | ☑ PR #158, green on A8 | ☑ 2026-11-09 |
@@ -1945,6 +1980,7 @@ One line per rule; the incident behind each, with its numbers, is in
 - A dense product rounds differently for a different row count; compare routes where the product is exact.
 - Write error identifiers whole in tests - the PINS and DRIVEN rules read literals.
 - A mirror test built from the code's own guess of a server layout passes with it; read the real listing before writing the fixture (12.1.1).
+- A folder can hold a file inside an archive: compare a listing with its single files AND its archives' members (`Mode = "files"` re-downloaded archived series until 12.2.0).
 - Tripwire counts in the self-tests (`EXPECTED_RUNS`, raising-method counts) move with the surface; bump them with a comment.
 
 **Gates and instruments**

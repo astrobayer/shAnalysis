@@ -17,7 +17,8 @@ function [out, rep] = oceanChain(folder, opts)
 %   adds the model ocean signal back on the coefficient level and
 %   GAAFolder= subtracts the ocean mean of the atmospheric product per
 %   epoch; shLowLevel.downloadData("gax") puts them, 2002 on, in
-%   <dataFolder>/series/GAX/GAD and .../GAX/GAA. Without
+%   <dataFolder>/series/GAX/<series tag>/GAD and .../GAA, one folder
+%   per release series (v12.2.0); each option takes several. Without
 %   them the TREND stays interpretable (AOD1B carries no secular trend
 %   by construction) while sub-annual ocean variability is incomplete.
 %
@@ -51,12 +52,14 @@ function [out, rep] = oceanChain(folder, opts)
 %     SpanEnd ([])       (1 x 1) keep epochs <= SpanEnd [decimal years]
 %                        (+ 0.05 yr slack, as gravisL2B applies it);
 %                        [] = no cut (Inf)
-%     GADFolder ("")     folder of GAD-2_*.gfc; when set, epochs with a
+%     GADFolder ("")     (1 x K) string  folder of GAD-2_*.gfc, or several
+%                        read as one (v12.2.0); when set, epochs with a
 %                        begin-matched GAD file get it added back on the
 %                        coefficient level and REP records covered and
-%                        uncovered epochs (<dataFolder>/series/GAX/GAD
-%                        after shLowLevel.downloadData("gax"))
-%     GAAFolder ("")     folder of GAA-2_*.gfc; when set, the ocean MEAN
+%                        uncovered epochs (<dataFolder>/series/GAX/
+%                        <series tag>/GAD after shLowLevel.downloadData("gax"))
+%     GAAFolder ("")     (1 x K) string  folder of GAA-2_*.gfc, or several
+%                        (v12.2.0); when set, the ocean MEAN
 %                        of GAA is subtracted per epoch (Chambers &
 %                        Willis 2010) - removes the atmospheric
 %                        land-ocean mass term that GRACE sees but that
@@ -178,7 +181,8 @@ function [out, rep] = oceanChain(folder, opts)
 %         v5.7.0 any other text became a NaN radius)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
-%   2026-08-12 (v3.9.0).
+%   2026-08-12 (v3.9.0); GADFolder and GAAFolder folder lists by Claude
+%   (Opus 5.5), 2026-12-10 (v12.2.0).
 arguments
     folder (1,1) string
     opts.kn double = []
@@ -189,8 +193,8 @@ arguments
     opts.Filter (1,1) string = "gauss445"
     opts.GridStep (1,1) double {mustBePositive} = 1
     opts.SpanEnd double {mustBeScalarOrEmpty} = []
-    opts.GADFolder (1,1) string = ""
-    opts.GAAFolder (1,1) string = ""
+    opts.GADFolder (1,:) string = ""
+    opts.GAAFolder (1,:) string = ""
     opts.SeparateCirculation (1,1) logical = false
     opts.CoastBufferKm (1,1) double {mustBeNonnegative} = 300
     opts.RemoveLandLeakage (1,1) logical = false
@@ -243,10 +247,10 @@ end
 kn = opts.kn; if size(kn, 2) > 1, kn = kn(:, 2); end
 Cs = ts.Cs; Ss = ts.Ss;                     % value class: local working copy
 nmaxS = size(Cs, 1) - 1;
-if strlength(opts.GADFolder) > 0            % optional GAD restore
+if any(strlength(opts.GADFolder) > 0)       % optional GAD restore
     [Cs, Ss, nGad] = addGADFolder(Cs, Ss, ep, opts.GADFolder);
     steps(end+1) = sprintf("GAD restored for %d/%d epochs (folder %s)", ...
-        nGad, T, opts.GADFolder);
+        nGad, T, strjoin(opts.GADFolder, ", "));
 end
 if opts.RemoveLandLeakage
     [Cs, Ss] = local_separateLandLeakage(Cs, Ss, opts.kn, mk, lat, lon, GM, R, ...
@@ -285,7 +289,7 @@ X = reshape(E, [], T);
 om = (wA' * X(mk(:), :))' / oceanArea * 100;              % cm
 A6 = harmonicDesign(ep, T);
 nGaa = 0;
-if strlength(opts.GAAFolder) > 0
+if any(strlength(opts.GAAFolder) > 0)
     [gaaM, nGaa] = local_gaaOceanMean(opts.GAAFolder, ep, GM, R, lat, lon, ...
         kn, mk, wA, oceanArea);
     om = om - gaaM;                       % Chambers & Willis 2010
@@ -341,7 +345,8 @@ function [gaaM, nGaa] = local_gaaOceanMean(gaaFolder, ep, GM, R, lat, lon, ...
 % without a file keep 0 (recorded by the caller)
 % the folder's files and its archives' members (a series as downloaded)
 df = strings(0, 1);
-if isfolder(gaaFolder)
+gaaFolder = gaaFolder(isfolder(gaaFolder));  % the folders that exist
+if ~isempty(gaaFolder)
     df = shLowLevel.seriesFiles(gaaFolder, Pattern = "GAA-2_*.gfc");
 end
 tok = regexp(cellstr(regexprep(df, '^.*[\\/]', ''))', 'GAA-2_(\d{4})(\d{3})-', 'tokens', 'once');

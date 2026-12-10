@@ -15,6 +15,10 @@ function [files, archive] = seriesFiles(folder, opts)
 %   above, and the files of all of them are sorted by name together.
 %   Nothing is dropped here; shSeries.fromFolder decides about an epoch
 %   two folders both hold.
+%   A file that lies in FOLDER itself wins over an archive member of
+%   the same name in that folder (v12.2.0): shLowLevel.downloadData
+%   (..., Update = "new") adds the months a series gained since its
+%   archive as single files, and a name both hold is listed once.
 %   [FILES, ARCHIVE] = shLowLevel.seriesFiles(FOLDER) also says where
 %   each file came from: the archive's path, or "" for a file that lies
 %   in FOLDER itself.
@@ -66,7 +70,8 @@ function [files, archive] = seriesFiles(folder, opts)
 %   shLowLevel.dataCatalogue
 %
 %   Developed by Matthias Weigelt with the help of Claude, 2026-12-01
-%   (v9.3.0); folder lists 2026-12-09 (v12.0.0).
+%   (v9.3.0); folder lists 2026-12-09 (v12.0.0); a single file wins over
+%   an archive member of its name 2026-12-10 (v12.2.0).
 arguments
     folder (1,:) string {mustBeNonempty}
     opts.Pattern (1,1) string = "*.gfc*"
@@ -99,12 +104,15 @@ function [files, archive] = oneFolder(folder, pattern, pool)
 files = listed(dir(fullfile(char(folder), char(pattern))));
 files = files(~isArchive(files));
 archive = strings(numel(files), 1);
+loose = regexprep(files, '^.*[\\/]', '');
 inDir = listed(dir(char(folder)));
 arch = inDir(isArchive(inDir));
 for k = 1:numel(arch)
     c = extractArchive(arch(k), pool);
     m = listed(dir(fullfile(char(c), '**', char(pattern))));
     m = m(~isArchive(m));
+    % a single file of the folder wins over a member of its name
+    m = m(~ismember(regexprep(m, '^.*[\\/]', ''), loose));
     files = [files; m]; %#ok<AGROW>
     archive = [archive; repmat(arch(k), numel(m), 1)]; %#ok<AGROW>
 end

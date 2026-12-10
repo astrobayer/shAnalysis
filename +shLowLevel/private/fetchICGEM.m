@@ -7,9 +7,14 @@ function [file, info] = fetchICGEM(model, opts)
 %   info  per selection: url, skipped, updated, failed, mode ("archive" |
 %   "files" | "present" | "model"), fetched (paths downloaded now).
 %
+%   New = true brings a series folder that holds the series up to date
+%   from one listing request (v12.2.0); MaxFailures stops the per-file
+%   path after that many failures (the GAX lane's 5; Inf otherwise).
+%
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4.1); incomplete marker and rate-limit stop
-%   2026-11-07 (v5.31.1).
+%   2026-11-07 (v5.31.1); update from the listing, MaxFailures and the
+%   GAX row filter by Claude (Opus 5.5), 2026-12-10 (v12.2.0).
 %   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
 %   (Opus 5.5), 2026-11-30 (v9.1.0).
 arguments
@@ -19,6 +24,8 @@ arguments
     opts.Catalogue table = table()
     opts.Proxy (1,1) string = ""
     opts.Update (1,1) logical = false
+    opts.New (1,1) logical = false
+    opts.MaxFailures (1,1) double {mustBePositive} = Inf
     opts.Quiet (1,1) logical = false
     opts.PauseSec (1,1) double {mustBeNonnegative} = 3
     opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
@@ -72,10 +79,23 @@ for k = 1:K
         [fk, infos{k}] = fetchICGEM(rows(k, :), hopt{:}, ...
             Dest = opts.Dest, Timeout = opts.Timeout, ...
             Proxy = opts.Proxy, Update = opts.Update, ...
+            New = opts.New, MaxFailures = opts.MaxFailures, ...
             Quiet = opts.Quiet, Retries = opts.Retries, ...
             Type = opts.Type, Files = opts.Files, ...
             Mode = opts.Mode, Catalogue = T);
         fileC{k} = reshape(fk, 1, []);      % series return many files
+        if infos{k}.limited
+            % every further request only keeps the limit up (v12.2.0)
+            for j = k+1:K
+                infos{j} = struct('url', rows.url(j), 'skipped', false, ...
+                    'updated', false, 'failed', true, 'mode', "", ...
+                    'fetched', strings(1, 0), 'refreshed', strings(1, 0), ...
+                    'limited', true);
+            end
+            failed(end+1) = sprintf("%d selections not requested after the rate limit", ...
+                K - k); %#ok<AGROW>
+            break
+        end
         if k < K && ~infos{k}.skipped
             pause(opts.PauseSec);              % ICGEM rate limit
         end
@@ -90,7 +110,7 @@ for k = 1:K
         failed(end+1) = nm + ": " + err.message; %#ok<AGROW>
         infos{k} = struct('url', rows.url(k), 'skipped', false, ...
             'updated', false, 'failed', true, 'mode', "", ...
-            'fetched', strings(1, 0), 'refreshed', strings(1, 0));
+            'fetched', strings(1, 0), 'refreshed', strings(1, 0), 'limited', false);
         if ~opts.Quiet
             fprintf('  FAILED %s (%s)\n', nm, err.message);
         end
@@ -183,7 +203,7 @@ file = string(fullfile(dest, [base, ext]));
 present = isfile(file);
 info = struct('url', row.url, 'skipped', present && ~opts.Update, ...
     'updated', false, 'failed', false, 'mode', "model", ...
-    'fetched', strings(1, 0), 'refreshed', strings(1, 0));
+    'fetched', strings(1, 0), 'refreshed', strings(1, 0), 'limited', false);
 if present && ~opts.Update
     return
 end
@@ -271,6 +291,13 @@ function [files, info] = fetchSeries(row, opts)
 % through shLowLevel.seriesFiles, which extracts it to the pool's cache.
 % FILES is what the folder holds as downloaded: the archives and the
 % single .gfc files.
+% v12.2.0: a folder that holds the series already is brought up to date
+% (New = true, or an incomplete marker) from ONE listing request: the
+% files the server lists that the folder lacks - loose or as a member of
+% its archive - are fetched one by one; more than half missing takes
+% the archive instead (one request beats many). A row may carry
+% `filter`, a url segment (GAX: "GAX_products/GAD/") that selects the
+% row's files on the page of row.path.
 dest = opts.Dest;
 if strlength(dest) == 0
     tag = regexprep(char(row.group + "_" + row.center + "_" + row.series), ...
@@ -279,13 +306,14 @@ if strlength(dest) == 0
 end
 if ~isfolder(dest), mkdir(dest); end
 info = struct('url', row.url, 'skipped', false, 'updated', false, ...
-    'failed', false, 'mode', "", 'fetched', strings(1, 0), 'refreshed', strings(1, 0));
+    'failed', false, 'mode', "", 'fetched', strings(1, 0), 'refreshed', strings(1, 0), 'limited', false);
 listF = @() onDisk(dest, opts.Files);
 have = listF();
 % a folder is complete only once its download finished: the marker is
 % written before the first per-file request and removed after the last
 marker = fullfile(char(dest), '.fetchICGEM-incomplete');
-if ~isempty(have) && ~opts.Update && ~isfile(marker) && opts.Mode ~= "files"
+incomplete = isfile(marker);
+if ~isempty(have) && ~opts.Update && ~incomplete && ~opts.New && opts.Mode ~= "files"
     files = reshape(have, 1, []); info.skipped = true;
     info.mode = "present";
     if ~opts.Quiet
@@ -293,86 +321,62 @@ if ~isempty(have) && ~opts.Update && ~isfile(marker) && opts.Mode ~= "files"
     end
     return
 end
-% ---- archive first: ONE request per series
-if opts.Mode ~= "files"
-    try
+% ---- an existing folder: compare the listing with what it holds
+F = table(); held = strings(0, 1); missing = false(0, 1);
+incremental = ~isempty(have) && ~opts.Update && opts.Mode ~= "archive";
+if incremental || opts.Mode == "files"
+    F = seriesListing(row, opts);
+    held = heldNames(dest, opts.Files);
+end
+if incremental
+    missing = ~ismember(F.name, held);
+    if ~any(missing)
+        if incomplete, delete(marker); end
+        files = reshape(listF(), 1, []); info.skipped = true;
+        info.mode = "present";
         if ~opts.Quiet
-            fprintf(['  fetching series archive %s in one request ' ...
-                '(can be hundreds of MB)...\n'], row.series);
-        end
-        tDl = tic;
-        tmpf = fullfile(char(dest), 'series.zip.part');
-        zf = ""; old = "";
-        srv = fetchWithBackoff(row.zip, tmpf, opts);
-        zf = string(fullfile(char(dest), char(archiveName(srv, row.zip))));
-        had = isfile(zf);
-        if had
-            old = zf + ".old";                  % kept until the new one reads
-            shLowLevel.safeMove(zf, old);
-        end
-        shLowLevel.safeMove(tmpf, zf);          % as downloaded, not unpacked
-        [m, from] = shLowLevel.seriesFiles(dest, Pattern = opts.Files);
-        % this archive's members (compared by name: dest may be relative)
-        m = m(regexprep(from, '^.*[\\/]', '') == archiveName(srv, row.zip));
-        assert(~isempty(m), 'shLowLevel:downloadData:emptySeries', ...
-            'Archive of "%s" contained no files matching %s.', ...
-            row.series, opts.Files);
-        shLowLevel.shReadGFC(char(m(1)));       % sanity: archive intact
-        if strlength(old) > 0, delete(old); end
-        files = reshape(listF(), 1, []);
-        if had
-            info.refreshed = zf;
-        else
-            info.fetched = zf;
-        end
-        if isfile(marker), delete(marker); end
-        info.mode = "archive";
-        if ~opts.Quiet
-            fprintf('  done: %d files in %.0f s\n', numel(files), toc(tDl));
+            fprintf('  %s: up to date, %d files listed\n', row.series, height(F));
         end
         return
-    catch errA
-        if isfile(tmpf), delete(tmpf), end
-        if strlength(zf) > 0 && strlength(old) > 0 && isfile(old)
-            shLowLevel.safeMove(old, zf);       % the old archive stays
-        elseif strlength(zf) > 0 && strlength(old) == 0 && isfile(zf) ...
-                && ~ismember(zf, have)
-            delete(zf);                         % a new archive that does not read
-        end
-        if opts.Mode == "archive"
-            rethrow(errA);
-        end
-        if isRateLimited(errA)
-            % falling back would send one request per file into the
-            % limit that refused the one archive request
-            info.mode = "archive";
-            [files, info] = stopRateLimited(row, listF, marker, info, ...
-                "the series archive was refused, and the call did not fall " + ...
-                "back to one request per file");
-            return
-        end
-        if ~opts.Quiet
-            fprintf(['  archive failed (%s) - falling back to ' ...
-                'file-by-file\n'], errA.message);
-        end
+    end
+    if ~opts.Quiet
+        fprintf('  %s: %d of %d listed files missing\n', row.series, ...
+            nnz(missing), height(F));
     end
 end
-% ---- per-file fallback: resumable, each file verified before swap
-info.mode = "files";
-if isempty(opts.FileList)
-    F = listICGEM(Type = "temporal", Series = row.path, ...
-        Timeout = opts.Timeout);
-else
-    F = opts.FileList;
+% ---- archive first: ONE request per series
+useArchive = opts.Mode == "archive" || (opts.Mode == "auto" && ...
+    (~incremental || nnz(missing) > height(F) / 2));
+if useArchive
+    [ok, files, info, errA] = archivePath(row, dest, opts, info, listF, marker, have);
+    if ok
+        return
+    end
+    if opts.Mode == "archive"
+        rethrow(errA);
+    end
+    if isRateLimited(errA)
+        % falling back would send one request per file into the
+        % limit that refused the one archive request
+        info.mode = "archive";
+        [files, info] = stopRateLimited(row, listF, marker, info, ...
+            "the series archive was refused, and the call did not fall " + ...
+            "back to one request per file");
+        return
+    end
+    if ~opts.Quiet
+        fprintf(['  archive failed (%s) - falling back to ' ...
+            'file-by-file\n'], errA.message);
+    end
 end
-pat = regexptranslate('wildcard', char(opts.Files));
-keep = ~cellfun('isempty', regexp(cellstr(F.name), ['^' pat '$'], 'once'));
-F = F(keep, :);
-assert(height(F) > 0, 'shLowLevel:downloadData:emptySeries', ...
-    'Series "%s" has no files matching %s.', row.series, opts.Files);
-files = strings(1, 0); nFetched = 0; nSkip = 0;
-wasThere = arrayfun(@(j) isfile(fullfile(char(dest), char(F.name(j)))), ...
-    (1:height(F))');
+% ---- per-file: resumable, each file verified before swap
+info.mode = "files";
+if isempty(F)
+    F = seriesListing(row, opts);
+    held = heldNames(dest, opts.Files);
+end
+files = strings(1, 0); nFetched = 0; nSkip = 0; nFail = 0;
+wasThere = ismember(F.name, held);
 todo = opts.Update | ~wasThere;
 if any(todo) && ~isfile(marker)
     fclose(fopen(marker, 'w'));                 % incomplete until the last file
@@ -407,6 +411,7 @@ for j = 1:height(F)
     catch err
         if isfile(tmpf), delete(tmpf), end
         info.failed = true;
+        nFail = nFail + 1;
         if ~opts.Quiet
             fprintf('  FAILED %s (%s)\n', F.name(j), err.message);
         end
@@ -418,6 +423,15 @@ for j = 1:height(F)
                 F.name(j), nFetched, nnz(todo)));
             return
         end
+        if nFail >= opts.MaxFailures
+            files = reshape(listF(), 1, []);
+            warning('shLowLevel:downloadData:tooManyFailures', ...
+                ['%s: %d failures, stopped after %s (MaxFailures); %d of ' ...
+                '%d missing files fetched. The folder stays marked ' ...
+                'incomplete: call again to fetch the rest.'], row.series, ...
+                nFail, F.name(j), nFetched, nnz(todo));
+            return
+        end
     end
 end
 if ~info.failed && isfile(marker), delete(marker); end
@@ -426,6 +440,122 @@ if ~opts.Quiet
     fprintf('  series %s: %d fetched, %d present, failed: %d\n', ...
         row.series, nFetched, nSkip, info.failed);
 end
+end
+
+function [ok, files, info, errA] = archivePath(row, dest, opts, info, listF, marker, have)
+%ARCHIVEPATH The whole series (or GAX product) in ONE request, kept as
+%   downloaded; a single file the new archive holds is then removed, so
+%   no epoch is read twice. OK false: ERRA says why, the folder is as it
+%   was.
+ok = false; files = strings(1, 0); errA = [];
+tmpf = fullfile(char(dest), 'series.zip.part');
+zf = ""; old = "";
+% the single files fetched before (an update): hidden while the new
+% archive is read, since seriesFiles lets a single file win over a
+% member of its name and would hide exactly the members asked about
+loose = have(~endsWith(lower(have), [".zip", ".tgz", ".tar.gz"]));
+hid = strings(size(loose));
+for k = 1:numel(loose)
+    [fo, b, e] = fileparts(char(loose(k)));
+    hid(k) = string(fullfile(fo, ['.' b e]));
+end
+try
+    if ~opts.Quiet
+        fprintf(['  fetching series archive %s in one request ' ...
+            '(can be hundreds of MB)...\n'], row.series);
+    end
+    tDl = tic;
+    srv = fetchWithBackoff(row.zip, tmpf, opts);
+    nm = archiveName(srv, row.zip);
+    zf = string(fullfile(char(dest), char(nm)));
+    had = isfile(zf);
+    if had
+        old = zf + ".old";                  % kept until the new one reads
+        shLowLevel.safeMove(zf, old);
+    end
+    shLowLevel.safeMove(tmpf, zf);          % as downloaded, not unpacked
+    for k = 1:numel(loose)
+        movefile(char(loose(k)), char(hid(k)));
+    end
+    [m, from] = shLowLevel.seriesFiles(dest, Pattern = opts.Files);
+    % this archive's members (compared by name: dest may be relative)
+    m = m(regexprep(from, '^.*[\\/]', '') == nm);
+    assert(~isempty(m), 'shLowLevel:downloadData:emptySeries', ...
+        'Archive of "%s" contained no files matching %s.', ...
+        row.series, opts.Files);
+    shLowLevel.shReadGFC(char(m(1)));       % sanity: archive intact
+    if strlength(old) > 0, delete(old); end
+    % a single file the new archive holds goes; the others come back
+    mem = regexprep(m, '^.*[\\/]', '');
+    for k = 1:numel(loose)
+        if ismember(regexprep(loose(k), '^.*[\\/]', ''), mem)
+            delete(char(hid(k)));
+        else
+            movefile(char(hid(k)), char(loose(k)));
+        end
+    end
+    files = reshape(listF(), 1, []);
+    if had
+        info.refreshed = zf;
+    else
+        info.fetched = zf;
+    end
+    if isfile(marker), delete(marker); end
+    info.mode = "archive";
+    if ~opts.Quiet
+        fprintf('  done: %d members in %.0f s\n', numel(m), toc(tDl));
+    end
+    ok = true;
+catch errA
+    for k = 1:numel(loose)
+        if isfile(hid(k)), movefile(char(hid(k)), char(loose(k))); end
+    end
+    if isfile(tmpf), delete(tmpf), end
+    if strlength(zf) > 0 && strlength(old) > 0 && isfile(old)
+        shLowLevel.safeMove(old, zf);       % the old archive stays
+    elseif strlength(zf) > 0 && strlength(old) == 0 && isfile(zf) ...
+            && ~ismember(zf, have)
+        delete(zf);                         % a new archive that does not read
+    end
+end
+end
+
+function F = seriesListing(row, opts)
+%SERIESLISTING The files the server lists for a row, matching Files: the
+%   page of row.path, FileList, or - for a row with a `mirror` folder -
+%   that folder's files (dir, recursive); narrowed to the urls holding
+%   row.filter where the row carries one (spaces as "%20" or " ").
+vars = row.Properties.VariableNames;
+if ~isempty(opts.FileList)
+    F = opts.FileList;
+elseif ismember('mirror', vars) && strlength(row.mirror) > 0
+    d = dir(fullfile(char(row.mirror), '**', '*'));
+    d = d(~[d.isdir]);
+    name = string({d.name})';
+    url = string(fullfile({d.folder}, {d.name}))';
+    if isempty(d), name = strings(0, 1); url = strings(0, 1); end
+    F = table(name, url);
+else
+    F = listICGEM(Type = "temporal", Series = row.path, ...
+        Timeout = opts.Timeout);
+end
+if ismember('filter', vars) && strlength(row.filter) > 0
+    u = replace(replace(string(F.url), "%20", " "), "\", "/");
+    F = F(contains(u, row.filter), :);
+end
+pat = regexptranslate('wildcard', char(opts.Files));
+keep = ~cellfun('isempty', regexp(cellstr(F.name), ['^' pat '$'], 'once'));
+F = F(keep, :);
+assert(height(F) > 0, 'shLowLevel:downloadData:emptySeries', ...
+    'Series "%s" has no files matching %s.', row.series, opts.Files);
+end
+
+function n = heldNames(dest, pat)
+%HELDNAMES The file names a series folder holds, single or as a member
+%   of its archives (read through shLowLevel.seriesFiles).
+n = strings(0, 1);
+if isempty(dir(fullfile(char(dest), '*'))), return; end
+n = regexprep(shLowLevel.seriesFiles(dest, Pattern = pat), '^.*[\\/]', '');
 end
 
 function f = onDisk(dest, pat)
@@ -469,7 +599,7 @@ function [files, info] = stopRateLimited(row, listF, marker, info, what)
 %   where the call stopped.
 if ~isfile(marker), fclose(fopen(marker, 'w')); end
 files = reshape(listF(), 1, []);
-info.failed = true; info.skipped = false;
+info.failed = true; info.skipped = false; info.limited = true;
 warning('shLowLevel:downloadData:rateLimited', ...
     ['ICGEM rate-limited series %s (HTTP 429): %s; %d files on disk. ' ...
     'Call shLowLevel.downloadData again later: it fetches only what is missing.'], ...
