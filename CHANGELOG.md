@@ -25,6 +25,11 @@ what it protects, not from its time) to this repository.
   `tests/shxRunOnPool.m`: the toolbox itself stays base MATLAB
   (`toolbox_dependency_audit`), and without the Parallel Computing
   Toolbox `runAllTests` runs serially.
+- `testRobustness/testShReadGFCClosesFileOnEveryPath` counts as left
+  behind only a new temporary folder that holds the unpacked `f4.gfc`.
+  It compared the whole of `tempdir` before and after the read, and on
+  the pool it saw another worker's temporary folder (the first A8 run).
+  Fault-injected: with `shReadGFC`'s `rmdir` removed it fails.
 - CI calls `runAllTests(Tier = ...)` instead of repeating its selection;
   `tests/shxTestTier.m` is read in one place. The run's log
   `tests/runAllTests_results.txt` is uploaded with the artifacts.
