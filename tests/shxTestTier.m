@@ -12,7 +12,13 @@ function names = shxTestTier(tier)
 %                 the pool, and must finish in 5 minutes or less on A8.
 %       realdata  the tests that read the user's pool (<pool>/GravityField)
 %                 and skip, by assumption, when their data are absent.
-%       speed     the speed budgets, benchmarks and one-time studies.
+%       speed     the speed budgets, benchmarks and the opt-in full-size
+%                 closed loop. A correctness test is never here because it
+%                 is slow (CI_GUIDE D-27): the two 8j closed loops
+%                 (testRegionalKalmanLgdMasconNeedsTheBackground,
+%                 ...FailureModes) were, by the prefix
+%                 testCorrectness/testRegionalKalmanLgdMascon, and are back
+%                 in the fast tier since 12.3.2.
 %     realdata and speed run only from a manual CI run (workflow input
 %     'tier') or runAllTests(Tier = ...). This file is the one list;
 %     .github/workflows/ci.yml and runAllTests read it. The tests are
@@ -32,7 +38,8 @@ function names = shxTestTier(tier)
 %   See also runAllTests, startsWith
 %
 %   Developed by Matthias Weigelt with the help of Claude (Claude Opus 5.5),
-%   2026-11-14 (as extendedTests); the three tiers 2026-11-29 (v8.0.0).
+%   2026-11-14 (as extendedTests); the three tiers 2026-11-29 (v8.0.0);
+%   the 8j tests back in the fast tier 10-Dec-2026 (v12.3.2).
 arguments
     tier (1,1) string {mustBeMember(tier, ["realdata", "speed"])}
 end
@@ -50,7 +57,6 @@ switch tier
             "testScience/testBridgeGapsAgainstGRACE"];
     otherwise   % "speed"
         names = ["testPerformance/", ...
-            "testCorrectness/testRegionalKalmanLgdMascon", ...
             "testRobustness/testRegionalClosedLoopAtFullSize"];
 end
 end

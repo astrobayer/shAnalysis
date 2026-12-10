@@ -7711,3 +7711,96 @@ for k = 1:T
 end
 ts = shSeries(arr);
 end
+
+function testEveryTierPrefixMatchesATest(testCase)
+% 12.3.2 (CI_GUIDE D-27): every prefix of tests/shxTestTier.m names at
+% least one test, so a renamed test cannot leave a dead entry that moves
+% nothing - and every speed entry names no correctness test except the one
+% opt-in study, so a slow correctness test cannot leave the fast tier by
+% being listed.
+names = strings(1, 0);
+for s = ["testCorrectness" "testContract" "testRobustness" "testScience" ...
+        "testPerformance"]
+    names = [names, string({testsuite(char(s)).Name})]; %#ok<AGROW>
+end
+for tier = ["realdata" "speed"]
+    for p = shxTestTier(tier)
+        verifyTrue(testCase, any(startsWith(names, p)), ...
+            sprintf('%s prefix "%s" matches no test', tier, p));
+    end
+end
+inSpeed = names(startsWith(names, shxTestTier("speed")));
+verifyEqual(testCase, inSpeed(~startsWith(inSpeed, "testPerformance/")), ...
+    "testRobustness/testRegionalClosedLoopAtFullSize", ...
+    'only testPerformance and the opt-in full-size closed loop are speed');
+verifyFalse(testCase, any(startsWith(names, shxTestTier("realdata")) & ...
+    startsWith(names, shxTestTier("speed"))), 'a test is in two tiers');
+end
+
+function testSharedStateWritersRunSerially(testCase)
+% 12.3.2: runAllTests runs a test serially when it writes what every worker
+% shares; shxWritesSharedState decides, through local functions at any
+% depth, comments removed. Fault-injected by construction: each writer is
+% one case, and the plain test next to them must stay parallel.
+d = tempname; mkdir(d);
+cleanup = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
+f = fullfile(d, 'tFake.m');
+lines = [
+    "function tests = tFake"
+    "tests = functiontests(localfunctions);"
+    "end"
+    "function testDirect(tc)"
+    "setpref('g', 'n', 1);"
+    "end"
+    "function testViaHelper(tc)"
+    "a = helperOne(tc);"
+    "end"
+    "function testTwoDeep(tc)"
+    "helperTwo();"
+    "end"
+    "function testPool(tc)"
+    "p = shxTempDataPool(tc, 'x');"
+    "end"
+    "function testSetup(tc)"
+    "s = setup_shAnalysis(DryRun = true);"
+    "end"
+    "function testCommentOnly(tc)"
+    "x = 1; % setpref('g', 'n', 1) would write"
+    "end"
+    "function testPlain(tc)"
+    "x = helperPure();"
+    "end"
+    "function a = helperOne(tc)"
+    "a = 1; rmpref('g', 'n');"
+    "end"
+    "function helperTwo()"
+    "helperThree();"
+    "end"
+    "function helperThree()"
+    "savepath;"
+    "savepath(fullfile(tempdir, 'p.m'));"
+    "end"
+    "function x = helperPure()"
+    "x = 2;"
+    "end"];
+writelines(lines, f);
+procs = ["testDirect" "testViaHelper" "testTwoDeep" "testPool" ...
+    "testSetup" "testCommentOnly" "testPlain"];
+verifyEqual(testCase, shxWritesSharedState(f, procs), ...
+    [true true true true true false false]);
+% a classdef file is judged whole
+c = fullfile(d, 'tClass.m');
+writelines(["classdef tClass < matlab.unittest.TestCase"
+    "methods (Test)"
+    "function a(tc), x = 1; end"
+    "function b(tc), addpref('g', 'n', 1); end"
+    "end"
+    "end"], c);
+verifyEqual(testCase, shxWritesSharedState(c, ["a" "b"]), [true true]);
+% the real suite: a test that writes the pool preference is serial, a
+% plain test of the file is not (this test is serial: its literals count)
+real = fullfile(testCase.TestData.root, 'tests', 'testContract.m');
+verifyEqual(testCase, shxWritesSharedState(real, ...
+    ["testDataFolderResolvesThePool" "testEveryTierPrefixMatchesATest"]), ...
+    [true false]);
+end
