@@ -2525,6 +2525,39 @@ R2 = shLowLevel.downloadData("icgem", [], o{:}, Catalogue = row);
 verifyEqual(tc, R2.status, R.status);
 end
 
+function testDownloadCheckICGEMWholeCatalogue(tc)
+%TESTDOWNLOADCHECKICGEMWHOLECATALOGUE v12.3.1, Check = true with no
+%   selection covers the whole catalogue: a held series file by file, a
+%   series the pool lacks as one "missing" row (not listed), and a series
+%   folder no catalogue series names as "extra"; itsg and GAX are left to
+%   their lanes. Before v12.3.1 only the held series appeared. Offline:
+%   a temporary pool, the listing a FileList.
+[df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+held = fullfile(df, 'series', '99_TEST_TEST_Test_series');
+for f = {held, fullfile(df, 'series', 'myOwnCSR'), ...
+        fullfile(df, 'series', 'itsg'), fullfile(df, 'series', 'GAX')}
+    mkdir(f{1});
+end
+nm = "GSM-2_2008091-2008121_GRAC_TEST_BA01_0600.gfc";
+writelines("x", fullfile(held, nm));
+T = table(["99_TEST"; "99_TEST"], ["TEST"; "TEST"], ["Test series"; "Other series"], ...
+    ["99_TEST/TEST/Test series"; "99_TEST/TEST/Other series"], ...
+    ["https://example.invalid/sp/a"; "https://example.invalid/sp/b"], ...
+    ["https://example.invalid/za"; "https://example.invalid/zb"], ...
+    'VariableNames', {'group', 'center', 'series', 'path', 'url', 'zip'});
+list = table(1, nm, "https://example.invalid/" + nm, ...
+    'VariableNames', {'idx', 'name', 'url'});
+R = shLowLevel.downloadData("icgem", [], Catalogue = T, FileList = list, ...
+    Check = true, Quiet = true);
+verifyEqual(tc, R.status(R.set == "Test series"), "present");
+verifyEqual(tc, R.status(R.set == "Other series"), "missing");
+verifyEqual(tc, R.name(R.set == "Other series"), "");
+verifyEqual(tc, R.status(R.set == "myOwnCSR"), "extra");
+verifyEmpty(tc, R(ismember(R.set, ["itsg", "GAX"]), :));
+verifyFalse(tc, isfolder(fullfile(df, 'series', '99_TEST_TEST_Other_series')), ...
+    'Check created a folder');
+end
+
 function testDownloadCheckITSGFolders(tc)
 %TESTDOWNLOADCHECKITSGFOLDERS v12.3.0, Check = true on ITSG: each
 %   release folder's listing (a local mirror) against a flat Dest the two

@@ -145,16 +145,19 @@ function [files, info] = downloadData(product, selection, opts)
 %               "stale"); SELECTION defaults to "all"; the daily product
 %               needs years
 %     "icgem"   one listing per series, compared with the names its
-%               folder holds loose or in its archive; no SELECTION checks
-%               the series the pool holds
+%               folder holds loose or in its archive; no SELECTION:
+%               every catalogue series, the held ones file by file, each
+%               other one as one "missing" row named by its series (not
+%               listed, to spare the rate limit), and a folder under
+%               series/ no catalogue series names as "extra" (v12.3.1)
 %     "gax"     one listing per series and product
 %     "gravis"  one listing per item, then a HEAD request per file;
 %               older versions the listing dropped are "extra"
 %     "tn", "ddk", "loveNumbers", "mascon"  a HEAD request per file:
 %               TN-13/14 and the mascon grid are rewritten under the same
 %               name, so "stale" is what tells a refresh is due
-%     "all"     every product with its default selection ("icgem": the
-%               series the pool holds), the reports stacked
+%     "all"     every product with its default selection ("icgem": as
+%               with no SELECTION), the reports stacked
 %   A summary per folder or series is printed unless Quiet and returned
 %   in info.check. A local mirror (BaseURL) is read with dir instead.
 %   Follow it with the download: Update = "new" for a series with

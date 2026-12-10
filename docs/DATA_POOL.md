@@ -139,7 +139,8 @@ server's rate limit. `Check = true` (v12.3.0) downloads nothing and
 compares the pool with the servers instead: one row per file, present,
 missing, stale (the server's copy has another size or a later time),
 extra (held, no longer offered), not offered or unchecked;
-`downloadData("all", Check = true)` covers every product. JPL and GSFC mascons need an Earthdata
+`downloadData("all", Check = true)` covers every product and every
+ICGEM series: a series the pool lacks is one "missing" row (v12.3.1). JPL and GSFC mascons need an Earthdata
 login and are placed by hand. It resolves the pool with `shLowLevel.dataPool`
 (section 1), its product folder with `shLowLevel.dataFolder`
 (`<pool>/GravityField`) and the folders below it with
