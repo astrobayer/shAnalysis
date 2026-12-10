@@ -2432,6 +2432,33 @@ verifyError(tc, @() shLowLevel.downloadData("icgem", row, o{:}, ...
     Update = "yes"), 'shLowLevel:downloadData:badUpdate');
 end
 
+function testDownloadICGEMSeriesByName(tc)
+%TESTDOWNLOADICGEMSERIESBYNAME v12.2.1, a series named by its catalogue
+%   label is downloaded as a series (its archive), as a catalogue row is.
+%   Before, a name went to the static-model path, which stored the
+%   series' web page instead (mode "model", 0.1 MB). Offline: the
+%   catalogue is one row whose zip is a local file.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+mir = tempname; mkdir(mir);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+nm = "GSM-2_2008091-2008121_GRAC_TEST_BA01_0600.gfc";
+copyfile(src, fullfile(mir, char(nm)));
+zf = fullfile(mir, 'series1.zip');
+zip(zf, fullfile(mir, char(nm)));
+row = table("99_TEST", "TEST", "Test series", "99_TEST/TEST/Test series", ...
+    "https://example.invalid/sp/99_TEST/TEST/Test%20series", string(zf), ...
+    'VariableNames', {'group', 'center', 'series', 'path', 'url', 'zip'});
+dst = string(tempname);
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+[f, i1] = shLowLevel.downloadData("icgem", "Test series", Catalogue = row, ...
+    Dest = dst, PauseSec = 0, Quiet = true);
+verifyEqual(tc, i1.modes, "archive");
+verifyEqual(tc, i1.fetched, dst + filesep + "series1.zip");
+verifyEqual(tc, regexprep(shLowLevel.seriesFiles(dst), '^.*[\\/]', ''), nm);
+verifyEqual(tc, reshape(string(f), 1, []), dst + filesep + "series1.zip");
+end
+
 function testSeriesFilesSingleFileWinsOverMember(tc)
 %TESTSERIESFILESSINGLEFILEWINSOVERMEMBER v12.2.0: a file that lies in the
 %   folder and a member of its archive with the same name are listed once,

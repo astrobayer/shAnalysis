@@ -55,6 +55,13 @@ if istable(model)
     end
 else
     row = resolveCatalogueRow(model, opts);
+    if ismember('zip', row.Properties.VariableNames)
+        % a series named by its label is a temporal catalogue row too:
+        % before v12.2.1 it went to fetchModel, which stored the series'
+        % web page in <pool>/static instead of the series
+        [file, info] = fetchSeries(row, opts);
+        return
+    end
 end
 [file, info] = fetchModel(row, opts);
 end

@@ -1,5 +1,36 @@
 # Changelog
 
+## [12.2.1] - 2026-12-10 - an ICGEM series named by its label downloads as a series
+
+A PATCH release. Reported from the acceptance machine:
+`downloadData("icgem", T.series(3))` and `downloadData("icgem",
+T.series(12))` ended with "1 fetched" of 0.1 and 0.6 MB, and no series
+appeared below `series`.
+
+### Fixed
+- A series given by NAME (a string, as `T.series(k)` of the catalogue)
+  was resolved to its temporal catalogue row and then handed to the
+  static-model path (`fetchModel`), which is only right for a static
+  model. That path downloaded the row's `url` - the series' ICGEM web
+  page, not its files - into `<pool>/GravityField/static`, named after
+  the URL's last segment (`Grace-Grace-FO_RL02.1`,
+  `CSR%20Release%2006.3%20(GFO)`), and checked only that it was not
+  empty. A named series now goes the way a catalogue row (a table) or
+  a row number always went: the series path, archive or files, into
+  `<pool>/GravityField/series/<group>_<center>_<series>`. Present since
+  the name form was documented; the tests drove the series path with a
+  table row only. Pinned by `testDownloadICGEMSeriesByName`.
+- The summary line `-> <folder>` of a one-series `"icgem"` call names
+  the series' own folder instead of the series root; `info.dest` with
+  it.
+
+### To do by hand
+- The two pages fetched by the defect are not data and are not read by
+  anything; delete them from `<pool>/GravityField/static`.
+
+### Not verified
+- Tier B: no MATLAB in the session. The test runs on A8 in the PR.
+
 ## [12.2.0] - 2026-12-10 - GAX per release series; Update = "new"
 
 A MINOR release. Two requests: every centre's release carries its own

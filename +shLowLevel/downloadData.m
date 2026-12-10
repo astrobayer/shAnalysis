@@ -296,8 +296,10 @@ function [files, info] = downloadData(product, selection, opts)
 %     info   (1,1) struct  fields
 %            product  (1,1) string  the product
 %            dest     (1,1) string  the target folder ("icgem" without
-%                     Dest: the series root, each series in its own
-%                     folder below it; "itsg" without Dest: series/itsg,
+%                     Dest: the series' own folder below the series
+%                     root, <pool>/GravityField/series/<group>_<center>_
+%                     <series>; the root itself when several series are
+%                     selected; "itsg" without Dest: series/itsg,
 %                     the files in the server's folders below it;
 %                     List = true: "")
 %            fetched  (1,:) string  files downloaded by this call
@@ -571,6 +573,11 @@ switch product
         info.dest = opts.Dest;
         if strlength(info.dest) == 0
             info.dest = string(fullfile(shLowLevel.dataFolder(), 'series'));
+            % one series: its own folder, <pool>/series/<group>_<center>_<series>
+            fld = unique(regexprep(reshape(string(files), [], 1), '[\\/][^\\/]*$', ''));
+            if isscalar(r) && isscalar(fld) && strlength(fld) > 0
+                info.dest = fld;
+            end
         end
         info.source = "https://icgem.gfz.de";
         for k = 1:numel(r)
