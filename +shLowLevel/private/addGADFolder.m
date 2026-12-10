@@ -8,18 +8,22 @@ function [Cs, Ss, nGad] = addGADFolder(Cs, Ss, ep, gadFolder)
 %   Inputs
 %     Cs, Ss     (n+1 x n+1 x T) coefficient stack, C(n+1, m+1) indexing
 %     ep         (T x 1) epochs [decimal years]
-%     gadFolder  (1 x 1) string  folder of GAD-2_*.gfc
+%     gadFolder  (1 x K) string  folder of GAD-2_*.gfc, or several
+%                read as one (v12.2.0); a folder that does not exist
+%                is passed over
 %
 %   Outputs
 %     Cs, Ss  the stack with GAD added where covered
 %     nGad    (1 x 1) number of epochs restored
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
-%   2026-08-12 (v3.11.0).
+%   2026-08-12 (v3.11.0); folder lists by Claude (Opus 5.5), 2026-12-10
+%   (v12.2.0).
 % add back GAD-2 monthly means, matched on the begin date in the name
 % the folder's files and its archives' members (a series as downloaded)
 df = strings(0, 1);
-if isfolder(gadFolder)
+gadFolder = gadFolder(isfolder(gadFolder));  % the folders that exist
+if ~isempty(gadFolder)
     df = shLowLevel.seriesFiles(gadFolder, Pattern = "GAD-2_*.gfc");
 end
 tok = regexp(cellstr(regexprep(df, '^.*[\\/]', ''))', 'GAD-2_(\d{4})(\d{3})-', 'tokens', 'once');

@@ -1,5 +1,81 @@
 # Changelog
 
+## [12.2.0] - 2026-12-10 - GAX per release series; Update = "new"
+
+A MINOR release. Two requests: every centre's release carries its own
+GAX products, and `downloadData("gax")` put the GFZ ones of two releases
+into one `series/GAX/<product>`; and a series that grows every month
+should not need the whole series again to be brought up to date, with a
+server that limits connections quickly.
+
+Read from the servers for this release (2026-12-10, `icgem.gfz.de`,
+allowed for the session's environment): every CSR, GFZ and JPL release
+page lists `<series path>/GAX_products/<product>/` (CSR: GAC and GAD
+only; GFZ and JPL: all four, e.g. 164 files each for GFZ RL06, 89 for
+GFZ RL06.3 (GFO)); the folder URL `/getseries/<series path>/GAX_products/
+<product>` serves the product as ONE archive under the server's name
+(`CSR_CSR-Release-06_GAX_products_GAD.zip`, 53 MB; a product the release
+does not carry answers 404). The COST-G Grace-FO_RL02 archive held
+exactly the 80 files its page lists. ISDC (`isdc-data.gfz.de`) has the
+same products per centre and release, but in the SHM `.gz` format the
+GAX readers do not read; the lane stays on ICGEM.
+
+### Added
+- `Update = "new"` on `downloadData` for `"icgem"` and `"gax"` (and
+  forwarded by `"all"`): a series folder that holds the series is
+  compared with ONE listing request of its page, and only the files it
+  lacks - as single files or as members of its archive - are fetched,
+  one by one with `PauseSec` between them, kept beside the archive. More
+  than half of the listed files missing takes the archive again (one
+  request), and a single file the new archive holds is then removed. A
+  file the server replaced under its old name is not seen this way
+  (`Update = true` is). For the other products `"new"` is `false`:
+  they already fetch only the files missing by name. New identifier
+  `shLowLevel:downloadData:badUpdate`.
+- `"gax"` takes `BaseURL` (a server base or a local mirror laid out like
+  ICGEM), `Mode`, `Proxy`, `RateLimitRetries`, `MaxTries`, `BaseDelay`;
+  `"all"` hands it `<root>/gax` of a mirror root.
+- `obpChain` `GADFolder`, `oceanChain` `GADFolder` and `GAAFolder` take
+  a folder list (a GRACE and a GRACE-FO release read as one).
+
+### Changed
+- `"gax"`: each release series in `GAXSeries` gets its own folder,
+  `series/GAX/<series tag>/<product>`, the tag being the folder name the
+  release's own ICGEM series gets (`01_GRACE_CSR_CSR_Release_06`). Each
+  product is fetched as ICGEM serves it: its archive in one request, kept
+  as downloaded, else its files from the release page one by one. A
+  product a release does not carry is in `info.missing` as
+  `"<series> <product>"` and leaves no folder; `noGAXFiles` now means no
+  series carries any of the products. A given `Dest` receives
+  `<Dest>/<series tag>/<product>` (before: `<Dest>/<product>`). `files`
+  names the archive where one was taken. `info.updated` and `info.modes`
+  are filled for `"gax"` as for `"icgem"`.
+- A rate-limited ICGEM request now also ends the remaining selections of
+  the call (`"icgem"` with several series or `"all"`, `"gax"` with
+  several series or products), instead of sending each into the limit.
+- An incomplete ICGEM series folder (rate-limited before) is brought up
+  to date from its listing, not by fetching the archive again, unless
+  more than half of its files are missing.
+- `shLowLevel.seriesFiles`: a file that lies in the folder wins over an
+  archive member of the same name there, so a month is listed once.
+- `dataCatalogue` and `docs/DATA_POOL.md` 6.1 name the new GAX folder; a
+  pool's old `series/GAX/<product>` no longer counts as present, and is
+  still read where a caller passes it as `GADFolder`/`GAAFolder`.
+- `fetchFileSet`, the GAX lane's own download loop, is retired: the lane
+  uses `fetchICGEM`'s series path (per-file loop with `MaxFailures`).
+
+### Fixed
+- `Mode = "files"` compared the listing with the single files only, so a
+  series kept as its archive was downloaded again file by file.
+- `html/dataManagement.html` named the pre-12.0.0 ITSG folders.
+
+### Not verified
+- Tier B: no MATLAB in the session. The three new tests
+  (`testDownloadGAXPerReleaseSeries`, `testDownloadICGEMSeriesUpdateNew`,
+  `testSeriesFilesSingleFileWinsOverMember`) have not run.
+- No real GAX archive or update was downloaded in MATLAB; the server
+  facts above were read with curl.
+
 ## [12.1.1] - 2026-12-09 - the ITSG SINEX folder per degree
 
 A PATCH release. `downloadData("itsg", "all", Product = "sinex")` failed

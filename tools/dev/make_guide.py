@@ -417,7 +417,9 @@ story += [para("0. What GRACE measures, for readers starting from zero", "h2"),
     "GAA/GAB/GAC/GAD &mdash; monthly means of exactly those subtracted "
     "background models (atmosphere / ocean / both / ocean bottom "
     "pressure). To study ocean mass you must ADD the right one back "
-    "(Section 23); place them in &lt;DataFolder&gt;/series/GAX.",
+    "(Section 23); shLowLevel.downloadData(\"gax\") puts them in "
+    "&lt;DataFolder&gt;/series/GAX/&lt;series tag&gt;/&lt;product&gt;, one "
+    "folder per release series.",
     "Monthly SINEX &mdash; the full normal-equation matrix of a solution "
     "(ITSG only), i.e. its complete error description; the key to the "
     "VDK filter (Sections 21&ndash;22). One month is ~460 MB.",
@@ -2974,11 +2976,13 @@ story += [para("Slepian analysis gets its application half: project "
                "<font face='Courier'>dot</font> secular lines now read "
                "as <font face='Courier'>trnd</font> synonyms.")]
 story += [para("Full ocean restoration (Chambers &amp; Willis 2010) "
-               "needs the AOD1B monthly means as ICGEM-converted .gfc "
-               "from the GFZ series pages, placed in "
-               "&lt;DataFolder&gt;/series/GAX (163 GRACE-era + 88 "
-               "GRACE-FO files per product; the AOD1B products are "
-               "centre-independent, so they serve COST-G too). "
+               "needs the AOD1B monthly means as ICGEM-converted .gfc. "
+               "Every centre's release carries its own (ICGEM: "
+               "&lt;series&gt;/GAX_products/&lt;product&gt;; CSR's hold "
+               "GAC and GAD only); shLowLevel.downloadData(\"gax\") puts "
+               "each release's in &lt;DataFolder&gt;/series/GAX/"
+               "&lt;series tag&gt;/&lt;product&gt;, by default GFZ's "
+               "RL06 and RL06.3 (GFO). "
                "<font face='Courier'>GADFolder=</font> adds the "
                "model ocean signal back on the coefficient level, "
                "<font face='Courier'>GAAFolder=</font> subtracts the "
@@ -3007,7 +3011,8 @@ story += [para("<b>Bottom pressure versus barystatic - one step apart.</b> "
                "step further and removes the ocean mean of GAA "
                "(Chambers &amp; Willis 2010) to isolate water mass.")]
 story += code("""[obp, rep] = shLowLevel.obpChain(ser, kn = kn, OceanMask = oc, ...
-    GADFolder = fullfile(shLowLevel.dataFolder(), "series", "GAX", "GAD"));
+    GADFolder = fullfile(shLowLevel.dataFolder(), "series", "GAX", ...
+    ["01_GRACE_GFZ_GFZ_Release_06", "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"], "GAD"));
 size(obp.grid)                 % nLat x nLon x T, land NaN
 rep.nRefEpochs                 % epochs inside the GravIS window""")
 story += [para("<b>Residual circulation, separated instead of ignored.</b> "
@@ -3136,7 +3141,7 @@ story += [para("<b>Offline by design.</b> No chain ever fetches: "
                "TU Graz server since v12.0.0, &lt;release&gt;/monthly/"
                "monthly_n96 and so on; series/&lt;group&gt;_&lt;center&gt;_&lt;series&gt; "
                "for an ICGEM series, "
-               "series/GAX/&lt;product&gt;), static models under "
+               "series/GAX/&lt;series tag&gt;/&lt;product&gt;), static models under "
                "static/, auxiliaries under DDK/ and TN/; the fetchers "
                "warn once when they find data in a pre-v3.16 location "
                "instead of silently re-downloading. "
@@ -3178,7 +3183,8 @@ story += [para("<b>Coastal leakage, controlled twice.</b> The crude "
 story += code("""[out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
     GADFolder = gadF, GAAFolder = gaaF, ...
     CoastBufferKm = 300, RemoveLandLeakage = true);""")
-story += code("""gax = fullfile(shLowLevel.dataFolder(), "series", "GAX");  % placed by hand
+story += code("""gax = fullfile(shLowLevel.dataFolder(), "series", "GAX", ...
+    ["01_GRACE_GFZ_GFZ_Release_06", "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"]);
 [out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
     GADFolder = fullfile(gax, "GAD"), GAAFolder = fullfile(gax, "GAA"));
 [rep.nGadRestored, rep.nGaaApplied]        % coverage, reported""")

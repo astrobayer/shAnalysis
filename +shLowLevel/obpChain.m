@@ -30,10 +30,13 @@ function [out, rep] = obpChain(folder, opts)
 %     kn ([])            (N x 2 | N x 1) REQUIRED load Love numbers
 %     OceanMask ([])     (fn handle | nLat x nLon logical) REQUIRED
 %                        ocean decision, false over land
-%     GADFolder ("")     (1 x 1) string  REQUIRED folder of GAD-2_*.gfc
-%                        (<dataFolder>/series/GAX/GAD, where
-%                        shLowLevel.downloadData("gax") puts it; the
-%                        folder is not searched recursively) - OBP without GAD is
+%     GADFolder ("")     (1 x K) string  REQUIRED folder of GAD-2_*.gfc,
+%                        or several read as one (v12.2.0), e.g. the GAD
+%                        folders of a GRACE and a GRACE-FO release:
+%                        <dataFolder>/series/GAX/<series tag>/GAD, where
+%                        shLowLevel.downloadData("gax") puts them (an
+%                        archive there is read in place; a folder is not
+%                        searched recursively) - OBP without GAD is
 %                        not OBP, so the empty default errors
 %     GravisFolder ("")  GravIS aux folder; "" = shipped data/gravis
 %                        (shLowLevel.shippedGravisFolder)
@@ -82,7 +85,7 @@ function [out, rep] = obpChain(folder, opts)
 %          nRefEpochs    (1,1) double  epochs inside RefPeriod
 %
 %   Example
-%     shLowLevel.downloadData("gax", "GAD");          % series/GAX/GAD
+%     shLowLevel.downloadData("gax", "GAD");          % series/GAX/<tag>/GAD
 %     shLowLevel.downloadData("loveNumbers");
 %     a = shLowLevel.downloadData("icgem", "COST-G_RL02");   % GSM-2_* files
 %     f = shLowLevel.downloadData("gravis", "tws");
@@ -94,7 +97,8 @@ function [out, rep] = obpChain(folder, opts)
 %     oc = flipud(isnan(tws(:, :, 1))) & abs(flipud(latT)) <= 66;
 %     [out, rep] = shLowLevel.obpChain(fileparts(a(1)), kn = LN.kn, ...
 %         OceanMask = oc, GADFolder = fullfile(shLowLevel.dataFolder(), ...
-%         "series", "GAX", "GAD"));
+%         "series", "GAX", ["01_GRACE_GFZ_GFZ_Release_06", ...
+%         "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"], "GAD"));
 %     imagesc(out.lon, out.lat, out.grid(:, :, end)); axis xy
 %
 %   Error identifiers
@@ -103,18 +107,19 @@ function [out, rep] = obpChain(folder, opts)
 %     shLowLevel:obpChain:badFilter        Filter is not "none" or a valid
 %         "gauss<radiusKm>" (read by shLowLevel.filterSpec; before
 %         v5.7.0 any other text became a NaN radius)
-%     shLowLevel:obpChain:missingGAD       GADFolder empty
+%     shLowLevel:obpChain:missingGAD       GADFolder empty (every entry)
 %     shLowLevel:obpChain:noOcean          OceanMask not supplied; it is
 %         REQUIRED, and before v5.7.1 its absence was not refused
 %     shLowLevel:obpChain:emptyRefPeriod   no epochs inside RefPeriod
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
-%   2026-08-12 (v3.11.0).
+%   2026-08-12 (v3.11.0); GADFolder a folder list by Claude (Opus 5.5),
+%   2026-12-10 (v12.2.0).
 arguments
     folder (1,1) string
     opts.kn double = []
     opts.OceanMask = []
-    opts.GADFolder (1,1) string = ""
+    opts.GADFolder (1,:) string = ""
     opts.GravisFolder (1,1) string = ""
     opts.GIAFile (1,1) string = "GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz"
     opts.GIAEpoch (1,1) double = 2011
@@ -136,11 +141,11 @@ if isempty(opts.kn)
     error('shLowLevel:obpChain:noKn', ...
         'obpChain requires load Love numbers: pass kn = ... explicitly.');
 end
-if strlength(opts.GADFolder) == 0
+if all(strlength(opts.GADFolder) == 0)
     error('shLowLevel:obpChain:missingGAD', ...
         ['OBP is GSM plus GAD by definition - pass GADFolder= ' ...
-         '(shLowLevel.downloadData("gax") puts GAD in <dataFolder>/series/GAX/GAD ' ...
-         'and GAA in <dataFolder>/series/GAX/GAA).']);
+         '(shLowLevel.downloadData("gax") puts GAD in ' ...
+         '<dataFolder>/series/GAX/<series tag>/GAD).']);
 end
 if isempty(opts.OceanMask)
     % documented as REQUIRED, and until v5.7.1 not refused: an empty mask
@@ -167,7 +172,7 @@ Cs = ts.Cs; Ss = ts.Ss;
 % ---- GAD BEFORE the filter (GravIS Level-3 order)
 [Cs, Ss, nGad] = addGADFolder(Cs, Ss, ep, opts.GADFolder);
 steps(end+1) = sprintf("GAD restored for %d/%d epochs (folder %s)", ...
-    nGad, T, opts.GADFolder);
+    nGad, T, strjoin(opts.GADFolder, ", "));
 if fspec.kind == "gauss"
     rkm = fspec.radiusKm;
     nmaxS = size(Cs, 1) - 1;

@@ -131,7 +131,11 @@ downloads nothing (v8.0.0); `shLowLevel.downloadData` (v9.1.0) downloads
 the ITSG and ICGEM series, TN, DDK and GAX, and since v9.2.0 GravIS,
 the Love numbers and CSR's RL06.3 mascon grid, into the folders of 6.1,
 when you call it; `downloadData("all")` takes every one of them, and
-calling it again is the update. JPL and GSFC mascons need an Earthdata
+calling it again is the update. An ICGEM series or GAX folder that
+holds anything is skipped whole unless `Update = "new"` (v12.2.0): one
+request lists the series' page, and only the files the folder lacks
+(single or inside its archive) are fetched, one by one, stopping at the
+server's rate limit. JPL and GSFC mascons need an Earthdata
 login and are placed by hand. It resolves the pool with `shLowLevel.dataPool`
 (section 1), its product folder with `shLowLevel.dataFolder`
 (`<pool>/GravityField`) and the folders below it with
@@ -179,7 +183,7 @@ folder's listing, under the server's names.
 | `GravityField/series/itsg/<release>/monthly/normals_SINEX/monthly_n<96\|120>/` | ITSG monthly normal equations (SINEX) | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/normals_SINEX/monthly_n<96\|120>/ | `<release>_n<96\|120>_<yyyy-mm>.snx.gz` (0.46 GB a month at n96, 1.1 GB at n120; readSINEX reads the .gz) | TU Graz |
 | `GravityField/series/itsg/<release>/monthly/monthly_background/` | ITSG monthly-mean background models | https://ftp.tugraz.at/pub/ITSG/GRACE/<release>/monthly/monthly_background/ | `model_<name>_<yyyy-mm>.gfc` (12 models a month, up to 0.9 MB each) | TU Graz |
 | `GravityField/series/<group_center_series>/` | ICGEM time-variable series (COST-G, CSR, GFZ, JPL, HLSST, Swarm, ...) | https://icgem.gfz.de/series | the series' `.zip` archive as downloaded (the server's name), or its monthly `.gfc` files; one folder per series | the producing centre's (ICGEM lists it) |
-| `GravityField/series/GAX/` | AOD1B GAA/GAB/GAC/GAD monthly means | https://icgem.gfz.de/series (GAX products) | one folder per product: `GAX/GAA`, `GAX/GAB`, `GAX/GAC`, `GAX/GAD` | GFZ (AOD1B) |
+| `GravityField/series/GAX/<series tag>/<GAA\|GAB\|GAC\|GAD>/` | AOD1B GAA/GAB/GAC/GAD monthly means of each release series | https://icgem.gfz.de/getseries/<series path>/GAX_products/<GAA\|GAB\|GAC\|GAD> | the product's `.zip` archive as downloaded (the server's name, e.g. `CSR_CSR-Release-06_GAX_products_GAD.zip`), or its `GA?-2_*.gfc` files; one folder per release series and product, the tag the release's own series folder has (e.g. `01_GRACE_CSR_CSR_Release_06`); CSR's releases carry GAC and GAD only. Before v12.2.0 every release went into one `GAX/<product>`, which is no longer listed as present | GFZ (AOD1B), as each centre's release carries it |
 | `GravityField/static/` | ICGEM static models | https://icgem.gfz.de/tom_longtime | `<model>.gfc` | the producing centre's (ICGEM lists it) |
 | `GravityField/loveNumbers/` | load and deformation Love numbers (GROOPS set) | https://ftp.tugraz.at/pub/ITSG/groops/data/loading/ | `loadLoveNumbers_*.txt`, `deformationLoveNumbers_*.txt` (readLoveNumbers reads both) | GROOPS / TU Graz |
 | `GravityField/GravIS/` | GravIS auxiliary products, basins, TWS grid | https://gravis.gfz.de (and isdc-data.gfz.de/grace/GravIS/) | the Level-2B aux files, basin GeoJSON, TWS netCDF (~1.1 GB as found on the acceptance machine); the basin endpoints `gravis.gfz.de/basins/<GIS\|AIS\|rivbas>` serve no file name, so their replies are stored as `basins_<name>.json` | CC BY 4.0 (GFZ) |

@@ -189,8 +189,9 @@ shLowLevel.downloadData("gax");              % AOD1B GAD and GAA monthly means
 shLowLevel.downloadData("loveNumbers");      % load Love numbers (GROOPS set)
 
 ts  = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));
-gad = shSeries.fromFolder(fullfile(shLowLevel.dataFolder(), ...
-    "series", "GAX", "GAD"));           % where downloadData("gax") puts GAD
+gad = shSeries.fromFolder(fullfile(shLowLevel.dataFolder(), "series", "GAX", ...
+    ["01_GRACE_GFZ_GFZ_Release_06", "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"], ...
+    "GAD"));                            % GFZ's GAD, where downloadData("gax") puts it
 ts  = ts.restore(gad);                  % GSM+GAD, epoch-matched
 dts = ts - ts.mean;                     % anomalies about the mean field
 

@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 12.1.1 (R2026a-compatible) 09-Dec-2026
+% Version 12.2.0 (R2026a-compatible) 10-Dec-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
@@ -33,8 +33,9 @@
 %   shLowLevel.downloadData("itsg", 2004:2010);       % into the data pool
 %   shLowLevel.downloadData("gax");
 %   ts  = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));
-%   ts  = ts.restore(shSeries.fromFolder(fullfile( ...
-%       shLowLevel.dataFolder(), "series", "GAX", "GAD")));   % add background
+%   gad = fullfile(shLowLevel.dataFolder(), "series", "GAX", ...
+%       ["01_GRACE_GFZ_GFZ_Release_06", "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"], "GAD");
+%   ts  = ts.restore(shSeries.fromFolder(gad));       % add background
 %   dts = ts - ts.mean;                               % anomalies
 %   [clim, resid] = dts.climatology;                  % seasonal model
 %   tsA = dts.destripe(MinOrder=6).gaussian(300);     % classic chain
