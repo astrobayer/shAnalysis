@@ -85,7 +85,12 @@ function [file, info] = checkSelections(model, opts)
 %   Rows: "present", "missing", "extra" (held, not listed), "notOffered"
 %   (the series lists no file matching Files), "unchecked" (the listing
 %   failed; after a rate limit, every later series too). No selection:
-%   the catalogue's series whose pool folder exists.
+%   every catalogue series - those whose pool folder exists file by
+%   file, every other one as ONE "missing" row (its files are not
+%   listed: one request per series would run into the rate limit) - and
+%   each folder under series/ that no catalogue series names, as "extra"
+%   (v12.3.1; 12.3.0 reported the held series only).
+absent = table(); T = table();
 if istable(model) && ismember('zip', model.Properties.VariableNames)
     rows = model;
 else
@@ -97,6 +102,7 @@ else
             has(k) = isfolder(seriesDest(T(k, :), opts));
         end
         rows = T(has, :);
+        absent = T(~has, :);
     elseif isnumeric(model) || (isstring(model) && ...
             (numel(model) > 1 || model == "all"))
         rows = selectRows(model, T);
@@ -105,6 +111,15 @@ else
     end
 end
 chk = {}; limited = false;
+for k = 1:height(absent)
+    label = string(absent.series(k));
+    chk{end+1} = checkEntry(label, "", seriesDest(absent(k, :), opts), ...
+        "missing", "series not in the pool; downloadData(""icgem"", """ + ...
+        label + """) fetches it"); %#ok<AGROW>
+end
+if height(absent) > 0 && strlength(opts.Dest) == 0
+    chk = [chk, foreignFolders(T, opts)];
+end
 for k = 1:height(rows)
     row = rows(k, :);
     dest = seriesDest(row, opts);
@@ -147,6 +162,27 @@ file = strings(1, 0);
 info = struct('url', "", 'skipped', false, 'updated', false, ...
     'failed', false, 'mode', "check", 'fetched', strings(1, 0), ...
     'refreshed', strings(1, 0), 'limited', limited, 'check', {[chk{:}]});
+end
+
+function chk = foreignFolders(T, opts)
+%FOREIGNFOLDERS The folders under <pool>/GravityField/series that no
+%   catalogue series names (ITSG and GAX have lanes of their own), each
+%   as one "extra" row, so a series placed under another name is seen.
+root = string(fullfile(shLowLevel.dataFolder(), 'series'));
+chk = {};
+if ~isfolder(root), return; end
+d = dir(root);
+d = d([d.isdir] & ~startsWith({d.name}, '.'));
+known = strings(height(T), 1);
+for k = 1:height(T)
+    [~, n, e] = fileparts(seriesDest(T(k, :), opts));
+    known(k) = n + e;
+end
+for n = reshape(string({d.name}), 1, [])
+    if any(n == ["itsg", "GAX"]) || any(n == known), continue; end
+    chk{end+1} = checkEntry(n, "", string(fullfile(root, n)), "extra", ...
+        "no ICGEM catalogue series has this folder name"); %#ok<AGROW>
+end
 end
 
 function dest = seriesDest(row, opts)

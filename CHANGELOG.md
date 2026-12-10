@@ -1,5 +1,28 @@
 # Changelog
 
+## [12.3.1] - 2026-12-10 - `Check = true` covers every ICGEM series
+
+A PATCH release. On the acceptance machine `downloadData("all", Check =
+true)` compared one ICGEM series and said nothing of the others: 12.3.0
+checked only the series whose pool folder exists, so a series the pool
+lacks, or one held under another folder name, did not appear at all.
+
+### Fixed
+- `Check = true` with no ICGEM selection, and under `"all"`, reports
+  every series of the temporal catalogue. A held series is compared file
+  by file as before; every other series is ONE row, status `missing`,
+  named by its series, its note giving the call that fetches it. Its
+  files are not listed: that would be one request per series against
+  ICGEM's rate limit, while the catalogue page is one request.
+- A folder under `series/` that no catalogue series names (other than
+  `itsg` and `GAX`, which have their own lanes) is one `extra` row, so a
+  series placed by hand under another name is seen rather than skipped.
+
+### Not verified
+- Tier B: no MATLAB here. The catalogue's 73 series paths were read from
+  the live page (`/sl/temporal`); the folder names are built from them
+  as before, so a folder the toolbox wrote still matches.
+
 ## [12.3.0] - 2026-12-10 - `downloadData(..., Check = true)`: the pool against the servers
 
 A MINOR release. Asked for on the acceptance machine ("a tool to compare
