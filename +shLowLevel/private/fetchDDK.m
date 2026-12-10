@@ -23,6 +23,7 @@ arguments
     opts.Update (1,1) logical = false
     opts.Quiet (1,1) logical = false
     opts.BaseURL (1,1) string = ""
+    opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
 end
@@ -32,7 +33,7 @@ dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'DDK'));
 end
-if ~isfolder(dest), mkdir(dest); end
+if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 base = opts.BaseURL;
 if strlength(base) == 0
     base = "https://raw.githubusercontent.com/strawpants/GRACE-filter/master/data/DDK";
@@ -40,11 +41,16 @@ end
 mirror = isfolder(base);                    % local mirror folder mode
 files = strings(1, 0); fetched = files; skipped = files; updated = files;
 failed = files;
+checks = {};
 for k = unique(which(:)')
     fn = names(k);
     fp = string(fullfile(dest, fn));
     src = ternary(mirror, string(fullfile(base, fn)), base + "/" + fn);
     r = fetchVerifySwap(src, fp, fn, @(f) shLowLevel.readDDK(f), mirror, hopt, opts);
+    if r.status == "check"            % v12.3.0: nothing downloaded
+        r.check.set = "DDK"; checks{end+1} = r.check; %#ok<AGROW>
+        continue
+    end
     if r.refreshFailed
         warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
     elseif r.mirrorMissing
@@ -58,5 +64,6 @@ for k = unique(which(:)')
     end
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
-    'failed', failed, 'names', names(unique(which(:)')), 'url', base, 'dest', dest);
+    'failed', failed, 'names', names(unique(which(:)')), 'url', base, 'dest', dest, ...
+    'check', {[checks{:}]});
 end

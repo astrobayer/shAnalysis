@@ -15,11 +15,16 @@ function info = httpFetch(url, dest, opts)
 %   info.filename is the name the server gives the file
 %   (Content-Disposition), "" when it gives none - a download keeps the
 %   upstream name (docs/DATA_POOL.md section 2; v9.3.0).
+%   Head = true sends HEAD instead of GET and writes nothing: info.bytes
+%   is the Content-Length (NaN without one) and info.modified the
+%   Last-Modified time (UTC; NaT without one) - what the server holds,
+%   for downloadData(..., Check = true) (v12.3.0). The websave fallback
+%   is not taken for a HEAD.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-12 (v3.8.9).
 %   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
-%   (Opus 5.5), 2026-11-30 (v9.1.0).
+%   (Opus 5.5), 2026-11-30 (v9.1.0); Head 2026-12-10 (v12.3.0).
 arguments
     url (1,1) string
     dest (1,1) string
@@ -30,16 +35,20 @@ arguments
     opts.WebsaveFallback (1,1) logical = true
     opts.Quiet (1,1) logical = true
     opts.Stream (1,1) logical = false
+    opts.Head (1,1) logical = false
 end
+if opts.Head, opts.WebsaveFallback = false; end
 import matlab.net.http.RequestMessage
 import matlab.net.http.HTTPOptions
 waited = 0; lastStatus = NaN; lastErr = "";
 for attempt = 1:opts.MaxTries
     try
-        req = RequestMessage('GET');
+        req = RequestMessage(ternStr(opts.Head, 'HEAD', 'GET'));
         ho = HTTPOptions(ConnectTimeout = opts.Timeout, ...
             ResponseTimeout = opts.Timeout);
-        if opts.Stream
+        if opts.Head
+            resp = req.send(matlab.net.URI(url), ho);
+        elseif opts.Stream
             resp = req.send(matlab.net.URI(url), ho, ...
                 matlab.net.http.io.FileConsumer(char(dest)));
         else
@@ -50,7 +59,12 @@ for attempt = 1:opts.MaxTries
         if code ~= 200 && opts.Stream && isfile(dest)
             delete(dest);                 % an error page is not the file
         end
-        if code == 200
+        if code == 200 && opts.Head
+            info = struct('status', code, 'tries', attempt, ...
+                'waited', waited, 'bytes', getLength(resp), ...
+                'filename', getFilename(resp), 'modified', getModified(resp));
+            return
+        elseif code == 200
             if ~opts.Stream
                 body = resp.Body.Data;
                 if ischar(body) || isstring(body)
@@ -122,6 +136,31 @@ if ~isempty(h)
         catch
         end
     end
+end
+end
+
+function n = getLength(resp)
+% the Content-Length of a response, NaN without one
+n = NaN;
+try
+    h = resp.getFields('Content-Length');
+    if ~isempty(h), n = str2double(string(h(1).Value)); end
+catch
+    n = NaN;
+end
+end
+
+function t = getModified(resp)
+% the Last-Modified time of a response (UTC), NaT without one
+t = NaT('TimeZone', 'UTC');
+try
+    h = resp.getFields('Last-Modified');
+    if ~isempty(h)
+        t = datetime(string(h(1).Value), InputFormat = ...
+            'eee, dd MMM yyyy HH:mm:ss zzz', TimeZone = 'UTC', Locale = 'en_US');
+    end
+catch
+    t = NaT('TimeZone', 'UTC');
 end
 end
 

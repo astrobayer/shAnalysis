@@ -40,6 +40,7 @@ arguments
     opts.Proxy (1,1) string = ""
     opts.Quiet (1,1) logical = false
     opts.FileList table = table()
+    opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
     opts.BaseDelay (1,1) double {mustBePositive}
 end
@@ -64,6 +65,31 @@ hopt = {};
 for n = ["MaxTries", "BaseDelay"]
     if isfield(opts, n), hopt = [hopt, {char(n), opts.(n)}]; end %#ok<AGROW>
 end
+if opts.Check
+    % v12.3.0: each series' product listing against its folder, no download
+    files = strings(1, 0); chk = {}; asked = false;
+    for s = opts.Series
+        tag = string(regexprep(char(strrep(s, "/", "_")), '[^\w\-.]', '_'));
+        for p = prods
+            if asked && isempty(opts.FileList), pause(opts.PauseSec); end
+            sub = string(fullfile(char(dest), char(tag), char(p)));
+            [~, r] = fetchICGEM(gaxRow(s, p, base, mirror, opts.BaseURL), ...
+                hopt{:}, Dest = sub, Timeout = opts.Timeout, Proxy = opts.Proxy, ...
+                Quiet = true, Type = "temporal", Files = p + "-2_*.gfc*", ...
+                FileList = opts.FileList, Check = true);
+            asked = true;
+            c = r.check;
+            for k = 1:numel(c), c(k).set = s + " " + p; end
+            chk = [chk, num2cell(c)]; %#ok<AGROW>
+            if ~opts.Quiet
+                fprintf('%s %s: checked\n', s, p);
+            end
+            if r.limited, break; end
+        end
+    end
+    info = struct('parts', [], 'series', opts.Series, 'check', {[chk{:}]});
+    return
+end
 files = strings(1, 0);
 parts = struct('series', {}, 'product', {}, 'dest', {}, 'mode', {}, ...
     'fetched', {}, 'refreshed', {}, 'files', {}, 'failed', {}, 'limited', {});
@@ -73,18 +99,7 @@ for s = opts.Series
     tag = string(regexprep(char(strrep(s, "/", "_")), '[^\w\-.]', '_'));
     for pi = 1:numel(prods)
         p = prods(pi);
-        row = table(s + " " + p, s, p, "", "", "", ...
-            'VariableNames', {'series', 'path', 'product', 'zip', 'filter', 'mirror'});
-        row.url = base + "/sp/" + strrep(s, " ", "%20");
-        row.filter = s + "/GAX_products/" + p + "/";
-        if mirror
-            row.zip = string(fullfile(char(opts.BaseURL), char(s), ...
-                'GAX_products', char(p + ".zip")));
-            row.mirror = string(fullfile(char(opts.BaseURL), char(s)));
-            row.filter = "/GAX_products/" + p + "/";
-        else
-            row.zip = base + "/getseries/" + strrep(s + "/GAX_products/" + p, " ", "%20");
-        end
+        row = gaxRow(s, p, base, mirror, opts.BaseURL);
         rmode = mode;
         if mirror && rmode == "auto" && ~isfile(row.zip)
             rmode = "files";                         % a mirror without the archive
@@ -143,3 +158,19 @@ end
 info = struct('parts', parts, 'series', opts.Series);
 end
 
+function row = gaxRow(s, p, base, mirror, mirrorRoot)
+%GAXROW The fetchICGEM row of product P of series S: its page's files
+%   under GAX_products/<P>/, and the product's archive.
+row = table(s + " " + p, s, p, "", "", "", ...
+    'VariableNames', {'series', 'path', 'product', 'zip', 'filter', 'mirror'});
+row.url = base + "/sp/" + strrep(s, " ", "%20");
+row.filter = s + "/GAX_products/" + p + "/";
+if mirror
+    row.zip = string(fullfile(char(mirrorRoot), char(s), ...
+        'GAX_products', char(p + ".zip")));
+    row.mirror = string(fullfile(char(mirrorRoot), char(s)));
+    row.filter = "/GAX_products/" + p + "/";
+else
+    row.zip = base + "/getseries/" + strrep(s + "/GAX_products/" + p, " ", "%20");
+end
+end

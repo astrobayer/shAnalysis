@@ -132,6 +132,34 @@ function [files, info] = downloadData(product, selection, opts)
 %   files of the series at that catalogue path.
 %   [FILES, INFO] = shLowLevel.downloadData(...) also returns the report.
 %
+%   REPORT = shLowLevel.downloadData(PRODUCT, SELECTION, Check = true)
+%   downloads nothing (v12.3.0): it compares the files the pool holds
+%   with those the server offers and returns one table row per file,
+%   status "present", "missing" (offered, not held), "stale" (held, but
+%   the server's copy differs: another size, or a later time than the
+%   pool's copy), "extra" (held, no longer offered), "notOffered" (asked
+%   for, not on the server) or "unchecked" (the server could not be
+%   asked; the note says why). How each product is asked:
+%     "itsg"    one listing per release folder the months route to (by
+%               name; ITSG files are not rewritten after release, so no
+%               "stale"); SELECTION defaults to "all"; the daily product
+%               needs years
+%     "icgem"   one listing per series, compared with the names its
+%               folder holds loose or in its archive; no SELECTION checks
+%               the series the pool holds
+%     "gax"     one listing per series and product
+%     "gravis"  one listing per item, then a HEAD request per file;
+%               older versions the listing dropped are "extra"
+%     "tn", "ddk", "loveNumbers", "mascon"  a HEAD request per file:
+%               TN-13/14 and the mascon grid are rewritten under the same
+%               name, so "stale" is what tells a refresh is due
+%     "all"     every product with its default selection ("icgem": the
+%               series the pool holds), the reports stacked
+%   A summary per folder or series is printed unless Quiet and returned
+%   in info.check. A local mirror (BaseURL) is read with dir instead.
+%   Follow it with the download: Update = "new" for a series with
+%   missing files, Update = true for a stale one.
+%
 %   Updating: a file already on disk is skipped, so calling again with the
 %   same selection ("all" for ITSG) fetches only what is new upstream. An
 %   ICGEM series or GAX product folder is skipped whole while it holds
@@ -171,11 +199,14 @@ function [files, info] = downloadData(product, selection, opts)
 %                "gravis" (aux, basins, tws), "loveNumbers" ("all"),
 %                "mascon" (the all-corrections grid) and "all" (every
 %                product), required for "itsg" and "icgem"
-%                unless List = true
+%                unless List = true or Check = true
 %
 %   Options
 %     List (false)     (1,1) logical  return the catalogue instead of
 %                      downloading ("itsg" and "icgem" only)
+%     Check (false)    (1,1) logical  compare the pool with the server,
+%                      download nothing; FILES is then the report table
+%                      (v12.3.0, see above). Not with List
 %     Dest ("")        (1,1) string  target folder; "" is the pool folder
 %                      of docs/DATA_POOL.md 6.1 for the product. A folder
 %                      inside the toolbox is refused. For "icgem" a given
@@ -292,7 +323,11 @@ function [files, info] = downloadData(product, selection, opts)
 %            table instead (itsg: idx, release, product ("monthly" |
 %            "daily" | "static" | "sinex" | "background"), nmax, url;
 %            icgem: idx, group, center, series, path, url, zip; a series
-%            path: idx, name, url)
+%            path: idx, name, url). With Check = true, the report
+%            table instead: product, set (the folder or series), name,
+%            status, path (where the pool holds the file or would),
+%            localBytes, remoteBytes [bytes; NaN when not known],
+%            localDate, remoteDate (UTC; NaT when not known), note
 %     info   (1,1) struct  fields
 %            product  (1,1) string  the product
 %            dest     (1,1) string  the target folder ("icgem" without
@@ -322,6 +357,10 @@ function [files, info] = downloadData(product, selection, opts)
 %            parts    (1,:) struct  "all": one report of this layout per
 %                     product call (GravIS twice: the tables, then the
 %                     rest); [] for a single product
+%            check    table  Check = true: per product and set, the
+%                     number of files of each status (product, set,
+%                     present, missing, stale, extra, notOffered,
+%                     unchecked); [] otherwise (v12.3.0)
 %
 %   Example
 %     shLowLevel.downloadData("itsg", "all");                % all months, n96
@@ -336,6 +375,9 @@ function [files, info] = downloadData(product, selection, opts)
 %     T(T.center == "COST-G", ["idx", "series"])
 %     [f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
 %     shLowLevel.downloadData("icgem", "COST-G_RL02", Update = "new"); % new months
+%     R = shLowLevel.downloadData("all", Check = true);     % what is out of date
+%     R(R.status ~= "present", ["product", "set", "name", "status"])
+%     shLowLevel.downloadData("tn", Check = true);           % stale TN-13/14?
 %     shLowLevel.downloadData("gax", ["GAC", "GAD"], GAXSeries = ...
 %         ["01_GRACE/CSR/CSR Release 06", "01_GRACE/CSR/CSR Release 06.3 (GFO)"]);
 %     ts = shSeries.fromFolder(fileparts(f(1)), Pattern = "*.gfc*");
@@ -347,6 +389,8 @@ function [files, info] = downloadData(product, selection, opts)
 %   publish; docs/DATA_POOL.md 6.1 lists each licence.
 %
 %   Error identifiers
+%     shLowLevel:downloadData:checkOption
+%         Check and List were both given
 %     shLowLevel:downloadData:listNotOffered
 %         List = true for "tn", "ddk" or "gax", which have no catalogue
 %     shLowLevel:downloadData:destInToolbox
@@ -449,7 +493,7 @@ function [files, info] = downloadData(product, selection, opts)
 %   (v9.3.0); the ITSG server layout 2026-12-09 (v12.0.0); the ITSG
 %   Product option 2026-12-09 (v12.1.0); the SINEX folder per degree
 %   2026-12-09 (v12.1.1); GAX per release series and Update = "new"
-%   2026-12-10 (v12.2.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   2026-12-10 (v12.2.0); Check 2026-12-10 (v12.3.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
@@ -458,6 +502,7 @@ arguments
         "mascon", "all"])}
     selection = []
     opts.List (1,1) logical = false
+    opts.Check (1,1) logical = false
     opts.Dest (1,1) string = ""
     opts.Update (1,1) {mustBeUpdate} = false
     opts.Quiet (1,1) logical = false
@@ -498,12 +543,18 @@ hopt = retryOptions(opts);
 none = strings(1, 0);
 info = struct('product', product, 'dest', "", 'fetched', none, ...
     'updated', none, 'skipped', none, 'failed', none, 'missing', none, ...
-    'modes', none, 'source', opts.BaseURL, 'parts', []);
+    'modes', none, 'source', opts.BaseURL, 'parts', [], 'check', []);
 
+if opts.Check && opts.List
+    error('shLowLevel:downloadData:checkOption', ...
+        ['Check and List are two questions: List = true shows the ' ...
+         'server''s catalogue, Check = true compares it with the pool.']);
+end
 if product == "all"
     [files, info] = downloadAll(selection, opts, info);
     return
 end
+chk = [];                % the check rows of the lanes (v12.3.0)
 % Update: false | true | "new" (v12.2.0); the lanes take a logical, and
 % "new" reaches the ICGEM series and GAX lanes as New
 newOnly = isstring(opts.Update) || ischar(opts.Update);
@@ -539,7 +590,8 @@ switch product
             nm = opts.Nmax;
             if p == "daily" && several, nm = NaN; end   % n40, whatever Nmax
             [f, r] = fetchITSG(selection, o{:}, 'Nmax', nm, 'Sampling', p, ...
-                hopt{:});
+                'Check', opts.Check, hopt{:});
+            if opts.Check, chk = [chk, r.check]; end %#ok<AGROW>
             files = [files, reshape(string(f), 1, [])]; %#ok<AGROW>
             info.dest = r.dest; info.source = r.base;
             info.fetched = [info.fetched, r.fetched];
@@ -553,8 +605,8 @@ switch product
         end
 
     case "icgem"
-        if isempty(selection) || ((isstring(selection) || ischar(selection)) ...
-                && all(strlength(string(selection)) == 0))
+        if ~opts.Check && (isempty(selection) || ((isstring(selection) || ischar(selection)) ...
+                && all(strlength(string(selection)) == 0)))
             error('shLowLevel:downloadData:noSelection', ...
                 ['Name the ICGEM series to download (a name, catalogue ' ...
                  'rows, or one catalogue row); see ' ...
@@ -568,8 +620,9 @@ switch product
             'Quiet', opts.Quiet, 'PauseSec', pause0, 'Retries', opts.RateLimitRetries, ...
             'Type', "temporal", 'Files', opts.Files, 'Mode', opts.Mode, ...
             'Catalogue', opts.Catalogue, 'FileList', opts.FileList, ...
-            'New', newOnly};
+            'New', newOnly, 'Check', opts.Check};
         [files, r] = fetchICGEM(selection, o{:}, hopt{:});
+        if opts.Check, chk = r.check; end
         info.dest = opts.Dest;
         if strlength(info.dest) == 0
             info.dest = string(fullfile(shLowLevel.dataFolder(), 'series'));
@@ -599,8 +652,10 @@ switch product
         o = {'Providers', prov, 'TN14', opts.TN14, 'Release', rel, ...
             'Update', opts.Update, 'Dest', opts.Dest, ...
             'BaseURL', opts.BaseURL, 'Proxy', opts.Proxy, ...
-            'Timeout', timeoutOr(opts, 60), 'Quiet', opts.Quiet};
+            'Timeout', timeoutOr(opts, 60), 'Quiet', opts.Quiet, ...
+            'Check', opts.Check};
         [files, r] = fetchTN(o{:}, hopt{:});
+        chk = r.check;
         info.dest = r.dest;
         info.source = fileparts(r.urls(1));
         info.fetched = r.dest + filesep + r.fetched;
@@ -613,6 +668,7 @@ switch product
         if ~isempty(selection), lev = double(selection); end
         o = laneOptions(opts, 120);
         [files, r] = fetchDDK(lev, o{:}, hopt{:});
+        chk = r.check;
         info = mergeLaneReport(info, r, r.url);
 
     case "gax"
@@ -625,7 +681,8 @@ switch product
             Mode = opts.Mode, MaxFailures = opts.MaxFailures, ...
             PauseSec = pause0, Retries = opts.RateLimitRetries, ...
             Timeout = timeoutOr(opts, 300), BaseURL = opts.BaseURL, Proxy = opts.Proxy, ...
-            Quiet = opts.Quiet, FileList = opts.FileList);
+            Quiet = opts.Quiet, FileList = opts.FileList, Check = opts.Check);
+        if opts.Check, chk = r.check; end
         info.dest = opts.Dest;
         if strlength(info.dest) == 0
             info.dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'GAX'));
@@ -658,6 +715,7 @@ switch product
         end
         o = laneOptions(opts, 300);
         [files, r] = fetchGravIS(items, o{:}, hopt{:});
+        chk = r.check;
         info = mergeLaneReport(info, r, r.source);
 
     case "loveNumbers"
@@ -665,6 +723,7 @@ switch product
         if ~isempty(selection), names = reshape(string(selection), 1, []); end
         o = laneOptions(opts, 60);
         [files, r] = fetchLoveNumbers(names, o{:}, hopt{:});
+        chk = r.check;
         info = mergeLaneReport(info, r, r.source);
 
     case "mascon"
@@ -672,7 +731,12 @@ switch product
         if ~isempty(selection), names = reshape(string(selection), 1, []); end
         o = laneOptions(opts, 600);
         [files, r] = fetchMascon(names, o{:}, hopt{:});
+        chk = r.check;
         info = mergeLaneReport(info, r, r.source);
+end
+if opts.Check
+    [files, info] = checkReport(product, chk, info, opts.Quiet);
+    return
 end
 files = reshape(string(files), 1, []);
 if ~opts.Quiet
@@ -693,7 +757,7 @@ function o = laneOptions(opts, timeoutDefault)
 %   lanes share: Dest, BaseURL, Timeout (TIMEOUTDEFAULT when NaN), Proxy, ...
 o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
     'Timeout', timeoutOr(opts, timeoutDefault), 'Proxy', opts.Proxy, ...
-    'Update', opts.Update, 'Quiet', opts.Quiet};
+    'Update', opts.Update, 'Quiet', opts.Quiet, 'Check', opts.Check};
 end
 
 function info = mergeLaneReport(info, r, source)
@@ -769,8 +833,8 @@ if ~opts.Quiet
     end
 end
 % the options every lane takes, and those of a lane, as the user gave them
-common = [{'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy}, ...
-    retryOptions(opts)];
+common = [{'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy, ...
+    'Check', opts.Check}, retryOptions(opts)];
 calls = struct('product', {}, 'selection', {}, 'extra', {});
 for p = prods
     mir = {};
@@ -781,8 +845,9 @@ for p = prods
         case "itsg"
             calls(end+1) = struct('product', p, 'selection', "all", ...
                 'extra', {[{'Nmax', opts.Nmax, 'Update', opts.Update}, mir]}); %#ok<AGROW>
-        case "icgem"
-            calls(end+1) = struct('product', p, 'selection', "all", ...
+        case "icgem"         % a check: the series the pool holds
+            calls(end+1) = struct('product', p, 'selection', ...
+                ternary(opts.Check, "", "all"), ...
                 'extra', {{'Mode', opts.Mode, 'Files', opts.Files, ...
                 'PauseSec', opts.PauseSec, 'RateLimitRetries', opts.RateLimitRetries, ...
                 'Update', opts.Update}}); %#ok<AGROW>
@@ -805,6 +870,7 @@ for p = prods
     end
 end
 files = strings(1, 0);
+if opts.Check, files = emptyReport(); end
 parts = info([]);
 for c = calls
     try
@@ -818,7 +884,11 @@ for c = calls
         end
         continue
     end
-    files = [files, f]; %#ok<AGROW>
+    if opts.Check
+        files = [files; f]; %#ok<AGROW>
+    else
+        files = [files, f]; %#ok<AGROW>
+    end
     parts(end+1) = r; %#ok<AGROW>
     for fn = ["fetched", "updated", "skipped", "failed", "missing", "modes"]
         info.(fn) = [info.(fn), r.(fn)];
@@ -826,12 +896,68 @@ for c = calls
 end
 info.parts = parts;
 info.source = opts.BaseURL;
+if opts.Check
+    info.check = checkSummary(files);
+    if ~opts.Quiet, printSummary("all", info.check); end
+    return
+end
 if ~opts.Quiet
     fprintf(['downloadData all: %d fetched, %d updated, %d present, ' ...
         '%d failed, %d not offered -> %s\n'], numel(info.fetched), ...
         numel(info.updated), numel(info.skipped), numel(info.failed), ...
         numel(info.missing), info.dest);
 end
+end
+
+function [T, info] = checkReport(product, chk, info, quiet)
+%CHECKREPORT The Check = true answer (v12.3.0): one row per file, the
+%   product in front, and the summary per set in info.check.
+T = emptyReport();
+if ~isempty(chk)
+    R = struct2table(chk(:), 'AsArray', true);
+    R.product = repmat(product, height(R), 1);
+    T = [T; R(:, T.Properties.VariableNames)];
+end
+info.check = checkSummary(T);
+if ~quiet, printSummary(product, info.check); end
+end
+
+function T = emptyReport()
+%EMPTYREPORT The Check report with no row: its columns and their types.
+s0 = strings(0, 1); n0 = zeros(0, 1); t0 = NaT(0, 1, 'TimeZone', 'UTC');
+T = table(s0, s0, s0, s0, s0, n0, n0, t0, t0, s0, 'VariableNames', ...
+    {'product', 'set', 'name', 'status', 'path', 'localBytes', ...
+    'remoteBytes', 'localDate', 'remoteDate', 'note'});
+end
+
+function S = checkSummary(T)
+%CHECKSUMMARY Per product and set: the files of each status.
+st = ["present", "missing", "stale", "extra", "notOffered", "unchecked"];
+[g, prod, set] = findgroups(T.product, T.set);
+S = table(prod, set, 'VariableNames', {'product', 'set'});
+if isempty(g), S = table(strings(0, 1), strings(0, 1), ...
+        'VariableNames', {'product', 'set'}); end
+for k = 1:numel(st)
+    if isempty(g)
+        S.(st(k)) = zeros(0, 1);
+    else
+        S.(st(k)) = accumarray(g, double(T.status == st(k)), [height(S), 1]);
+    end
+end
+end
+
+function printSummary(product, S)
+%PRINTSUMMARY One line per set and a total.
+for k = 1:height(S)
+    fprintf(['  %-40s %4d present, %4d missing, %3d stale, %3d extra, ' ...
+        '%3d not offered, %3d unchecked\n'], S.product(k) + " " + S.set(k), ...
+        S.present(k), S.missing(k), S.stale(k), S.extra(k), ...
+        S.notOffered(k), S.unchecked(k));
+end
+fprintf(['downloadData %s, Check: %d present, %d missing, %d stale, ' ...
+    '%d extra, %d not offered, %d unchecked (nothing downloaded)\n'], ...
+    product, sum(S.present), sum(S.missing), sum(S.stale), sum(S.extra), ...
+    sum(S.notOffered), sum(S.unchecked));
 end
 
 function prods = itsgProducts(opts)

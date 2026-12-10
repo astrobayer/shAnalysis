@@ -36,6 +36,7 @@ arguments
     opts.Proxy (1,1) string = ""
     opts.Update (1,1) logical = false
     opts.Quiet (1,1) logical = false
+    opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
 end
@@ -44,7 +45,7 @@ dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'GravIS'));
 end
-if ~isfolder(dest), mkdir(dest); end
+if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 mirror = strlength(opts.BaseURL) > 0 && isfolder(opts.BaseURL);
 if strlength(opts.BaseURL) == 0
     base = "https://isdc-data.gfz.de/grace/GravIS/COST-G";
@@ -63,7 +64,7 @@ spec = struct( ...
 basins = ["GIS", "AIS", "rivbas"];
 
 files = strings(1, 0); fetched = files; updated = files; skipped = files;
-failed = files;
+failed = files; checks = {};
 for it = unique(items, 'stable')
     if it == "basins"
         urls = basinBase + "/" + basins;
@@ -80,7 +81,21 @@ for it = unique(items, 'stable')
         catch err
             failed(end+1) = it + " (" + string(err.identifier) + "): " ...
                 + err.message; %#ok<AGROW>
+            if opts.Check            % v12.3.0: the item could not be listed
+                checks{end+1} = checkEntry(it, "", "", ...
+                    "unchecked", string(err.identifier) + ": " + ...
+                    string(err.message)); %#ok<AGROW>
+            end
             continue
+        end
+        if opts.Check
+            % held files of the item's pattern the server no longer lists
+            % (an older version of a product, _0001 beside _0002)
+            for x = heldExtra(dest, spec(2).(char(it)), names)
+                checks{end+1} = checkEntry(it, x, ...
+                    string(fullfile(dest, x)), "extra", ...
+                    "not in the server's listing"); %#ok<AGROW>
+            end
         end
         if mirror
             urls = string(fullfile(folder, names));
@@ -92,6 +107,10 @@ for it = unique(items, 'stable')
         fp = string(fullfile(dest, names(k)));
         r = fetchVerifySwap(urls(k), fp, names(k), ...
             @(f) checkProductFile(f, names(k)), mirror, hopt, opts);
+        if r.status == "check"            % v12.3.0: nothing downloaded
+            r.check.set = it; checks{end+1} = r.check; %#ok<AGROW>
+            continue
+        end
         if r.refreshFailed
             warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
         elseif r.mirrorMissing
@@ -106,7 +125,18 @@ for it = unique(items, 'stable')
     end
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
-    'failed', failed, 'dest', dest, 'source', base);
+    'failed', failed, 'dest', dest, 'source', base, ...
+    'check', {[checks{:}]});
+end
+
+function x = heldExtra(dest, pattern, listed)
+% the files in DEST matching PATTERN that are not in LISTED
+x = strings(1, 0);
+if ~isfolder(dest), return; end
+d = dir(char(dest));
+h = string({d(~[d.isdir]).name});
+h = h(~cellfun(@isempty, regexp(cellstr(h), pattern, 'once')));
+x = reshape(setdiff(h, listed), 1, []);
 end
 
 function u = joinUrl(base, sub, mirror)

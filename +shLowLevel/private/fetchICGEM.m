@@ -11,10 +11,16 @@ function [file, info] = fetchICGEM(model, opts)
 %   from one listing request (v12.2.0); MaxFailures stops the per-file
 %   path after that many failures (the GAX lane's 5; Inf otherwise).
 %
+%   Check = true (v12.3.0) downloads nothing: checkSelections compares
+%   each selected series' listing with the names its folder holds, loose
+%   or in an archive; info is one struct whose field check holds the
+%   rows. With no selection it checks the series the pool holds.
+%
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.4.1); incomplete marker and rate-limit stop
 %   2026-11-07 (v5.31.1); update from the listing, MaxFailures and the
-%   GAX row filter by Claude (Opus 5.5), 2026-12-10 (v12.2.0).
+%   GAX row filter by Claude (Opus 5.5), 2026-12-10 (v12.2.0); Check
+%   2026-12-10 (v12.3.0).
 %   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
 %   (Opus 5.5), 2026-11-30 (v9.1.0).
 arguments
@@ -26,6 +32,7 @@ arguments
     opts.Update (1,1) logical = false
     opts.New (1,1) logical = false
     opts.MaxFailures (1,1) double {mustBePositive} = Inf
+    opts.Check (1,1) logical = false
     opts.Quiet (1,1) logical = false
     opts.PauseSec (1,1) double {mustBeNonnegative} = 3
     opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
@@ -37,6 +44,11 @@ arguments
     opts.FileList table = table()
     opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
     opts.BaseDelay (1,1) double {mustBePositive}
+end
+if opts.Check
+    % v12.3.0: compare series folders with their listings, download nothing
+    [file, info] = checkSelections(model, opts);
+    return
 end
 % ---- v3.0.0: numeric idx vector (rows of the ICGEM catalogue), "all", or a
 % list of names fetch multiple models in one call
@@ -64,6 +76,88 @@ else
     end
 end
 [file, info] = fetchModel(row, opts);
+end
+
+function [file, info] = checkSelections(model, opts)
+%CHECKSELECTIONS Check mode (v12.3.0): per selected series, the server's
+%   listing (one request, or FileList, or the row's mirror) against the
+%   names its folder holds, loose or as archive members (heldNames).
+%   Rows: "present", "missing", "extra" (held, not listed), "notOffered"
+%   (the series lists no file matching Files), "unchecked" (the listing
+%   failed; after a rate limit, every later series too). No selection:
+%   the catalogue's series whose pool folder exists.
+if istable(model) && ismember('zip', model.Properties.VariableNames)
+    rows = model;
+else
+    if isempty(opts.Catalogue), T = listICGEM(Type = "temporal"); else, T = opts.Catalogue; end
+    if isempty(model) || ((isstring(model) || ischar(model)) ...
+            && all(strlength(string(model)) == 0))
+        has = false(height(T), 1);
+        for k = 1:height(T)
+            has(k) = isfolder(seriesDest(T(k, :), opts));
+        end
+        rows = T(has, :);
+    elseif isnumeric(model) || (isstring(model) && ...
+            (numel(model) > 1 || model == "all"))
+        rows = selectRows(model, T);
+    else
+        rows = resolveCatalogueRow(model, setfield(opts, 'Catalogue', T)); %#ok<SFLD>
+    end
+end
+chk = {}; limited = false;
+for k = 1:height(rows)
+    row = rows(k, :);
+    dest = seriesDest(row, opts);
+    label = string(row.series);
+    if limited
+        chk{end+1} = checkEntry(label, "", dest, "unchecked", ...
+            "not asked after the rate limit"); %#ok<AGROW>
+        continue
+    end
+    if ~opts.Quiet, fprintf('  checking %s ...\n', label); end
+    try
+        F = seriesListing(row, opts);
+    catch err
+        if err.identifier == "shLowLevel:downloadData:emptySeries"
+            chk{end+1} = checkEntry(label, "", dest, "notOffered", ...
+                "no file matching " + opts.Files); %#ok<AGROW>
+        else
+            limited = isRateLimited(err);
+            chk{end+1} = checkEntry(label, "", dest, "unchecked", ...
+                string(err.identifier) + ": " + string(err.message)); %#ok<AGROW>
+        end
+        continue
+    end
+    listed = unique(string(F.name), 'stable');
+    held = heldNames(dest, opts.Files);
+    for f = reshape(listed, 1, [])
+        st = "missing";
+        if ismember(f, held), st = "present"; end
+        chk{end+1} = checkEntry(label, f, string(fullfile(dest, f)), st); %#ok<AGROW>
+    end
+    for f = reshape(setdiff(held, listed, 'stable'), 1, [])
+        chk{end+1} = checkEntry(label, f, string(fullfile(dest, f)), ...
+            "extra", "not in the server's listing"); %#ok<AGROW>
+    end
+    if k < height(rows) && opts.PauseSec > 0 && isempty(opts.FileList)
+        pause(opts.PauseSec);                  % ICGEM rate limit
+    end
+end
+file = strings(1, 0);
+info = struct('url', "", 'skipped', false, 'updated', false, ...
+    'failed', false, 'mode', "check", 'fetched', strings(1, 0), ...
+    'refreshed', strings(1, 0), 'limited', limited, 'check', {[chk{:}]});
+end
+
+function dest = seriesDest(row, opts)
+%SERIESDEST The folder of a series: Dest, else
+%   <pool>/GravityField/series/<group>_<center>_<series>.
+dest = opts.Dest;
+if strlength(dest) == 0
+    tag = regexprep(char(row.group + "_" + row.center + "_" + row.series), ...
+        '[^\w\-.]', '_');
+    dest = string(fullfile(shLowLevel.dataFolder(), 'series', tag));
+end
 end
 
 function [file, info] = fetchSelections(model, opts)
@@ -305,12 +399,7 @@ function [files, info] = fetchSeries(row, opts)
 % the archive instead (one request beats many). A row may carry
 % `filter`, a url segment (GAX: "GAX_products/GAD/") that selects the
 % row's files on the page of row.path.
-dest = opts.Dest;
-if strlength(dest) == 0
-    tag = regexprep(char(row.group + "_" + row.center + "_" + row.series), ...
-        '[^\w\-.]', '_');
-    dest = string(fullfile(shLowLevel.dataFolder(), 'series', tag));
-end
+dest = seriesDest(row, opts);
 if ~isfolder(dest), mkdir(dest); end
 info = struct('url', row.url, 'skipped', false, 'updated', false, ...
     'failed', false, 'mode', "", 'fetched', strings(1, 0), 'refreshed', strings(1, 0), 'limited', false);

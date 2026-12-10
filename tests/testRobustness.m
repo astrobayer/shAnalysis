@@ -2459,6 +2459,107 @@ verifyEqual(tc, regexprep(shLowLevel.seriesFiles(dst), '^.*[\\/]', ''), nm);
 verifyEqual(tc, reshape(string(f), 1, []), dst + filesep + "series1.zip");
 end
 
+function testDownloadCheckFixedNames(tc)
+%TESTDOWNLOADCHECKFIXEDNAMES v12.3.0, Check = true on a lane of fixed
+%   file names (TN through a local mirror): a copy of the server's file is
+%   present, one of another size stale, an offered file not held missing,
+%   a file the server lacks notOffered - and nothing is written. The
+%   summary counts them; Check with List is refused.
+mir = tempname; mkdir(mir);
+dst = string(tempname); mkdir(dst);
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+nm = "TN-13_GEOC_" + ["GFZ", "CSR", "JPL"] + "_RL06.3.txt";
+for k = 1:3
+    writelines("server copy " + nm(k), fullfile(mir, nm(k)));
+end
+copyfile(fullfile(mir, nm(1)), fullfile(dst, nm(1)));
+writelines("an older, shorter one", fullfile(dst, nm(2)));
+before = sort(string({dir(dst).name}));
+[R, info] = shLowLevel.downloadData("tn", ["GFZ", "CSR", "JPL"], ...
+    BaseURL = string(mir), Dest = dst, Check = true, Quiet = true);
+verifyEqual(tc, sort(string({dir(dst).name})), before, 'Check wrote into the pool');
+st = @(n) R.status(R.name == n);
+verifyEqual(tc, st(nm(1)), "present");
+verifyEqual(tc, st(nm(2)), "stale");
+verifyEqual(tc, st(nm(3)), "missing");
+verifyEqual(tc, st("TN-14_C30_C20_SLR_GSFC.txt"), "notOffered");
+verifyEqual(tc, R.product, repmat("tn", 4, 1));
+verifyEqual(tc, R.remoteBytes(R.name == nm(2)), dir(fullfile(mir, nm(2))).bytes);
+verifyEqual(tc, [info.check.present, info.check.missing, info.check.stale, ...
+    info.check.notOffered], [1, 1, 1, 1]);
+verifyError(tc, @() shLowLevel.downloadData("tn", Check = true, List = true), ...
+    'shLowLevel:downloadData:checkOption');
+end
+
+function testDownloadCheckICGEMSeries(tc)
+%TESTDOWNLOADCHECKICGEMSERIES v12.3.0, Check = true on an ICGEM series:
+%   the listing against the names its folder holds, archive members
+%   included - present, missing, and a held file the listing lacks as
+%   extra. No selection checks the series whose folder exists. Nothing
+%   is written. Offline: the listing is a FileList.
+d = tc.TestData.dataDir;
+src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
+w = tempname; mkdir(w);
+c1 = onCleanup(@() rmIfFolder(w)); %#ok<NASGU>
+nm = "GSM-2_2008" + ["091-2008121"; "122-2008152"; "153-2008182"] + ...
+    "_GRAC_TEST_BA01_0600.gfc";
+copyfile(src, fullfile(w, char(nm(1))));
+dst = string(fullfile(w, 'series')); mkdir(dst);
+zip(fullfile(dst, 'series1.zip'), fullfile(w, char(nm(1))));
+copyfile(src, fullfile(dst, char(nm(3))));
+row = table("99_TEST", "TEST", "Test series", "99_TEST/TEST/Test series", ...
+    "https://example.invalid/sp/x", "https://example.invalid/zip", ...
+    'VariableNames', {'group', 'center', 'series', 'path', 'url', 'zip'});
+list = table((1:2)', nm(1:2), "https://example.invalid/" + nm(1:2), ...
+    'VariableNames', {'idx', 'name', 'url'});
+before = sort(string({dir(dst).name}));
+o = {'Dest', dst, 'FileList', list, 'Check', true, 'Quiet', true};
+R = shLowLevel.downloadData("icgem", row, o{:});
+verifyEqual(tc, sort(string({dir(dst).name})), before, 'Check wrote into the pool');
+verifyEqual(tc, R.status(R.name == nm(1)), "present");    % an archive member
+verifyEqual(tc, R.status(R.name == nm(2)), "missing");
+verifyEqual(tc, R.status(R.name == nm(3)), "extra");
+verifyEqual(tc, unique(R.set), "Test series");
+R2 = shLowLevel.downloadData("icgem", [], o{:}, Catalogue = row);
+verifyEqual(tc, R2.status, R.status);
+end
+
+function testDownloadCheckITSGFolders(tc)
+%TESTDOWNLOADCHECKITSGFOLDERS v12.3.0, Check = true on ITSG: each
+%   release folder's listing (a local mirror) against a flat Dest the two
+%   releases share. A month counts in the release it routes to; a held
+%   file no listing carries is extra, once; a month asked for by name
+%   that no listing carries is notOffered.
+mir = tempname;
+c1 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+g18 = fullfile(mir, 'ITSG-Grace2018', 'monthly', 'monthly_n96');
+op = fullfile(mir, 'ITSG-Grace_operational', 'monthly', 'monthly_n96');
+mkdir(g18); mkdir(op);
+for m = ["2008-04", "2008-05"]
+    writelines("x", fullfile(g18, "ITSG-Grace2018_n96_" + m + ".gfc"));
+end
+writelines("x", fullfile(op, "ITSG-Grace_operational_n96_2018-06.gfc"));
+dst = string(tempname); mkdir(dst);
+c2 = onCleanup(@() rmIfFolder(dst)); %#ok<NASGU>
+for n = ["ITSG-Grace2018_n96_2008-04.gfc", "ITSG-Grace2018_n96_2009-01.gfc", ...
+        "ITSG-Grace_operational_n96_2018-06.gfc"]
+    writelines("x", fullfile(dst, n));
+end
+o = {'BaseURL', string(mir), 'Dest', dst, 'Check', true, 'Quiet', true};
+R = shLowLevel.downloadData("itsg", "all", o{:});
+st = @(n) R.status(R.name == n);
+verifyEqual(tc, st("ITSG-Grace2018_n96_2008-04.gfc"), "present");
+verifyEqual(tc, st("ITSG-Grace2018_n96_2008-05.gfc"), "missing");
+verifyEqual(tc, st("ITSG-Grace_operational_n96_2018-06.gfc"), "present");
+verifyEqual(tc, st("ITSG-Grace2018_n96_2009-01.gfc"), "extra");
+verifyEqual(tc, height(R), 4);
+R2 = shLowLevel.downloadData("itsg", ["2008-04", "2008-06"], o{:});
+verifyEqual(tc, R2.status(R2.name == "ITSG-Grace2018_n96_2008-04.gfc"), "present");
+verifyEqual(tc, R2.status(R2.name == "2008-06"), "notOffered");
+verifyEqual(tc, height(R2), 2);
+end
+
 function testSeriesFilesSingleFileWinsOverMember(tc)
 %TESTSERIESFILESSINGLEFILEWINSOVERMEMBER v12.2.0: a file that lies in the
 %   folder and a member of its archive with the same name are listed once,

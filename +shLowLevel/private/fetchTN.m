@@ -29,6 +29,7 @@ arguments
     opts.Proxy (1,1) string = ""
     opts.Timeout (1,1) double = 60
     opts.Quiet (1,1) logical = false
+    opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
     opts.BaseDelay (1,1) double {mustBePositive}
 end
@@ -37,7 +38,7 @@ dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'TN'));
 end
-if ~isfolder(dest), mkdir(dest); end
+if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 base = opts.BaseURL;
 if strlength(base) == 0
     base = "https://isdc-data.gfz.de/grace-fo/DOCUMENTS/TECHNICAL_NOTES";
@@ -56,12 +57,17 @@ end
 
 files = strings(1, 0); fetched = files; updated = files;
 skipped = files; failed = files; urls = strings(1, 0);
+checks = {};
 for k = 1:numel(names)
     fp = string(fullfile(dest, names(k)));
     url = base + "/" + names(k);
     urls(end+1) = url; %#ok<AGROW>
     src = ternary(mirror, string(fullfile(base, names(k))), url);
     r = fetchVerifySwap(src, fp, names(k), parsers{k}, mirror, hopt, opts);
+    if r.status == "check"            % v12.3.0: nothing downloaded
+        r.check.set = "TN"; checks{end+1} = r.check; %#ok<AGROW>
+        continue
+    end
     if r.refreshFailed
         warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
     elseif r.mirrorMissing
@@ -80,5 +86,6 @@ if ~opts.Quiet && ~isempty(failed)
         numel(failed), strjoin(failed, newline + "  "));
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
-    'failed', failed, 'urls', urls, 'dest', dest);
+    'failed', failed, 'urls', urls, 'dest', dest, ...
+    'check', {[checks{:}]});
 end

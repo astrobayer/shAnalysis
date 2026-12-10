@@ -1,5 +1,58 @@
 # Changelog
 
+## [12.3.0] - 2026-12-10 - `downloadData(..., Check = true)`: the pool against the servers
+
+A MINOR release. Asked for on the acceptance machine ("a tool to compare
+existing files against available files on ICGEM or ITSG or other
+sources"), approved as `Check = true` on `downloadData`: the listings
+it needs are already read there.
+
+### Added
+- `Check = true` on `shLowLevel.downloadData`, for every product and
+  for `"all"`. Nothing is downloaded or written; the first output is a
+  table, one row per file (product, set, name, status, path, local and
+  remote size and time, note), and `info.check` counts the statuses per
+  folder or series, printed unless `Quiet`. The statuses: `present`,
+  `missing` (offered, not held), `stale` (held, the server's copy has
+  another size or a later time), `extra` (held, no longer offered),
+  `notOffered` (asked for, not on the server), `unchecked` (the server
+  could not be asked).
+  - `"itsg"`: one listing per release folder the months route to, as a
+    download routes them; names only (ITSG files are not rewritten), so
+    never `stale`. The selection defaults to `"all"`; the daily product
+    needs years. With a flat `Dest` the two releases share a folder, and
+    a held file is `extra` only when neither listing carries it.
+  - `"icgem"`: one listing per series against the names its folder
+    holds, loose or as archive members. No selection checks the series
+    whose folder the pool holds - `"all"` does the same, rather than
+    asking ICGEM for every series of its catalogue.
+  - `"gax"`: one listing per series and product.
+  - `"gravis"`: one listing per item, then a HEAD request per file;
+    files of the item's pattern the listing no longer carries (an older
+    `_0001` beside `_0002`) are `extra`.
+  - `"tn"`, `"ddk"`, `"loveNumbers"`, `"mascon"`: a HEAD request per
+    file. TN-13/14 and the mascon grid are rewritten under the same
+    name, so `stale` is what says a refresh (`Update = true`) is due.
+  - A local mirror (`BaseURL` a folder) is read with `dir` instead.
+- `shLowLevel:downloadData:checkOption`: `Check` with `List`.
+- `info.check` on every `downloadData` report (`[]` without `Check`).
+
+### Changed
+- `httpFetch` and `webFetch` (private) take `Head = true`: a HEAD
+  request, nothing written, the Content-Length and Last-Modified time
+  returned. `fetchVerifySwap`, the per-file step of six lanes, answers
+  a check from it; the lanes book the rows and create no folder.
+- `fetchICGEM`'s series folder rule is one local function
+  (`seriesDest`), shared by the download and the check.
+
+### Not verified
+- Tier B: no MATLAB in the session. The three tests are offline
+  (mirror folders, a FileList); the HEAD requests, ICGEM's listing
+  pages under a check, and whether each server sends Content-Length and
+  Last-Modified are first exercised on the acceptance machine. A server
+  that sends neither gives `present` for a held file: a check can then
+  not see that it is stale.
+
 ## [12.2.1] - 2026-12-10 - an ICGEM series named by its label downloads as a series
 
 A PATCH release. Reported from the acceptance machine:
