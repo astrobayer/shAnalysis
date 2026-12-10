@@ -172,6 +172,7 @@ jobs:
         tests/perf_log.csv
         tests/closedloop_log.csv
         tests/profile_log.csv
+        tests/runAllTests_results.txt
       command: |
         setenv('SHX_CLOSEDLOOP_NMAX', '${{ github.event.inputs.closed_loop_nmax }}');
         setenv('SHX_CLOSEDLOOP_MONTHS', '${{ github.event.inputs.closed_loop_months }}');
@@ -207,19 +208,11 @@ jobs:
             addpath(fullfile(pwd, 'tools', 'dev'));
             profileChains(Out = fullfile('tests', 'profile_log.csv'));
         else
-            suite = matlab.unittest.TestSuite.fromFolder('tests', IncludingSubfolders = false);
+            % 12.3.2: runAllTests is the one selection (tests/shxTestTier.m)
+            % and runs the fast and realdata tiers on a pool of workers.
             addpath('tests');
             tier = "${{ inputs.tier || 'fast' }}";
-            names = string({suite.Name});
-            isReal = startsWith(names, shxTestTier("realdata"));
-            isSpeed = startsWith(names, shxTestTier("speed"));
-            switch tier
-                case "realdata", suite = suite(isReal);
-                case "speed",    suite = suite(isSpeed);
-                otherwise,       suite = suite(~isReal & ~isSpeed);
-            end
-            fprintf('suite: %d tests (%s tier)\n', numel(suite), tier);
-            results = run(matlab.unittest.TestRunner.withTextOutput, suite);
+            results = runAllTests(Tier = tier);
             disp(table(results));
             assertSuccess(results);
         end

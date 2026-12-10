@@ -2648,8 +2648,11 @@ before = dir(tempdir);
 m = shLowLevel.shReadGFC(fullfile(d, 'f4.gfc.gz'));
 verifyEqual(tc, m.C(3, 1), -4.8e-04);
 after = dir(tempdir);
-verifyEmpty(tc, setdiff({after([after.isdir]).name}, {before([before.isdir]).name}), ...
-    'a gunzip folder was left behind');
+% 12.3.2: only a new folder holding the unpacked f4.gfc is this read's: the
+% fast tier runs on a pool, and other workers' tests share tempdir.
+new = setdiff({after([after.isdir]).name}, {before([before.isdir]).name});
+left = new(cellfun(@(n) isfile(fullfile(tempdir, n, 'f4.gfc')), new));
+verifyEmpty(tc, left, 'a gunzip folder was left behind');
 end
 
 function testHydroExtremeIndexOneGapBlanksOnlyItself(tc)

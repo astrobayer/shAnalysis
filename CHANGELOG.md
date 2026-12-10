@@ -1,5 +1,52 @@
 # Changelog
 
+## [12.3.2] - 2026-12-10 - The 8j closed loops back in the fast tier; the fast tier on a pool
+
+A PATCH release: tests and the test runner only, no toolbox function
+changes. It applies ci-admin's CI_GUIDE D-27 (a test's tier follows from
+what it protects, not from its time) to this repository.
+
+### Changed
+- `tests/shxTestTier.m`: the speed prefix
+  `testCorrectness/testRegionalKalmanLgdMascon` is removed. It matched
+  both 8j closed loops (`testRegionalKalmanLgdMasconNeedsTheBackground`,
+  `...FailureModes`), so two correctness tests ran on no pull request.
+  They run in the fast tier again, at their seeds and bounds. Fast tier
+  643 -> 647 runs (these two, and the two tests below).
+- `runAllTests(Tier = "fast" | "realdata")` runs on a pool of worker
+  processes when the Parallel Computing Toolbox is usable (`Parallel`,
+  default `"auto"`; `"off"` is the serial run as before). The tests are
+  cut into chunks, the longest first, by the durations of the last run
+  on the machine; each chunk stays within one suite, so its `setupOnce`
+  is the suite's own. Tests that write preferences or the saved path,
+  which every worker shares, run serially afterwards
+  (`tests/shxWritesSharedState.m`). The speed and all tiers stay serial,
+  so contention cannot distort their timings. The pool calls live in
+  `tests/shxRunOnPool.m`: the toolbox itself stays base MATLAB
+  (`toolbox_dependency_audit`), and without the Parallel Computing
+  Toolbox `runAllTests` runs serially.
+- `testRobustness/testShReadGFCClosesFileOnEveryPath` counts as left
+  behind only a new temporary folder that holds the unpacked `f4.gfc`.
+  It compared the whole of `tempdir` before and after the read, and on
+  the pool it saw another worker's temporary folder (the first A8 run).
+  Fault-injected: with `shReadGFC`'s `rmdir` removed it fails.
+- CI calls `runAllTests(Tier = ...)` instead of repeating its selection;
+  `tests/shxTestTier.m` is read in one place. The run's log
+  `tests/runAllTests_results.txt` is uploaded with the artifacts.
+
+### Added
+- `testContract/testEveryTierPrefixMatchesATest`: every tier prefix
+  names a test, and the speed tier holds no correctness test but the
+  opt-in full-size closed loop.
+- `testContract/testSharedStateWritersRunSerially`: the serial rule on a
+  constructed file (direct, through one and two local functions, the
+  pool helper, setup, a comment, a plain test; a classdef file) and on
+  `testContract.m` itself.
+
+### Corrected
+- CLAUDE.md said the prefix above matched no test (6.1, the 9.3.2
+  entry). It matched two; they ran only in the speed tier.
+
 ## [12.3.1] - 2026-12-10 - `Check = true` covers every ICGEM series
 
 A PATCH release. On the acceptance machine `downloadData("all", Check =
