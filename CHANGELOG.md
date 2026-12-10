@@ -1,5 +1,89 @@
 # Changelog
 
+## [12.3.0] - 2026-12-10 - `downloadData(..., Check = true)`: the pool against the servers
+
+A MINOR release. Asked for on the acceptance machine ("a tool to compare
+existing files against available files on ICGEM or ITSG or other
+sources"), approved as `Check = true` on `downloadData`: the listings
+it needs are already read there.
+
+### Added
+- `Check = true` on `shLowLevel.downloadData`, for every product and
+  for `"all"`. Nothing is downloaded or written; the first output is a
+  table, one row per file (product, set, name, status, path, local and
+  remote size and time, note), and `info.check` counts the statuses per
+  folder or series, printed unless `Quiet`. The statuses: `present`,
+  `missing` (offered, not held), `stale` (held, the server's copy has
+  another size or a later time), `extra` (held, no longer offered),
+  `notOffered` (asked for, not on the server), `unchecked` (the server
+  could not be asked).
+  - `"itsg"`: one listing per release folder the months route to, as a
+    download routes them; names only (ITSG files are not rewritten), so
+    never `stale`. The selection defaults to `"all"`; the daily product
+    needs years. With a flat `Dest` the two releases share a folder, and
+    a held file is `extra` only when neither listing carries it.
+  - `"icgem"`: one listing per series against the names its folder
+    holds, loose or as archive members. No selection checks the series
+    whose folder the pool holds - `"all"` does the same, rather than
+    asking ICGEM for every series of its catalogue.
+  - `"gax"`: one listing per series and product.
+  - `"gravis"`: one listing per item, then a HEAD request per file;
+    files of the item's pattern the listing no longer carries (an older
+    `_0001` beside `_0002`) are `extra`.
+  - `"tn"`, `"ddk"`, `"loveNumbers"`, `"mascon"`: a HEAD request per
+    file. TN-13/14 and the mascon grid are rewritten under the same
+    name, so `stale` is what says a refresh (`Update = true`) is due.
+  - A local mirror (`BaseURL` a folder) is read with `dir` instead.
+- `shLowLevel:downloadData:checkOption`: `Check` with `List`.
+- `info.check` on every `downloadData` report (`[]` without `Check`).
+
+### Changed
+- `httpFetch` and `webFetch` (private) take `Head = true`: a HEAD
+  request, nothing written, the Content-Length and Last-Modified time
+  returned. `fetchVerifySwap`, the per-file step of six lanes, answers
+  a check from it; the lanes book the rows and create no folder.
+- `fetchICGEM`'s series folder rule is one local function
+  (`seriesDest`), shared by the download and the check.
+
+### Not verified
+- Tier B: no MATLAB in the session. The three tests are offline
+  (mirror folders, a FileList); the HEAD requests, ICGEM's listing
+  pages under a check, and whether each server sends Content-Length and
+  Last-Modified are first exercised on the acceptance machine. A server
+  that sends neither gives `present` for a held file: a check can then
+  not see that it is stale.
+
+## [12.2.1] - 2026-12-10 - an ICGEM series named by its label downloads as a series
+
+A PATCH release. Reported from the acceptance machine:
+`downloadData("icgem", T.series(3))` and `downloadData("icgem",
+T.series(12))` ended with "1 fetched" of 0.1 and 0.6 MB, and no series
+appeared below `series`.
+
+### Fixed
+- A series given by NAME (a string, as `T.series(k)` of the catalogue)
+  was resolved to its temporal catalogue row and then handed to the
+  static-model path (`fetchModel`), which is only right for a static
+  model. That path downloaded the row's `url` - the series' ICGEM web
+  page, not its files - into `<pool>/GravityField/static`, named after
+  the URL's last segment (`Grace-Grace-FO_RL02.1`,
+  `CSR%20Release%2006.3%20(GFO)`), and checked only that it was not
+  empty. A named series now goes the way a catalogue row (a table) or
+  a row number always went: the series path, archive or files, into
+  `<pool>/GravityField/series/<group>_<center>_<series>`. Present since
+  the name form was documented; the tests drove the series path with a
+  table row only. Pinned by `testDownloadICGEMSeriesByName`.
+- The summary line `-> <folder>` of a one-series `"icgem"` call names
+  the series' own folder instead of the series root; `info.dest` with
+  it.
+
+### To do by hand
+- The two pages fetched by the defect are not data and are not read by
+  anything; delete them from `<pool>/GravityField/static`.
+
+### Not verified
+- Tier B: no MATLAB in the session. The test runs on A8 in the PR.
+
 ## [12.2.0] - 2026-12-10 - GAX per release series; Update = "new"
 
 A MINOR release. Two requests: every centre's release carries its own

@@ -419,6 +419,7 @@ the folder below the pool each goes to (`docs/DATA_POOL.md` section 6.1).
 shLowLevel.downloadData("all");                  % every product below; again = update
 shLowLevel.downloadData("itsg", "all");          % every ITSG month at n96; again = update
 shLowLevel.downloadData("tn", Update = true);    % TN-13/TN-14 grow monthly
+R = shLowLevel.downloadData("all", Check = true); % what is missing or out of date
 shLowLevel.downloadData("ddk", 3);
 T = shLowLevel.downloadData("icgem", List = true);   % the ICGEM series
 ```

@@ -35,6 +35,7 @@ arguments
     opts.Proxy (1,1) string = ""
     opts.Update (1,1) logical = false
     opts.Quiet (1,1) logical = false
+    opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
 end
@@ -49,7 +50,7 @@ dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(shLowLevel.dataFolder(), 'mascon'));
 end
-if ~isfolder(dest), mkdir(dest); end
+if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 base = opts.BaseURL;
 if strlength(base) == 0
     base = "https://download.csr.utexas.edu/outgoing/grace/RL0603_mascons";
@@ -57,10 +58,15 @@ end
 mirror = isfolder(base);
 files = strings(1, 0); fetched = files; updated = files; skipped = files;
 failed = files;
+checks = {};
 for nm = unique(names, 'stable')
     fp = string(fullfile(dest, nm));
     src = ternary(mirror, string(fullfile(base, nm)), base + "/" + nm);
     r = fetchVerifySwap(src, fp, nm, @(f) checkProductFile(f, nm), mirror, hopt, opts);
+    if r.status == "check"            % v12.3.0: nothing downloaded
+        r.check.set = "mascon"; checks{end+1} = r.check; %#ok<AGROW>
+        continue
+    end
     if r.refreshFailed
         warning('shLowLevel:downloadData:updateFailed', '%s', r.warning);
     elseif r.mirrorMissing
@@ -74,5 +80,6 @@ for nm = unique(names, 'stable')
     end
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
-    'failed', failed, 'dest', dest, 'source', base);
+    'failed', failed, 'dest', dest, 'source', base, ...
+    'check', {[checks{:}]});
 end

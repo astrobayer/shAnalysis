@@ -29,7 +29,13 @@ function [files, info] = fetchITSG(months, opts)
 %   2026-11-30 (v9.1.0); the server's folder layout 2026-12-09 (v12.0.0);
 %   the SINEX normal equations and the background models 2026-12-09
 %   (v12.1.0); the SINEX folder per degree, read from the server's
-%   listing, 2026-12-09 (v12.1.1).
+%   listing, 2026-12-09 (v12.1.1); Check, 2026-12-10 (v12.3.0).
+%
+%   Check = true (v12.3.0) downloads nothing: checkFolders lists each
+%   folder the product's months route to and compares file names with
+%   the pool's copy of that folder; info.check holds the rows. ITSG
+%   files are not rewritten after release, so a name match is "present"
+%   and no HEAD request is sent.
 arguments
     months = ""
     opts.Dest (1,1) string = ""
@@ -42,6 +48,7 @@ arguments
     opts.Quiet (1,1) logical = false
     opts.Release (1,1) string = ""
     opts.BaseURL (1,1) string = "https://ftp.tugraz.at/pub/ITSG/GRACE"
+    opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
 end
@@ -61,6 +68,11 @@ elseif opts.Sampling == "sinex"
 elseif ~listed                % the background models take what is listed
     assert(any(opts.Nmax == [60, 96, 120]), 'shLowLevel:downloadData:badNmax', ...
         'Monthly solutions: Nmax must be 60, 96, or 120.');
+end
+if opts.Check
+    % v12.3.0: compare the pool with the server's listings, download nothing
+    [files, info] = checkFolders(months, opts);
+    return
 end
 % array-safe emptiness check: months can be a 1 x K string array
 if (isstring(months) || ischar(months)) && all(strlength(string(months)) == 0)
@@ -375,4 +387,152 @@ tok = regexp(char(html), 'href="([^"?#]+)"', 'tokens');
 h = string(cellfun(@(t) t{1}, tok, 'UniformOutput', false));
 h = h(~endsWith(h, "/"));
 names = reshape(unique(string(regexprep(cellstr(h), '^.*/', '')), 'stable'), 1, []);
+end
+
+function [files, info] = checkFolders(months, opts)
+%CHECKFOLDERS Check mode (v12.3.0): for every release folder the
+%   product's months route to - <release>/monthly/monthly_n<N>,
+%   .../normals_SINEX/monthly_n<N>, .../monthly_background, or
+%   <release>/daily_kalman/daily_n40/<yyyy> for each year selected - the
+%   server's listing against the pool's folder. Rows: "present" (listed
+%   and held), "missing" (listed, not held), "extra" (held, of the
+%   product's kind, not listed), "notOffered" (a month selected by name
+%   or year that no listing of its release carries; not for "all"),
+%   "unchecked" (the folder could not be listed). Without Release a month
+%   counts only in the release it routes to (releaseOf), as a download
+%   takes it.
+s = opts.Sampling;
+base = opts.BaseURL;
+localBase = isfolder(base);
+dest = opts.Dest;
+serverLayout = strlength(dest) == 0;
+if serverLayout
+    dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'itsg'));
+end
+if (isstring(months) || ischar(months)) && all(strlength(string(months)) == 0)
+    months = "all";                       % a check takes everything listed
+end
+isAll = (isstring(months) || ischar(months)) && isscalar(string(months)) ...
+    && string(months) == "all";
+if isAll && s == "daily"
+    error('shLowLevel:downloadData:allDaily', ...
+        'A check of the daily product needs years: one folder a year.');
+end
+mm = strings(1, 0);
+if ~isAll
+    mm = resolveMonths(months, opts, s == "daily", base, localBase);
+end
+switch s
+    case "monthly"
+        leaves = {{'monthly', sprintf('monthly_n%d', opts.Nmax)}};
+        keep = '\.gfc(\.gz)?$';
+    case "sinex"
+        leaves = {{'monthly', 'normals_SINEX', sprintf('monthly_n%d', opts.Nmax)}};
+        keep = '\.snx(\.gz)?$';
+    case "background"
+        leaves = {{'monthly', 'monthly_background'}};
+        keep = '\.gfc(\.gz)?$';
+    case "daily"
+        yrs = unique(extractBefore(mm, 5));
+        leaves = cellfun(@(y) {'daily_kalman', 'daily_n40', char(y)}, ...
+            cellstr(yrs), 'UniformOutput', false);
+        keep = '\.gfc(\.gz)?$';
+end
+if strlength(opts.Release) > 0
+    rels = opts.Release;
+else
+    rels = ["ITSG-Grace2018", "ITSG-Grace_operational"];
+end
+rows = {}; seen = strings(1, 0);
+% the folders listed, kept for the extras: with a flat Dest the releases
+% share one local folder, so a held file is extra only when no listing
+% of that folder carries it
+fl = struct('label', {}, 'local', {}, 'listed', {});
+for rr = rels
+    for li = 1:numel(leaves)
+        sub = [{char(rr)}, leaves{li}];
+        label = strjoin(string(sub), "/");
+        folder = sprintf("%s/%s", base, strjoin(sub, '/'));
+        if serverLayout
+            local = string(fullfile(char(dest), sub{:}));
+        else
+            local = dest;
+        end
+        try
+            listed = folderNames(folder, localBase, opts.Timeout);
+        catch err
+            rows{end+1} = checkEntry(label, "", local, "unchecked", ...
+                string(err.identifier) + ": " + string(err.message)); %#ok<AGROW>
+            continue
+        end
+        listed = listed(~cellfun('isempty', regexp(cellstr(listed), keep, 'once')));
+        fl(end+1) = struct('label', label, 'local', local, 'listed', listed); %#ok<AGROW>
+        lmon = monthOf(listed);
+        sel = true(size(listed));
+        if strlength(opts.Release) == 0
+            sel = arrayfun(@(m) strlength(m) > 0 && releaseOf(m, opts) == rr, lmon);
+        end
+        if ~isAll, sel = sel & ismember(lmon, mm); end
+        want = listed(sel);
+        seen = [seen, lmon(sel)]; %#ok<AGROW>
+        held = heldOfKind(local, keep);
+        for f = want
+            st = "missing";
+            if ismember(f, held), st = "present"; end
+            rows{end+1} = checkEntry(label, f, string(fullfile(local, f)), st); %#ok<AGROW>
+        end
+    end
+end
+for loc = unique([fl.local], 'stable')
+    k = find([fl.local] == loc);
+    held = heldOfKind(loc, keep);
+    hmon = monthOf(held);
+    xs = held(~ismember(held, [fl(k).listed]) & (isAll | ismember(hmon, mm)));
+    for f = xs
+        rows{end+1} = checkEntry(fl(k(1)).label, f, string(fullfile(loc, f)), ...
+            "extra", "not in the server's listing"); %#ok<AGROW>
+    end
+end
+if ~isAll
+    if s == "daily"
+        tags = strings(1, 0);
+        for m = mm
+            y = str2double(extractBefore(m, 5)); mo = str2double(extractAfter(m, 5));
+            tags = [tags, compose("%s-%02d", m, 1:eomday(y, mo))]; %#ok<AGROW>
+        end
+        got = strings(1, 0);
+        for r = [rows{:}]
+            t = regexp(r.name, '\d{4}-\d{2}-\d{2}', 'match', 'once');
+            if ~isempty(t) && r.status ~= "extra", got(end+1) = string(t); end %#ok<AGROW>
+        end
+    else
+        tags = mm; got = seen;
+    end
+    for t = setdiff(tags, got, 'stable')
+        rows{end+1} = checkEntry(s, t, "", "notOffered", ...
+            "no file of this month in the listing of its release"); %#ok<AGROW>
+    end
+end
+files = strings(1, 0);
+info = struct('fetched', files, 'updated', files, 'skipped', files, ...
+    'missing', files, 'dest', dest, 'base', base, 'check', {[rows{:}]});
+end
+
+function held = heldOfKind(local, keep)
+%HELDOFKIND The files of the product's kind (KEEP, a pattern) in LOCAL.
+held = strings(1, 0);
+if isfolder(local)
+    d = dir(char(local));
+    held = string({d(~[d.isdir]).name});
+    held = held(~cellfun('isempty', regexp(cellstr(held), keep, 'once')));
+end
+end
+
+function m = monthOf(names)
+%MONTHOF The YYYY-MM a file name carries, "" when none.
+m = strings(size(names));
+for k = 1:numel(names)
+    t = regexp(char(names(k)), '(?<!\d)\d{4}-\d{2}(?!\d)', 'match', 'once');
+    if ~isempty(t), m(k) = string(t); end
+end
 end

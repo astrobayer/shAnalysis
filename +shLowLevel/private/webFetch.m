@@ -11,17 +11,20 @@ function info = webFetch(url, dest, opts)
 %     MaxTries   (1,1) double      attempts, httpFetch's MaxTries
 %     BaseDelay  (1,1) double [s]  first backoff, httpFetch's BaseDelay
 %     Stream     (1,1) logical     httpFetch's Stream
+%     Head       (false) logical   send HEAD, write nothing; info.bytes
+%                is the Content-Length, info.modified the Last-Modified
+%                time (v12.3.0, for downloadData's Check)
 %
 %   No proxy: httpFetch with the options above. A proxy: matlab.net.http
-%   with an explicit ProxyURI and one attempt; there only Timeout is used,
-%   MaxTries, BaseDelay and Stream are not.
+%   with an explicit ProxyURI and one attempt; there only Timeout and
+%   Head are used, MaxTries, BaseDelay and Stream are not.
 %   info.filename: the name the server gives the file, "" if none
 %   (v9.3.0).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-10 (v2.7.0).
 %   Restored from v7.0.0 (deleted in v8.0.0) as a private lane by Claude
-%   (Opus 5.5), 2026-11-30 (v9.1.0).
+%   (Opus 5.5), 2026-11-30 (v9.1.0); Head 2026-12-10 (v12.3.0).
 arguments
     url
     dest
@@ -30,6 +33,7 @@ arguments
     opts.MaxTries
     opts.BaseDelay
     opts.Stream
+    opts.Head (1,1) logical = false
 end
 if strlength(opts.Proxy) == 0
     % Retry-After-aware path (v3.8.9): matlab.net.http exposes the
@@ -44,6 +48,29 @@ httpOpts = matlab.net.http.HTTPOptions( ...
     'ProxyURI', matlab.net.URI(opts.Proxy), ...
     'ConnectTimeout', opts.Timeout, ...
     'ResponseTimeout', opts.Timeout);
+if opts.Head
+    % v12.3.0: what the server holds, nothing written
+    resp = matlab.net.http.RequestMessage('HEAD').send( ...
+        matlab.net.URI(url), httpOpts);
+    if resp.StatusCode ~= matlab.net.http.StatusCode.OK
+        error('shLowLevel:downloadData:proxyHttpError', 'HTTP %s for %s', ...
+            char(resp.StatusCode), url);
+    end
+    n = NaN; t = NaT('TimeZone', 'UTC');
+    h = resp.getFields('Content-Length');
+    if ~isempty(h), n = str2double(string(h(1).Value)); end
+    h = resp.getFields('Last-Modified');
+    if ~isempty(h)
+        try
+            t = datetime(string(h(1).Value), InputFormat = ...
+                'eee, dd MMM yyyy HH:mm:ss zzz', TimeZone = 'UTC', Locale = 'en_US');
+        catch
+        end
+    end
+    info = struct('status', 200, 'tries', 1, 'waited', 0, 'bytes', n, ...
+        'filename', "", 'modified', t);
+    return
+end
 req = matlab.net.http.RequestMessage('GET');
 consumer = matlab.net.http.io.FileConsumer(char(dest));
 resp = req.send(matlab.net.URI(url), httpOpts, consumer);

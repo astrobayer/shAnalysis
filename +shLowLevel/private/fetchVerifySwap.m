@@ -45,11 +45,26 @@ function r = fetchVerifySwap(src, fp, name, verify, mirror, hopt, opts)
 %                       shLowLevel:downloadData:mirrorMissing
 %        warning        "NAME: <message>", the text of that one warning
 %
+%   Check mode (v12.3.0, OPTS.Check true): nothing is downloaded or
+%   written. The server is asked what it holds (a HEAD request; a mirror
+%   file is read with dir) and R.check is a checkEntry row of set "" for
+%   the lane to fill in: "present", "missing" (not held, offered),
+%   "stale" (held, but the server's size differs, or its time is later
+%   than the copy's), "notOffered" (HTTP 404, or not in the mirror),
+%   "extra" (held, but not offered) or
+%   "unchecked" (the server could not be asked; the note says why).
+%   R.status is "check".
+%
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-12-05 (v10.7.0).
+%   2026-12-05 (v10.7.0); check mode 2026-12-10 (v12.3.0).
 fp = string(fp); name = string(name);
 r = struct('status', "", 'entry', "", 'mirrorMissing', false, ...
-    'refreshFailed', false, 'warning', "");
+    'refreshFailed', false, 'warning', "", 'check', []);
+if isfield(opts, 'Check') && opts.Check
+    r.status = "check";
+    r.check = checkOne(src, fp, name, mirror, hopt, opts);
+    return
+end
 present = isfile(fp);
 if present && ~opts.Update
     r.status = "skipped";
@@ -98,4 +113,55 @@ catch err
     r.status = "failed";
     r.entry = name + " (" + string(err.identifier) + "): " + string(err.message);
 end
+end
+
+function e = checkOne(src, fp, name, mirror, hopt, opts)
+%CHECKONE The check-mode row of one file: its size and time on the server
+%   (HEAD, or dir of the mirror file) against the copy at FP.
+held = isfile(fp);
+nb = NaN; nd = NaT('TimeZone', 'UTC'); note = "";
+offered = true; asked = true;
+if mirror
+    if isfile(src)
+        d = dir(char(src));
+        nb = d.bytes;
+        nd = datetime(d.datenum, 'ConvertFrom', 'datenum', 'TimeZone', 'local');
+        nd.TimeZone = 'UTC';
+    else
+        offered = false; note = "not in mirror: " + string(src);
+    end
+else
+    try
+        h = webFetch(src, "", hopt{:}, Timeout = opts.Timeout, ...
+            Proxy = opts.Proxy, Head = true);
+        nb = h.bytes; nd = h.modified;
+    catch err
+        if ~isempty(regexp(err.message, "HTTP (404|NotFound)", "once"))
+            offered = false; note = "HTTP 404";
+        else
+            asked = false;
+            note = string(err.identifier) + ": " + string(err.message);
+        end
+    end
+end
+if ~asked
+    st = "unchecked";
+elseif ~offered && held
+    st = "extra";                     % held, the server no longer has it
+elseif ~offered
+    st = "notOffered";
+elseif ~held
+    st = "missing";
+else
+    st = "present";
+    d = dir(char(fp));
+    ld = datetime(d.datenum, 'ConvertFrom', 'datenum', 'TimeZone', 'local');
+    ld.TimeZone = 'UTC';
+    if isfinite(nb) && nb ~= d.bytes
+        st = "stale"; note = sprintf("server %d bytes, pool %d", nb, d.bytes);
+    elseif ~isnat(nd) && nd > ld
+        st = "stale"; note = "server copy newer than the pool's";
+    end
+end
+e = checkEntry("", name, fp, st, note, nb, nd);
 end

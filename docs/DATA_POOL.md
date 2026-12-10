@@ -135,7 +135,11 @@ calling it again is the update. An ICGEM series or GAX folder that
 holds anything is skipped whole unless `Update = "new"` (v12.2.0): one
 request lists the series' page, and only the files the folder lacks
 (single or inside its archive) are fetched, one by one, stopping at the
-server's rate limit. JPL and GSFC mascons need an Earthdata
+server's rate limit. `Check = true` (v12.3.0) downloads nothing and
+compares the pool with the servers instead: one row per file, present,
+missing, stale (the server's copy has another size or a later time),
+extra (held, no longer offered), not offered or unchecked;
+`downloadData("all", Check = true)` covers every product. JPL and GSFC mascons need an Earthdata
 login and are placed by hand. It resolves the pool with `shLowLevel.dataPool`
 (section 1), its product folder with `shLowLevel.dataFolder`
 (`<pool>/GravityField`) and the folders below it with
