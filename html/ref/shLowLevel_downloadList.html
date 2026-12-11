@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shLowLevel.downloadList &mdash; shAnalysis</title>
+<link rel="stylesheet" href="../shAnalysis.css">
+</head>
+<body>
+<div class="page">
+<nav class="crumb"><a href="../shAnalysis.html">shAnalysis</a> &rsaquo; <a href="index.html">Reference</a> &rsaquo; shLowLevel.downloadList</nav>
+<h1>shLowLevel.downloadList</h1>
+<p class="h1line">The files to download by hand, where each goes, and which are missing.</p>
+<h2>Syntax</h2>
+<div class="syntax"><code>[L, lines] = shLowLevel.downloadList()</code><code>[L, lines] = shLowLevel.downloadList(Product=strings(1, 0), Set=&quot;&quot;, Missing=false, ...)</code></div>
+<h2>Description</h2>
+<p>L = shLowLevel.downloadList() returns the toolbox&#x27;s download list, docs/downloadList.csv, one row per file to download: its URL, the folder of the data pool it belongs in, the full path that folder has on this machine, and whether the pool holds it already. The list is written from the servers&#x27; own listings by tools/dev/make_download_list.py and shipped with each release; it is how the data are got when a server refuses automated downloads, ICGEM above all (v12.4.0). Nothing is downloaded here, and no server is asked: the list says what the servers held when it was written. [L, LINES] = shLowLevel.downloadList() also returns, per missing row, one line &quot;&lt;url&gt; -&gt; &lt;full target folder&gt;[/&lt;file&gt;]&quot;, the form to work through by hand. shLowLevel.downloadList(..., Write = FILE) writes the missing rows to FILE, one per line, tab-separated: URL, target folder, file name (&quot;&quot; for an archive or a folder). A download manager or a short script can read it, e.g. on Linux or Git Bash while IFS=$&#x27;\t&#x27; read -r u d f; do mkdir -p &quot;$d&quot;; ...; done &lt; FILE</p>
+<h2>Examples</h2>
+<details class="example"><summary>From the help block</summary><div><pre><code>    L = shLowLevel.downloadList(Product = &quot;icgemSeries&quot;, Missing = true);
+    L(:, [&quot;set&quot; &quot;url&quot; &quot;target&quot;])
+    shLowLevel.downloadList(Product = [&quot;tn&quot; &quot;ddk&quot;], Missing = true, ...
+        Write = fullfile(tempdir, &quot;todo.tsv&quot;));</code></pre></div></details>
+<h2>Input Arguments</h2>
+<p class="none">None.</p>
+<h2>Name-Value Arguments</h2>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>Product</code></td><td>1 x :</td><td>string</td><td><code>strings(1, 0)</code></td><td class="desc">)  (1,:) string  only these products, by the dataCatalogue id: &quot;tn&quot;, &quot;ddk&quot;, &quot;loveNumbers&quot;, &quot;itsgMonthly&quot;, &quot;itsgDaily&quot;, &quot;itsgSinex&quot;, &quot;itsgBackground&quot;, &quot;icgemSeries&quot;, &quot;gax&quot;, &quot;gravis&quot;, &quot;mascon&quot;; empty: every product</td></tr><tr><td><code>Set</code></td><td>1 x 1</td><td>string</td><td><code>&quot;&quot;</code></td><td class="desc">(1,1) string  only rows whose set contains this text, e.g. &quot;ITSG-Grace2018&quot; or &quot;CSR Release 06&quot; (case ignored); empty: every set</td></tr><tr><td><code>Missing</code></td><td>1 x 1</td><td>logical</td><td><code>false</code></td><td class="desc">(1,1) logical  only the rows the pool lacks</td></tr><tr><td><code>Write</code></td><td>1 x 1</td><td>string</td><td><code>&quot;&quot;</code></td><td class="desc">(1,1) string  file to write the missing rows to; empty: none written</td></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td><code>&quot;&quot;</code></td><td class="desc">(1,1) string  the pool root; empty: <a href="shLowLevel_dataPool.html"><code>shLowLevel.dataPool</code></a>(Probe = true)</td></tr><tr><td><code>List</code></td><td>1 x 1</td><td>string</td><td><code>&quot;&quot;</code></td><td class="desc">(1,1) string  the list to read; empty: the toolbox&#x27;s docs/downloadList.csv</td></tr></table>
+<h2>Output Arguments</h2>
+<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>L</code></td><td class="desc">(R,9) table  one row per download, variables product  (string)   the dataCatalogue id set      (string)   release, series or variant kind     (string)   &quot;file&quot;, &quot;archive&quot; or &quot;folder&quot; url      (string)   the address to download folder   (string)   the folder below the pool, &quot;/&quot;-separated file     (string)   the name to save as; &quot;&quot; for an archive or a folder note     (string)   what else to know target   (string)   the full target folder on this machine; &quot;&lt;pool&gt;/&lt;folder&gt;&quot; with no pool present  (logical)  the pool holds it, as above</td></tr><tr><td><code>lines</code></td><td class="desc">(1,M) string  the missing rows, &quot;&lt;url&gt; -&gt; &lt;target&gt;&quot;</td></tr></table>
+<h2>Error Identifiers</h2>
+<table><tr><th>Identifier</th><th>Raised when</th></tr><tr><td><code>shLowLevel:downloadList:noList</code></td><td class="desc">the list file does not exist</td></tr><tr><td><code>shLowLevel:downloadList:badList</code></td><td class="desc">the list file lacks a column the list must have</td></tr></table>
+<h2>Version History</h2>
+<p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
+<h2>See Also</h2>
+<ul class="seealso"><li><a href="shLowLevel_dataCatalogue.html"><code>shLowLevel.dataCatalogue</code></a></li><li><a href="shLowLevel_downloadData.html"><code>shLowLevel.downloadData</code></a></li><li><a href="shLowLevel_dataPool.html"><code>shLowLevel.dataPool</code></a></li><li><a href="shLowLevel_seriesFiles.html"><code>shLowLevel.seriesFiles</code></a></li></ul>
+<p class="prov">shAnalysis v12.4.0 (11-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+</div>
+</body>
+</html>

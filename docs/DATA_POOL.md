@@ -147,6 +147,20 @@ login and are placed by hand. It resolves the pool with `shLowLevel.dataPool`
 `shLowLevel.dataLocation`. Nothing is ever written into the toolbox
 folder; a data folder inside it is refused.
 
+Where a server refuses automated downloads, ICGEM above all, the data
+are got by hand from `docs/downloadList.csv` (v12.4.0): one row per
+file to download - or per ICGEM series archive, or per ITSG daily
+year-folder - with its URL and the folder below the pool it goes in,
+written from the servers' listings by `tools/dev/make_download_list.py`.
+`shLowLevel.downloadList` reads it on your machine and says which rows
+the pool still lacks (`Missing = true`), and writes them to a file
+(`Write = ...`). An ICGEM series page lists several variants whose files
+share their names (60x60, 96x96, unfiltered, DDK1..8): the series' own
+files, else its unfiltered variant of the highest degree, go to
+`series/<group_center_series>`, every other variant to
+`series/<group_center_series>/<variant>`, which the readers take only
+when pointed at, so no month is read twice.
+
 ### 6.1 Products it documents
 
 `setup_shAnalysis` prints this table, from `shLowLevel.dataCatalogue`,

@@ -2377,6 +2377,17 @@ shLowLevel.downloadData("tn", Update = true);       % the notes grow monthly
 T = shLowLevel.downloadData("icgem", List = true);  % the ICGEM series
 [f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
 """)
+story += [para("Where a server refuses automated downloads, ICGEM above "
+               "all, the data are got by hand (v12.4.0): "
+               "<font face='Courier'>shLowLevel.downloadList</font> reads "
+               "the shipped docs/downloadList.csv - every file, ICGEM "
+               "series archive and ITSG daily year-folder with its URL "
+               "and its folder below the pool - and says which rows the "
+               "pool still lacks.")]
+story += code("""
+L = shLowLevel.downloadList(Missing = true);
+shLowLevel.downloadList(Missing = true, Write = "todo.tsv");
+""")
 
 story += [para("G8. Multi-center combination (v2.4)", "h2")]
 story += code("""

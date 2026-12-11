@@ -8,6 +8,10 @@ function [files, info] = downloadData(product, selection, opts)
 %   shLowLevel.dataFolder() (<pool>/GravityField), so
 %   shLowLevel.dataCatalogue reports it "[ok]" afterwards and the readers
 %   find it by default. Nothing is ever written into the toolbox folder.
+%   Servers refuse automated downloads often, ICGEM above all: where
+%   this function does not get the data, shLowLevel.downloadList
+%   (v12.4.0) names every file with its URL and target folder, to
+%   download by hand.
 %
 %   FILES = shLowLevel.downloadData("itsg", MONTHS) downloads ITSG monthly
 %   solutions from TU Graz into series/itsg/<release>/monthly/
@@ -486,9 +490,9 @@ function [files, info] = downloadData(product, selection, opts)
 %         stays declared only for this error, as MATLAB would otherwise
 %         take it as a prefix of PauseSec
 %
-%   See also shLowLevel.dataCatalogue, shLowLevel.dataFolder,
-%   setup_shAnalysis, shSeries.fromFolder, shLowLevel.seriesFiles,
-%   shLowLevel.standardChain
+%   See also shLowLevel.dataCatalogue, shLowLevel.downloadList,
+%   shLowLevel.dataFolder, setup_shAnalysis, shSeries.fromFolder,
+%   shLowLevel.seriesFiles, shLowLevel.standardChain
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-30 (v9.1.0); "gravis", "loveNumbers", "mascon" and "all" 2026-12-01

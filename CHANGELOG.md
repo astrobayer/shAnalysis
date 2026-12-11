@@ -1,5 +1,51 @@
 # Changelog
 
+## [12.4.0] - 2026-12-11 - the download list: every file, its URL and its folder
+
+A MINOR release. On the acceptance machine the automated downloads keep
+failing, ICGEM above all (it refuses requests after a few), so the data
+are to be got by hand - and for that a user needs to know which files
+exist and where each one goes.
+
+### Added
+- `docs/downloadList.csv`: 6296 rows, one per file to download - or per
+  ICGEM series archive (541), or per ITSG daily year-folder (39) - with
+  its URL and the folder below the data pool it belongs in: TN (4), DDK
+  (8), Love numbers (9), GravIS (13), CSR mascons (1), ITSG monthly
+  (1263), SINEX (520), background (3898) and daily, the 73 ICGEM series
+  of the temporal catalogue (495 archives) and their GAX products (46).
+  Written by `tools/dev/make_download_list.py` from the servers' own
+  listings, read on 2026-12-11 (ICGEM one page every 3 s); the folders
+  are the `downloadData` lanes' and `dataCatalogue`'s.
+- `shLowLevel.downloadList`: reads the list on your machine, gives each
+  row's full target folder and whether the pool holds it, filters by
+  `Product`, `Set` and `Missing`, and writes the missing rows to a
+  tab-separated file (`Write`). It asks no server.
+- An ICGEM series page lists several variants whose files share their
+  names (60x60, 96x96, unfiltered, DDK1..8, and GAX_products). The
+  series' own files - else its unfiltered variant of the highest degree
+  - go to `series/<group_center_series>`, where the readers look; every
+  other variant goes to `series/<group_center_series>/<variant>`, which
+  `seriesFiles` does not descend into, so no month is read twice. GAX
+  goes to `series/GAX/<series tag>/<product>` as in 12.2.0. A daily
+  series' year-folders are one variant. Release notes and readme files
+  on a series page are not listed.
+
+### Found, not changed
+- `downloadData`'s ICGEM lane takes a series page's every file link and
+  the whole-series archive. On a page with variants (every CSR, GFZ and
+  JPL release) that archive and that listing hold all of them - 3260
+  files in 20 folders for CSR RL06, the same names repeated - so a
+  series downloaded whole mixes unfiltered, DDK-filtered and GAX files
+  in one folder. The list avoids it; the lane is left as it is until it
+  is decided whether `downloadData` stays.
+
+### Tests
+- `testDownloadListMarksWhatThePoolHolds`,
+  `testDownloadListRefusesAMissingOrBadList` (both identifiers driven),
+  `testDownloadListShipsEveryRowToItsCatalogueFolder` (the shipped list
+  against `dataCatalogue`'s folders, CLAUDE.md A17).
+
 ## [12.3.1] - 2026-12-10 - `Check = true` covers every ICGEM series
 
 A PATCH release. On the acceptance machine `downloadData("all", Check =

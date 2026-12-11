@@ -27,6 +27,20 @@ fetched, updated, skipped, failed and, for ITSG, the months the server does not 
 Every file is written as a download by hand would leave it (<span class="tag">v9.3.0</span>): an ICGEM
 series arrives as its <code class="inline">.zip</code>, under the server's name, and is not unpacked.</p>
 
+<h2>shLowLevel.downloadList <span class="tag">v12.4.0</span></h2>
+<pre>L = shLowLevel.downloadList(Missing = true);                 % what the pool lacks
+L(:, ["set" "url" "target"])
+shLowLevel.downloadList(Product = "icgemSeries", Missing = true, ...
+    Write = fullfile(tempdir, "todo.tsv"));                  % url, folder, file per line</pre>
+<p>Servers refuse automated downloads often, ICGEM above all. The toolbox ships
+<code class="inline">docs/downloadList.csv</code>: one row per file to download - or per ICGEM
+series archive, or per ITSG daily year-folder - with its URL and the folder below the pool it
+goes in, written from the servers' listings. <a href="ref/shLowLevel_downloadList.html">shLowLevel.downloadList</a>
+reads it, gives each row's full target folder on this machine and whether the pool holds it,
+and asks no server. An ICGEM series' variants that share its file names (other degrees,
+DDK-filtered) go to <code class="inline">series/&lt;tag&gt;/&lt;variant&gt;</code>; the series itself
+to <code class="inline">series/&lt;tag&gt;</code>, where the readers look.</p>
+
 <h2>shLowLevel.seriesFiles <span class="tag">v9.3.0</span></h2>
 <pre>f = shLowLevel.seriesFiles(fullfile(shLowLevel.dataFolder(), "series", "COST-G_RL02"));
 ts = shSeries.read(f);                      % or shSeries.fromFolder on the same folder</pre>

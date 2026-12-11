@@ -12,6 +12,9 @@ function [C, lines] = dataCatalogue(opts)
 %   shLowLevel.downloadData (v9.1.0, which writes into these folders;
 %   GravIS, the Love numbers and CSR's mascons since v9.2.0);
 %   setup_shAnalysis prints this catalogue so you know where.
+%   shLowLevel.downloadList (v12.4.0) names every file of these products
+%   with its URL and target folder, for a download by hand where a server
+%   refuses automated ones.
 %   [C, LINES] = shLowLevel.dataCatalogue() also returns the printed
 %   form, one string per line: a head line naming the pool (or saying how
 %   to set DATAPOOL when none is set), then per product "[ok]" with its
@@ -55,7 +58,7 @@ function [C, lines] = dataCatalogue(opts)
 %     C([C.present]).name
 %
 %   See also setup_shAnalysis, shLowLevel.dataPool, shLowLevel.dataFolder,
-%   shLowLevel.dataLocation
+%   shLowLevel.dataLocation, shLowLevel.downloadList
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-29 (v8.0.0); files as downloaded 2026-12-01 (v9.3.0); the

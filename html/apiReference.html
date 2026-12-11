@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v12.3.1)</h1>
+<h1>shAnalysis API reference (v12.4.0)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -33,6 +33,7 @@ code itself.</p>
 <a href="#shLowLevel.designFilter">designFilter</a>
 <a href="#shLowLevel.diffSpectrum">diffSpectrum</a>
 <a href="#shLowLevel.downloadData">downloadData</a>
+<a href="#shLowLevel.downloadList">downloadList</a>
 <a href="#shLowLevel.effectiveCorr">effectiveCorr</a>
 <a href="#shLowLevel.ellipsoidRadius">ellipsoidRadius</a>
 <a href="#shLowLevel.eofAnalysis">eofAnalysis</a>
@@ -358,7 +359,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.dataCatalogue">
 <h3><code>shLowLevel.dataCatalogue(opts)</code></h3>
 <p class="h1line">Every product shAnalysis reads: where to get it and where it goes.</p>
-<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, its licence, and whether it is already there. Every file stays as it was downloaded (docs/DATA_POOL.md section 2, v9.3.0): nothing is unpacked or renamed, an ICGEM series may be its .zip archive, which the readers open themselves. The setup downloads nothing (v8.0.0): you download the files and place them, by hand or with shLowLevel.downloadData (v9.1.0, which writes into these folders; GravIS, the Love numbers and CSR&#x27;s mascons since v9.2.0); setup_shAnalysis prints this catalogue so you know where. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
+<p>C = shLowLevel.dataCatalogue() returns one row per product of &lt;pool&gt;/GravityField (docs/DATA_POOL.md section 6.1, the same table): what it is, the page or folder to download it from, which files, the folder below the pool, its licence, and whether it is already there. Every file stays as it was downloaded (docs/DATA_POOL.md section 2, v9.3.0): nothing is unpacked or renamed, an ICGEM series may be its .zip archive, which the readers open themselves. The setup downloads nothing (v8.0.0): you download the files and place them, by hand or with shLowLevel.downloadData (v9.1.0, which writes into these folders; GravIS, the Love numbers and CSR&#x27;s mascons since v9.2.0); setup_shAnalysis prints this catalogue so you know where. shLowLevel.downloadList (v12.4.0) names every file of these products with its URL and target folder, for a download by hand where a server refuses automated ones. [C, LINES] = shLowLevel.dataCatalogue() also returns the printed form, one string per line: a head line naming the pool (or saying how to set DATAPOOL when none is set), then per product &quot;[ok]&quot; with its folder, or &quot;[missing]&quot; with &quot;from&quot;, &quot;file&quot; and &quot;to&quot; lines.</p>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>C</code></td><td>(P,1) struct  one per product, fields id       (1,1) string  short key, e.g. &quot;tn&quot;, &quot;ddk&quot; name     (1,1) string  the product folder   (1,1) string  the folder below the pool, &quot;/&quot;-separated from     (1,1) string  the landing page or server folder files    (1,1) string  which files, as named upstream pattern  (1,1) string  the dir() pattern(s) that mark it present, &quot;;&quot;-separated unpack   (1,1) string  what to do after the download; &quot;&quot; for every product since v9.3.0 (kept as downloaded), the field stays licence  (1,1) string  the producer&#x27;s terms path     (1,1) string  the full folder (for a folder with placeholders the one above the first); &quot;&quot; with no pool present  (1,1) logical true when a matching file is there</td></tr>
@@ -369,7 +370,7 @@ code itself.</p>
     C([C.present]).name
 
   See also setup_shAnalysis, shLowLevel.dataPool, shLowLevel.dataFolder,
-  shLowLevel.dataLocation</pre>
+  shLowLevel.dataLocation, shLowLevel.downloadList</pre>
 </div>
 <div class="entry" id="shLowLevel.dataFolder">
 <h3><code>shLowLevel.dataFolder(removedArg, opts)</code></h3>
@@ -450,7 +451,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.downloadData">
 <h3><code>shLowLevel.downloadData(product, selection, opts)</code></h3>
 <p class="h1line">Download or update GRACE/GRACE-FO data in the data pool.</p>
-<p>The one function of shAnalysis that touches the network (v9.1.0). setup_shAnalysis never calls it; you call it when you want data, and again when you want the months published since. Every file lands in the folder docs/DATA_POOL.md section 6.1 names for it, below shLowLevel.dataFolder() (&lt;pool&gt;/GravityField), so shLowLevel.dataCatalogue reports it &quot;[ok]&quot; afterwards and the readers find it by default. Nothing is ever written into the toolbox folder.</p>
+<p>The one function of shAnalysis that touches the network (v9.1.0). setup_shAnalysis never calls it; you call it when you want data, and again when you want the months published since. Every file lands in the folder docs/DATA_POOL.md section 6.1 names for it, below shLowLevel.dataFolder() (&lt;pool&gt;/GravityField), so shLowLevel.dataCatalogue reports it &quot;[ok]&quot; afterwards and the readers find it by default. Nothing is ever written into the toolbox folder. Servers refuse automated downloads often, ICGEM above all: where this function does not get the data, shLowLevel.downloadList (v12.4.0) names every file with its URL and target folder, to download by hand.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>product</code></td><td>1 x 1</td><td>string</td><td>required</td></tr><tr><td><code>selection</code></td><td>n x m</td><td>-</td><td>[]</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>List</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Check</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Dest</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Update</code></td><td>1 x 1</td><td>-</td><td>false</td></tr><tr><td><code>Quiet</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Timeout</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Proxy</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>BaseURL</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>MaxTries</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>BaseDelay</code></td><td>1 x 1</td><td>double</td><td>-</td></tr><tr><td><code>Nmax</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>Daily</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Product</code></td><td>1 x :</td><td>string</td><td>&quot;monthly&quot;</td></tr><tr><td><code>Release</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>TN14</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>Mode</code></td><td>1 x 1</td><td>string</td><td>&quot;auto&quot;</td></tr><tr><td><code>Files</code></td><td>1 x 1</td><td>string</td><td>&quot;*.gfc*&quot;</td></tr><tr><td><code>Catalogue</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>FileList</code></td><td>n x m</td><td>table</td><td>table()</td></tr><tr><td><code>PauseSec</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>RateLimitRetries</code></td><td>1 x 1</td><td>double</td><td>3</td></tr><tr><td><code>MaxFailures</code></td><td>1 x 1</td><td>double</td><td>5</td></tr><tr><td><code>GAXSeries</code></td><td>1 x :</td><td>string</td><td>[&quot;01_GRACE/GFZ/GFZ Release 06&quot;, &quot;01_GRACE/GFZ/GFZ Release 06.3 (GFO)&quot;]</td></tr><tr><td><code>Pause</code></td><td>n x m</td><td>-</td><td>-</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -481,6 +482,20 @@ code itself.</p>
   Dahle et al. 2025, the GROOPS Love numbers&#x27; authors, CSR mascons:
   Save 2020, doi:10.15781/cgq9-nh24) when you
   publish; docs/DATA_POOL.md 6.1 lists each licence.</pre>
+</div>
+<div class="entry" id="shLowLevel.downloadList">
+<h3><code>shLowLevel.downloadList(opts)</code></h3>
+<p class="h1line">The files to download by hand, where each goes, and which are missing.</p>
+<p>L = shLowLevel.downloadList() returns the toolbox&#x27;s download list, docs/downloadList.csv, one row per file to download: its URL, the folder of the data pool it belongs in, the full path that folder has on this machine, and whether the pool holds it already. The list is written from the servers&#x27; own listings by tools/dev/make_download_list.py and shipped with each release; it is how the data are got when a server refuses automated downloads, ICGEM above all (v12.4.0). Nothing is downloaded here, and no server is asked: the list says what the servers held when it was written. [L, LINES] = shLowLevel.downloadList() also returns, per missing row, one line &quot;&lt;url&gt; -&gt; &lt;full target folder&gt;[/&lt;file&gt;]&quot;, the form to work through by hand. shLowLevel.downloadList(..., Write = FILE) writes the missing rows to FILE, one per line, tab-separated: URL, target folder, file name (&quot;&quot; for an archive or a folder). A download manager or a short script can read it, e.g. on Linux or Git Bash while IFS=$&#x27;\t&#x27; read -r u d f; do mkdir -p &quot;$d&quot;; ...; done &lt; FILE</p>
+<b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Product</code></td><td>1 x :</td><td>string</td><td>strings(1, 0)</td></tr><tr><td><code>Set</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>Missing</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>Write</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>DataPool</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr><tr><td><code>List</code></td><td>1 x 1</td><td>string</td><td>&quot;&quot;</td></tr></table>
+<b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
+<tr><td><code>L</code></td><td>(R,9) table  one row per download, variables product  (string)   the dataCatalogue id set      (string)   release, series or variant kind     (string)   &quot;file&quot;, &quot;archive&quot; or &quot;folder&quot; url      (string)   the address to download folder   (string)   the folder below the pool, &quot;/&quot;-separated file     (string)   the name to save as; &quot;&quot; for an archive or a folder note     (string)   what else to know target   (string)   the full target folder on this machine; &quot;&lt;pool&gt;/&lt;folder&gt;&quot; with no pool present  (logical)  the pool holds it, as above</td></tr>
+<tr><td><code>lines</code></td><td>(1,M) string  the missing rows, &quot;&lt;url&gt; -&gt; &lt;target&gt;&quot;</td></tr>
+</table>
+<b>Example</b><pre>    L = shLowLevel.downloadList(Product = &quot;icgemSeries&quot;, Missing = true);
+    L(:, [&quot;set&quot; &quot;url&quot; &quot;target&quot;])
+    shLowLevel.downloadList(Product = [&quot;tn&quot; &quot;ddk&quot;], Missing = true, ...
+        Write = fullfile(tempdir, &quot;todo.tsv&quot;));</pre>
 </div>
 <div class="entry" id="shLowLevel.effectiveCorr">
 <h3><code>shLowLevel.effectiveCorr(x, y)</code></h3>
@@ -3275,4 +3290,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 10-Dec-2026 (v12.3.1). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 11-Dec-2026 (v12.4.0). Generated by tools - do not edit.</p></div></body></html>

@@ -79,6 +79,7 @@ EXCEPTIONS = {
     "safeMove": _PLUMBING,
     "dataCatalogue": _DATA,
     "downloadData": _DATA,
+    "downloadList": _DATA,
     "testDataDir": _DATA,
     "readLoveNumbers": ("reads the Love numbers that class methods take "
                         "as kn=/hn=, an input rather than a field"),

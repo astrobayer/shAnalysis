@@ -2862,3 +2862,91 @@ try
 catch
 end
 end
+
+function testDownloadListMarksWhatThePoolHolds(tc)
+%TESTDOWNLOADLISTMARKSWHATTHEPOOLHOLDS v12.4.0, shLowLevel.downloadList
+%   reads a list and says, per row, where it goes on this machine and
+%   whether the pool holds it: a "file" row by its name, an "archive" row
+%   by any archive or .gfc file in its folder, a "folder" row by any file.
+%   The filters, the printed lines and the written file follow the rows.
+%   Offline: a temporary pool and a temporary list.
+[df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+pool = string(fileparts(df));
+csv = string(tempname) + ".csv";
+c1 = onCleanup(@() delete(csv)); %#ok<NASGU>
+writelines(["product,set,kind,url,folder,file,note"; ...
+    "tn,TN,file,https://example.invalid/a.txt,GravityField/TN,a.txt,"; ...
+    "tn,TN,file,https://example.invalid/b.txt,GravityField/TN,b.txt,"; ...
+    "icgemSeries,X/Y/Z,archive,https://example.invalid/z,GravityField/series/X_Y_Z,,""3 files, a ... c"""; ...
+    "icgemSeries,X/Y/W,archive,https://example.invalid/w,GravityField/series/X_Y_W,,"; ...
+    "itsgDaily,R/daily_kalman/daily_n40/2010,folder,https://example.invalid/d/,GravityField/series/itsg/R/daily_kalman/daily_n40/2010,,"], csv);
+mkdir(fullfile(df, 'TN'));
+writelines("x", fullfile(df, 'TN', 'a.txt'));
+mkdir(fullfile(df, 'series', 'X_Y_Z'));
+writelines("x", fullfile(df, 'series', 'X_Y_Z', 'CSR_Z.zip'));
+mkdir(fullfile(df, 'series', 'X_Y_W'));             % an empty folder
+day = fullfile(df, 'series', 'itsg', 'R', 'daily_kalman', 'daily_n40', '2010');
+mkdir(day);
+writelines("x", fullfile(day, 'R_2010-01-01.gfc'));
+L = shLowLevel.downloadList(List = csv, DataPool = pool);
+verifyEqual(tc, L.present', [true false true false true]);
+verifyEqual(tc, L.target(1), string(fullfile(char(pool), 'GravityField', 'TN')));
+verifyEqual(tc, L.file(3), "", 'an empty field is "", not missing');
+verifyEqual(tc, L.note(3), "3 files, a ... c", 'a quoted field keeps its comma');
+[M, lines] = shLowLevel.downloadList(List = csv, DataPool = pool, Missing = true);
+verifyEqual(tc, M.url, ["https://example.invalid/b.txt"; "https://example.invalid/w"]);
+verifyEqual(tc, lines, ["https://example.invalid/b.txt -> " + ...
+    string(fullfile(char(pool), 'GravityField', 'TN')) + "/b.txt", ...
+    "https://example.invalid/w -> " + ...
+    string(fullfile(char(pool), 'GravityField', 'series', 'X_Y_W'))]);
+P = shLowLevel.downloadList(List = csv, DataPool = pool, Product = "tn");
+verifyEqual(tc, height(P), 2);
+S = shLowLevel.downloadList(List = csv, DataPool = pool, Set = "x/y/z");
+verifyEqual(tc, S.url, "https://example.invalid/z", 'Set ignores case');
+out = string(tempname) + ".tsv";
+c2 = onCleanup(@() delete(out)); %#ok<NASGU>
+shLowLevel.downloadList(List = csv, DataPool = pool, Missing = true, Write = out);
+txt = readlines(out);
+txt = txt(strlength(txt) > 0);
+verifyEqual(tc, txt(1), "https://example.invalid/b.txt" + sprintf('\t') + ...
+    string(fullfile(char(pool), 'GravityField', 'TN')) + sprintf('\t') + "b.txt");
+verifyNumElements(tc, txt, 2);
+end
+
+function testDownloadListRefusesAMissingOrBadList(tc)
+%TESTDOWNLOADLISTREFUSESAMISSINGORBADLIST v12.4.0, a list that does not
+%   exist, and one that lacks a column, are refused by name.
+verifyError(tc, @() shLowLevel.downloadList(List = string(tempname) + ".csv"), ...
+    'shLowLevel:downloadList:noList');
+csv = string(tempname) + ".csv";
+c = onCleanup(@() delete(csv)); %#ok<NASGU>
+writelines(["product,set,url,folder"; "tn,TN,https://example.invalid/a,GravityField/TN"], csv);
+verifyError(tc, @() shLowLevel.downloadList(List = csv), ...
+    'shLowLevel:downloadList:badList');
+end
+
+function testDownloadListShipsEveryRowToItsCatalogueFolder(tc)
+%TESTDOWNLOADLISTSHIPSEVERYROWTOITSCATALOGUEFOLDER v12.4.0, the shipped
+%   docs/downloadList.csv and shLowLevel.dataCatalogue state one layout
+%   (CLAUDE.md A17: two records of one fact are held to each other): every
+%   row names a catalogue product, and its folder lies in that product's
+%   catalogue folder (the part before the first placeholder).
+L = shLowLevel.downloadList(DataPool = string(tempname));
+verifyGreaterThan(tc, height(L), 0);
+C = shLowLevel.dataCatalogue(DataPool = string(tempname));
+ids = string({C.id});
+verifyTrue(tc, all(ismember(unique(L.product), ids)), ...
+    "products the catalogue does not know: " + ...
+    strjoin(setdiff(unique(L.product), ids), ", "));
+for k = 1:numel(C)
+    r = L(L.product == ids(k), :);
+    if isempty(r), continue; end
+    base = C(k).folder;
+    if contains(base, "<"), base = extractBefore(base, "/<"); end
+    bad = r.folder(~(r.folder == base | startsWith(r.folder, base + "/")));
+    verifyEmpty(tc, bad, ids(k) + " rows outside " + base);
+end
+verifyTrue(tc, all(ismember(L.kind, ["file", "archive", "folder"])));
+verifyTrue(tc, all(startsWith(L.url, "https://")));
+verifyTrue(tc, all(strlength(L.file(L.kind == "file")) > 0));
+end
