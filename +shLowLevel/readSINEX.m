@@ -78,6 +78,9 @@ function snx = readSINEX(filename, opts)
 %   up to Lmax ~ 120, not tuned for multi-GB normal-equation archives.
 %
 %   Error identifiers
+%     shLowLevel:readSINEX:pathNotAbsolute
+%         FILENAME is neither an absolute path nor a bare file name
+%         that which() finds on the MATLAB path (v13.0.0)
 %     shLowLevel:readSINEX:badEstimateLine
 %         a SOLUTION/ESTIMATE line carries no CN/SN parameter or does not
 %         parse
@@ -101,12 +104,22 @@ function snx = readSINEX(filename, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07.
+%   Absolute paths, or a bare name on the MATLAB path: Claude (Fable 5.2,
+%   Opus 5.5), 2026-12-11 (v13.0.0).
 
 arguments
     filename {mustBeTextScalar}
     opts.Idx struct = struct([])
     opts.Output (1,1) string {mustBeMember(opts.Output, ["raw","covariance"])} = "raw"
     opts.Only (1,1) string {mustBeMember(opts.Only, ["all","estimate"])} = "all"
+end
+[filename, isOk] = resolveDataFile(filename);
+if ~isOk
+    error('shLowLevel:readSINEX:pathNotAbsolute', ...
+        ['"%s" is neither an absolute path nor a file name found on the ' ...
+         'MATLAB path. Give the full path, or a bare file name that ' ...
+         'which() finds; a name with a folder part is not resolved ' ...
+         'against the current folder.'], string(filename));
 end
 if opts.Only == "estimate"
     snx = readEstimateStreaming(filename);       % v2.2: no full-file load

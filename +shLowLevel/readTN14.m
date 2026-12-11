@@ -32,6 +32,9 @@ function tn = readTN14(filename)
 %   Removed in 11.0.0: epoch (use epochs).
 %
 %   Error identifiers
+%     shLowLevel:readTN14:pathNotAbsolute
+%         FILENAME is neither an absolute path nor a bare file name
+%         that which() finds on the MATLAB path (v13.0.0)
 %     shLowLevel:readTN14:fileNotFound
 %         the file cannot be opened
 %     shLowLevel:readTN14:noData
@@ -39,9 +42,19 @@ function tn = readTN14(filename)
 %
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+%   Absolute paths, or a bare name on the MATLAB path: Claude (Fable 5.2,
+%   Opus 5.5), 2026-12-11 (v13.0.0).
 
 arguments
     filename {mustBeTextScalar}
+end
+[filename, isOk] = resolveDataFile(filename);
+if ~isOk
+    error('shLowLevel:readTN14:pathNotAbsolute', ...
+        ['"%s" is neither an absolute path nor a file name found on the ' ...
+         'MATLAB path. Give the full path, or a bare file name that ' ...
+         'which() finds; a name with a folder part is not resolved ' ...
+         'against the current folder.'], string(filename));
 end
 
 fid = fopen(filename, 'r');

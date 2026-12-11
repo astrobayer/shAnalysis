@@ -13,7 +13,7 @@ function d = testDataDir()
 %
 %   The excerpts are for tests and demos, not for science: the DDK3
 %   filter among them is cut to degree 30, so readDDK("DDK3") never
-%   resolves here - it reads <dataFolder>/DDK only.
+%   resolves here - it reads the DDKFolder its caller names, only.
 %
 %   Outputs
 %     d  (1 x :) char  folder path - a char row vector, unlike the

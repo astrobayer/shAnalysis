@@ -25,6 +25,7 @@ function [files, info] = fetchLoveNumbers(names, opts)
 arguments
     names (1,:) string
     opts.Dest (1,1) string = ""
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
     opts.BaseURL (1,1) string = ""
     opts.Timeout (1,1) double = 60
     opts.Proxy (1,1) string = ""
@@ -46,7 +47,7 @@ if ~isempty(bad)
 end
 dest = opts.Dest;
 if strlength(dest) == 0
-    dest = string(fullfile(shLowLevel.dataFolder(), 'loveNumbers'));
+    dest = string(fullfile(opts.DataFolder, 'loveNumbers'));
 end
 if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 base = opts.BaseURL;

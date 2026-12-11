@@ -88,7 +88,7 @@ if isempty(loc)
     error('shAnalysis:acceptance:noGeoMap', ...
         ['This acceptance run needs geoMap on the path - it exists to ' ...
          'exercise exactly what a machine without geoMap cannot. Add ' ...
-         'geoMap, or run runAllTests for the rest.']);
+         'geoMap, or run runTest_shAnalysis for the rest.']);
 end
 env.geoMap = string(fileparts(fileparts(loc)));
 v = shLowLevel.version();
@@ -152,7 +152,7 @@ if out.failed > 0
             '%d acceptance check(s) failed.', out.failed);
     end
 end
-fprintf('This covers the geoMap coupling only - run runAllTests for the rest.\n');
+fprintf('This covers the geoMap coupling only - run runTest_shAnalysis for the rest.\n');
 end
 
 % ================================================================= helpers

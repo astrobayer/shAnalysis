@@ -31,14 +31,15 @@ function reg = demo_shAnalysis(cases, opts)
 %
 %   Data policy: D01-D04 use the REAL ITSG files shipped in
 %   the sample folder shLowLevel.testDataDir() (GRACE 2008-04,
-%   GRACE-FO 2025-12; D04 adds DDK3 when the pool holds it) - D02/
+%   GRACE-FO 2025-12; D04 adds DDK3 when DataPool is given and holds it) - D02/
 %   D04 show the real 17.7-yr mass-change difference with real stripes.
-%   D05/D06 use a real monthly series once you have placed one in the
-%   pool, shLowLevel.dataLocation("SeriesFolder") (default the ITSG
-%   release folders <dataFolder>/series/itsg/<release>/monthly/
-%   monthly_n96, read as one series, >= 24 months; the pre-v3.16
-%   itsg_series folder is looked in too; setup_shAnalysis says where to
-%   download it). D12/D13/D14
+%   D05/D06 use a real monthly series when you name your data pool,
+%   DataPool = POOL, and it holds one: the ITSG release folders
+%   POOL/GravityField/series/itsg/<release>/monthly/monthly_n96
+%   (shLowLevel.dataLocation("SeriesFolder", DataPool = POOL)), read as
+%   one series, >= 24 months; setup_shAnalysis says where to download
+%   it. Without DataPool no pool is looked up (v13.0.0) and they stay
+%   synthetic. D12/D13/D14
 %   stay synthetic BY DESIGN: they demonstrate recovery of KNOWN truth
 %   (modes, breaks, noise factors), which real data cannot provide.
 %   Every case falls back to synthetic data and stays self-contained.
@@ -63,6 +64,10 @@ function reg = demo_shAnalysis(cases, opts)
 %     StopOnError (false)  (1 x 1) logical  true stops at the first failing
 %                 case; false (default) prints FAILED and continues -
 %                 the fail-and-continue contract the suite exercises
+%     DataPool ("")  (1 x 1) string  the data pool's root, an absolute
+%                 path: D04 reads the released DDK3 and D05/D06 a real
+%                 monthly series from it. Empty: no pool is used, every
+%                 case runs on the committed samples and synthetic data
 %
 %   Error identifiers
 %     shAnalysis:demo:casesFailed
@@ -76,12 +81,14 @@ function reg = demo_shAnalysis(cases, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 %   The series location as a list of folders: Claude (Opus 5.5),
-%   2026-12-09 (v12.0.0).
+%   2026-12-09 (v12.0.0). DataPool, no pool looked up: Claude (Fable 5.2),
+%   2026-12-11 14:40 UTC (v13.0.0).
 arguments
     cases (1,:) string = "core"
     opts.Visible (1,1) logical = true
     opts.OutDir (1,1) string = string(tempdir)
     opts.StopOnError (1,1) logical = false
+    opts.DataPool (1,1) string = ""
 end
 reg = registry();
 if any(cases == "list")
@@ -111,7 +118,7 @@ for c = cases
     k = find([reg.id] == c, 1);
     fprintf('\n=== %s: %s ===\n', reg(k).id, reg(k).title);
     try
-        reg(k).run(opts.Visible, char(outDir));
+        reg(k).run(opts.Visible, char(outDir), opts.DataPool);
         okList(end+1) = reg(k).id; %#ok<AGROW>
     catch err
         failList(end+1) = reg(k).id; %#ok<AGROW>
@@ -218,33 +225,24 @@ catch
 end
 end
 
-function ts = tryRealSeries(Lcut)
-% a real monthly series where the pool holds one: the series location
-% (shLowLevel.dataLocation("SeriesFolder"), default the ITSG release
-% folders in the server's layout, v12.0.0, read as one series), then the
-% pre-v3.16 itsg_series folder; probed, so with no data pool set the demo
-% stays synthetic
+function ts = tryRealSeries(Lcut, pool)
+% a real monthly series where the caller's pool holds one: the ITSG
+% release folders in the server's layout (shLowLevel.dataLocation(
+% "SeriesFolder", DataPool = POOL), read as one series). No pool is
+% looked up (v13.0.0): without DataPool the demo stays synthetic
 ts = [];
-cands = {};
-sf = shLowLevel.dataLocation("SeriesFolder");
-if all(strlength(sf) > 0), cands{end+1} = sf; end
-df = shLowLevel.dataFolder(Probe = true);
-if strlength(df) > 0
-    cands{end+1} = string(fullfile(char(df), 'itsg_series'));
+if strlength(pool) == 0, return; end
+d = shLowLevel.dataLocation("SeriesFolder", DataPool = pool);
+if all(strlength(d) == 0), return; end
+n = 0;
+for fo = d
+    n = n + numel(dir(fullfile(fo, '*.gfc*')));
 end
-for c = 1:numel(cands)
-    d = cands{c};
-    n = 0;
-    for fo = d
-        if isfolder(fo), n = n + numel(dir(fullfile(fo, '*.gfc*'))); end
-    end
-    if all(arrayfun(@isfolder, d)) && n >= 24
-        try
-            ts = shSeries.fromFolder(d, Truncate = Lcut);
-            return
-        catch
-            ts = [];
-        end
+if n >= 24
+    try
+        ts = shSeries.fromFolder(d, Truncate = Lcut);
+    catch
+        ts = [];
     end
 end
 end
@@ -263,7 +261,7 @@ end
 end
 
 % ------------------------------------------------------------------- cases
-function d01(vis, ~)
+function d01(vis, ~, ~)
 g = tryRealITSG();
 if isempty(g), g = demoField(60, 11); fprintf('  (synthetic field)\n');
 else, fprintf('  (real ITSG file)\n'); end
@@ -280,7 +278,7 @@ spec = shLowLevel.shDegreeRMS(g.C, g.S, 'R', g.R, 'SigmaC', sC, 'SigmaS', sS);
 shLowLevel.plotSHSpectrum(spec, 'Ax', gca, 'Kaula', 1e-5, 'MarkCrossover', true);
 end
 
-function d02(vis, ~)
+function d02(vis, ~, ~)
 [g1, g2] = tryRealPair();
 if isempty(g1)
     g = demoField(45, 12); gd = demoField(45, 121) * 1e-3;
@@ -310,7 +308,7 @@ subplot(1, 2, 2); showMap(ga4*1e5, lat, lon, "anomaly at 400 km", "mGal");
 fprintf('  attenuation at 400 km: rms ratio %.3f\n', sqrt(mean(ga4(:).^2))/sqrt(mean(ga0(:).^2)));
 end
 
-function d03(vis, ~)
+function d03(vis, ~, ~)
 g = tryRealITSG();
 if isempty(g)
     % synthetic full field: rescaled normal field + Kaula residual
@@ -328,7 +326,7 @@ showMap(T.synthesis(-89:89, 0:359, Quantity = "geoid"), -89:89, 0:359, ...
 fprintf('  C20 before %.3e -> after %.3e\n', g.C(3, 1), T.C(3, 1));
 end
 
-function d04(vis, ~)
+function d04(vis, ~, pool)
 [g1, g2] = tryRealPair();
 if isempty(g1)
     ts = demoSeries(40, 24, 14);
@@ -352,11 +350,14 @@ title('fan 350/200 - raw');
 subplot(1, 3, 3);
 shLowLevel.plotSHCoeffTriangle(gD.C, gD.S, 'RefC', g.C, 'RefS', g.S, 'Ax', gca);
 title('destripe - raw');
-try
-    W = shLowLevel.readDDK("DDK3", Nmax = 40);            % name resolution (v2.4.1)
-    haveDDK = true;
-catch
-    haveDDK = false;
+haveDDK = false;                 % the released file, from the caller's pool
+if strlength(pool) > 0
+    try
+        W = shLowLevel.readDDK("DDK3", Nmax = 40, DDKFolder = ...
+            shLowLevel.dataLocation("DDKFolder", DataPool = pool));
+        haveDDK = true;
+    catch
+    end
 end
 if haveDDK
     gK = g.applyDDK(W);
@@ -366,8 +367,8 @@ if haveDDK
 end
 end
 
-function d05(vis, ~)
-ts = tryRealSeries(30);
+function d05(vis, ~, pool)
+ts = tryRealSeries(30, pool);
 synth = isempty(ts);
 if synth
     ts = demoSeries(30, 60, 15);
@@ -406,8 +407,8 @@ shLowLevel.plotBasinSeries(tsg.epochs, c, 0.1 * std(c) * ones(size(c)), ...
     Units = "geoid m", Label = "test basin");
 end
 
-function d06(vis, ~)
-ts = tryRealSeries(30);
+function d06(vis, ~, pool)
+ts = tryRealSeries(30, pool);
 if isempty(ts)
     ts = demoSeries(30, 48, 16);
     fprintf('  (synthetic series; ITSG monthly files in the pool enable real data - see setup_shAnalysis)\n');
@@ -425,7 +426,7 @@ shLowLevel.plotBasinSeries(ts.epochs(:), avgHat(:), out.sigma(:), ...
 fprintf('  VCE factors: min %.2f max %.2f\n', min(op.s), max(op.s));
 end
 
-function d07(vis, ~)
+function d07(vis, ~, ~)
 g = demoField(24, 17);
 [xg, ~] = shLowLevel.gaussLegendre(25);
 lat = asind(xg(:)'); lon = (0:49) * 360 / 50;
@@ -438,7 +439,7 @@ title(sprintf('recovered - true (max %.1e)', ...
 fprintf('  ring roundtrip max error %.2e\n', max(abs(g2.C(:) - g.C(:))));
 end
 
-function d08(vis, ~)
+function d08(vis, ~, ~)
 L = 24; idx = shLowLevel.shIndex(L, Nmin = 0);
 [b, infoB] = shLowLevel.basinKernel(idx, [-5 90; -5 130; 25 130; 25 90], ...
     TaperKm = 200);
@@ -455,7 +456,7 @@ k = shLowLevel.basinScaling(W, b, ts, Idx = idx, TYears = ts.epochs');
 fprintf('  Gaussian-400 basin scaling factor k = %.3f\n', k);
 end
 
-function d09(vis, ~)
+function d09(vis, ~, ~)
 rng(19);
 idx = shLowLevel.shIndex(8, Nmin = 2);
 A = randn(idx.P) * 1e-10; M = A * A' + 1e-22 * eye(idx.P);
@@ -469,7 +470,7 @@ showMap(sig, lat, lon, "formal sigma (geoid)", "m", ...
     CLim = [0, shLowLevel.pctile(sig, 98)]);
 end
 
-function d10(vis, ~)
+function d10(vis, ~, ~)
 L = 30; [kn, hn, ln] = synthLove(L);
 ts = demoSeries(L, 36, 20);
 tsr = ts - ts.mean();
@@ -490,7 +491,7 @@ fprintf('  horizontal/vertical rms ratio: %.2f\n', ...
     sqrt(mean([no(:); ea(~isnan(ea))].^2)) / sqrt(mean(up(:).^2)));
 end
 
-function d11(vis, ~)
+function d11(vis, ~, ~)
 g = demoField(30, 21);
 lat = -85:5:85; lon = 0:5:355;
 [G, info] = shLowLevel.shSynthesisGradientTensor(g.C, g.S, g.GM, g.R, lat, lon, ...
@@ -505,7 +506,7 @@ fprintf('  Laplace trace residual: %.1e (built-in self-check)\n', ...
     info.maxTraceResidual);
 end
 
-function d12(vis, ~)
+function d12(vis, ~, ~)
 % synthetic BY DESIGN: EOF recovery is only checkable with known modes
 rng(22);
 L = 16; n1 = L + 1; T = 48;
@@ -526,7 +527,7 @@ subplot(2, 1, 2); plot(ts.epochs, pcs, '.-'); grid on;
 legend('PC1', 'PC2'); xlabel('epoch [yr]'); title('principal components');
 end
 
-function d13(vis, ~)
+function d13(vis, ~, ~)
 % synthetic BY DESIGN: the F-test needs a known break as ground truth
 rng(23);
 L = 8; n1 = L + 1; T = 120;
@@ -552,7 +553,7 @@ title(sprintf('C_{31}: F = %.0f, p = %.1e', out.FC(4,2), out.pValueC(4,2)));
 fprintf('  break at %.1f: F(C31) = %.1f, p = %.2e\n', tb, out.FC(4, 2), out.pValueC(4, 2));
 end
 
-function d14(vis, ~)
+function d14(vis, ~, ~)
 % synthetic BY DESIGN: VCE factor recovery needs known noise ratios
 rng(24);
 L = 10; n1 = L + 1; T = 18;
@@ -581,7 +582,7 @@ fprintf('  median factors: %s (true noise ratios 1 : 4 : 2.25)\n', ...
     mat2str(round(median(info.sigma2, 2)' / median(info.sigma2(1, :)), 2)));
 end
 
-function d15(vis, ~)
+function d15(vis, ~, ~)
 L = 32; [kn, hn] = synthLove(L);
 idx = shLowLevel.shIndex(L, Nmin = 0);
 ocean = @(la, lo) ~(la > 55 & (lo < 60 | lo > 300));
@@ -598,7 +599,7 @@ fprintf('  eustatic %.4g m | conservation residual %.1e | converged: %d\n', ...
     info.eustatic, info.massResidual, info.converged);
 end
 
-function d16(~, outdir)
+function d16(~, outdir, ~)
 ts = demoSeries(16, 3, 26);
 lat = (-88:4:88)'; lon = (0:4:356)';
 G = zeros(numel(lat), numel(lon), 3);

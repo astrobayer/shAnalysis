@@ -58,6 +58,9 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %         latitude-longitude grid, and refuses when there are several
 %
 %   Error identifiers
+%     shLowLevel:readGrid:pathNotAbsolute
+%         FILENAME is neither an absolute path nor a bare file name
+%         that which() finds on the MATLAB path (v13.0.0)
 %     shLowLevel:readGrid:fileNotFound
 %         FILE does not exist
 %     shLowLevel:readGrid:noCoordinates
@@ -79,11 +82,12 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %         its calendar is not a standard (Gregorian) one
 %
 %   Example
-%     f = shLowLevel.downloadData("gravis", "tws");   % into <dataFolder>/GravIS
+%     f = shLowLevel.downloadData("gravis", "tws", DataPool = "E:/DATAPOOL");
+%                                         % into <pool>/GravityField/GravIS
 %     [tws, lat, lon, info] = shLowLevel.readGrid(f(1), Var = "tws");
 %     info.units                                       % "cm"
-%     shLowLevel.downloadData("loveNumbers");
-%     LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+%     shLowLevel.downloadData("loveNumbers", DataPool = "E:/DATAPOOL");
+%     LN = shLowLevel.readLoveNumbers(fullfile("E:/DATAPOOL", "GravityField", ...
 %         "loveNumbers", "loadLoveNumbers_Gegout97.txt"));
 %     g = shCoefficients.analysis(tws(:, :, 1) / 100, lat, lon, 60, ...
 %         Quantity = "ewh", kn = LN.kn(1:61), LatType = "geodetic", Fill = 0);
@@ -93,9 +97,19 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-09-10 (v5.8.0).
+%   Absolute paths, or a bare name on the MATLAB path: Claude (Fable 5.2,
+%   Opus 5.5), 2026-12-11 (v13.0.0).
 arguments
     filename {mustBeTextScalar}
     opts.Var (1,1) string = ""
+end
+[filename, isOk] = resolveDataFile(filename);
+if ~isOk
+    error('shLowLevel:readGrid:pathNotAbsolute', ...
+        ['"%s" is neither an absolute path nor a file name found on the ' ...
+         'MATLAB path. Give the full path, or a bare file name that ' ...
+         'which() finds; a name with a folder part is not resolved ' ...
+         'against the current folder.'], string(filename));
 end
 filename = char(filename);
 if ~isfile(filename)

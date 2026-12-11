@@ -953,9 +953,10 @@ methods
         %
         %   Inputs
         %     W  string | char | (1,1) struct  anything shLowLevel.readDDK
-        %        accepts: a filter name "DDK1".."DDK8" (looked up in the DDK
-        %        folder), a released binary Wbd file, a .mat file, an ASCII
-        %        file in the documented exchange layout, or a W struct
+        %        accepts without a folder: a W struct (a named filter as
+        %        shLowLevel.readDDK("DDK3", DDKFolder = F) returns it), or
+        %        the absolute path of a released binary Wbd file, a .mat
+        %        file or an ASCII file in the documented exchange layout
         %   Outputs
         %     out        (1 x 1) shSeries   DDK-decorrelated per month
         %
@@ -2068,8 +2069,9 @@ methods
         %            shLowLevel.leakageCorrect, which documents every field
         %
         %   Options
-        %     Filter (required)  the filter the DATA saw: a string such as
-        %         "gauss300" or "DDK3", or a W struct
+        %     Filter (required)  the filter the DATA saw: "none",
+        %         "gauss<radiusKm>" or a W struct (a DDK as
+        %         shLowLevel.readDDK("DDK3", DDKFolder = F))
         %     Quantity ("ewh")  the synthesized quantity; its unit is M's
         %     kn ([])  load Love numbers for the mass quantities (never
         %         hardcoded)
@@ -2164,8 +2166,9 @@ methods
         %           shLowLevel.leakageDataDriven, which documents every field
         %
         %   Options
-        %     Filter (required)  the filter the DATA saw: a string such as
-        %         "gauss300" or "DDK3", or a W struct
+        %     Filter (required)  the filter the DATA saw: "none",
+        %         "gauss<radiusKm>" or a W struct (a DDK as
+        %         shLowLevel.readDDK("DDK3", DDKFolder = F))
         %     Quantity ("ewh")  the synthesized quantity; its unit is FHAT's
         %     kn ([])  load Love numbers for the mass quantities (never
         %         hardcoded)
@@ -3097,6 +3100,10 @@ methods (Static)
         %         reading (NaN: keep the file resolution)
         %
         %   Error identifiers
+        %     shSeries:read:pathNotAbsolute
+        %         a wildcard pattern is not an absolute path (v13.0.0: the
+        %         current folder is not searched; listed files are
+        %         refused by shLowLevel.shReadGFC in the same way)
         %     shSeries:read:noFiles
         %         the pattern matched no file, or matched only provenance sidecars
         arguments
@@ -3105,11 +3112,17 @@ methods (Static)
         end
         if (ischar(files) || (isstring(files) && isscalar(files))) ...
                 && contains(string(files), ["*", "?"])
+            if ~(startsWith(string(files), ["/", "\\"]) || ...
+                    ~isempty(regexp(char(files), '^[A-Za-z]:[\\/]', 'once')))
+                error('shSeries:read:pathNotAbsolute', ...
+                    ['The pattern "%s" is not an absolute path. Name the ' ...
+                     'folder in full; the current folder is not searched.'], ...
+                    char(files));
+            end
             [fd, nm, ex] = fileparts(string(files));
             if ~contains(fd, ["*", "?"])
                 % one folder: its files and the members of its archives
                 % (a series kept as downloaded, docs/DATA_POOL.md 2)
-                if strlength(fd) == 0, fd = string(pwd); end
                 list = strings(0, 1);
                 if isfolder(fd)
                     list = shLowLevel.seriesFiles(fd, Pattern = nm + ex);

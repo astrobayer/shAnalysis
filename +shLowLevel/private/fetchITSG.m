@@ -39,6 +39,7 @@ function [files, info] = fetchITSG(months, opts)
 arguments
     months = ""
     opts.Dest (1,1) string = ""
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
     opts.Nmax (1,1) double = NaN
     opts.Sampling (1,1) string {mustBeMember(opts.Sampling, ...
         ["monthly", "daily", "sinex", "background"])} = "monthly"
@@ -89,7 +90,7 @@ localBase = isfolder(base);
 dest = opts.Dest;
 serverLayout = strlength(dest) == 0;
 if serverLayout
-    dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'itsg'));
+    dest = string(fullfile(opts.DataFolder, 'series', 'itsg'));
 end
 if ~isfolder(dest), mkdir(dest); end
 if listed
@@ -407,7 +408,7 @@ localBase = isfolder(base);
 dest = opts.Dest;
 serverLayout = strlength(dest) == 0;
 if serverLayout
-    dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'itsg'));
+    dest = string(fullfile(opts.DataFolder, 'series', 'itsg'));
 end
 if (isstring(months) || ischar(months)) && all(strlength(string(months)) == 0)
     months = "all";                       % a check takes everything listed

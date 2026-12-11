@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 12.3.2 (R2026a-compatible) 10-Dec-2026
+% Version 13.0.0 (R2026a-compatible) 11-Dec-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
@@ -78,8 +78,10 @@
 %     shLowLevel.shReadGFC, shLowLevel.writeGFC, shLowLevel.writeGrid.
 %
 % Tests and documentation
-%   runAllTests     - full validation suite (correctness, contract,
-%                     robustness, science, performance).
+%   setup_shAnalysis    - the setup: path (saved), help index, and where
+%                         to get the data (it downloads and stores nothing).
+%   runTest_shAnalysis  - the tests: "fast" (default; no data pool) or
+%                         "deep" (adds the realdata and speed tiers).
 %   doc shAnalysis  - HTML overview (html/ subfolder on the path).
 %   Workflow guide  - the narrative guide (PDF), attached to every GitHub
 %                     release; tools/dev/make_guide.py builds it into docs/.

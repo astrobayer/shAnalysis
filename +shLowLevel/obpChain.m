@@ -34,7 +34,7 @@ function [out, rep] = obpChain(folder, opts)
 %                        or several read as one (v12.2.0), e.g. the GAD
 %                        folders of a GRACE and a GRACE-FO release:
 %                        <dataFolder>/series/GAX/<series tag>/GAD, where
-%                        shLowLevel.downloadData("gax") puts them (an
+%                        shLowLevel.downloadData("gax", DataPool = POOL) puts them (an
 %                        archive there is read in place; a folder is not
 %                        searched recursively) - OBP without GAD is
 %                        not OBP, so the empty default errors
@@ -85,11 +85,12 @@ function [out, rep] = obpChain(folder, opts)
 %          nRefEpochs    (1,1) double  epochs inside RefPeriod
 %
 %   Example
-%     shLowLevel.downloadData("gax", "GAD");          % series/GAX/<tag>/GAD
-%     shLowLevel.downloadData("loveNumbers");
-%     a = shLowLevel.downloadData("icgem", "COST-G_RL02");   % GSM-2_* files
-%     f = shLowLevel.downloadData("gravis", "tws");
-%     LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+%     pool = "E:/DATAPOOL";                    % your data pool
+%     shLowLevel.downloadData("gax", "GAD", DataPool = pool);   % series/GAX/<tag>/GAD
+%     shLowLevel.downloadData("loveNumbers", DataPool = pool);
+%     a = shLowLevel.downloadData("icgem", "COST-G_RL02", DataPool = pool);  % GSM-2_*
+%     f = shLowLevel.downloadData("gravis", "tws", DataPool = pool);
+%     LN = shLowLevel.readLoveNumbers(fullfile(pool, "GravityField", ...
 %         "loveNumbers", "loadLoveNumbers_Gegout97.txt"));
 %     % ocean: no TWS value (the GravIS land grid runs north to south, the
 %     % chain's 1-degree grid south to north), within 66 deg of the equator
@@ -144,7 +145,7 @@ end
 if all(strlength(opts.GADFolder) == 0)
     error('shLowLevel:obpChain:missingGAD', ...
         ['OBP is GSM plus GAD by definition - pass GADFolder= ' ...
-         '(shLowLevel.downloadData("gax") puts GAD in ' ...
+         '(shLowLevel.downloadData("gax", DataPool = POOL) puts GAD in ' ...
          '<dataFolder>/series/GAX/<series tag>/GAD).']);
 end
 if isempty(opts.OceanMask)

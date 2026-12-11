@@ -113,8 +113,10 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %                         is no sensible default catchment, so this is
 %                         required in practice
 %     Filter    ("gauss300")  the SAME filter the data already saw -
-%                         "none" | "gauss<radiusKm>" | "DDKn" | a W
-%                         struct, exactly as shLowLevel.leakageCorrect
+%                         "none" | "gauss<radiusKm>" | a W
+%                         struct (a DDK as shLowLevel.readDDK("DDK3",
+%                         DDKFolder = F); no name since v13.0.0),
+%                         exactly as shLowLevel.leakageCorrect
 %                         takes it. Getting this wrong does not error;
 %                         it silently mis-estimates both corrections
 %     Nmax      (NaN)     degree of the analysis/synthesis chain;
@@ -186,7 +188,8 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %   Error identifiers
 %     shLowLevel:leakageDataDriven:badFilter
 %         Filter is refused by shLowLevel.filterSpec: it is not a W
-%         struct, "none", "gauss<radiusKm>" or "DDK1" to "DDK8"
+%         struct, "none" or "gauss<radiusKm>" (a DDK name is refused
+%         since v13.0.0: pass the W struct shLowLevel.readDDK returns)
 %     shLowLevel:leakageDataDriven:badMask
 %         Mask is missing, or is not nLat x nLon
 %     shLowLevel:leakageDataDriven:badNmax

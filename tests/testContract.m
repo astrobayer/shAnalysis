@@ -94,7 +94,7 @@ verifyError(tc, @() g1.applyTN14(tnFile), 'shCoefficients:applyTN14:epochNotInTa
 g2 = randomField(10, 2020.13);      % nearest row has NaN C30
 verifyError(tc, @() g2.applyTN14(tnFile, ReplaceC30 = "always"), ...
     'shCoefficients:applyTN14:noC30');
-verifyError(tc, @() shLowLevel.readTN14('no_such_file.txt'), ...
+verifyError(tc, @() shLowLevel.readTN14(fullfile(tempdir, 'no_such_file.txt')), ...
     'shLowLevel:readTN14:fileNotFound');
 end
 
@@ -138,7 +138,7 @@ verifyError(tc, @() g.deformation(0, 0, kn = z(1:3), hn = z, ln = z), ...
 end
 
 function testReadIDs(tc)
-verifyError(tc, @() shCoefficients.read('no_such_file.gfc'), ...
+verifyError(tc, @() shCoefficients.read(fullfile(tempdir, 'no_such_file.gfc')), ...
     'shLowLevel:shReadGFC:fileNotFound');
 end
 
@@ -159,7 +159,8 @@ verifyError(tc, @() ts.at(9), 'shSeries:at:badIndex');
 verifyError(tc, @() ts.basinAverage(ones(3, 1)), 'shSeries:basinAverage:badBasis');
 verifyError(tc, @() ts.basinAverage(ones(3, 1), Deconvolve = true), ...
     'shSeries:basinAverage:missingOp');
-verifyError(tc, @() shSeries.read('zz_no_such_*.gfc'), 'shSeries:read:noFiles');
+verifyError(tc, @() shSeries.read(fullfile(tempdir, 'zz_no_such_*.gfc')), ...
+    'shSeries:read:noFiles');
 
 short = randomSeries(8, 3);
 verifyError(tc, @() short.climatology(), 'shSeries:climatology:tooFewEpochs');
@@ -567,7 +568,7 @@ function testAPIExamplesRun(testCase)
 % apiExamples.json - the SAME file the workflow-guide Part IV is built
 % from) must execute against the canonical fixture workspace. This is
 % the executable link between documentation and contract: an API change
-% that breaks a documented example fails runAllTests.
+% that breaks a documented example fails runTest_shAnalysis.
 root = fileparts(fileparts(mfilename('fullpath')));
 J = jsondecode(fileread(fullfile(root, 'docs', 'apiExamples.json')));
 d = testCase.TestData.dataDir;
@@ -583,19 +584,10 @@ for f = ["ITSG-Grace2018_n60_2008-04.gfc", ...
          "ITSG-Grace2018_n96_2008-04_head12.snx"]
     copyfile(fullfile(d, f), tmp);
 end
-% a temporary, empty pool, and the four data locations unset: no example
-% may read the user's pool (A8 has none, and a DDK3 example passed here
-% only through the DDKFolder preference), and an example that writes to
-% the data folder writes nothing into it
+% a temporary, empty pool: no example may read the user's pool through a
+% helper (A8 has none). v13.0.0: no function looks a pool up, so an
+% example names its files by absolute path, below dataDir
 [~, poolBack] = shxTempDataPool(); %#ok<ASGLU>
-locNames = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder"];
-locVars = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", ...
-    "SHX_DDK_FOLDER"];
-locBack = keepLocations(locNames, locVars); %#ok<NASGU>
-for k = 1:numel(locNames)
-    setenv(locVars(k), '');
-    if ispref('shAnalysis', char(locNames(k))), rmpref('shAnalysis', char(locNames(k))); end
-end
 ws = buildAPIWorkspace(tmp);
 set(groot, 'defaultFigureVisible', 'off');
 cleanup3 = onCleanup(@() set(groot, 'defaultFigureVisible', 'on')); %#ok<NASGU>
@@ -613,10 +605,11 @@ verifyEmpty(testCase, failures, "API examples failed:" + newline + ...
     strjoin(failures, newline));
 end
 
-function ws = buildAPIWorkspace(tmp) %#ok<INUSD>
+function ws = buildAPIWorkspace(tmp)
 % canonical fixture workspace for the API examples (real data chain)
 ws = struct();
-ws.g = shCoefficients.read("ITSG-Grace2018_n60_2008-04.gfc", ...
+ws.dataDir = string(tmp);            % the examples' files, by absolute path
+ws.g = shCoefficients.read(fullfile(tmp, "ITSG-Grace2018_n60_2008-04.gfc"), ...
     Epoch = 2008 + 3.5/12);
 ws.gF = ws.g.gaussian(350);
 ws.g10 = ws.g.truncate(10);
@@ -630,16 +623,16 @@ ws.kn = -0.3 * nn ./ (nn + 6);
 lnRows = compose("%d %.6f %.6f %.6f", nn, -0.9 * nn ./ (nn + 4), ...
     0.1 * nn ./ (nn + 8), -0.3 * nn ./ (nn + 6));
 writelines(["# n h l k"; lnRows], "ln_table.txt");
-ws.LN = shLowLevel.readLoveNumbers("ln_table.txt", Nmax = 120);
+ws.LN = shLowLevel.readLoveNumbers(fullfile(tmp, "ln_table.txt"), Nmax = 120);
 copyfile("ln_table.txt", "prem_load.txt");   % readLoveNumbers help example
 ws.lat = -88:8:88; ws.lon = 0:12:348;    % = the grid axes below
 ws.latPts = [10 20 30]; ws.lonPts = [40 50 60];
 ws.latGc = [10 20 30]; ws.latGd = [10.06 20.10 30.12];
 ws.theta = deg2rad(30:15:60);
 ws.grid = ws.g10.synthesis(-88:8:88, 0:12:348);
-ws.tn13 = shLowLevel.readTN13("TN-13_GEOC_CSR_RL06.3.txt");
-ws.tn14 = shLowLevel.readTN14("TN-14_C30_C20_SLR_GSFC.txt");
-ws.model = shLowLevel.shReadGFC("test_variable.gfct");   % struct incl. variableTerms
+ws.tn13 = shLowLevel.readTN13(fullfile(tmp, "TN-13_GEOC_CSR_RL06.3.txt"));
+ws.tn14 = shLowLevel.readTN14(fullfile(tmp, "TN-14_C30_C20_SLR_GSFC.txt"));
+ws.model = shLowLevel.shReadGFC(fullfile(tmp, "test_variable.gfct"));   % struct incl. variableTerms
 % synthetic monthly series + tvANS chain
 rng(31);
 L = 10; T = 48; n1 = L + 1;              % same L as ws.idx = shIndex(10)
@@ -702,8 +695,12 @@ function testSetupDryRunPlan(testCase)
 % every download or fixture option of v7.0.0 is refused by name.
 p0 = path;
 restore = onCleanup(@() path(p0)); %#ok<NASGU>
-[~, poolBack] = shxTempDataPool(); %#ok<ASGLU>   % never the user's pool
+[~, poolBack] = shxTempDataPool(); %#ok<ASGLU>   % set, and not read: v13.0.0
 s = setup_shAnalysis(DryRun = true, Save = true, Docs = true, Quiet = true);
+verifyEqual(testCase, [s.dataPool, s.dataFolder], ["", ""], ...
+    'the setup looks no pool up: DATAPOOL is set here and must not be read');
+verifyEmpty(testCase, s.locations);
+verifyTrue(testCase, isscalar(s.optional) && startsWith(s.optional, "optional: geoMap "));
 verifyEqual(testCase, path, p0);                 % path untouched
 verifyEqual(testCase, s.pathAction, "planned");
 txt = strjoin(s.plan, newline);
@@ -715,10 +712,10 @@ verifyFalse(testCase, isfield(s, 'fetched') || isfield(s, 'sizeMB'));
 cat = shLowLevel.dataCatalogue(DataPool = s.dataPool);
 verifyEqual(testCase, [s.catalogue.id], [cat.id]);
 verifyTrue(testCase, startsWith(s.data(1), "Data ("));
-% everything off: the path line and the data check
+% everything off: the path line, the dependency line and the data line
 s5 = setup_shAnalysis(DryRun = true, Quiet = true, Save = false, ...
     Docs = false);
-verifyEqual(testCase, numel(s5.plan), 2);
+verifyEqual(testCase, numel(s5.plan), 3);
 verifyTrue(testCase, startsWith(s5.plan(1), "path:") && ...
     ~contains(s5.plan(1), "savepath"));
 % the options of the downloads and the fixtures (v8.0.0) and the
@@ -729,7 +726,10 @@ gone = {'Download', "none"; 'DDK', 3; 'Providers', "GFZ"; ...
     'Months', "2008-04"; 'Nmax', 96; 'Update', false; 'Proxy', "x"; ...
     'Fixtures', false; 'FixtureFetcher', @disp; 'FixtureList', "x.json"; ...
     'TestDataFolder', tempdir; 'DataFolder', tempdir; 'MovePool', false; ...
-    'Permanent', false};
+    'Permanent', false; ...
+    ... % v13.0.0: the setup stores no data location
+    'SeriesFolder', tempdir; 'MasconFile', "x.nc"; 'GravisFolder', tempdir; ...
+    'DDKFolder', tempdir};
 for k = 1:size(gone, 1)
     verifyError(testCase, @() setup_shAnalysis('DryRun', true, 'Quiet', true, ...
         gone{k, 1}, gone{k, 2}), 'shAnalysis:setup:optionRemoved', gone{k, 1});
@@ -908,45 +908,57 @@ verifyEmpty(testCase, findobj(ax2, 'Type', 'constantline'));
 end
 
 function testDataFolderAndDDKNames(testCase)
-% a temporary pool (v7.0.0: the pool, not the old preference, names the
-% data folder); the user's variables and preferences are restored
+% v13.0.0: the helper names <pool>/GravityField and creates nothing; a
+% DDK name is read from the DDKFolder the caller gives and is never
+% looked up - DATAPOOL is set here and readDDK("DDK3") still refuses
 [tmp, poolBack] = shxTempDataPool(); %#ok<ASGLU>
-% the DDK location's own variable and preference would win over the pool
-locBack = keepLocations("DDKFolder", "SHX_DDK_FOLDER"); %#ok<NASGU>
-setenv('SHX_DDK_FOLDER', '');
-if ispref('shAnalysis', 'DDKFolder'), rmpref('shAnalysis', 'DDKFolder'); end
 f = shLowLevel.dataFolder();
 verifyEqual(testCase, char(f), char(string(tmp)));
-verifyTrue(testCase, isfolder(f));
+verifyFalse(testCase, isfolder(f), 'the helper creates nothing');
 % DDK mapping: 8 unique released names, DDK3 matches the excerpt's name
 nm = shLowLevel.ddkNames();
 verifyEqual(testCase, numel(nm), 8);
 verifyEqual(testCase, numel(unique(nm)), 8);
 verifyEqual(testCase, nm(3), "Wbd_2-120.a_1d12p_4");
-% name resolution (v8.0.0): the DDK folder only. The committed excerpt
-% is cut to degree 30 and must NEVER answer a name - an empty pool is an
-% error that says where to download the filter
-verifyError(testCase, @() shLowLevel.readDDK("DDK3"), 'shLowLevel:readDDK:notInPool');
+% name resolution: the caller's folder only. The committed excerpt is cut
+% to degree 30 and must NEVER answer a name
 dd = fullfile(tmp, 'DDK'); mkdir(dd);
+verifyEqual(testCase, shLowLevel.dataLocation("DDKFolder"), string(dd));
+verifyError(testCase, @() shLowLevel.readDDK("DDK3"), ...
+    'shLowLevel:readDDK:noDDKFolder');
+verifyError(testCase, @() shLowLevel.readDDK("DDK3", DDKFolder = dd), ...
+    'shLowLevel:readDDK:notInPool');
+verifyError(testCase, @() shLowLevel.readDDK("DDK3", DDKFolder = "DDK"), ...
+    'shLowLevel:readDDK:pathNotAbsolute');
 copyfile(fullfile(shxTestDataDir(), char(nm(3))), dd);
-W = shLowLevel.readDDK("DDK3", Nmax = 20);
+W = shLowLevel.readDDK("DDK3", Nmax = 20, DDKFolder = dd);
 verifyEqual(testCase, W.nmax, 20);
 verifyEqual(testCase, W.name, string(fullfile(dd, char(nm(3)))));
-verifyError(testCase, @() shLowLevel.readDDK("DDK7"), 'shLowLevel:readDDK:notInPool');
+verifyError(testCase, @() shLowLevel.readDDK("DDK7", DDKFolder = dd), ...
+    'shLowLevel:readDDK:notInPool');
+% a bare file name is found on the MATLAB path (here the current
+% folder); a name with a folder part is refused
+old = cd(dd); back = onCleanup(@() cd(old));
+verifyEqual(testCase, shLowLevel.readDDK(nm(3), Nmax = 20).blocks, W.blocks);
+verifyError(testCase, @() shLowLevel.readDDK("./" + nm(3)), ...
+    'shLowLevel:readDDK:pathNotAbsolute');
+clear back
+% the class routes take the W struct, or refuse a bare name the same way
+g = shCoefficients(zeros(21), zeros(21));
+verifyError(testCase, @() g.applyDDK("DDK3"), 'shLowLevel:readDDK:noDDKFolder');
+verifyEqual(testCase, g.applyDDK(W).nmax, 20);
 end
 
 function testDataFolderResolvesThePool(testCase)
-%TESTDATAFOLDERRESOLVESTHEPOOL v7.0.0, the data-pool convention
-%   (docs/DATA_POOL.md section 1): the pool is the DataPool argument,
-%   then DATAPOOL, then the shared preference astrobayer/dataPool, else a
-%   refusal; the data folder is <pool>/GravityField - never
-%   <toolbox>/data. v9.0.0: nothing else is read - READING_DATA_POOL and
-%   the old preference shAnalysis/dataFolder, both set here, change
-%   nothing - and the setter dataFolder(PATH) / dataFolder("reset") is
-%   refused by name. Probe looks up without creating or refusing; a pool
-%   inside the toolbox is refused. setup_shAnalysis stores a DataPool it
-%   is given. The variables, the preferences and the path are restored
-%   afterwards.
+%TESTDATAFOLDERRESOLVESTHEPOOL v13.0.0 (docs/DATA_POOL.md section 1): the
+%   helpers take the pool from the DataPool argument, else from DATAPOOL,
+%   else refuse; the data folder is <pool>/GravityField. Nothing else is
+%   read - READING_DATA_POOL and the preferences shAnalysis/dataFolder
+%   (both until 9.0.0) and astrobayer/dataPool (until 13.0.0), all set
+%   here, change nothing - nothing is created, and a relative pool is
+%   refused. setup_shAnalysis inspects a DataPool it is given and stores
+%   nothing: no preference, no variable, no folder. The variables, the
+%   preferences and the path are restored afterwards.
 [~, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
 oldBack = keepOldNames(); %#ok<NASGU>
@@ -954,38 +966,39 @@ setenv('DATAPOOL', '');
 p = string({tempname, tempname, tempname, tempname, tempname});
 cl = onCleanup(@() arrayfun(@rmIfFolder, p)); %#ok<NASGU>
 gf = p + filesep + "GravityField";
-% the old names of v7.0.0 set, nothing else: still no pool, no warning
+% the names of older versions set, nothing else: no pool, no warning
 setenv('READING_DATA_POOL', p(2));
 setpref('shAnalysis', 'dataFolder', char(p(3)));
+setpref('astrobayer', 'dataPool', char(p(4)));
 verifyError(testCase, @() shLowLevel.dataFolder(), 'shLowLevel:dataFolder:noDataPool');
 verifyError(testCase, @() shLowLevel.dataPool(), 'shLowLevel:dataPool:noDataPool');
 f = verifyWarningFree(testCase, @() shLowLevel.dataFolder(Probe = true));
 verifyEqual(testCase, f, "");
 [q, src] = verifyWarningFree(testCase, @() shLowLevel.dataPool(Probe = true));
 verifyEqual(testCase, [q, src], ["", ""]);
-verifyFalse(testCase, isfolder(gf(2)) || isfolder(p(3)));
-% the shared preference (step 3); the old preference is not named
-setpref('astrobayer', 'dataPool', char(p(4)));
-f = verifyWarningFree(testCase, @() shLowLevel.dataFolder(Probe = true));
-verifyEqual(testCase, f, gf(4));
-[q, src] = shLowLevel.dataPool();
-verifyEqual(testCase, [q, src], [p(4), "preference"]);
-% DATAPOOL (step 2) before the preference; the folder is made on demand
+% DATAPOOL: named, not made
 setenv('DATAPOOL', p(1));
 f = shLowLevel.dataFolder();
 verifyEqual(testCase, f, gf(1));
-verifyTrue(testCase, isfolder(f));
+verifyFalse(testCase, isfolder(f) || isfolder(p(1)), 'a helper creates nothing');
 [q, src] = shLowLevel.dataPool();
 verifyEqual(testCase, [q, src], [p(1), "environment"]);
-% the DataPool argument (step 1) before everything
+% the DataPool argument before the variable
 [q, src] = shLowLevel.dataPool(DataPool = p(5));
 verifyEqual(testCase, [q, src], [p(5), "argument"]);
-verifyEqual(testCase, shLowLevel.dataFolder(DataPool = p(5), Probe = true), gf(5));
-% the setter of the old preference is gone: refused, nothing stored or
-% removed
+verifyEqual(testCase, shLowLevel.dataFolder(DataPool = p(5)), gf(5));
+% a relative pool is refused, from either source, Probe or not
+verifyError(testCase, @() shLowLevel.dataPool(DataPool = "pool"), ...
+    'shLowLevel:dataPool:pathNotAbsolute');
+setenv('DATAPOOL', 'relative/pool');
+verifyError(testCase, @() shLowLevel.dataPool(Probe = true), ...
+    'shLowLevel:dataPool:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.dataLocation("DDKFolder"), ...
+    'shLowLevel:dataPool:pathNotAbsolute');
+setenv('DATAPOOL', p(1));
+% the setter of the old preference is gone: refused, nothing stored
 verifyError(testCase, @() shLowLevel.dataFolder(p(5)), 'shLowLevel:dataFolder:removed');
 verifyError(testCase, @() shLowLevel.dataFolder("reset"), 'shLowLevel:dataFolder:removed');
-verifyEqual(testCase, string(getpref('shAnalysis', 'dataFolder')), p(3));
 % a pool whose GravityField lies inside the toolbox: refused; Probe
 % does not refuse
 root = fileparts(fileparts(which('shLowLevel.dataFolder')));
@@ -993,56 +1006,83 @@ setenv('DATAPOOL', root);
 verifyError(testCase, @() shLowLevel.dataFolder(), ...
     'shLowLevel:dataFolder:insideToolbox');
 verifyEqual(testCase, shLowLevel.dataFolder(Probe = true), "");
-setenv('DATAPOOL', ''); rmpref('astrobayer', 'dataPool');
-% setup without a pool: nothing needs one; the catalogue says how to
-% set it and marks every product missing, and the setup does not fail
+% setup with DATAPOOL set and no DataPool: the variable is not read;
+% every product is listed, none inspected, and the setup does not fail
+setenv('DATAPOOL', p(1));
 off = {'Save', false, 'Docs', false, 'Quiet', true};
 s = setup_shAnalysis(off{:});
 verifyEqual(testCase, [s.dataPool, s.dataFolder], ["", ""]);
-verifyTrue(testCase, contains(s.data(1), "no pool set") && ...
-    contains(s.data(1), "setx DATAPOOL"));
+verifyTrue(testCase, contains(s.data(1), "no folder inspected"));
 verifyFalse(testCase, any([s.catalogue.present]));
-s = setup_shAnalysis(off{:}, DryRun = true);
-verifyEqual(testCase, s.dataFolder, "");
-% DataPool: inside the toolbox refused; a dry run stores nothing; a run
-% stores it as the shared preference every toolbox reads
+verifyEqual(testCase, nnz(startsWith(s.data, "  [product] ")), numel(s.catalogue));
+% DataPool: relative, missing and inside the toolbox are refused, and a
+% missing one is not made
+verifyError(testCase, @() setup_shAnalysis(off{:}, DataPool = "pool"), ...
+    'shAnalysis:setup:pathNotAbsolute');
+verifyError(testCase, @() setup_shAnalysis(off{:}, DataPool = p(5)), ...
+    'shAnalysis:setup:poolNotFolder');
+verifyFalse(testCase, isfolder(p(5)));
 verifyError(testCase, @() setup_shAnalysis(off{:}, ...
     DataPool = root), 'shAnalysis:setup:badDataPool');
-s = setup_shAnalysis(off{:}, DryRun = true, DataPool = p(5));
-verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
-verifyFalse(testCase, ispref('astrobayer', 'dataPool'));
-s = setup_shAnalysis(off{:}, DataPool = p(5));
-verifyEqual(testCase, string(getpref('astrobayer', 'dataPool')), p(5));
-verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
+% an existing pool is inspected, in a dry run and in a run, and NOTHING
+% is kept of it: no preference written, no variable set, no folder made
+mkdir(p(5));
+for dry = [true, false]
+    s = setup_shAnalysis(off{:}, DryRun = dry, DataPool = p(5));
+    verifyEqual(testCase, [s.dataPool, s.dataFolder], [p(5), gf(5)]);
+    verifyEqual(testCase, s.data(1), "Data (pool " + p(5) + ")");
+    verifyEqual(testCase, s.locations, ["SeriesFolder", "MasconFile", ...
+        "GravisFolder", "DDKFolder"] + " = (absent)");
+end
+verifyEqual(testCase, string(getpref('astrobayer', 'dataPool')), p(4));
+verifyEqual(testCase, string(getpref('shAnalysis', 'dataFolder')), p(3));
+verifyEqual(testCase, string(getenv('DATAPOOL')), p(1));
+d = dir(p(5));
+verifyEmpty(testCase, setdiff({d.name}, {'.', '..'}), 'the setup creates nothing');
+for v = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", "SHX_DDK_FOLDER"]
+    verifyEmpty(testCase, getenv(v), v + " is set by nothing since v13.0.0");
+end
+% the catalogue on its own refuses the same two mistakes
+verifyError(testCase, @() shLowLevel.dataCatalogue(DataPool = "pool"), ...
+    'shLowLevel:dataCatalogue:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.dataCatalogue(DataPool = p(2)), ...
+    'shLowLevel:dataCatalogue:poolNotFolder');
 end
 
 function c = keepOldNames()
-% restores READING_DATA_POOL and the old preference shAnalysis/dataFolder
-% as found: v9.0.0 reads neither, and the test sets both to show it
+% restores READING_DATA_POOL and the preferences shAnalysis/dataFolder and
+% astrobayer/dataPool as found: nothing reads them (v9.0.0, v13.0.0), and
+% the test sets all three to show it
 e = getenv('READING_DATA_POOL');
-had = ispref('shAnalysis', 'dataFolder'); v = [];
-if had, v = getpref('shAnalysis', 'dataFolder'); end
-c = onCleanup(@() restoreOldNames(e, had, v));
+names = {'shAnalysis', 'dataFolder'; 'astrobayer', 'dataPool'};
+had = false(1, 2); v = cell(1, 2);
+for k = 1:2
+    had(k) = ispref(names{k, 1}, names{k, 2});
+    if had(k), v{k} = getpref(names{k, 1}, names{k, 2}); end
+end
+c = onCleanup(@() restoreOldNames(e, names, had, v));
 end
 
-function restoreOldNames(e, had, v)
+function restoreOldNames(e, names, had, v)
 setenv('READING_DATA_POOL', e);
-if had
-    setpref('shAnalysis', 'dataFolder', v);
-elseif ispref('shAnalysis', 'dataFolder')
-    rmpref('shAnalysis', 'dataFolder');
+for k = 1:2
+    if had(k)
+        setpref(names{k, 1}, names{k, 2}, v{k});
+    elseif ispref(names{k, 1}, names{k, 2})
+        rmpref(names{k, 1}, names{k, 2});
+    end
 end
 end
 
 function testStandardChainReadsTheTNFolder(testCase)
-%TESTSTANDARDCHAINREADSTHETNFOLDER v6.0.0: standardChain's default
-%   TN-13/TN-14 paths read <dataFolder>/TN, the folder the data pool names
-%   (docs/DATA_POOL.md 6.1) - until v6.0.0 they read <dataFolder>/tn, one
-%   folder on Windows, two on Linux. The files are placed by hand, as a
-%   user does since v8.0.0; then the chain runs on its defaults. The path
-%   it records must be <dataFolder>/TN, compared case-exactly, which
-%   catches the mismatch on Windows too, where the file lookup alone
-%   cannot.
+%TESTSTANDARDCHAINREADSTHETNFOLDER v13.0.0: standardChain looks nothing
+%   up. Until then its TN-13/TN-14 files defaulted to <dataFolder>/TN and
+%   a DDK name to <dataFolder>/DDK; now each is the caller's absolute
+%   path, and a missing one is refused BEFORE any file is read: TN14 true
+%   with no TN14File (noTN14), a Degree1 with no Degree1File (noTN13), a
+%   DDK name with no DDKFolder (noDDKFolder). A pool is set here, with
+%   the TN files in its TN folder, to show that it is not read. The paths
+%   given are the paths recorded.
 d = shxTestDataDir();
 tn14 = 'TN-14_C30_C20_SLR_GSFC.txt'; tn13 = 'TN-13_GEOC_CSR_RL06.3.txt';
 verifyTrue(testCase, isfile(fullfile(d, tn14)), 'missing excerpt: ' + string(tn14));
@@ -1052,47 +1092,67 @@ tnDir = string(fullfile(df, 'TN'));
 mkdir(tnDir);
 copyfile(fullfile(d, tn14), tnDir);
 copyfile(fullfile(d, tn13), tnDir);
+f14 = string(fullfile(tnDir, tn14)); f13 = string(fullfile(tnDir, tn13));
 fol = tempname; mkdir(fol); c3 = onCleanup(@() rmIfFolder(fol)); %#ok<NASGU>
 src = fullfile(d, 'ITSG-Grace2018_n60_2008-04.gfc');
 copyfile(src, fullfile(fol, 'ITSG-Grace2018_n60_2008-04.gfc'));
 copyfile(src, fullfile(fol, 'ITSG-Grace2018_n60_2008-05.gfc'));
-[ts, rep] = shLowLevel.standardChain(fol, Degree1 = "CSR", Filter = "none", ...
-    Quiet = true);
+verifyError(testCase, @() shLowLevel.standardChain(fol, Degree1 = "CSR", ...
+    Filter = "none", Quiet = true), 'shLowLevel:standardChain:noTN14');
+verifyError(testCase, @() shLowLevel.standardChain(fol, TN14File = f14, ...
+    Degree1 = "CSR", Filter = "none", Quiet = true), ...
+    'shLowLevel:standardChain:noTN13');
+verifyError(testCase, @() shLowLevel.standardChain(fol, TN14 = false, ...
+    Degree1 = "none", Filter = "DDK3", Quiet = true), ...
+    'shLowLevel:standardChain:noDDKFolder');
+% a folder that is not a folder is still refused first where it is read
+[ts, rep] = shLowLevel.standardChain(fol, TN14File = f14, Degree1 = "CSR", ...
+    Degree1File = f13, Filter = "none", Quiet = true);
 verifyEqual(testCase, ts.nEpochs, 2);
-verifyTrue(testCase, any(rep.steps == "TN-14 C20/C30 (" + ...
-    string(fullfile(tnDir, tn14)) + ")"), strjoin(rep.steps, " | "));
-verifyTrue(testCase, any(rep.steps == "degree-1 CSR (" + ...
-    string(fullfile(tnDir, tn13)) + ")"), strjoin(rep.steps, " | "));
+verifyTrue(testCase, any(rep.steps == "TN-14 C20/C30 (" + f14 + ")"), ...
+    strjoin(rep.steps, " | "));
+verifyTrue(testCase, any(rep.steps == "degree-1 CSR (" + f13 + ")"), ...
+    strjoin(rep.steps, " | "));
+% a DDK name with its folder: the released name is read from it
+dd = tempname; mkdir(dd); c4 = onCleanup(@() rmIfFolder(dd)); %#ok<NASGU>
+copyfile(fullfile(d, 'Wbd_2-120.a_1d12p_4'), dd);
+[t3, rep3] = shLowLevel.standardChain(fol, TN14 = false, Degree1 = "none", ...
+    Filter = "DDK3", DDKFolder = dd, Truncate = 30, Quiet = true);
+verifyEqual(testCase, t3.nmax, 30);
+verifyTrue(testCase, any(rep3.steps == "filter: DDK3"), strjoin(rep3.steps, " | "));
+W = shLowLevel.readDDK("DDK3", DDKFolder = dd);
+t4 = shLowLevel.standardChain(fol, TN14 = false, Degree1 = "none", ...
+    Filter = W, Truncate = 30, Quiet = true);
+verifyEqual(testCase, t3.Cs, t4.Cs);
 end
 
 function testDataLocationsDefaultBelowTheDataFolder(testCase)
-%TESTDATALOCATIONSDEFAULTBELOWTHEDATAFOLDER v6.6.0: each opt-in data
-%   location resolves environment > preference > a default below
-%   shLowLevel.dataFolder, and the default counts only where it exists -
-%   absent is "", never an error, and nothing is created. The names are
-%   the fetchers' (series/itsg/<release>/monthly/monthly_n96 since
-%   v12.0.0, DDK) and the pool's (GravIS, mascon); the mascon file is the
-%   first .nc by name. SeriesFolder is every ITSG release folder that
-%   exists, ITSG-Grace2018 first, and a value set as a pathsep list comes
-%   back split; the flat series/itsg/monthly of before v12.0.0 is not read. The fixtures'
-%   default is the pool's Fixtures/shAnalysis (v7.0.0), before the
-%   6.6.0 <dataFolder>/test_data, which is read for one release.
-%   testDataDir takes the default before its toolbox fallback, and
-%   setup_shAnalysis reports every location in summary.locations. The
-%   pool variables and preferences and the five locations' variables
-%   and preferences are restored afterwards.
+%TESTDATALOCATIONSDEFAULTBELOWTHEDATAFOLDER v13.0.0: shLowLevel.dataLocation
+%   names four places of the pool layout below <pool>/GravityField, the
+%   pool being the DataPool argument, else DATAPOOL - and nothing else:
+%   the SHX_ variables and the shAnalysis preferences of v6.6.0, set
+%   here, are not read. A place counts only where it exists - absent is
+%   "", never an error, and nothing is created. SeriesFolder is every
+%   ITSG release folder that exists, ITSG-Grace2018 first; the flat
+%   series/itsg/monthly of before v12.0.0 is not read; the mascon file is
+%   the first .nc by name. The test excerpts are the committed folder,
+%   whatever the pool says. setup_shAnalysis reports the four places of a
+%   DataPool it is given.
 names = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder"];
 vars = ["SHX_SERIES_FOLDER", "SHX_MASCON_FILE", "SHX_GRAVIS_FOLDER", ...
         "SHX_DDK_FOLDER"];
 [root, poolBack] = shxTempDataPool(); %#ok<ASGLU>
-pool = fileparts(root);
+pool = string(fileparts(root));
+p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
+% the retired sources, set to an existing folder: they must change nothing
+alt = tempname; mkdir(alt); c2 = onCleanup(@() rmIfFolder(alt)); %#ok<NASGU>
 locBack = keepLocations(names, vars); %#ok<NASGU>
 for k = 1:numel(names)
-    setenv(vars(k), '');
-    if ispref('shAnalysis', char(names(k))), rmpref('shAnalysis', char(names(k))); end
+    setenv(vars(k), alt);
+    setpref('shAnalysis', char(names(k)), alt);
 end
 setenv('DATAPOOL', '');
-% no data folder at all: every location is absent, without an error
+% no pool at all: every location is absent, without an error
 for k = 1:numel(names)
     [p, src] = shLowLevel.dataLocation(names(k));
     verifyEqual(testCase, [p, src], ["", ""], names(k));
@@ -1101,13 +1161,13 @@ end
 excerpts = fullfile(fileparts(fileparts( ...
     which('shLowLevel.testDataDir'))), 'tests', 'data', 'excerpts');
 verifyEqual(testCase, shLowLevel.testDataDir(), excerpts);
-% a data pool whose folders do not exist yet: still absent, none created
+% a pool whose folders do not exist yet: still absent, none created
 setenv('DATAPOOL', pool);
 for k = 1:numel(names)
     verifyEqual(testCase, shLowLevel.dataLocation(names(k)), "", names(k));
 end
 verifyFalse(testCase, isfolder(root));
-% each default, once it is there
+% each place, once it is there
 sub = {fullfile('series', 'itsg', 'ITSG-Grace2018', 'monthly', 'monthly_n96'), ...
     'mascon', 'GravIS', 'DDK'};
 mkdir(fullfile(root, 'series', 'itsg', 'monthly'));    % the old flat folder
@@ -1125,41 +1185,25 @@ for k = 1:numel(names)
     verifyEqual(testCase, [p, src], [want(k), "default"], names(k));
 end
 verifyEqual(testCase, shLowLevel.testDataDir(), excerpts);
-s = setup_shAnalysis(DryRun = true, Quiet = true);
-verifyEqual(testCase, s.locations, names + " = " + want + "   (default)");
+% the argument answers without the variable, and before it
+setenv('DATAPOOL', '');
+verifyEqual(testCase, shLowLevel.dataLocation("DDKFolder", DataPool = pool), want(4));
+setenv('DATAPOOL', alt);
+verifyEqual(testCase, shLowLevel.dataLocation("DDKFolder"), "");
+verifyEqual(testCase, shLowLevel.dataLocation("DDKFolder", DataPool = pool), want(4));
+s = setup_shAnalysis(DryRun = true, Quiet = true, DataPool = pool);
+verifyEqual(testCase, s.locations, names + " = " + want);
 % both releases, in the order Grace2018, operational
 op = string(fullfile(root, 'series', 'itsg', 'ITSG-Grace_operational', ...
     'monthly', 'monthly_n96'));
 mkdir(op);
-[p, src] = shLowLevel.dataLocation("SeriesFolder");
+[p, src] = shLowLevel.dataLocation("SeriesFolder", DataPool = pool);
 verifyEqual(testCase, p, [want(1), op]);
 verifyEqual(testCase, src, "default");
-s = setup_shAnalysis(DryRun = true, Quiet = true);
-verifyEqual(testCase, s.locations(1), "SeriesFolder = " + want(1) + ...
-    pathsep + op + "   (default)");
-% a list set in the environment comes back split; MustExist needs all
-setenv('SHX_SERIES_FOLDER', op + pathsep + want(1));
-verifyEqual(testCase, shLowLevel.dataLocation("SeriesFolder"), [op, want(1)]);
-setenv('SHX_SERIES_FOLDER', op + pathsep + fullfile(tempname, 'nothing'));
-verifyEqual(testCase, shLowLevel.dataLocation("SeriesFolder", MustExist = true), ...
-    [want(1), op]);
-setenv('SHX_SERIES_FOLDER', '');
-% the preference wins over the default, the environment over both
-alt = tempname; mkdir(alt); c2 = onCleanup(@() rmIfFolder(alt)); %#ok<NASGU>
-setpref('shAnalysis', 'DDKFolder', alt);
-[p, src] = shLowLevel.dataLocation("DDKFolder");
-verifyEqual(testCase, [p, src], [string(alt), "preference"]);
-alt2 = tempname; mkdir(alt2); c3 = onCleanup(@() rmIfFolder(alt2)); %#ok<NASGU>
-setenv('SHX_DDK_FOLDER', alt2);
-[p, src] = shLowLevel.dataLocation("DDKFolder");
-verifyEqual(testCase, [p, src], [string(alt2), "environment"]);
-% a set value is returned as given, so a test can name it; MustExist
-% skips it and goes on, as testDataDir does
-gone = fullfile(tempname, 'nothing');
-setenv('SHX_DDK_FOLDER', gone);
-verifyEqual(testCase, shLowLevel.dataLocation("DDKFolder"), string(gone));
-[p, src] = shLowLevel.dataLocation("DDKFolder", MustExist = true);
-verifyEqual(testCase, [p, src], [string(alt), "preference"]);
+s = setup_shAnalysis(DryRun = true, Quiet = true, DataPool = pool);
+verifyEqual(testCase, s.locations(1), "SeriesFolder = " + want(1) + pathsep + op);
+verifyError(testCase, @() shLowLevel.dataLocation("DDKFolder", MustExist = true), ...
+    'MATLAB:TooManyInputs');                     % retired in v13.0.0
 verifyError(testCase, @() shLowLevel.dataLocation("TestDataFolder"), ...
     'MATLAB:validators:mustBeMember');           % retired in v8.0.0
 verifyError(testCase, @() shLowLevel.dataLocation("SeriesFolders"), ...
@@ -1167,47 +1211,53 @@ verifyError(testCase, @() shLowLevel.dataLocation("SeriesFolders"), ...
 end
 
 function testSetupPrintsTheDataCatalogue(testCase)
-%TESTSETUPPRINTSTHEDATACATALOGUE v8.0.0 (PLAN_USER_DATA_LEAN_CI D3):
-%   setup prints, for every product, [ok] with its folder or [missing]
-%   with from/file/to lines; without a pool the head line says how to
-%   set DATAPOOL and the folders are written <pool>/... A product is ok
-%   once a file matching its pattern is in its folder, a series once any
-%   series folder but itsg and GAX holds a .gfc or, as downloaded, the
-%   series' .zip (v9.3.0). Nothing is downloaded,
-%   and since v9.0.0 nothing is moved out of the old fixture folders.
+%TESTSETUPPRINTSTHEDATACATALOGUE The setup's data instructions (v8.0.0,
+%   v13.0.0): for every product where to get it, which files and the
+%   folder it goes to, and that every file stays as downloaded. Without
+%   a DataPool nothing is inspected - every product is "[product]" and
+%   its folder is written <pool>/... - although DATAPOOL is set here.
+%   With one, a product is "[ok]" once a file matching its pattern is in
+%   its folder, else "[missing]"; a series once any series folder but
+%   itsg and GAX holds a .gfc or, as downloaded, the series' .zip
+%   (v9.3.0). Nothing is downloaded, created or moved.
 [df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 pool = string(fileparts(df));
 p0 = path; pathBack = onCleanup(@() path(p0)); %#ok<NASGU>
 off = {'Save', false, 'Docs', false, 'Quiet', true};
-setenv('DATAPOOL', '');
 [cat, L] = shLowLevel.dataCatalogue();
 verifyEqual(testCase, numel(cat), 12);
-verifyEqual(testCase, L(1), "Data (no pool set: setx DATAPOOL <folder>, " + ...
-    "or setup_shAnalysis(DataPool = <folder>))");
-verifyEqual(testCase, nnz(startsWith(L, "  [missing] ")), 12);
+verifyTrue(testCase, startsWith(L(1), "Data (no folder inspected"));
+verifyTrue(testCase, contains(L(2), "as downloaded") && contains(L(3), "downloadData"));
+verifyEqual(testCase, nnz(startsWith(L, "  [product] ")), 12);
+verifyEqual(testCase, nnz(startsWith(L, "  [missing] ")), 0);
 verifyEqual(testCase, nnz(startsWith(L, "            to    <pool>" + filesep + ...
     "GravityField" + filesep)), 12);
-verifyEqual(testCase, numel(L), 1 + 4 * 12);
-% with a pool: missing until a matching file is there, then ok
-setenv('DATAPOOL', pool);
+verifyEqual(testCase, numel(L), 3 + 4 * 12);
+verifyFalse(testCase, any([cat.present]));
 s = setup_shAnalysis(off{:});
+verifyEqual(testCase, s.data, L);
+% with a pool: missing until a matching file is there, then ok
+s = setup_shAnalysis(off{:}, DataPool = pool);
 verifyEqual(testCase, s.data(1), "Data (pool " + pool + ")");
+verifyEqual(testCase, nnz(startsWith(s.data, "  [missing] ")), 12);
 verifyFalse(testCase, any([s.catalogue.present]));
+verifyFalse(testCase, isfolder(df), 'the setup creates no folder');
+look = @() shLowLevel.dataCatalogue(DataPool = pool);
 tn = fullfile(df, 'TN'); mkdir(tn);
 writeText(fullfile(tn, 'README'), "not a TN file");
-verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "tn"));
+verifyFalse(testCase, cat2present(look(), "tn"));
 writeText(fullfile(tn, 'TN-14_C30_C20_SLR_GSFC.txt'), "x");
 % the flat folder of before v12.0.0 does not count; the server's does
 mkdir(fullfile(df, 'series', 'itsg', 'monthly'));
 writeText(fullfile(df, 'series', 'itsg', 'monthly', 'a.gfc'), "x");
-verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "itsgMonthly"));
+verifyFalse(testCase, cat2present(look(), "itsgMonthly"));
 m96 = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly', 'monthly_n96');
 mkdir(m96); writeText(fullfile(m96, 'a.gfc'), "x");
 sx = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly', 'normals_SINEX', 'monthly_n96');
 mkdir(sx); writeText(fullfile(sx, 'a.snx.gz'), "x");
 dk = fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'daily_kalman', 'daily_n40', '2008');
 mkdir(dk); writeText(fullfile(dk, 'b.gfc'), "x");
-[cat, L] = shLowLevel.dataCatalogue();
+[cat, L] = look();
 verifyTrue(testCase, cat2present(cat, "itsgSinex") && cat2present(cat, "itsgDaily"));
 verifyFalse(testCase, cat2present(cat, "itsgBackground"), ...
     'a monthly_n96 or daily file is not a background model');
@@ -1217,19 +1267,19 @@ verifyTrue(testCase, any(L == "  [ok]      " + cat([cat.id] == "tn").name + ...
     "   " + string(tn)));
 mkdir(fullfile(df, 'series', 'COST-G_RL02'));
 writeText(fullfile(df, 'series', 'COST-G_RL02', 'COST-G_RL02.zip'), "x");
-verifyTrue(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"), ...
+verifyTrue(testCase, cat2present(look(), "icgemSeries"), ...
     'a series kept as its downloaded .zip is not present (v9.3.0)');
 delete(fullfile(df, 'series', 'COST-G_RL02', 'COST-G_RL02.zip'));
-verifyFalse(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"));
+verifyFalse(testCase, cat2present(look(), "icgemSeries"));
 writeText(fullfile(df, 'series', 'COST-G_RL02', 'b.gfc'), "x");
-verifyTrue(testCase, cat2present(shLowLevel.dataCatalogue(), "icgemSeries"));
+verifyTrue(testCase, cat2present(look(), "icgemSeries"));
 % no product row asks to unpack or rename anything (v9.3.0)
 verifyEqual(testCase, unique([cat.unpack]), "");
 % the old fixture folder of v6.6.0 is not read: its files stay where
 % they are, and the catalogue does not count them
 old = fullfile(df, 'test_data'); mkdir(old);
 writeText(fullfile(old, 'user.snx'), "user");
-s = setup_shAnalysis(off{:});
+s = setup_shAnalysis(off{:}, DataPool = pool);
 verifyFalse(testCase, isfield(s, 'moved'));
 verifyTrue(testCase, isfile(fullfile(old, 'user.snx')));
 verifyFalse(testCase, isfolder(fullfile(df, 'series', 'itsg', 'sinex')));
@@ -1335,7 +1385,8 @@ fclose(fid);
 end
 
 function c = keepLocations(names, vars)
-% restores the five locations' environment variables and preferences
+% restores the four retired locations' environment variables and
+% preferences (read by nothing since v13.0.0; one test sets them to show it)
 envs = strings(size(vars));
 for k = 1:numel(vars), envs(k) = string(getenv(vars(k))); end
 has = false(size(names)); vals = cell(size(names));
@@ -1798,35 +1849,34 @@ verifyError(testCase, @() shLowLevel.gravisL2B(tmp, tmp), ...
 end
 
 function testGravisChainsRealData(testCase)
-%TESTGRAVISCHAINSREALDATA Opt-in science anchor (SHX_GRAVIS_FOLDER +
-%   SHX_SERIES_FOLDER + SHX_DDK_FOLDER): twsChain must reproduce the
-%   validated Amazonas numbers (guide V8) on the real series. The
-%   numbers belong to the 252 months to 2025.96 that the GravIS portal
-%   series was compared over; SpanEnd keeps the test on that span while
-%   the downloaded series grows (v5.31.3; 259 months moved the amplitude
-%   by 0.02 cm, a span of 247 by 0.09 cm).
-% opt-in via env vars OR persistent MATLAB preferences - the latter
-% survive sessions without touching the environment:
-%   setpref("shAnalysis", "GravisFolder", "E:/.../GravIS") etc.
-% since v6.6.0 also the defaults below the data folder (GravIS/,
-% the ITSG release folders since v12.0.0, DDK/): shLowLevel.dataLocation
+%TESTGRAVISCHAINSREALDATA Realdata science anchor: twsChain must
+%   reproduce the validated Amazonas numbers (guide V8) on the real
+%   series. The numbers belong to the 252 months to 2025.96 that the
+%   GravIS portal series was compared over; SpanEnd keeps the test on
+%   that span while the downloaded series grows (v5.31.3; 259 months
+%   moved the amplitude by 0.02 cm, a span of 247 by 0.09 cm).
+% v13.0.0: the data come from the pool runTest_shAnalysis("deep",
+% DataPool = POOL) names (DATAPOOL for the run) and from nothing else:
+% GravityField/GravIS, GravityField/DDK and the COST-G RL02.1 GSM
+% series twsChain reads (gravisL2B's "GSM-2_*.gfc*"). Without them the
+% test is filtered
 gf = shLowLevel.dataLocation("GravisFolder");
-[sf, sfSource] = shLowLevel.dataLocation("SeriesFolder");
 df = shLowLevel.dataLocation("DDKFolder");
-assumeTrue(testCase, strlength(gf) > 0 && all(strlength(sf) > 0) && strlength(df) > 0, ...
-    ['set SHX_* env vars or setpref("shAnalysis", ...) preferences ' ...
-     '(GravisFolder/SeriesFolder/DDKFolder), or fill their defaults ' ...
-     'below shLowLevel.dataFolder, to enable']);
-% the anchor belongs to the COST-G GSM series twsChain reads (gravisL2B's
-% "GSM-2_*.gfc*"); the default ITSG release folders hold ITSG files, so a
-% default without that series filters - a folder set by hand that lacks it
-% still errors, as before (v6.6.0, found on the local runner)
-if sfSource == "default"
-    assumeNotEmpty(testCase, shLowLevel.seriesFiles(sf, Pattern = "GSM-2_*.gfc*"), ...
-        ['the default series folder ' + strjoin(sf, pathsep) + ' holds no GSM-2_*.gfc* ' ...
-         'files (the COST-G series the anchor was measured on); set ' ...
-         'SeriesFolder to that series to enable']);
-end
+assumeTrue(testCase, strlength(gf) > 0 && strlength(df) > 0, ...
+    ['needs <pool>/GravityField/GravIS and <pool>/GravityField/DDK: run ' ...
+     'runTest_shAnalysis("deep", DataPool = POOL) on a pool that holds ' ...
+     'them (shLowLevel.downloadData("gravis" | "ddk", DataPool = POOL))']);
+% the series the anchor was measured on: COST-G RL02.1, GRACE and GRACE-FO,
+% in the folder downloadData("icgem", ...) gives it (the RL01 and RL02
+% folders are GRACE-FO only and miss the 252 months to 2025.96)
+sf = string(fullfile(char(shLowLevel.dataFolder()), 'series', ...
+    '02_COST-G__COST-G_Grace-Grace-FO_RL02.1'));
+assumeTrue(testCase, isfolder(sf) && ...
+    ~isempty(shLowLevel.seriesFiles(sf, Pattern = "GSM-2_*.gfc*")), ...
+    ['no GSM-2_*.gfc* in <pool>/GravityField/series/' ...
+     '02_COST-G__COST-G_Grace-Grace-FO_RL02.1 (the COST-G series the ' ...
+     'anchor was measured on): shLowLevel.downloadData("icgem", ' ...
+     '"COST-G_Grace-Grace-FO_RL02.1", DataPool = POOL)']);
 kn = readmatrix(fullfile(shxTestDataDir(), ...
     'loadLoveNumbers_Gegout97.txt'), FileType = 'text', NumHeaderLines = 2);
 out = shLowLevel.twsChain(sf, gf, kn = kn, DDKFolder = df, ...
@@ -5306,13 +5356,15 @@ function testDownloadDataGuards(testCase)
 %   machine except the last: a TN fetch from 127.0.0.1:1, which refuses at
 %   once (about 3 s per attempt on Windows, A36), so the transport gives
 %   up after MaxTries = 1 and the failure names httpFailed. The behaviour
-%   on mirrors is in testRobustness/testDownload*.
+%   on mirrors is in testRobustness/testDownload*. Every call names an
+%   existing pool (v13.0.0: without DataPool or Dest the call refuses
+%   with noDataPool first, testDownloadDataNeedsADataPool).
 d = tempname; mkdir(d);
 cl = onCleanup(@() rmIfFolder(d)); %#ok<NASGU>
 empt = fullfile(d, 'empty'); mkdir(empt);
 % the products without a catalogue
 for p = ["tn", "ddk", "gax", "gravis", "loveNumbers", "mascon"]
-    verifyError(testCase, @() shLowLevel.downloadData(p, List = true), ...
+    verifyError(testCase, @() shLowLevel.downloadData(p, List = true, DataPool = d), ...
         'shLowLevel:downloadData:listNotOffered');
 end
 % nothing downloaded lands in the toolbox
@@ -5322,28 +5374,28 @@ verifyError(testCase, @() shLowLevel.downloadData("tn", ...
     'shLowLevel:downloadData:destInToolbox');
 verifyFalse(testCase, isfolder(fullfile(root, 'data', 'TN')));
 % ITSG: the selection and its checks, before any listing
-verifyError(testCase, @() shLowLevel.downloadData("itsg", Quiet = true), ...
+verifyError(testCase, @() shLowLevel.downloadData("itsg", Quiet = true, DataPool = d), ...
     'shLowLevel:downloadData:noSelection');
-verifyError(testCase, @() shLowLevel.downloadData("itsg", ["", ""], Quiet = true), ...
+verifyError(testCase, @() shLowLevel.downloadData("itsg", ["", ""], Quiet = true, DataPool = d), ...
     'shLowLevel:downloadData:noSelection');
-verifyError(testCase, @() shLowLevel.downloadData("itsg", "2010-4", Quiet = true), ...
+verifyError(testCase, @() shLowLevel.downloadData("itsg", "2010-4", Quiet = true, DataPool = d), ...
     'shLowLevel:downloadData:badMonth');
-verifyError(testCase, @() shLowLevel.downloadData("itsg", 1990, Quiet = true), ...
+verifyError(testCase, @() shLowLevel.downloadData("itsg", 1990, Quiet = true, DataPool = d), ...
     'shLowLevel:downloadData:badMonth');
 verifyError(testCase, @() shLowLevel.downloadData("itsg", "2010-04", Nmax = 40, ...
-    Quiet = true), 'shLowLevel:downloadData:badNmax');
+    Quiet = true, DataPool = d), 'shLowLevel:downloadData:badNmax');
 verifyError(testCase, @() shLowLevel.downloadData("itsg", "2010-04", Daily = true, ...
-    Nmax = 96, Quiet = true), 'shLowLevel:downloadData:badNmax');
+    Nmax = 96, Quiet = true, DataPool = d), 'shLowLevel:downloadData:badNmax');
 verifyError(testCase, @() shLowLevel.downloadData("itsg", "all", Daily = true, ...
-    BaseURL = string(empt), Quiet = true), 'shLowLevel:downloadData:allDaily');
+    BaseURL = string(empt), Quiet = true, DataPool = d), 'shLowLevel:downloadData:allDaily');
 verifyError(testCase, @() shLowLevel.downloadData("itsg", "all", ...
     Release = "ITSG-Grace2018", BaseURL = string(empt), ...
     Dest = string(fullfile(d, 'itsg')), Quiet = true), ...
     'shLowLevel:downloadData:emptyFolder');
 verifyError(testCase, @() shLowLevel.downloadData("itsg", List = true, ...
-    BaseURL = string(empt)), 'shLowLevel:downloadData:noITSGRelease');
+    BaseURL = string(empt), DataPool = d), 'shLowLevel:downloadData:noITSGRelease');
 % ICGEM: selection, resolution against a catalogue, the catalogue pages
-verifyError(testCase, @() shLowLevel.downloadData("icgem", Quiet = true), ...
+verifyError(testCase, @() shLowLevel.downloadData("icgem", Quiet = true, DataPool = d), ...
     'shLowLevel:downloadData:noSelection');
 T = table((1:3)', ["01_A"; "01_B"; "01_C"], ["TC"; "TC"; "TD"], ...
     ["Series A"; "Series B"; "Other"], ...
@@ -5351,28 +5403,28 @@ T = table((1:3)', ["01_A"; "01_B"; "01_C"], ["TC"; "TC"; "TD"], ...
     ["u1"; "u2"; "u3"], ["z1"; "z2"; "z3"], 'VariableNames', ...
     {'idx', 'group', 'center', 'series', 'path', 'url', 'zip'});
 verifyError(testCase, @() shLowLevel.downloadData("icgem", "no_such_series", ...
-    Catalogue = T, Quiet = true), 'shLowLevel:downloadData:notFound');
+    Catalogue = T, Quiet = true, DataPool = d), 'shLowLevel:downloadData:notFound');
 verifyError(testCase, @() shLowLevel.downloadData("icgem", ["no_a", "no_b"], ...
-    Catalogue = T, Quiet = true), 'shLowLevel:downloadData:notFound');
+    Catalogue = T, Quiet = true, DataPool = d), 'shLowLevel:downloadData:notFound');
 verifyError(testCase, @() shLowLevel.downloadData("icgem", "Series", ...
-    Catalogue = T, Quiet = true), 'shLowLevel:downloadData:ambiguous');
+    Catalogue = T, Quiet = true, DataPool = d), 'shLowLevel:downloadData:ambiguous');
 verifyError(testCase, @() shLowLevel.downloadData("icgem", 7, ...
-    Catalogue = T, Quiet = true), 'shLowLevel:downloadData:badIdx');
+    Catalogue = T, Quiet = true, DataPool = d), 'shLowLevel:downloadData:badIdx');
 verifyError(testCase, @() shLowLevel.downloadData("icgem", ...
     table("m", 'VariableNames', {'name'}), Dest = string(d), Quiet = true), ...
     'shLowLevel:downloadData:badRow');
 pg = fullfile(d, 'page.html');
 fid = fopen(pg, 'w'); fprintf(fid, '<html><body>nothing here</body></html>\n'); fclose(fid);
 verifyError(testCase, @() shLowLevel.downloadData("icgem", List = true, ...
-    BaseURL = string(pg)), 'shLowLevel:downloadData:parseFailed');
+    BaseURL = string(pg), DataPool = d), 'shLowLevel:downloadData:parseFailed');
 verifyError(testCase, @() shLowLevel.downloadData("icgem", "01_A/TC/Series A", ...
-    List = true, BaseURL = string(pg)), 'shLowLevel:downloadData:noSeriesFiles');
+    List = true, BaseURL = string(pg), DataPool = d), 'shLowLevel:downloadData:noSeriesFiles');
 % a catalogue page read from a file: the series and their archive links
 fid = fopen(pg, 'w');
 fprintf(fid, ['<a href="/sp/01_GRACE/CSR/CSR%%20Release%%2006">x</a>\n' ...
     '<a href="/sp/02_COST-G_/COST-G_RL02">y</a>\n']);
 fclose(fid);
-Tc = shLowLevel.downloadData("icgem", List = true, BaseURL = string(pg));
+Tc = shLowLevel.downloadData("icgem", List = true, BaseURL = string(pg), DataPool = d);
 verifyEqual(testCase, Tc.center, ["CSR"; "COST-G"]);
 verifyEqual(testCase, Tc.zip(2), "https://icgem.gfz.de/getseries/02_COST-G_/COST-G_RL02");
 % GAX: an unknown product, before any listing
@@ -5390,15 +5442,15 @@ verifyError(testCase, @() shLowLevel.downloadData("mascon", ...
 verifyError(testCase, @() shLowLevel.downloadData("mascon", "mascons.zip", ...
     Dest = string(d), Quiet = true), 'shLowLevel:downloadData:badMasconName');
 verifyError(testCase, @() shLowLevel.downloadData("all", ["tn", "jpl"], ...
-    Quiet = true), 'shLowLevel:downloadData:badAllProduct');
+    Quiet = true, DataPool = d), 'shLowLevel:downloadData:badAllProduct');
 verifyError(testCase, @() shLowLevel.downloadData("all", Dest = string(d), ...
     Quiet = true), 'shLowLevel:downloadData:allOption');
 verifyError(testCase, @() shLowLevel.downloadData("all", Release = "RL06.3", ...
-    Quiet = true), 'shLowLevel:downloadData:allOption');
-verifyError(testCase, @() shLowLevel.downloadData("all", List = true), ...
+    Quiet = true, DataPool = d), 'shLowLevel:downloadData:allOption');
+verifyError(testCase, @() shLowLevel.downloadData("all", List = true, DataPool = d), ...
     'shLowLevel:downloadData:allOption');
 verifyError(testCase, @() shLowLevel.downloadData("all", ...
-    BaseURL = "https://example.org/mirror", Quiet = true), ...
+    BaseURL = "https://example.org/mirror", Quiet = true, DataPool = d), ...
     'shLowLevel:downloadData:allOption');
 % DDK: a PRESENT file whose refresh does not parse stays as it was
 mir = fullfile(d, 'mirror'); mkdir(mir);
@@ -5418,7 +5470,7 @@ verifyEmpty(testCase, f);
 verifyNumElements(testCase, iTN.failed, 1);
 verifyTrue(testCase, contains(iTN.failed, "shLowLevel:downloadData:httpFailed") ...
     && contains(iTN.failed, "after 1 attempts"), iTN.failed);
-verifyError(testCase, @() shLowLevel.downloadData("tn", MaxTries = 0), ...
+verifyError(testCase, @() shLowLevel.downloadData("tn", MaxTries = 0, DataPool = d), ...
     'MATLAB:validators:mustBePositive');
 end
 
@@ -7738,7 +7790,7 @@ verifyFalse(testCase, any(startsWith(names, shxTestTier("realdata")) & ...
 end
 
 function testSharedStateWritersRunSerially(testCase)
-% 12.3.2: runAllTests runs a test serially when it writes what every worker
+% 12.3.2: the test entry point (runTest_shAnalysis) runs a test serially when it writes what every worker
 % shares; shxWritesSharedState decides, through local functions at any
 % depth, comments removed. Fault-injected by construction: each writer is
 % one case, and the plain test next to them must stay parallel.
@@ -7803,4 +7855,175 @@ real = fullfile(testCase.TestData.root, 'tests', 'testContract.m');
 verifyEqual(testCase, shxWritesSharedState(real, ...
     ["testDataFolderResolvesThePool" "testEveryTierPrefixMatchesATest"]), ...
     [true false]);
+end
+
+% ---- v13.0.0: the unified setup, test entry point and absolute paths ----
+function testReadersTakeAbsolutePathsOnly(testCase)
+%TESTREADERSTAKEABSOLUTEPATHSONLY v13.0.0 (docs/DATA_POOL.md section 1):
+%   a reader is given its FILE as an absolute path or as a bare file
+%   name which() finds on the MATLAB path - the current folder included,
+%   which MATLAB searches first (Matthias, 2026-12-11: "A filename on the
+%   Matlab path shall be fine"). A bare name is read from that one full
+%   path; a name with a folder part, a drive-relative name, "~", "" and
+%   a bare name nowhere on the path are refused with the reader's own
+%   pathNotAbsolute. FOLDERS stay absolute: a series folder, a wildcard
+%   pattern and DataPool are refused relative. The test runs inside the
+%   excerpt folder, so every bare name below is found there.
+d = testCase.TestData.dataDir;
+old = cd(d); back = onCleanup(@() cd(old)); %#ok<NASGU>
+gfc = "ITSG-Grace2018_n60_2008-04.gfc";
+assertTrue(testCase, isfile(gfc), 'the excerpt must be in the current folder');
+% a bare name on the path reads the same file as its full path
+verifyEqual(testCase, shLowLevel.shReadGFC(gfc), ...
+    shLowLevel.shReadGFC(fullfile(d, gfc)));
+g = shCoefficients.read(gfc);
+verifyEqual(testCase, g.C, shCoefficients.read(fullfile(d, gfc)).C);
+tn = "TN-14_C30_C20_SLR_GSFC.txt";
+verifyEqual(testCase, shLowLevel.readTN14(tn), shLowLevel.readTN14(fullfile(d, tn)));
+verifyEqual(testCase, shLowLevel.readTN13("TN-13_GEOC_CSR_RL06.3.txt"), ...
+    shLowLevel.readTN13(fullfile(d, "TN-13_GEOC_CSR_RL06.3.txt")));
+snx = "ITSG-Grace2018_n96_2008-04_head12.snx";
+verifyEqual(testCase, shLowLevel.readSINEX(snx).x, ...
+    shLowLevel.readSINEX(fullfile(d, snx)).x);
+verifyEqual(testCase, shLowLevel.readLoveNumbers("loadLoveNumbers_Gegout97.txt").kn, ...
+    shLowLevel.readLoveNumbers(fullfile(d, "loadLoveNumbers_Gegout97.txt")).kn);
+nm = shLowLevel.ddkNames();
+verifyEqual(testCase, shLowLevel.readDDK(nm(3)).blocks, ...
+    shLowLevel.readDDK(fullfile(d, char(nm(3)))).blocks);
+% a bare name nowhere on the path, and every name with a folder part
+verifyError(testCase, @() shLowLevel.shReadGFC("zz_no_such_file.gfc"), ...
+    'shLowLevel:shReadGFC:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readSHM("zz_no_such_GSM-2_x.gz"), ...
+    'shLowLevel:readSHM:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readSINEX("./" + snx), ...
+    'shLowLevel:readSINEX:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readTN13("./TN-13_GEOC_CSR_RL06.3.txt"), ...
+    'shLowLevel:readTN13:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readLoveNumbers( ...
+    "./loadLoveNumbers_Gegout97.txt"), ...
+    'shLowLevel:readLoveNumbers:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readMascon("zz_no_such_mascon.nc"), ...
+    'shLowLevel:readMascon:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readGrid("zz_no_such_grid.nc"), ...
+    'shLowLevel:readGrid:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readDDK("./" + nm(3)), ...
+    'shLowLevel:readDDK:pathNotAbsolute');
+for rel = ["./" + tn, "..\" + tn, "sub/" + tn, "C:" + tn, "~/" + tn, ""]
+    verifyError(testCase, @() shLowLevel.readTN14(rel), ...
+        'shLowLevel:readTN14:pathNotAbsolute', "<" + rel + ">");
+end
+% folders stay absolute: a series folder, a pattern, DataPool
+verifyError(testCase, @() shLowLevel.seriesFiles("."), ...
+    'shLowLevel:seriesFiles:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.seriesFiles(d, DataPool = "pool"), ...
+    'shLowLevel:seriesFiles:pathNotAbsolute');
+verifyError(testCase, @() shSeries.fromFolder("."), ...
+    'shSeries:read:pathNotAbsolute');
+verifyError(testCase, @() shSeries.read("ITSG-Grace*_n60_*.gfc"), ...
+    'shSeries:read:pathNotAbsolute');
+% a basin file: absolute, a shipped name, else a bare name on the path;
+% a name with a folder part is not resolved
+tmp = tempname; mkdir(tmp); c2 = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
+copyfile(fullfile(char(shLowLevel.shippedGravisFolder()), 'basins_rivbas.json'), ...
+    fullfile(tmp, 'mine.json'));
+cd(tmp);
+ref = shLowLevel.readBasin("Elbe");           % the shipped file, by name
+[la, lo] = ndgrid(48:0.5:54, 8:0.5:16);
+for f = ["mine.json", string(fullfile(tmp, 'mine.json'))]
+    reg = shLowLevel.readBasin("Elbe", File = f);
+    verifyEqual(testCase, reg(la, lo), ref(la, lo), f);
+end
+verifyGreaterThan(testCase, nnz(ref(la, lo)), 0);
+verifyError(testCase, @() shLowLevel.readBasin("Elbe", File = "./mine.json"), ...
+    'shLowLevel:readBasin:missingFile');
+end
+
+function testDownloadDataNeedsADataPool(testCase)
+%TESTDOWNLOADDATANEEDSADATAPOOL v13.0.0: shLowLevel.downloadData is told
+%   where the files go - DataPool, the pool's existing root, or Dest -
+%   and looks no pool up: with DATAPOOL set and neither given, every
+%   product refuses (noDataPool) and nothing is written. A relative
+%   DataPool or Dest is refused, and a pool root that does not exist is
+%   refused and not made. With the pool given, a product lands in its
+%   folder below <pool>/GravityField.
+[df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
+pool = string(fileparts(df));
+for p = ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers", ...
+        "mascon", "all"]
+    verifyError(testCase, @() shLowLevel.downloadData(p, Quiet = true), ...
+        'shLowLevel:downloadData:noDataPool', p);
+end
+verifyError(testCase, @() shLowLevel.downloadData("tn", Check = true), ...
+    'shLowLevel:downloadData:noDataPool');
+d0 = dir(pool);
+verifyEmpty(testCase, setdiff({d0.name}, {'.', '..'}), 'nothing was written');
+verifyError(testCase, @() shLowLevel.downloadData("tn", DataPool = "pool"), ...
+    'shLowLevel:downloadData:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.downloadData("tn", Dest = "out"), ...
+    'shLowLevel:downloadData:pathNotAbsolute');
+gone = fullfile(pool, "nothing");
+verifyError(testCase, @() shLowLevel.downloadData("tn", DataPool = gone), ...
+    'shLowLevel:downloadData:poolNotFolder');
+verifyFalse(testCase, isfolder(gone), 'the pool root is never created');
+% with the pool: the DDK lane, from a local mirror, into <pool>/GravityField/DDK
+mir = tempname; mkdir(mir); c2 = onCleanup(@() rmIfFolder(mir)); %#ok<NASGU>
+nm = shLowLevel.ddkNames();
+copyfile(fullfile(testCase.TestData.dataDir, char(nm(3))), mir);
+setenv('DATAPOOL', '');                  % and without the variable
+[f, info] = shLowLevel.downloadData("ddk", 3, DataPool = pool, ...
+    BaseURL = mir, Quiet = true);
+verifyEqual(testCase, f, string(fullfile(df, 'DDK', char(nm(3)))));
+verifyEqual(testCase, info.dest, string(fullfile(df, 'DDK')));
+verifyTrue(testCase, isfile(f));
+C = shLowLevel.dataCatalogue(DataPool = pool);
+verifyTrue(testCase, C([C.id] == "ddk").present);
+W = shLowLevel.readDDK("DDK3", DDKFolder = info.dest);
+verifyEqual(testCase, W.nmax, 30);       % the excerpt, cut to degree 30
+end
+
+function testRunTestIsTheOneTestEntryPoint(testCase)
+%TESTRUNTESTISTHEONETESTENTRYPOINT v13.0.0: setup_shAnalysis.m and
+%   runTest_shAnalysis.m exist once, in the toolbox root, and the names
+%   they replace are gone. The entry point refuses an unknown tier (the
+%   old tiers included), a pool with the fast tier, and a pool that is
+%   relative or missing - before anything runs. Read from the source:
+%   it calls the setup without saving and puts the path and DATAPOOL
+%   back; and no file of the toolbox reads or writes a preference or an
+%   environment variable, but for the pool helper and the entry point,
+%   which read DATAPOOL.
+root = testCase.TestData.root;
+d = [dir(fullfile(root, '*.m')); dir(fullfile(root, '+shLowLevel', '**', '*.m')); ...
+     dir(fullfile(root, 'tests', '*.m')); dir(fullfile(root, 'tools', '**', '*.m'))];
+names = string({d.name}); folders = string({d.folder});
+for n = ["setup_shAnalysis.m", "runTest_shAnalysis.m"]
+    verifyEqual(testCase, folders(names == n), string(root), n);
+end
+verifyFalse(testCase, any(ismember(lower(names), ["runalltests.m", ...
+    "run_all_tests.m", "shanalysis_setup.m", "install_shanalysis.m"])));
+verifyError(testCase, @() runTest_shAnalysis("speed"), 'shAnalysis:runTest:badTier');
+verifyError(testCase, @() runTest_shAnalysis("all"), 'shAnalysis:runTest:badTier');
+verifyError(testCase, @() runTest_shAnalysis("fast", DataPool = tempdir), ...
+    'shAnalysis:runTest:poolWithFast');
+verifyError(testCase, @() runTest_shAnalysis("deep", DataPool = "pool"), ...
+    'shAnalysis:runTest:pathNotAbsolute');
+verifyError(testCase, @() runTest_shAnalysis("deep", ...
+    DataPool = fullfile(tempname, 'nothing')), 'shAnalysis:runTest:poolNotFolder');
+strip = @(f) regexprep(fileread(f), '%[^\n]*', '');
+code = strip(fullfile(root, 'runTest_shAnalysis.m'));
+verifyTrue(testCase, contains(code, "setup_shAnalysis(Save = false, Docs = false"));
+verifyTrue(testCase, contains(code, "path(path0)") && ...
+    contains(code, "setenv('DATAPOOL', pool0)"));
+lib = d(startsWith(folders, fullfile(root, '+shLowLevel')) | folders == string(root));
+for k = 1:numel(lib)
+    c = strip(fullfile(lib(k).folder, lib(k).name));
+    verifyEmpty(testCase, regexp(c, '\<(getpref|setpref|ispref|addpref|rmpref)\s*\(', ...
+        'match', 'once'), lib(k).name + " touches a preference");
+    if ~ismember(lib(k).name, {'dataPool.m', 'runTest_shAnalysis.m'})
+        verifyEmpty(testCase, regexp(c, '\<(getenv|setenv)\s*\(', 'match', 'once'), ...
+            lib(k).name + " touches an environment variable");
+    end
+end
+verifyEqual(testCase, numel(regexp(strip(fullfile(root, '+shLowLevel', ...
+    'dataPool.m')), 'getenv\(''(\w+)''\)', 'tokens')), 2, ...
+    'dataPool reads DATAPOOL, twice, and nothing else');
 end

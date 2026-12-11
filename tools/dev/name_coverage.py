@@ -38,9 +38,10 @@ sys.path.insert(0, _HERE)
 # Entities deliberately not named in any test, each with the reason it
 # cannot be. Keep this empty unless there is no way to name the entity in
 # executable test code; "it is hard to test" is not a reason to be here.
+# (Until 13.0.0 the test runner, runAllTests, was the one entry. Its
+# successor runTest_shAnalysis is named: testContract drives its guards,
+# which refuse before anything runs.)
 ALLOW = {
-    "runAllTests": "the test runner itself - naming it inside the suite "
-                   "it runs would recurse",
 }
 
 

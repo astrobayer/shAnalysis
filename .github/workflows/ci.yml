@@ -31,6 +31,12 @@
 # with the input 'tier'. tests/shxTestTier.m is the one list. The fixture
 # tag is no longer checked out.
 #
+# v13.0.0 (2026-12-11, ci-admin CI_GUIDE D-28): the test entry point is
+# runTest_shAnalysis(tier) in the repository root, and the input 'tier'
+# is fast or deep: deep runs the fast tier, then realdata (the runner's
+# DATAPOOL) and speed. tests/shxTestTier.m still lists which test is
+# which. The log is tests/runTest_shAnalysis_results.txt.
+#
 # v2.7.0 (2026-09-05): matrix target switched from ubuntu-latest to
 # self-hosted (repo owner's runner). Set up MATLAB is now conditional
 # on matrix.os and skipped for self-hosted; a fast MATLAB-on-PATH probe
@@ -96,9 +102,9 @@ on:
   workflow_dispatch:
     inputs:
       tier:
-        description: "Test tier (tests/shxTestTier.m): fast = what a pull request runs; realdata = the tests that read the runner's pool; speed = budgets, benchmarks and studies"
+        description: "Test tier of runTest_shAnalysis (tests/shxTestTier.m is the list): fast = what a pull request runs, no data pool; deep = fast, then the realdata tests on the runner's DATAPOOL and the speed tier"
         type: choice
-        options: [fast, realdata, speed]
+        options: [fast, deep]
         default: fast
       profile:
         description: "WP10: profile the main lanes (tools/dev/profileChains.m) instead of running tests; the CSV is in the artifacts"
@@ -172,7 +178,7 @@ jobs:
         tests/perf_log.csv
         tests/closedloop_log.csv
         tests/profile_log.csv
-        tests/runAllTests_results.txt
+        tests/runTest_shAnalysis_results.txt
       command: |
         setenv('SHX_CLOSEDLOOP_NMAX', '${{ github.event.inputs.closed_loop_nmax }}');
         setenv('SHX_CLOSEDLOOP_MONTHS', '${{ github.event.inputs.closed_loop_months }}');
@@ -208,11 +214,13 @@ jobs:
             addpath(fullfile(pwd, 'tools', 'dev'));
             profileChains(Out = fullfile('tests', 'profile_log.csv'));
         else
-            % 12.3.2: runAllTests is the one selection (tests/shxTestTier.m)
-            % and runs the fast and realdata tiers on a pool of workers.
-            addpath('tests');
+            % 13.0.0: runTest_shAnalysis is THE test entry point. It calls
+            % setup_shAnalysis(Save = false) itself, selects by
+            % tests/shxTestTier.m, runs the fast and realdata tests on a
+            % pool of workers and restores the path and DATAPOOL. The fast
+            % tier clears DATAPOOL for the run; "deep" reads the runner's.
             tier = "${{ inputs.tier || 'fast' }}";
-            results = runAllTests(Tier = tier);
+            results = runTest_shAnalysis(tier);
             disp(table(results));
             assertSuccess(results);
         end

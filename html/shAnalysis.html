@@ -5,7 +5,7 @@
 <body><div class="content">
 <span class="tag">Toolbox</span>
 <h1>shAnalysis &mdash; overview</h1>
-<p class="ver">Version 12.3.2 &mdash; the toolbox version is defined in
+<p class="ver">Version 13.0.0 &mdash; the toolbox version is defined in
 <code class="inline">Contents.m</code> and reported by
 <code class="inline">shLowLevel.version</code> and MATLAB's
 <code class="inline">ver</code>.</p>
@@ -87,11 +87,12 @@ and OBP chains that reproduce GravIS.</td></tr>
 </table>
 
 <h2>Validation</h2>
-<p><code class="inline">runAllTests</code> executes five suites: numerical correctness (golden and
+<p><a href="ref/runTest_shAnalysis.html">runTest_shAnalysis</a>, the one test entry point
+(<code class="inline">"fast"</code> by default, <code class="inline">"deep"</code> for everything), executes five suites: numerical correctness (golden and
 analytic values), API contract (error identifiers, immutability, dimensions), robustness (NaN
 stacks, degenerate basins, corrupted files, poles), science (regression against values published
-outside the toolbox) and performance (speed budgets measured per machine). Seven opt-in tests run
-on real data you point them at (<a href="setup.html">setup_shAnalysis</a>). The v1 legacy suite went with <code class="inline">compat/</code>
+outside the toolbox) and performance (speed budgets measured per machine). Ten realdata tests run
+on the data pool you name, <code class="inline">runTest_shAnalysis("deep", DataPool = ...)</code> (<a href="setup.html">setup_shAnalysis</a>). The v1 legacy suite went with <code class="inline">compat/</code>
 in v3.0.0. Every numerical method was cross-validated in Python (numpy/scipy) before the MATLAB
 implementation, and every field failure since has been converted into a fixture plus a contract
 test. The suite is CI-safe: the tests of every change read only the excerpts committed in

@@ -25,6 +25,7 @@ arguments
     opts.Release (1,1) string = "RL06.3"
     opts.Update (1,1) logical = false
     opts.Dest (1,1) string = ""
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
     opts.BaseURL (1,1) string = ""
     opts.Proxy (1,1) string = ""
     opts.Timeout (1,1) double = 60
@@ -36,7 +37,7 @@ end
 hopt = retryOptions(opts);
 dest = opts.Dest;
 if strlength(dest) == 0
-    dest = string(fullfile(shLowLevel.dataFolder(), 'TN'));
+    dest = string(fullfile(opts.DataFolder, 'TN'));
 end
 if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 base = opts.BaseURL;

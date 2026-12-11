@@ -78,8 +78,10 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %             rms(residual) <= Tau * NoiseLevel. Values of 1.2 to 1.5
 %             land nearest the optimum, 1.0 slightly overfits
 %     Filter ("gauss300")  the chain the DATA saw: "none" |
-%             "gauss<radiusKm>" | "DDKn" | a W struct from
-%             shLowLevel.readDDK / shLowLevel.designFilter. Getting this
+%             "gauss<radiusKm>" | a W struct from
+%             shLowLevel.readDDK / shLowLevel.designFilter (a DDK as its W
+%             struct, readDDK("DDK3", DDKFolder = F): a DDK name is
+%             not taken since v13.0.0, no folder is looked up). Getting this
 %             wrong is the one way to make the correction meaningless -
 %             it must be the filter actually applied to the data
 %     Mask ([])  (nLat x nLon) logical  confine the solution to these
@@ -195,7 +197,8 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %   Error identifiers
 %     shLowLevel:leakageCorrect:badFilter
 %         Filter is refused by shLowLevel.filterSpec: it is not a W
-%         struct, "none", "gauss<radiusKm>" or "DDK1" to "DDK8"
+%         struct, "none" or "gauss<radiusKm>" (a DDK name is refused
+%         since v13.0.0: pass the W struct shLowLevel.readDDK returns)
 %     shLowLevel:leakageCorrect:badMask
 %         Mask does not have the size of grid
 %     shLowLevel:leakageCorrect:badNmax

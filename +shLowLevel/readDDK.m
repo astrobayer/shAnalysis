@@ -8,11 +8,15 @@ function W = readDDK(source, opts)
 %   Gaussian smoothing and the usual benchmark against tvANS.
 %
 %   Accepted SOURCE forms:
-%     "DDK1".."DDK8"       the filter's name: the file is looked up in
-%                          the DDK folder only (v8.0.0;
-%                          shLowLevel.dataLocation("DDKFolder"), default
-%                          <dataFolder>/DDK); fetch it there with
-%                          shLowLevel.downloadData("ddk", n)
+%     "DDK1".."DDK8"       the filter's name, with DDKFolder = the
+%                          absolute folder holding the released Wbd
+%                          files: the file of that name is read from
+%                          it. Nothing is looked up (v13.0.0): without
+%                          DDKFolder a name is refused. In a data pool
+%                          the folder is <pool>/GravityField/DDK
+%                          (shLowLevel.dataLocation("DDKFolder")), filled
+%                          by shLowLevel.downloadData("ddk", n,
+%                          DataPool = POOL)
 %     binary Wbd file      the released filter files (Rietbroek/Kusche
 %                          'BIN' format, type BDFULLV0), e.g.
 %                          Wbd_2-120.a_1d12p_4 from
@@ -24,6 +28,10 @@ function W = readDDK(source, opts)
 %                          DDK number -> file:  DDK1=a_1d14p_4,
 %                          DDK2=1d13, DDK3=1d12, DDK4=5d11, DDK5=1d11,
 %                          DDK6=5d10, DDK7=1d10, DDK8=5d9.
+%                          A file is named by its ABSOLUTE path, or
+%                          by a bare name which() finds on the MATLAB
+%                          path (v13.0.0); so are the .mat and ASCII
+%                          forms.
 %     .mat file / struct   container layout below (converted once via
 %                          W = shLowLevel.readDDK('Wbd_...'); save ddk3.mat W)
 %     ASCII file           the documented plain-text exchange layout:
@@ -40,6 +48,9 @@ function W = readDDK(source, opts)
 %               filterSH behavior for inputs with nmax below the
 %               filter's Lmax). Required to apply an Lmax-120 DDK to
 %               n96 series without an nmaxMismatch error.
+%     DDKFolder ("")  (1,1) string  the absolute folder of the released
+%               Wbd files; required for, and used only by, the name
+%               form "DDK1".."DDK8"
 %
 %   Container layout (returned / expected in .mat):
 %     W.nmax    (1,1) double
@@ -90,15 +101,24 @@ function W = readDDK(source, opts)
 %         the file does not exist or cannot be opened
 %     shLowLevel:readDDK:noData
 %         the ASCII file holds no block
+%     shLowLevel:readDDK:noDDKFolder
+%         a DDK name was given without DDKFolder: nothing looks the
+%         folder up, give DDKFolder = <absolute folder> or the file itself
 %     shLowLevel:readDDK:notInPool
-%         the named DDK file is not in the DDK folder (<dataFolder>/DDK, or
-%         SHX_DDK_FOLDER / the DDKFolder preference); fetch it with
-%         shLowLevel.downloadData("ddk", n) (v8.0.0, was notFetched)
+%         the named DDK file is not in DDKFolder; fetch it with
+%         shLowLevel.downloadData("ddk", n, DataPool = POOL) (v8.0.0,
+%         was notFetched)
+%     shLowLevel:readDDK:pathNotAbsolute
+%         SOURCE (a file) is neither an absolute path nor a bare name
+%         on the MATLAB path, or DDKFolder (a folder) is not absolute
 %
-%   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+%   Developed by Matthias Weigelt with the help of Claude (Fable 5);
+%   absolute paths and DDKFolder by Claude (Fable 5.2), 2026-12-11
+%   14:40 UTC (v13.0.0).
 arguments
     source
     opts.Nmax double {mustBeScalarOrEmpty, mustBeNmaxOrNone} = []
+    opts.DDKFolder (1,1) string = ""
 end
 if isscalar(opts.Nmax) && isnan(opts.Nmax)
     opts.Nmax = [];                    % NaN: no truncation, like []
@@ -106,8 +126,18 @@ end
 rejectUnknownDDKName(source);
 if (ischar(source) || isstring(source)) && ...
         ~isempty(regexp(char(source), '^[Dd][Dd][Kk][1-8]$', 'once'))
-    W = readDDKByName(char(source), opts.Nmax);
+    W = readDDKByName(char(source), opts.Nmax, opts.DDKFolder);
     return
+end
+if (ischar(source) || isstring(source)) && isscalar(string(source))
+    [source, isOk] = resolveDataFile(source);
+    if ~isOk
+        error('shLowLevel:readDDK:pathNotAbsolute', ...
+            ['"%s" is neither an absolute path nor a file name found on ' ...
+             'the MATLAB path. A filter file is named by its full path or ' ...
+             'by a bare name which() finds; a name with a folder part is ' ...
+             'not resolved against the current folder.'], string(source));
+    end
 end
 if isstruct(source)
     W = source;
@@ -145,29 +175,33 @@ if (ischar(source) || isstring(source)) && isscalar(string(source)) && ...
 end
 end
 
-function W = readDDKByName(sc, nmax)
-%READDDKBYNAME Read the named filter "DDK<n>" (n = 1..8) from the DDK folder.
-%   Name form (v2.4.1): resolved in the DDK location only (v8.0.0;
-%   shLowLevel.dataLocation("DDKFolder"), default <dataFolder>/DDK). The
-%   committed test excerpt is cut to degree 30 and is never a fallback: a
-%   named filter is the released one or an error, not a truncated one.
+function W = readDDKByName(sc, nmax, ddkFolder)
+%READDDKBYNAME Read the named filter "DDK<n>" (n = 1..8) from DDKFOLDER.
+%   The folder is the caller's (v13.0.0): no pool, variable or preference
+%   is read. The committed test excerpt is cut to degree 30 and is never
+%   a fallback: a named filter is the released one or an error.
 k = str2double(sc(4));
 fn = shLowLevel.ddkNames(); fn = fn(k);
-dd = shLowLevel.dataLocation("DDKFolder");
-cand = strings(0, 1);
-if strlength(dd) > 0
-    cand = string(fullfile(char(dd), fn));
+if strlength(ddkFolder) == 0
+    error('shLowLevel:readDDK:noDDKFolder', ...
+        ['%s names a filter, not a file: give DDKFolder = <the absolute ' ...
+         'folder holding %s>, or the file''s absolute path. In a data ' ...
+         'pool the folder is <pool>/GravityField/DDK ' ...
+         '(shLowLevel.dataLocation("DDKFolder")).'], upper(sc), char(fn));
 end
-hit = cand(arrayfun(@isfile, cand));
-if isempty(hit)
+if ~isAbsPath(ddkFolder)
+    error('shLowLevel:readDDK:pathNotAbsolute', ...
+        'DDKFolder "%s" is not an absolute path.', ddkFolder);
+end
+f = string(fullfile(char(ddkFolder), char(fn)));
+if ~isfile(f)
     error('shLowLevel:readDDK:notInPool', ...
         ['%s (%s) is not in the DDK folder (%s).\nFetch it with ' ...
-         'shLowLevel.downloadData("ddk", %d) (source: ' ...
+         'shLowLevel.downloadData("ddk", %d, DataPool = POOL) (source: ' ...
          'github.com/strawpants/GRACE-filter, data/DDK).'], ...
-        upper(sc), char(fn), ...
-        char(ternary(strlength(dd) > 0, dd, "no data pool set")), k);
+        upper(sc), char(fn), char(ddkFolder), k);
 end
-W = shLowLevel.readDDK(hit(1), Nmax = nmax);
+W = shLowLevel.readDDK(f, Nmax = nmax);
 end
 
 function W = readDDKAscii(source, W)

@@ -66,7 +66,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "+shLowLevel")
 HTML = os.path.join(ROOT, "html")
 GUIDE_SRC = os.path.join(ROOT, "tools", "dev", "make_guide.py")
-ROOT_FUNCS = ["setup_shAnalysis.m", "runAllTests.m", "demo_shAnalysis.m"]
+ROOT_FUNCS = ["setup_shAnalysis.m", "runTest_shAnalysis.m", "demo_shAnalysis.m"]
 CLASSES = ["shCoefficients.m", "shSeries.m", "shClimatology.m"]
 
 # "Name=Value" is MATLAB's own signature placeholder, not a real option

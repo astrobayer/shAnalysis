@@ -9,18 +9,25 @@
 tests read. <b>The setup downloads nothing</b> <span class="tag">v8.0.0</span>: you place the
 data in the pool, and <a href="setup.html">setup_shAnalysis</a> prints where. One function downloads,
 when you call it: <a href="ref/shLowLevel_downloadData.html">shLowLevel.downloadData</a>
-<span class="tag">v9.1.0</span>.</p>
+<span class="tag">v9.1.0</span>. <b>Nothing is looked up</b> <span class="tag">v13.0.0</span>: every
+function that reads data takes the absolute path of its folder, and of a file its absolute
+path or a bare file name on the MATLAB path, and
+<code class="inline">downloadData</code> is told the pool.</p>
 
 <h2>shLowLevel.downloadData <span class="tag">v9.1.0</span></h2>
-<pre>shLowLevel.downloadData("itsg", "all");               % every ITSG month at n96
-shLowLevel.downloadData("itsg", 2024:2026);           % or years, or "YYYY-MM"
+<pre>pool = "E:/DATAPOOL";                                 % your pool, an existing folder
+shLowLevel.downloadData("itsg", "all", DataPool = pool);     % every ITSG month at n96
+shLowLevel.downloadData("itsg", 2024:2026, DataPool = pool); % or years, or "YYYY-MM"
 T = shLowLevel.downloadData("icgem", List = true);    % the ICGEM time-variable series
-[f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
-shLowLevel.downloadData("tn", Update = true);         % TN-13/TN-14 grow monthly
-shLowLevel.downloadData("ddk", 1:8);
-shLowLevel.downloadData("gax");                       % GAD and GAA monthly means</pre>
-<p>Each product lands in its folder of the catalogue below, so the catalogue reports it
-<code class="inline">[ok]</code> and the readers find it. A file already there is skipped, so the same
+[f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02", DataPool = pool);
+shLowLevel.downloadData("tn", Update = true, DataPool = pool);  % TN-13/TN-14 grow monthly
+shLowLevel.downloadData("ddk", 1:8, DataPool = pool);
+shLowLevel.downloadData("gax", DataPool = pool);      % GAD and GAA monthly means</pre>
+<p><code class="inline">DataPool</code> is required <span class="tag">v13.0.0</span> (or
+<code class="inline">Dest</code>, one absolute folder): the pool root must exist and is not
+created, the product folders below <code class="inline">&lt;pool&gt;/GravityField</code> are.
+Each product lands in its folder of the catalogue below, so the catalogue reports it
+<code class="inline">[ok]</code>. A file already there is skipped, so the same
 call made later is the update; <code class="inline">Update = true</code> fetches every file again and
 replaces one only after the fresh copy has been read back. <code class="inline">info</code> lists what was
 fetched, updated, skipped, failed and, for ITSG, the months the server does not offer.
@@ -28,26 +35,28 @@ Every file is written as a download by hand would leave it (<span class="tag">v9
 series arrives as its <code class="inline">.zip</code>, under the server's name, and is not unpacked.</p>
 
 <h2>shLowLevel.seriesFiles <span class="tag">v9.3.0</span></h2>
-<pre>f = shLowLevel.seriesFiles(fullfile(shLowLevel.dataFolder(), "series", "COST-G_RL02"));
+<pre>folder = fullfile(pool, "GravityField", "series", "COST-G_RL02");
+f = shLowLevel.seriesFiles(folder);         % an absolute folder
 ts = shSeries.read(f);                      % or shSeries.fromFolder on the same folder</pre>
 <p>The files of a series folder, the members of its archives (<code class="inline">.zip</code>,
 <code class="inline">.tgz</code>, <code class="inline">.tar.gz</code>) included. An archive is
-extracted on first use to <code class="inline">&lt;pool&gt;/cache/shAnalysis/&lt;its path below the pool&gt;/</code>
-(below <code class="inline">tempdir</code> where the pool is not writable) and reused while it is
-unchanged; nothing is written into the series folder. <code class="inline">shSeries.read</code>,
+extracted on first use to a cache below <code class="inline">tempdir</code>, or with
+<code class="inline">DataPool = pool</code> to
+<code class="inline">&lt;pool&gt;/cache/shAnalysis/&lt;its path below the pool&gt;/</code>, and reused
+while it is unchanged; nothing is written into the series folder. <code class="inline">shSeries.read</code>,
 <code class="inline">shSeries.fromFolder</code>, <code class="inline">standardChain</code>,
 <code class="inline">gravisL2B</code> and the GAD/GAA readers of the ocean chains list a folder through it.</p>
 
 <h2>shLowLevel.dataCatalogue <span class="tag">v8.0.0</span></h2>
-<pre>[C, lines] = shLowLevel.dataCatalogue();   % one row per product of &lt;pool&gt;/GravityField
-fprintf('%s\n', lines);                     % what setup_shAnalysis prints
+<pre>[C, lines] = shLowLevel.dataCatalogue(DataPool = pool);   % one row per product
+fprintf('%s\n', lines);                     % what setup_shAnalysis(DataPool = pool) prints
 C([C.present]).name                         % what is already there</pre>
 <p>Twelve products, each with the page or server folder to download it from, which files, the
 folder below the pool and its licence; every file stays as downloaded (v9.3.0), nothing is
 unpacked or renamed: the TN-13/TN-14 technical notes
 (<code class="inline">TN/</code>), the DDK1&ndash;DDK8 filters (<code class="inline">DDK/</code>),
 the ITSG monthly, daily, SINEX and background products
-(<code class="inline">series/itsg/(<code class="inline">series/itsg/{monthly,daily,sinex,background}/</code>), ICGEM time serieslt;release(<code class="inline">series/itsg/{monthly,daily,sinex,background}/</code>), ICGEM time seriesgt;/</code>, laid out like the TU Graz server), ICGEM time series
+(<code class="inline">series/itsg/&lt;release&gt;/</code>, laid out like the TU Graz server), ICGEM time series
 (<code class="inline">series/&lt;group_center_series&gt;/</code>, the series&rsquo; <code class="inline">.zip</code>
 as downloaded or its <code class="inline">.gfc</code> files), the AOD1B GAX means
 (<code class="inline">series/GAX/&lt;series tag&gt;/&lt;product&gt;/</code>, one folder per
@@ -55,42 +64,51 @@ release series), ICGEM static models
 (<code class="inline">static/</code>), the GROOPS Love numbers
 (<code class="inline">loveNumbers/</code>), the GravIS products (<code class="inline">GravIS/</code>)
 and mascon files (<code class="inline">mascon/</code>). <code class="inline">docs/DATA_POOL.md</code>
-section 6.1 holds the same table. Upstream file names are kept.</p>
+section 6.1 holds the same table. Upstream file names are kept. Without
+<code class="inline">DataPool</code> the products are listed and no folder is inspected.</p>
 
-<h2>shLowLevel.dataFolder</h2>
-<pre>shLowLevel.dataPool()                      % the pool root, shared by every toolbox
-shLowLevel.dataFolder()                    % &lt;pool&gt;/GravityField
-shLowLevel.dataFolder(Probe = true)        % look up only: "" when nothing is set</pre>
-<p>Data go to the data pool, never into the toolbox (v6.0.0). Since v7.0.0 the pool root follows
-the convention every astrobayer toolbox shares (<code class="inline">docs/DATA_POOL.md</code>):
-the <code class="inline">DataPool</code> argument, then the environment variable
-<code class="inline">DATAPOOL</code>, then the preference <code class="inline">astrobayer/dataPool</code>
-(written by <code class="inline">setup_shAnalysis(DataPool=...)</code>); the data folder is
-<code class="inline">&lt;pool&gt;/GravityField</code>. Nothing else is read: the one-release
-fallbacks of v7.0.0 (<code class="inline">READING_DATA_POOL</code>, the preference
-<code class="inline">shAnalysis/dataFolder</code> and its setter
-<code class="inline">shLowLevel.dataFolder(PATH)</code>) were removed in v9.0.0. With none of them a call
-that needs the folder refuses (<code class="inline">shLowLevel:dataFolder:noDataPool</code>);
-there is no <code class="inline">&lt;toolbox&gt;/data</code> default, and a folder
-inside the toolbox is refused (<code class="inline">shLowLevel:dataFolder:insideToolbox</code>).
-Set the pool once with <code class="inline">setx DATAPOOL E:\DATAPOOL</code> or
-<code class="inline">setup_shAnalysis(DataPool = "E:/DATAPOOL")</code>.
-The committed GravIS tables in <code class="inline">data/gravis</code>
+<h2>The helpers: dataPool, dataFolder, dataLocation <span class="tag">v13.0.0</span></h2>
+<pre>shLowLevel.dataPool()                      % the pool root: DataPool = ..., else DATAPOOL
+shLowLevel.dataFolder(DataPool = pool)     % &lt;pool&gt;/GravityField
+shLowLevel.dataLocation("DDKFolder", DataPool = pool)   % &lt;pool&gt;/GravityField/DDK, or ""</pre>
+<p>Optional helpers for your scripts: they return paths and create nothing, and no function of
+the toolbox calls them to find its data. The pool is the <code class="inline">DataPool</code>
+argument, else the environment variable <code class="inline">DATAPOOL</code>
+(<code class="inline">docs/DATA_POOL.md</code> section 1), and must be an absolute path. Nothing
+else is read: the preference <code class="inline">astrobayer/dataPool</code> is no longer read or
+written, the <code class="inline">SHX_*_FOLDER</code> variables and the
+<code class="inline">shAnalysis/&lt;name&gt;</code> preferences are gone
+(v13.0.0), <code class="inline">READING_DATA_POOL</code> and the setter
+<code class="inline">shLowLevel.dataFolder(PATH)</code> went in v9.0.0. With no pool
+<code class="inline">dataPool</code> and <code class="inline">dataFolder</code> refuse
+(<code class="inline">shLowLevel:dataFolder:noDataPool</code>; <code class="inline">Probe = true</code>
+returns "" instead), and a folder inside the toolbox is refused
+(<code class="inline">shLowLevel:dataFolder:insideToolbox</code>).
+<code class="inline">dataLocation</code> names four places of the layout &mdash; the ITSG monthly
+release folders, <code class="inline">DDK</code>, <code class="inline">GravIS</code>, the first
+<code class="inline">.nc</code> in <code class="inline">mascon</code> &mdash; and returns "" for one
+that is not there. The committed GravIS tables in <code class="inline">data/gravis</code>
 (<code class="inline">shLowLevel.shippedGravisFolder</code>) and the test excerpts
-(<code class="inline">shLowLevel.testDataDir</code>) are found independently of it. Folder
+(<code class="inline">shLowLevel.testDataDir</code>) are found independently of any pool. Folder
 names are case-exact, as the catalogue spells them, which Linux requires.</p>
 
-<h2>shLowLevel.readDDK("DDK&lt;n&gt;")</h2>
-<pre>W5 = shLowLevel.readDDK("DDK5");           % &lt;dataFolder&gt;/DDK/Wbd_2-120.a_5d11p_4
+<h2>shLowLevel.readDDK("DDK&lt;n&gt;", DDKFolder = ...)</h2>
+<pre>ddk = fullfile(pool, "GravityField", "DDK");
+W5 = shLowLevel.readDDK("DDK5", DDKFolder = ddk);   % &lt;ddk&gt;/Wbd_2-120.a_5d11p_4
 gF = g.applyDDK(W5);</pre>
 <p>All eight released filters (Kusche 2007; Kusche et&nbsp;al. 2009), strong &rarr; weak: DDK1
 (a=1e14) &hellip; DDK8 (5e9); regularization a&middot;l&#8308;. Place the files from
 github.com/strawpants/GRACE-filter (<code class="inline">data/DDK</code>, MIT) in
-<code class="inline">&lt;pool&gt;/GravityField/DDK</code>. A name resolves in the DDK location only
-(<a href="ref/shLowLevel_dataLocation.html">dataLocation</a>, default
-<code class="inline">&lt;dataFolder&gt;/DDK</code>); a filter that is not there is an error that
-says where to get it (<code class="inline">shLowLevel:readDDK:notInPool</code>). The test excerpt of
-DDK3 is cut to degree 30 and is never a fallback. Filenames come from one mapping
+<code class="inline">&lt;pool&gt;/GravityField/DDK</code>, or let
+<code class="inline">downloadData("ddk", DataPool = pool)</code> do it. A name is read from the
+<code class="inline">DDKFolder</code> you give and from nowhere else (v13.0.0): without it the call
+refuses (<code class="inline">shLowLevel:readDDK:noDDKFolder</code>), and a filter that is not in
+the folder is an error that says where to get it
+(<code class="inline">shLowLevel:readDDK:notInPool</code>). <code class="inline">g.applyDDK</code>,
+<code class="inline">ts.applyDDK</code> and the leakage functions take the W struct;
+<code class="inline">standardChain</code> and <code class="inline">twsChain</code> take
+<code class="inline">Filter = "DDK3"</code> with <code class="inline">DDKFolder</code>. The test
+excerpt of DDK3 is cut to degree 30 and is never a fallback. Filenames come from one mapping
 (<code class="inline">shLowLevel.ddkNames</code>).</p>
 
 <h2>shLowLevel.testDataDir: the committed excerpts <span class="tag">v8.0.0</span></h2>
@@ -130,12 +148,16 @@ GRDOTA  n  m  Cdot  Sdot                          a RATE [1/yr]</pre>
 <p><code class="inline">shLowLevel.readSHM</code> reads both, transparently through gzip, taking GM
 and the reference radius from the header. The keyword is the only thing distinguishing a rate model
 from a field, which is why a rate must never be read by a parser that assumes a field.</p>
-<pre>gia = shLowLevel.readSHM("GRAVIS-2B_..._GIA_ICE-6G_D_VM5a_0001.gz", Nmax = 96);
+<pre>gf  = fullfile(pool, "GravityField");
+gia = shLowLevel.readSHM(fullfile(gf, "GravIS", "GRAVIS-2B_..._GIA_ICE-6G_D_VM5a_0001.gz"), Nmax = 96);
 g   = shCoefficients(gia.C, gia.S, GM = gia.GM, R = gia.R);
-[ts, rep] = shLowLevel.standardChain(folder, GIA = g, Filter = "DDK3");</pre>
+[ts, rep] = shLowLevel.standardChain(folder, GIA = g, ...
+    TN14File = fullfile(gf, "TN", "TN-14_C30_C20_SLR_GSFC.txt"), ...
+    Degree1File = fullfile(gf, "TN", "TN-13_GEOC_GFZ_RL06.3.txt"), ...
+    Filter = "DDK3", DDKFolder = fullfile(gf, "DDK"));</pre>
 <div class="note">A GIA model at degree 256 against a solution at 96 wastes memory and time; pass
 <code class="inline">Nmax=</code> to truncate while reading.</div>
 
 <h2>See Also</h2><p class="seealso"><a href="setup.html">setup_shAnalysis</a> <a href="ref/shLowLevel_dataCatalogue.html">dataCatalogue</a> <a href="ref/shLowLevel_shGaussianFilter.html">DDK filtering</a></p>
-</div><p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5); rewritten for v8.0.0 by Claude (Opus 5.5), 2026-11-29.</p>
+</div><p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5); rewritten for v8.0.0 by Claude (Opus 5.5), 2026-11-29; absolute paths, nothing looked up, by Claude (Fable 5.2), 2026-12-11.</p>
 </body></html>

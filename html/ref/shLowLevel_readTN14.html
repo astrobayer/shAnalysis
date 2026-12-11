@@ -16,7 +16,7 @@
 <h2>Description</h2>
 <p>TN = shLowLevel.readTN14(FILENAME) reads the CSR/GFZ &quot;TN-14&quot; technical-note text format: an arbitrary text header followed by data lines with 10 whitespace-separated numeric columns MJD_begin  yearfrac_begin  C20  C20-mean*1e10  sigC20*1e10 ... C30  C30-mean*1e10  sigC30*1e10  MJD_end  yearfrac_end C30 columns contain &#x27;NaN&#x27; for months where no SLR C30 is provided (pre GRACE-FO accelerometer degradation).</p>
 <h2>Examples</h2>
-<details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>tn14 = shLowLevel.readTN14(&quot;TN-14_C30_C20_SLR_GSFC.txt&quot;);</code></pre></div></details>
+<details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>tn14 = shLowLevel.readTN14(fullfile(dataDir, &quot;TN-14_C30_C20_SLR_GSFC.txt&quot;));</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>filename</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">char/string</td></tr></table>
 <h2>Name-Value Arguments</h2>
@@ -24,12 +24,12 @@
 <h2>Output Arguments</h2>
 <table><tr><th>Name</th><th>Description</th></tr><tr><td><code>tn</code></td><td class="desc">(1,1) struct  one row per table line (T rows), fields epochStart, epochStop (T x 1 double)  span bounds [decimal years] epochs     (T x 1 double)  span mid-point [decimal years] C20, C30   (T x 1 double)  SLR replacement coefficients; C30 is NaN for months the file leaves blank sigmaC20, sigmaC30 (T x 1 double)  1-sigma, scaled out of the file&#x27;s 1e-10 units Removed in 11.0.0: epoch (use epochs).</td></tr></table>
 <h2>Error Identifiers</h2>
-<table><tr><th>Identifier</th><th>Raised when</th></tr><tr><td><code>shLowLevel:readTN14:fileNotFound</code></td><td class="desc">the file cannot be opened</td></tr><tr><td><code>shLowLevel:readTN14:noData</code></td><td class="desc">no 10-column numeric data line was found</td></tr></table>
+<table><tr><th>Identifier</th><th>Raised when</th></tr><tr><td><code>shLowLevel:readTN14:pathNotAbsolute</code></td><td class="desc">FILENAME is neither an absolute path nor a bare file name that which() finds on the MATLAB path (v13.0.0)</td></tr><tr><td><code>shLowLevel:readTN14:fileNotFound</code></td><td class="desc">the file cannot be opened</td></tr><tr><td><code>shLowLevel:readTN14:noData</code></td><td class="desc">no 10-column numeric data line was found</td></tr></table>
 <h2>Version History</h2>
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <p class="none">No other entity is named in this help block.</p>
-<p class="prov">shAnalysis v12.3.2 (10-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v13.0.0 (11-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

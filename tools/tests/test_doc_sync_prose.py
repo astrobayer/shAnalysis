@@ -107,7 +107,15 @@ class Identifiers(unittest.TestCase):
     def test_the_raise_scan_reads_the_toolbox(self):
         whole, prefix = dsa.raised_identifiers()
         self.assertIn("shLowLevel:readDDK:notInPool", whole)
-        self.assertIn("shAnalysis:setup:no", prefix)
+        # 13.0.0: the toolbox builds no identifier at run time any more
+        # (setup's "shAnalysis:setup:no" + name went with its location
+        # options), so the prefix half is asserted on the scanner itself
+        # and not on a member of a set that is now empty
+        self.assertEqual(prefix, set())
+        m = dsa.IDLIT.search("warning(\"shAnalysis:setup:no\" + name, 'x')")
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1), "shAnalysis:setup:no")
+        self.assertTrue(m.group(2))
 
 
 class PageStructure(unittest.TestCase):

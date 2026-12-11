@@ -4,7 +4,7 @@ function tf = shxWritesSharedState(file, procedures)
 %   tf = shxWritesSharedState(file, procedures)
 %
 %   DESCRIPTION
-%     runAllTests runs the fast and realdata tiers on a pool of worker
+%     runTest_shAnalysis runs the fast and realdata tiers on a pool of worker
 %     processes (12.3.2). The workers of one machine share one MATLAB
 %     preference folder and one saved path: a test that writes either
 %     (setpref, rmpref, addpref, savepath) changes what a test on another
@@ -14,8 +14,8 @@ function tf = shxWritesSharedState(file, procedures)
 %     after the pool. This function names them.
 %
 %     A test function writes shared state when its body calls one of
-%     setpref, rmpref, addpref, savepath, shxTempDataPool (which sets and
-%     restores the pool preference) or setup_shAnalysis (which can save the
+%     setpref, rmpref, addpref, savepath, shxTempDataPool (which set and
+%     restored the pool preference until 13.0.0, and stays listed) or setup_shAnalysis (which can save the
 %     path), or calls a local function of the same file that does, at any
 %     depth. Comments are removed first; a call inside a character or
 %     string literal counts, which errs towards running a test serially.
@@ -37,7 +37,7 @@ function tf = shxWritesSharedState(file, procedures)
 %   ERRORS
 %     none of its own; fileread's identifiers propagate.
 %
-%   See also runAllTests, shxTestTier
+%   See also runTest_shAnalysis, shxTestTier
 %
 %   Developed by Matthias Weigelt with the help of Claude (Claude Opus 5.5),
 %   10-Dec-2026 (12.3.2).

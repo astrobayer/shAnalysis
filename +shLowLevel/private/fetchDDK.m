@@ -18,6 +18,7 @@ function [files, info] = fetchDDK(which, opts)
 arguments
     which (1,:) double {mustBeInteger, mustBeInRange(which, 1, 8)}
     opts.Dest (1,1) string = ""
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
     opts.Timeout (1,1) double = 120
     opts.Proxy (1,1) string = ""
     opts.Update (1,1) logical = false
@@ -31,7 +32,7 @@ hopt = retryOptions(opts);
 names = shLowLevel.ddkNames();
 dest = opts.Dest;
 if strlength(dest) == 0
-    dest = string(fullfile(shLowLevel.dataFolder(), 'DDK'));
+    dest = string(fullfile(opts.DataFolder, 'DDK'));
 end
 if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 base = opts.BaseURL;

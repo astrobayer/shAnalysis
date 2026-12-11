@@ -1,31 +1,47 @@
-# The data pool: how and where every toolbox stores its data
+# Setup, tests and data: the same in every toolbox
 
 Approved 2026-11-28; sections 3 to 5 revised 2026-11-30 after the rollout of
 `PLAN_USER_DATA_LEAN_CI.md` (no toolbox setup downloads; the user provides the data);
 sections 2 to 5 revised 2026-12-01 (every file stays as it was downloaded: no
-unpacking, no renaming, no sorting). This text is `docs/DATA_POOL.md` in every toolbox
-repository, the same in each, followed by that toolbox's own product table (section 6).
+unpacking, no renaming, no sorting); sections 1, 4 and 5 revised 2026-12-11 (one
+`setup_<reponame>.m`, one `runTest_<reponame>.m`, and every function takes the absolute
+path of its data: nothing looks a data folder up). This text is `docs/DATA_POOL.md` in
+every toolbox repository, the same in each, followed by that toolbox's own product
+table (section 6).
 
-## 1. One root
+## 1. One root, named by the caller
 
-All data of all toolboxes live below one folder, the **pool**. Each product is stored
-once, in one folder, whichever toolbox documents it or reads it.
+All data of all toolboxes can live below one folder, the **pool**: each product is
+stored once, in one folder, whichever toolbox documents it or reads it (sections 2
+and 3). The pool is a layout, not a place the code knows:
 
-Every toolbox resolves the pool the same way, in this order:
+- **Every function takes absolute paths.** A function that reads, lists, verifies or
+  downloads data is given the absolute path of the folder it works on, and for a file
+  either its absolute path or a bare file name that MATLAB finds on its path (`which`,
+  the current folder included). Anything else - a name with a folder part, a folder
+  named relative - is refused with an error (`<toolbox>:path:notAbsolute`), not
+  resolved against the current folder.
+- **No function looks a data folder up.** No environment variable and no preference is
+  read by a function that works on data, and no setup stores a data location. A
+  function that needs the pool root (one that composes file names from the layout of
+  section 3, or a download function) takes it as `DataPool`, which is required.
+- **One optional helper per toolbox**, `<toolbox>.dataPool()`, returns the absolute
+  pool root for those who keep one: the `DataPool` argument if given, otherwise the
+  environment variable **`DATAPOOL`**, otherwise an error that says how to set it. You
+  call it yourself and pass the result on:
+  `f = gracefoReading.poolFiles(product, day, DataPool=gracefoReading.dataPool())`.
+- **Tests and CI** are the only other reader of `DATAPOOL`: `runTest_<reponame>` hands
+  the folder of its `DataPool` option (or the variable) to the tests, which build
+  absolute paths from it (section 5).
 
-1. the `DataPool` argument of the call or setup, if given;
-2. the environment variable **`DATAPOOL`**;
-3. the MATLAB preference **`astrobayer/dataPool`**, which every setup writes when it is
-   given `DataPool`;
-4. otherwise an error with an identifier, saying how to set it.
+The preference `astrobayer/dataPool`, which setups wrote through 2026-12-10, is neither
+written nor read. `READING_DATA_POOL`, `ORBITINTEGRATION_DATAPOOL`, `REF_DATA_POOL`,
+`GEOMAP_DATA_POOL`, the hard-coded `E:\DATAPOOL` and the per-toolbox preferences
+(`referenceSystem/dataFolder`, `shAnalysis/dataFolder`, `geoMap/DataFolder`) are not
+read either.
 
-`READING_DATA_POOL`, `ORBITINTEGRATION_DATAPOOL`, the hard-coded `E:\DATAPOOL` and the
-per-toolbox preferences (`referenceSystem/dataFolder`, `shAnalysis/dataFolder`,
-`geoMap/DataFolder`) are read for one release as fallbacks, with a warning naming the
-replacement, and then removed.
-
-Set the pool once, either with a system environment variable (Windows:
-`setx DATAPOOL E:\DATAPOOL`) or by passing `DataPool=...` to any one setup.
+To keep one pool on a machine, set a system environment variable once (Windows:
+`setx DATAPOOL E:\DATAPOOL`, then restart MATLAB) and use the helper.
 
 ## 2. One folder per product, files as downloaded
 
@@ -44,9 +60,10 @@ sorted into sub-folders:
   downloaded to.
 
 The readers open `.gz` files and archives themselves. What they extract from an archive
-goes to `<pool>/cache/<toolbox>/<path of the archive below the pool>/`, is reused while
-the archive is unchanged, and is safe to delete; where the pool is not writable it goes
-below `tempdir` instead. Nothing a reader extracts is ever written into a product folder.
+goes to `<pool>/cache/<toolbox>/<path of the archive below the pool>/` when the caller
+named the pool (`DataPool`), is reused while the archive is unchanged, and is safe to
+delete; without `DataPool`, or where the pool is not writable, it goes below `tempdir`
+instead. Nothing a reader extracts is ever written into a product folder.
 
 ## 3. The product folders
 
@@ -90,16 +107,17 @@ copy is not read; download the product again or put the archive back):
 - Every other file that had to be renamed or moved after the download keeps its
   upstream name and place (section 6 of the owner lists them).
 
-Each toolbox still reads the folders the revision of 2026-11-30 replaced (`Ephemeris/spice/`,
-`AOD/`, ...) for one release as a fallback, and a setup offers to move the files
-(`MovePool=true`, never by default).
+No toolbox reads the folders the revision of 2026-11-30 replaced (`Ephemeris/spice/`,
+`AOD/`, ...), and no setup moves files (the option `MovePool` is gone): move a product
+to its folder yourself, or download it again.
 
 ## 4. One documenting toolbox per product
 
 Each product is documented by exactly one toolbox, its owner: section 6 of that toolbox
-names the source, the files and the folder. A toolbox that reads another's product
-points to the owner's section 6. No setup downloads anything. Four toolboxes have a
-download function, which you call yourself, and each writes the files exactly as a
+names the source, the files, their format and the folder. A toolbox that reads
+another's product points to the owner's section 6. No setup downloads anything. Four
+toolboxes have a download function. It runs only when you call it, takes the absolute
+path of the folder to fill as `DataPool` (required), and writes the files exactly as a
 download by hand would (section 2): `referenceSystem.downloadData` (EOP, SPICE),
 `shLowLevel.downloadData` (shAnalysis: the ITSG and ICGEM series, TN, DDK, GAX, GravIS,
 the Love numbers and CSR's mascons into `GravityField/`), `NonGravForces.downloadData`
@@ -108,59 +126,120 @@ the Love numbers and CSR's mascons into `GravityField/`), `NonGravForces.downloa
 `GRACEFO/L1B/RL04/` and `GRACEFO/L1A/RL04/`, and TU Graz's daily orbit products into
 `ITSG/operational/<sat>/<product>/<yyyy>/`).
 
-## 5. What a setup does
+## 5. One setup and one test entry point
 
-With no arguments, every setup:
+Every repository has exactly two entry points in its root, named after the repository:
 
-1. puts the toolbox on the path and saves it (`Save=true`; CI passes `Save=false`);
-2. builds everything it compiles (MEX gateways) and registers its documentation;
-3. checks the pool. For every product the toolbox reads, it prints whether it is there,
-   and for each missing one where to download it, which files, and the folder below the
-   pool where they go, as they are. Without a pool it prints how to set `DATAPOOL`.
-   Missing data never make the setup fail.
+**`setup_<reponame>.m`** is the only setup. With no arguments it
 
-The tests that run on every change use only small excerpts committed to the
-repository. The tests that read the full data in the pool (tag `realdata`) and the
-speed tests (tag `speed`) run only when you start them, and a realdata test skips
-when its data are absent.
+1. checks the MATLAB release and the toolboxes this one needs (on the path, with a
+   minimum version). A missing one is **never fetched or set up from here**: the setup
+   stops with an error that names the repository to clone and the `setup_<reponame>.m`
+   to run first;
+2. puts the toolbox on the path and saves the path (`savepath`), so it is there in
+   every later session. `Save=false` writes nothing to disk and lasts for the session;
+   CI and the test entry point pass it;
+3. builds everything it compiles (MEX gateways) and registers its documentation;
+4. prints, for every product the toolbox reads, where to download it, which files, in
+   which format, and the folder below a data folder of your choice where they are
+   expected, as they are. Given `DataPool=<absolute folder>` it also prints whether
+   each product is there. The folder is inspected only: it is not created and not
+   stored.
+
+A setup downloads nothing, creates no data folder and stores no data location. Missing
+data never make it fail.
+
+**`runTest_<reponame>.m`** is the only test entry point; a developer, `buildtool` and
+the CI job call it. `runTest_<reponame>(tier)` runs one of two tiers:
+
+- **`"fast"`** (the default), the development tier: the tests that secure correctness
+  on small excerpts committed to the repository. It reads no data folder and no
+  network, runs on every pull request, and the whole CI job stays within 5 to 8 minutes.
+- **`"deep"`**: the fast tier plus the tests that read the full data (tag `realdata`)
+  and the speed tests (tag `speed`). It runs only when you start it. The data folder is
+  given as `DataPool=<absolute folder>` or, without it, by `DATAPOOL`. A test whose data
+  are absent is filtered as Incomplete, with a message that says which file is missing
+  and where it comes from; missing data never fail a test.
+
+It calls `setup_<reponame>('Save', false)`, restores the path it found, and with
+`Exit=true` ends a batch MATLAB with the status of the run.
 
 ## 6. This toolbox's products
 
-shAnalysis documents `GravityField/` and everything below it. Its setup
-downloads nothing (v8.0.0); `shLowLevel.downloadData` (v9.1.0) downloads
-the ITSG and ICGEM series, TN, DDK and GAX, and since v9.2.0 GravIS,
-the Love numbers and CSR's RL06.3 mascon grid, into the folders of 6.1,
-when you call it; `downloadData("all")` takes every one of them, and
-calling it again is the update. An ICGEM series or GAX folder that
-holds anything is skipped whole unless `Update = "new"` (v12.2.0): one
-request lists the series' page, and only the files the folder lacks
-(single or inside its archive) are fetched, one by one, stopping at the
-server's rate limit. `Check = true` (v12.3.0) downloads nothing and
-compares the pool with the servers instead: one row per file, present,
-missing, stale (the server's copy has another size or a later time),
-extra (held, no longer offered), not offered or unchecked;
-`downloadData("all", Check = true)` covers every product and every
-ICGEM series: a series the pool lacks is one "missing" row (v12.3.1). JPL and GSFC mascons need an Earthdata
-login and are placed by hand. It resolves the pool with `shLowLevel.dataPool`
-(section 1), its product folder with `shLowLevel.dataFolder`
-(`<pool>/GravityField`) and the folders below it with
-`shLowLevel.dataLocation`. Nothing is ever written into the toolbox
-folder; a data folder inside it is refused.
+shAnalysis documents `GravityField/` and everything below it.
+
+**How sections 1, 4 and 5 read in shAnalysis (13.0.0).**
+
+- **Section 1, absolute paths.** Every function that reads data takes the
+  absolute path of its folder, and of a file its absolute path or a bare
+  file name `which` finds on the MATLAB path (the current folder
+  included); the reader then works on that full path. A name with a
+  folder part (`sub/x.gfc`, `./x.gfc`) and a relative folder are refused.
+  The identifiers are
+  `shLowLevel:<function>:pathNotAbsolute` (`shReadGFC`, `readSHM`,
+  `readSINEX`, `readTN13`, `readTN14`, `readDDK`, `readLoveNumbers`,
+  `readMascon`, `readGrid`, `seriesFiles`, `downloadData`,
+  `dataCatalogue`, `dataPool`) and `shSeries:read:pathNotAbsolute` for a
+  wildcard pattern; `shCoefficients.read`, `shSeries.fromFolder` and the
+  chains pass their paths to these readers. A wildcard pattern
+  (`shSeries.read`) names a folder and stays absolute.
+  `shLowLevel.readBasin` takes an absolute path, the NAME of one of the
+  files the toolbox ships in `data/gravis`, or else a bare name on the
+  MATLAB path.
+- **Section 1, nothing is looked up.** No function finds its data by
+  itself. What was a default below the pool until 12.3.2 is now named by
+  the caller: `standardChain` takes `TN14File`, `Degree1File` and, for
+  `Filter = "DDKn"`, `DDKFolder`; `readDDK("DDK3")` takes `DDKFolder`;
+  `twsChain` searches `DDKFolder` and its GravIS folder only;
+  `leakageCorrect`, `leakageDataDriven`, `gridScaling` and the classes'
+  `applyDDK` take a DDK as the W struct `readDDK` returns. The table in
+  6.5 lists every change.
+- **Section 1, the helpers.** `shLowLevel.dataPool`, `shLowLevel.dataFolder`
+  (`<pool>/GravityField`) and `shLowLevel.dataLocation` (four places of
+  the layout below) are optional: they return paths, from `DataPool = ...`
+  or else from `DATAPOOL`, create nothing, and no function of the toolbox
+  calls them to find its data. No preference is read or written
+  (`astrobayer/dataPool`, `shAnalysis/<name>`), and the `SHX_*_FOLDER`
+  variables are gone.
+- **Section 2, the cache.** `shLowLevel.seriesFiles(folder, DataPool = pool)`
+  extracts an archive into the pool's cache; without `DataPool` it extracts
+  below `tempdir`.
+- **Section 4.** `shLowLevel.downloadData(product, ..., DataPool = pool)` is
+  the one function that downloads, and only when you call it. `DataPool`
+  is required (or `Dest`, one absolute folder); the pool root must exist
+  and is not created, the product folders below `GravityField/` are.
+  `"all"` takes every product, and calling it again is the update;
+  `Update = "new"` fetches only what a series folder lacks; `Check = true`
+  compares the pool with the servers and downloads nothing. JPL and GSFC
+  mascons need an Earthdata login and are placed by hand. Nothing is ever
+  written into the toolbox folder.
+- **Section 5, `setup_shAnalysis`.** It saves the path unless `Save = false`
+  and builds the help-browser index unless `Docs = false`. shAnalysis needs
+  MATLAB R2021a and no toolbox; geoMap is optional (maps only), and the
+  setup reports whether it found it. The data block is the table of 6.1;
+  `DataPool = <absolute folder>` adds `[ok]` or `[missing]` and is not
+  stored. `DryRun = true` prints the plan and changes nothing.
+- **Section 5, `runTest_shAnalysis`.** `"fast"` (the default, every pull
+  request) reads only `tests/data/excerpts`, with `DATAPOOL` cleared for
+  the run. `"deep"` adds the 10 realdata tests, which read the pool of
+  `DataPool = ...` (else `DATAPOOL`) and are filtered where a product is
+  absent, and the speed tier. The path and `DATAPOOL` are restored.
 
 ### 6.1 Products it documents
 
-`setup_shAnalysis` prints this table, from `shLowLevel.dataCatalogue`,
-with `[ok]` or `[missing]` per product; `testContract/
+`setup_shAnalysis` prints this table, from `shLowLevel.dataCatalogue`:
+every product with where to get it, which files and where they go, and,
+with `DataPool`, `[ok]` or `[missing]`; `testContract/
 testDataCatalogueMatchesDataPoolMd` keeps the two in step (folder and
-source of every row). Every file stays as it was downloaded (section 2,
-v9.3.0): upstream names, `.gz` compressed, an ICGEM series' `.zip` kept
-whole. The readers of a series folder (`shSeries.read`,
+source of every row). **Format:** every file stays as it was downloaded
+(section 2, v9.3.0): upstream names, `.gz` compressed, an ICGEM series'
+`.zip` kept whole. The readers of a series folder (`shSeries.read`,
 `shSeries.fromFolder`, `standardChain`, `gravisL2B`, the GAD/GAA readers)
 list it through `shLowLevel.seriesFiles`, which extracts the members of
-its archives to `<pool>/cache/shAnalysis/<path of the archive below the
-pool>/` (below `tempdir` where the pool is not writable), reuses them
-while the archive is unchanged, and refuses an archive that cannot be
-opened with `shLowLevel:seriesFiles:badArchive`. Nothing is extracted
+its archives to a cache (below `tempdir`, or with `DataPool = pool` to
+`<pool>/cache/shAnalysis/<path of the archive below the pool>/`), reuses
+them while the archive is unchanged, and refuses an archive that cannot
+be opened with `shLowLevel:seriesFiles:badArchive`. Nothing is extracted
 into a product folder.
 
 Below `series/itsg/` the folders are those of the server
@@ -169,13 +248,14 @@ Below `series/itsg/` the folders are those of the server
 server's folder - `monthly/monthly_n<60|96|120>/`,
 `monthly/normals_SINEX/monthly_n<96|120>/`, `monthly/monthly_background/`,
 `daily_kalman/daily_n40/<yyyy>/`. A recursive download of the server
-lands where the readers look, and `series/itsg/` is itself a mirror
-`downloadData` accepts as `BaseURL`. `shLowLevel.dataLocation("SeriesFolder")`
-returns the `monthly_n96` folders of both releases that exist, and
+lands in the layout, and `series/itsg/` is itself a mirror
+`downloadData` accepts as `BaseURL`.
+`shLowLevel.dataLocation("SeriesFolder", DataPool = pool)` returns the
+`monthly_n96` folders of both releases that exist, and
 `shSeries.fromFolder`, `shLowLevel.seriesFiles` and `standardChain` read
-them as one series; where both hold a month, the first folder of the
-list (ITSG-Grace2018) wins. The flat folders of before v12.0.0 are not
-read (6.6). `downloadData("itsg", ..., Product = ...)` fills all four
+such a list as one series; where both hold a month, the first folder of
+the list (ITSG-Grace2018) wins. The flat folders of before v12.0.0 are
+not read (6.6). `downloadData("itsg", ..., Product = ...)` fills all four
 (v12.1.0); the SINEX and background files are taken by month from the
 folder's listing, under the server's names.
 
@@ -200,14 +280,18 @@ toolbox.
 
 ### 6.2 What setup does by default
 
-`setup_shAnalysis` with no arguments (v8.0.0) saves the path, builds the
-help-browser search index and prints the catalogue of 6.1. It downloads
-nothing and fails on nothing missing; without a pool it says how to set
-`DATAPOOL`. `Save`, `Docs` and `Quiet` turn the steps off. The download
-and fixture options of v7.0.0 (`Download`, `DDK`, `Providers`, `Months`,
-`Nmax`, `Update`, `Proxy`, `Fixtures`, `FixtureFetcher`, `FixtureList`,
-`TestDataFolder`) and, since v9.0.0, `DataFolder`, `MovePool` and
-`Permanent` raise `shAnalysis:setup:optionRemoved`.
+`setup_shAnalysis` with no arguments saves the path, reports the optional
+geoMap, builds the help-browser search index and prints the table of 6.1
+with the note that every file is kept as downloaded. It downloads
+nothing, creates no folder, sets no variable, writes no preference and
+fails on nothing missing. `Save`, `Docs` and `Quiet` turn the steps off;
+`DataPool` is inspected in that call only. The data-location options
+(`SeriesFolder`, `MasconFile`, `GravisFolder`, `DDKFolder`, removed in
+13.0.0), the download and fixture options of v7.0.0 (`Download`, `DDK`,
+`Providers`, `Months`, `Nmax`, `Update`, `Proxy`, `Fixtures`,
+`FixtureFetcher`, `FixtureList`, `TestDataFolder`) and, since v9.0.0,
+`DataFolder`, `MovePool` and `Permanent` raise
+`shAnalysis:setup:optionRemoved`.
 
 ### 6.3 Products it reads from other toolboxes
 
@@ -222,27 +306,49 @@ only); lgdToolbox and orbitintegration read its `GravityField/`.
 
 The fast tests read only these. Nothing goes to `<pool>/Fixtures/shAnalysis`
 any more, and neither that folder nor `<dataFolder>/test_data` is read
-(v9.0.0): place your own SINEX files and released DDK filters in
-`series/itsg/<release>/monthly/normals_SINEX/monthly_n<96|120>/` and `DDK/`, where the
-realdata tests read them.
+(v9.0.0). The realdata tests of `runTest_shAnalysis("deep", DataPool = pool)`
+read the pool of that run and nothing else: the SINEX files in
+`series/itsg/<release>/monthly/normals_SINEX/monthly_n<96|120>/`, the
+released DDK filters in `DDK/`, `GravIS/`, the first `.nc` in `mascon/`,
+the ITSG monthly series, the COST-G RL02.1 series
+`series/02_COST-G__COST-G_Grace-Grace-FO_RL02.1`, CSR RL06.3 GSM and GAD files in
+`series/01_GRACE_CSR_CSR_Release_06.3__GFO_/`, the HLSST series
+`series/03_other_QuantumFrontiers_HLSST_SLR_COMB2023s/`, and
+`<pool>/EarthRotation/ESMGFZ/HAM` and `SLAM`. A test whose
+product is absent is filtered and says what it needs.
 
-### 6.5 Old names, removed in 9.0.0
+### 6.5 What changed in 13.0.0, and the names removed before
 
-v7.0.0 read these for one release, with a warning; v9.0.0 removed them.
+| Before 13.0.0 | Since 13.0.0 |
+|---|---|
+| `runAllTests`, `runAllTests(Tier = "fast" \| "realdata" \| "speed" \| "all")`, `SkipPerformance` | `runTest_shAnalysis`, `runTest_shAnalysis("fast" \| "deep")`; `"deep"` runs fast, realdata and speed |
+| log `tests/runAllTests_results.txt` | `tests/runTest_shAnalysis_results.txt` |
+| `setup_shAnalysis(DataPool = p)` stored the preference `astrobayer/dataPool` | `DataPool` is inspected in that call and not stored |
+| `setup_shAnalysis(SeriesFolder \| MasconFile \| GravisFolder \| DDKFolder = ...)` set `SHX_*` variables and `shAnalysis/<name>` preferences | error `shAnalysis:setup:optionRemoved`; pass the path to the function that reads it |
+| `shLowLevel.dataPool`: argument, `DATAPOOL`, preference `astrobayer/dataPool` | argument, else `DATAPOOL`; a relative pool is refused |
+| `shLowLevel.dataFolder()` created `<pool>/GravityField` | names it, creates nothing |
+| `shLowLevel.dataLocation(name)`: `SHX_*` variable, preference, pool default; `MustExist` | `dataLocation(name, DataPool = p)`: the place in the pool, or `""`; no `MustExist` |
+| `shLowLevel.readDDK("DDK3")` looked in `<pool>/GravityField/DDK` | `readDDK("DDK3", DDKFolder = folder)`; without it `shLowLevel:readDDK:noDDKFolder` |
+| `ts.applyDDK("DDK3")`, `g.applyDDK("DDK3")` | `ts.applyDDK(shLowLevel.readDDK("DDK3", DDKFolder = folder))` |
+| `standardChain(folder)` read TN-13/TN-14 from `<pool>/GravityField/TN` | `TN14File = ...`, `Degree1File = ...` required (or `TN14 = false`, `Degree1 = "none"`); `noTN14`, `noTN13` |
+| `standardChain(..., Filter = "DDK3")` | adds `DDKFolder = folder`; without it `shLowLevel:standardChain:noDDKFolder` |
+| `leakageCorrect`, `leakageDataDriven`, `gridScaling` with `Filter = "DDK3"` | `Filter = shLowLevel.readDDK("DDK3", DDKFolder = folder)`; a name is `badFilter` |
+| `twsChain` also searched `<pool>/GravityField/DDK` and the current folder | `DDKFolder`, then the GravIS folder |
+| `shLowLevel.downloadData(product)` wrote below the pool it looked up | `downloadData(product, DataPool = p)`; without `DataPool` or `Dest`: `shLowLevel:downloadData:noDataPool` |
+| `shLowLevel.dataCatalogue()` inspected the pool it looked up | `dataCatalogue(DataPool = p)`; without it the products are listed, none inspected |
+| `shLowLevel.seriesFiles` cached in the pool it looked up | below `tempdir`, or in the pool given as `DataPool` |
+| a relative file or folder was read from the current folder | a folder: absolute only; a file: absolute, or a bare name `which` finds on the MATLAB path; else `...:pathNotAbsolute` |
+| `demo_shAnalysis` used a series and DDK3 of the pool it looked up | `demo_shAnalysis(..., DataPool = p)` |
+| test variables `SHX_SERIES_FOLDER`, `SHX_MASCON_FILE`, `SHX_GRAVIS_FOLDER`, `SHX_DDK_FOLDER`, `SHX_EARTHROTATION_FOLDER`, `SHX_BRIDGE_FOLDER` and their preferences | `runTest_shAnalysis("deep", DataPool = p)`; the realdata tests read the layout of 6.4 |
 
-| Old | New | Since 9.0.0 |
-|---|---|---|
-| `READING_DATA_POOL` | `DATAPOOL` | not read |
-| preference `shAnalysis/dataFolder` | the pool, `setup_shAnalysis(DataPool = ...)` | not read |
-| `shLowLevel.dataFolder(PATH)`, `shLowLevel.dataFolder("reset")` | `setup_shAnalysis(DataPool = ...)` | error `shLowLevel:dataFolder:removed` |
-| `setup_shAnalysis(DataFolder = ...)` | `DataPool` | error `shAnalysis:setup:optionRemoved` |
-| `setup_shAnalysis(MovePool = ...)` | place the files yourself (6.1) | error `shAnalysis:setup:optionRemoved` |
-| `setup_shAnalysis(Permanent = ...)` | `Save` | error `shAnalysis:setup:optionRemoved` |
-
-The `SHX_*` environment variables and the location preferences
-(`SeriesFolder`, `MasconFile`, `GravisFolder`, `DDKFolder`) stay: they
-override the defaults below the pool. `SHX_TESTDATA_FOLDER` and the
-`TestDataFolder` preference are no longer read (v8.0.0).
+Removed earlier: `READING_DATA_POOL` and the preference
+`shAnalysis/dataFolder` (not read since 9.0.0);
+`shLowLevel.dataFolder(PATH)` and `("reset")` (error
+`shLowLevel:dataFolder:removed`); `setup_shAnalysis(DataFolder | MovePool
+| Permanent = ...)` (error `shAnalysis:setup:optionRemoved`);
+`SHX_TESTDATA_FOLDER` and the `TestDataFolder` preference (8.0.0). The
+switch `SHX_CLOSEDLOOP_NMAX` of the opt-in closed-loop study stays: it
+names no data.
 
 ### 6.6 The ITSG folders of before 12.0.0
 
@@ -259,6 +365,4 @@ files once, by name, without renaming them:
 | `series/itsg/background/` (one release's background models) | `series/itsg/<release>/monthly/monthly_background/` |
 
 The release and the degree are in every file name, so the target of a
-file follows from its name. A value set with `setup_shAnalysis(SeriesFolder = ...)`,
-`SHX_SERIES_FOLDER` or the `SeriesFolder` preference still wins over the
-default, and may now list several folders separated by `pathsep`.
+file follows from its name.

@@ -36,12 +36,11 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %                default processes every feature in BasinFile
 %     Filter     ("DDK3")  "none" | "gaussN" | "DDKn" (n = 1..8) | a W
 %                struct from shLowLevel.readDDK
-%     DDKFolder  ("")  folder holding the Wbd_2-120.a_* binaries for
-%                the "DDKn" shorthand, searched first; the empty
-%                default makes that first candidate the bare file name,
-%                i.e. the current folder. Then GRAVISFOLDER, then
-%                <dataFolder>/DDK, where the data pool keeps them
-%                (when a data folder is set; 'ddk' is no longer tried)
+%     DDKFolder  ("")  absolute folder holding the Wbd_2-120.a_*
+%                binaries for the "DDKn" shorthand, searched first;
+%                then GRAVISFOLDER. Nothing else is searched (v13.0.0:
+%                not the current folder, and no data pool is looked up;
+%                in a pool the folder is <pool>/GravityField/DDK)
 %     GIAFile    ("GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz")
 %                "" disables the GIA step - and reproduces the 7x
 %                larger trend RMS documented in V8
@@ -171,21 +170,14 @@ switch fspec.kind
         % the released file names have one home, shLowLevel.ddkNames
         % (this chain carried its own copy of the eight until v5.7.0)
         fn = shLowLevel.ddkNames(); fn = fn(fspec.ddk);
-        % the data pool keeps the files in <dataFolder>/DDK, and that is the
-        % one spelling looked in: the lower-case 'ddk' this chain also
-        % tried until v6.0.0 is one folder with DDK on Windows and a
-        % different one on Linux and macOS (A26; the data-pool contract:
-        % readers spell a folder as its writer does). The data folder is
-        % probed, not required: with no data pool set the first two
-        % candidates still serve.
-        % a string column: before v5.23.4 this was char rows joined with
-        % [;], a dimension error whenever two paths differ in length -
-        % that is, on every default (Filter = "DDK3") call
-        cand = [string(fullfile(char(opts.DDKFolder), char(fn))); ...
-                string(fullfile(char(gravisFolder), char(fn)))];
-        df = shLowLevel.dataFolder(Probe = true);
-        if strlength(df) > 0
-            cand(end+1) = string(fullfile(char(df), 'DDK', char(fn)));
+        % looked for in DDKFolder, then in the GravIS folder; nothing else
+        % is looked up (v13.0.0: the data pool's DDK folder was a third
+        % candidate until then). A string column: before v5.23.4 this was
+        % char rows joined with [;], a dimension error whenever two paths
+        % differ in length
+        cand = string(fullfile(char(gravisFolder), char(fn)));
+        if strlength(opts.DDKFolder) > 0
+            cand = [string(fullfile(char(opts.DDKFolder), char(fn))); cand];
         end
         fp = "";
         for c = 1:numel(cand)
@@ -193,8 +185,10 @@ switch fspec.kind
         end
         if strlength(fp) == 0
             error('shLowLevel:twsChain:missingDDK', ...
-                ['DDK binary %s not found (DDKFolder, GRAVISFOLDER, data ' ...
-                 'folder). Get it from github.com/strawpants/GRACE-filter.'], fn);
+                ['DDK binary %s not found in DDKFolder or the GravIS folder. ' ...
+                 'Give DDKFolder = <absolute folder>; get the file from ' ...
+                 'github.com/strawpants/GRACE-filter or with ' ...
+                 'shLowLevel.downloadData("ddk", DataPool = POOL).'], fn);
         end
         W = shLowLevel.readDDK(fp);
         ts = ts.applyDDK(W); Cs = ts.Cs; Ss = ts.Ss;

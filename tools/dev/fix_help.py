@@ -215,7 +215,7 @@ OUTDESC.update({
                             '%     P     (1,1) struct  cached Legendre functions (pass back in for reuse)'],
  'shLowLevel.plotBasinSeries': ['%     h  (1,1) graphics handle  axes of the basin series plot'],
  'shLowLevel.plotSHMap': ['%     h  (1,1) graphics handle  axes of the map plot'],
- 'runAllTests': ['%     results  (1,N) matlab.unittest.TestResult  full result array',
+ 'runTest_shAnalysis': ['%     results  (1,N) matlab.unittest.TestResult  full result array',
                  '%              (pass/fail/duration per test; log written to LogFile)'],
  'shCoefficients.crossover': ['%     n0       (1,1) double  first degree with err >= signal (NaN if none)',
                               '%     nInterp  (1,1) double  interpolated crossing degree'],

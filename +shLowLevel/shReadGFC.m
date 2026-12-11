@@ -60,6 +60,9 @@ function model = shReadGFC(filename)
 %                    2-sigma files); empty for a plain (static) gfc model
 %
 %   Error identifiers
+%     shLowLevel:shReadGFC:pathNotAbsolute
+%         FILENAME is neither an absolute path nor a bare file name
+%         that which() finds on the MATLAB path (v13.0.0)
 %     shLowLevel:shReadGFC:fileNotFound
 %         the file cannot be opened
 %     shLowLevel:shReadGFC:noData
@@ -79,8 +82,18 @@ function model = shReadGFC(filename)
 %
 %   Claude (Sonnet 4.6), 2026-07-11; merged into +shLowLevel: Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+%   Absolute paths, or a bare name on the MATLAB path: Claude (Fable 5.2,
+%   Opus 5.5), 2026-12-11 (v13.0.0).
 
 
+[filename, isOk] = resolveDataFile(filename);
+if ~isOk
+    error('shLowLevel:shReadGFC:pathNotAbsolute', ...
+        ['"%s" is neither an absolute path nor a file name found on the ' ...
+         'MATLAB path. Give the full path, or a bare file name that ' ...
+         'which() finds; a name with a folder part is not resolved ' ...
+         'against the current folder.'], string(filename));
+end
 readFilename = filename;
 tmpDir = '';
 if endsWith(filename, '.gz')

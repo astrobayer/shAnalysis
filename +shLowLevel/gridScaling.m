@@ -30,8 +30,10 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %
 %   Options
 %     Filter ("gauss300")  the chain the DATA saw: "none" |
-%             "gauss<radiusKm>" | "DDKn" | a W struct from
-%             shLowLevel.readDDK / shLowLevel.designFilter
+%             "gauss<radiusKm>" | a W struct from
+%             shLowLevel.readDDK / shLowLevel.designFilter (a DDK as its W
+%             struct, readDDK("DDK3", DDKFolder = F): a DDK name is
+%             not taken since v13.0.0, no folder is looked up)
 %     Nmax (NaN)  expansion degree (NaN: floor((nLat - 1) / 2))
 %     MinSignal (1e-3)  threshold as a fraction of the strongest pixel's
 %             summed POWER (so 1e-3 is about 3% in amplitude). Pixels
@@ -95,7 +97,8 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %         Clip is not [lo hi] with lo < hi
 %     shLowLevel:gridScaling:badFilter
 %         Filter is refused by shLowLevel.filterSpec: it is not a W
-%         struct, "none", "gauss<radiusKm>" or "DDK1" to "DDK8"
+%         struct, "none" or "gauss<radiusKm>" (a DDK name is refused
+%         since v13.0.0: pass the W struct shLowLevel.readDDK returns)
 %     shLowLevel:gridScaling:nanInput
 %         the model holds NaN or Inf - fill its gaps first
 %     shLowLevel:gridScaling:badNmax

@@ -27,24 +27,29 @@ anything consistent &mdash; the result looks fine and is wrong. Stages 2 and 3 t
 stage 5 unconditionally.</div>
 
 <h2>Typical call</h2>
-<pre>gia = shCoefficients.read("ICE-6G_D_trend.gfc");   % a TREND field [1/yr]
+<pre>gf  = "E:/DATAPOOL/GravityField";                  % absolute paths throughout
+gia = shCoefficients.read("D:/grace/ICE-6G_D_trend.gfc");   % a TREND field [1/yr]
 [ts, rep] = shLowLevel.standardChain("D:/grace/monthly", ...
-    TN14File = "TN-14_C30_C20_SLR_GSFC.txt", ...   % TN14 itself is a FLAG
-    Degree1  = "CSR", ...                          % provider, not a path
-    GIA = gia, Filter = "DDK3");
+    TN14File    = gf + "/TN/TN-14_C30_C20_SLR_GSFC.txt", ...  % TN14 itself is a FLAG
+    Degree1     = "CSR", ...                                  % the provider's label
+    Degree1File = gf + "/TN/TN-13_GEOC_CSR_RL06.3.txt", ...   % its file
+    GIA = gia, Filter = "DDK3", DDKFolder = gf + "/DDK");
 disp(rep.steps')</pre>
 
 <h2>Three contracts that trip people up</h2>
 <table>
 <tr><th>Option</th><th>Takes</th><th>Not</th></tr>
 <tr><td><code class="inline">TN14</code></td><td>a logical flag (default <code class="inline">true</code>)</td><td>a path &mdash; that is <code class="inline">TN14File</code></td></tr>
-<tr><td><code class="inline">Degree1</code></td><td>a provider: <code class="inline">"GFZ"</code> | <code class="inline">"CSR"</code> | <code class="inline">"JPL"</code> | <code class="inline">"none"</code></td><td>a path &mdash; that is <code class="inline">Degree1File</code></td></tr>
+<tr><td><code class="inline">Degree1</code></td><td>a provider: <code class="inline">"GFZ"</code> | <code class="inline">"CSR"</code> | <code class="inline">"JPL"</code> | <code class="inline">"none"</code></td><td>a path &mdash; that is <code class="inline">Degree1File</code>, required unless <code class="inline">"none"</code></td></tr>
 <tr><td><code class="inline">GIA</code></td><td>an <code class="inline">shCoefficients</code> trend field in [1/yr], applied as (t &minus; GIAEpoch) &times; GIA</td><td>a filename</td></tr>
 </table>
-<p>Left at their defaults, the correction files come from the persistent data folder that
-<a href="setup.html">setup_shAnalysis</a> populates. <code class="inline">Filter</code> accepts
+<p>Nothing is looked up <span class="tag">v13.0.0</span>: <code class="inline">TN14File</code> (while
+<code class="inline">TN14</code> is true) and <code class="inline">Degree1File</code> (unless
+<code class="inline">Degree1 = "none"</code>) are required, as absolute paths; a missing one is
+refused before any file is read (<code class="inline">noTN14</code>, <code class="inline">noTN13</code>).
+<a href="setup.html">setup_shAnalysis</a> says where to get the files. <code class="inline">Filter</code> accepts
 <code class="inline">"none"</code>, <code class="inline">"gaussN"</code> (N = radius in km),
-<code class="inline">"DDKn"</code> (read from the data folder &mdash; download it once, <a href="setup.html">setup_shAnalysis</a> says where), or a W struct from
+<code class="inline">"DDKn"</code> (the released file, read from <code class="inline">DDKFolder</code>, which is then required), or a W struct from
 <a href="ref/shLowLevel_readDDK.html">readDDK</a> / <a href="ref/shLowLevel_designFilter.html">designFilter</a>.</p>
 
 <h2>The provenance report</h2>
@@ -57,8 +62,12 @@ omitted &mdash; so a sensitivity study that turns off the GIA correction leaves 
 
 <h2>Feeding it a downloaded series</h2>
 <pre>% an ICGEM series as downloaded (its .zip, not unpacked) in &lt;pool&gt;/GravityField/series/&lt;group_center_series&gt;
-folder = fullfile(shLowLevel.dataFolder(), "series", "COST-G_RL02");
-[ts, rep] = shLowLevel.standardChain(folder, Filter = "DDK3");</pre>
+gf = shLowLevel.dataFolder(DataPool = "E:/DATAPOOL");    % a helper: &lt;pool&gt;/GravityField
+folder = fullfile(gf, "series", "COST-G_RL02");
+[ts, rep] = shLowLevel.standardChain(folder, ...
+    TN14File = fullfile(gf, "TN", "TN-14_C30_C20_SLR_GSFC.txt"), ...
+    Degree1File = fullfile(gf, "TN", "TN-13_GEOC_GFZ_RL06.3.txt"), ...
+    Filter = "DDK3", DDKFolder = fullfile(gf, "DDK"));</pre>
 
 <h2>See Also</h2>
 <p class="seealso"><a href="setup.html">setup_shAnalysis</a>

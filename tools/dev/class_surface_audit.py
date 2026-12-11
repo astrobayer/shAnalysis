@@ -78,6 +78,12 @@ _CHAIN = ("a validated chain: it takes a FOLDER and returns a product (a "
 EXCEPTIONS = {
     "safeMove": _PLUMBING,
     "dataCatalogue": _DATA,
+    # 13.0.0: optional helpers a script calls to BUILD the absolute paths
+    # it passes; no function finds its data through them any more (until
+    # then readDDK's name form reached them from the classes' applyDDK)
+    "dataPool": _DATA,
+    "dataFolder": _DATA,
+    "dataLocation": _DATA,
     "downloadData": _DATA,
     "testDataDir": _DATA,
     "readLoveNumbers": ("reads the Love numbers that class methods take "

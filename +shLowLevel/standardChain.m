@@ -29,15 +29,16 @@ function [ts, rep] = standardChain(folder, opts)
 %     Pattern ("*.gfc*")   file pattern for shSeries.fromFolder
 %     Truncate (NaN)       truncate to this nmax after reading
 %     TN14 (true)          apply SLR C20/C30
-%     TN14File ("")        explicit TN-14 path (default: the copy
-%                          the data pool names, <dataFolder>/TN -
-%                          'tn' before v6.0.0, which Linux did not find).
-%                          A default path with no data folder set
-%                          refuses: shLowLevel.dataFolder raises its
-%                          noDataPool (shLowLevel:dataFolder:noDataPool)
-%     Degree1 ("GFZ")      TN-13 provider "GFZ" | "CSR" | "JPL" | "none"
-%     Degree1File ("")     explicit TN-13 path (default: <dataFolder>/TN
-%                          copy, TN-13_GEOC_<Degree1>_RL06.3.txt)
+%     TN14File ("")        the TN-14 file, an ABSOLUTE path; required
+%                          while TN14 is true (v13.0.0: no default is
+%                          looked up). In a data pool it is
+%                          <pool>/GravityField/TN/TN-14_C30_C20_SLR_GSFC.txt
+%     Degree1 ("GFZ")      TN-13 provider "GFZ" | "CSR" | "JPL" | "none";
+%                          it labels the step, the file is Degree1File
+%     Degree1File ("")     the TN-13 file, an ABSOLUTE path; required
+%                          unless Degree1 is "none" (v13.0.0). In a data
+%                          pool: <pool>/GravityField/TN/
+%                          TN-13_GEOC_<Degree1>_RL06.3.txt
 %     Reference ([])       a full static field subtracted from every epoch
 %                          after the corrections and before the filter, so
 %                          the series becomes the anomaly filter(month -
@@ -56,9 +57,12 @@ function [ts, rep] = standardChain(folder, opts)
 %     GIAEpoch (NaN)       reference epoch of the GIA trend (NaN: mean
 %                          epoch of the series)
 %     Filter ("gauss300")  "none" | "gaussN" (N = radius [km]) | "DDKn"
-%                          (n = 1..8, read from the data folder;
-%                          download it once, see setup_shAnalysis) | a W struct
+%                          (n = 1..8, the released file read from
+%                          DDKFolder) | a W struct
 %                          from shLowLevel.readDDK / designFilter
+%     DDKFolder ("")       the absolute folder of the released DDK files;
+%                          required for Filter = "DDKn" (v13.0.0), in a
+%                          data pool <pool>/GravityField/DDK
 %     Tolerance (0.05)     maximum |epoch difference| [yr] accepted when
 %                          matching a TN-13/TN-14 record to a solution
 %     OnMissing ("drop")   what to do with solution epochs the correction
@@ -101,8 +105,11 @@ function [ts, rep] = standardChain(folder, opts)
 %          created  (1,1) string  when the run happened
 %
 %   Example
-%     [ts, rep] = shLowLevel.standardChain("D:/grace/monthly", ...
-%         Filter = "DDK3", Degree1 = "GFZ");
+%     gf = "E:/DATAPOOL/GravityField";       % or shLowLevel.dataFolder()
+%     [ts, rep] = shLowLevel.standardChain(gf + "/series/01_GRACE_COST-G_RL02", ...
+%         TN14File = gf + "/TN/TN-14_C30_C20_SLR_GSFC.txt", ...
+%         Degree1File = gf + "/TN/TN-13_GEOC_GFZ_RL06.3.txt", ...
+%         Filter = "DDK3", DDKFolder = gf + "/DDK");
 %     disp(rep.steps')
 %
 %   Error identifiers
@@ -125,10 +132,13 @@ function [ts, rep] = standardChain(folder, opts)
 %     shLowLevel:standardChain:noCoveredEpochs
 %         no solution epoch falls inside a correction table at all, so
 %         OnMissing="drop" would leave nothing
+%     shLowLevel:standardChain:noDDKFolder
+%         Filter names a DDK ("DDKn") and DDKFolder is empty
 %     shLowLevel:standardChain:noTN13
-%         the TN-13 file was not found - run setup_shAnalysis or name it
+%         Degree1 is not "none" and Degree1File is empty, or the file
+%         does not exist
 %     shLowLevel:standardChain:noTN14
-%         the TN-14 file was not found - run setup_shAnalysis or name it
+%         TN14 is true and TN14File is empty, or the file does not exist
 %     shLowLevel:standardChain:uncoveredEpochs
 %         solution epochs have no correction-table record within
 %         Tolerance and OnMissing="error"
@@ -136,6 +146,8 @@ function [ts, rep] = standardChain(folder, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-10 (v3.1.0). Reference added 2026-11-26 (v6.4.0) with the
 %   help of Claude (Opus 5.5). Folder lists 2026-12-09 (v12.0.0).
+%   Absolute paths, no defaults looked up, DDKFolder: Claude (Fable 5.2),
+%   2026-12-11 14:40 UTC (v13.0.0).
 arguments
     folder (1,:) string {mustBeNonempty}
     opts.Pattern (1,1) string = "*.gfc*"
@@ -149,6 +161,7 @@ arguments
     opts.GIA = []
     opts.GIAEpoch (1,1) double = NaN
     opts.Filter = "gauss300"
+    opts.DDKFolder (1,1) string = ""
     opts.Tolerance (1,1) double {mustBePositive} = 0.05
     opts.OnMissing (1,1) string {mustBeMember(opts.OnMissing, ...
         ["drop", "error"])} = "drop"
@@ -159,6 +172,27 @@ end
 [fspec, msg] = shLowLevel.filterSpec(opts.Filter);
 if msg ~= ""
     error('shLowLevel:standardChain:badFilter', '%s', msg);
+end
+% what the corrections and the filter read is named by the caller; nothing
+% is looked up (v13.0.0), and a missing name fails before any data is read
+if opts.TN14 && strlength(opts.TN14File) == 0
+    error('shLowLevel:standardChain:noTN14', ...
+        ['TN14 is true and TN14File is empty: give the absolute path of ' ...
+         'TN-14_C30_C20_SLR_GSFC.txt (in a data pool: ' ...
+         '<pool>/GravityField/TN), or TN14 = false.']);
+end
+if opts.Degree1 ~= "none" && strlength(opts.Degree1File) == 0
+    error('shLowLevel:standardChain:noTN13', ...
+        ['Degree1 is "%s" and Degree1File is empty: give the absolute ' ...
+         'path of TN-13_GEOC_%s_RL06.3.txt (in a data pool: ' ...
+         '<pool>/GravityField/TN), or Degree1 = "none".'], ...
+        opts.Degree1, opts.Degree1);
+end
+if ~any(fspec.kind == ["W", "none", "gauss"]) && strlength(opts.DDKFolder) == 0
+    error('shLowLevel:standardChain:noDDKFolder', ...
+        ['Filter = "%s" needs DDKFolder, the absolute folder of the ' ...
+         'released DDK files (in a data pool: <pool>/GravityField/DDK).'], ...
+        fspec.name);
 end
 steps = strings(1, 0);
 % ---- 1. read
@@ -190,7 +224,7 @@ if ~isempty(opts.GIA)
     if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 end
 % ---- 5. filter (the spec was read before step 1)
-[ts, steps(end+1)] = applyFilterSpec(ts, fspec);
+[ts, steps(end+1)] = applyFilterSpec(ts, fspec, opts.DDKFolder);
 if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
 rep = struct('files', files, 'steps', steps, 'nmax', ts.nmax, ...
     'epochs', ts.epochs, 'version', shLowLevel.version(), ...
@@ -240,18 +274,15 @@ end
 function [ts, steps] = applyCorrectionTable(ts, steps, kind, file, defaultName, opts)
 %APPLYCORRECTIONTABLE Read the TN-14 (C20/C30) or TN-13 (degree 1) table, drop
 %   the epochs it does not reach, apply it, and record both in STEPS.
-if strlength(file) == 0
-    file = fullfile(shLowLevel.dataFolder(), 'TN', defaultName);
-end
 if ~isfile(file)
     if kind == "TN-14"
         error('shLowLevel:standardChain:noTN14', ...
-            ['TN-14 file not found (%s). Run setup_shAnalysis or give ' ...
-             'TN14File= explicitly.'], file);
+            'TN-14 file not found: %s (TN14File; expected name %s).', ...
+            file, defaultName);
     else
         error('shLowLevel:standardChain:noTN13', ...
-            ['TN-13 file not found (%s). Run setup_shAnalysis or give ' ...
-             'Degree1File= explicitly.'], file);
+            'TN-13 file not found: %s (Degree1File; expected name %s).', ...
+            file, defaultName);
     end
 end
 if kind == "TN-14"
@@ -296,7 +327,7 @@ ts = ts - shSeries(Cs, Ss = Ss, Epochs = ts.epochs);
 step = sprintf("GIA trend removed (t0 = %.2f)", t0);
 end
 
-function [ts, step] = applyFilterSpec(ts, fspec)
+function [ts, step] = applyFilterSpec(ts, fspec, ddkFolder)
 %APPLYFILTERSPEC Apply the filter shLowLevel.filterSpec read: a W struct, none,
 %   a Gaussian or a named DDK.
 switch fspec.kind
@@ -309,7 +340,7 @@ switch fspec.kind
         ts = ts.gaussian(fspec.radiusKm);
         step = sprintf("filter: Gaussian %g km", fspec.radiusKm);
     otherwise
-        Wf = shLowLevel.readDDK(char(fspec.name));
+        Wf = shLowLevel.readDDK(char(fspec.name), DDKFolder = ddkFolder);
         ts = ts.applyDDK(Wf);
         step = "filter: " + fspec.name;
 end

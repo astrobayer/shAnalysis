@@ -26,6 +26,7 @@ function [file, info] = fetchICGEM(model, opts)
 arguments
     model
     opts.Dest (1,1) string = ""
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
     opts.Timeout (1,1) double = 300
     opts.Catalogue table = table()
     opts.Proxy (1,1) string = ""
@@ -168,7 +169,7 @@ function chk = foreignFolders(T, opts)
 %FOREIGNFOLDERS The folders under <pool>/GravityField/series that no
 %   catalogue series names (ITSG and GAX have lanes of their own), each
 %   as one "extra" row, so a series placed under another name is seen.
-root = string(fullfile(shLowLevel.dataFolder(), 'series'));
+root = string(fullfile(opts.DataFolder, 'series'));
 chk = {};
 if ~isfolder(root), return; end
 d = dir(root);
@@ -192,7 +193,7 @@ dest = opts.Dest;
 if strlength(dest) == 0
     tag = regexprep(char(row.group + "_" + row.center + "_" + row.series), ...
         '[^\w\-.]', '_');
-    dest = string(fullfile(shLowLevel.dataFolder(), 'series', tag));
+    dest = string(fullfile(opts.DataFolder, 'series', tag));
 end
 end
 
@@ -214,7 +215,8 @@ for k = 1:K
     if ~opts.Quiet, fprintf('[%d/%d] ', k, K); end
     try
         [fk, infos{k}] = fetchICGEM(rows(k, :), hopt{:}, ...
-            Dest = opts.Dest, Timeout = opts.Timeout, ...
+            Dest = opts.Dest, DataFolder = opts.DataFolder, ...
+            Timeout = opts.Timeout, ...
             Proxy = opts.Proxy, Update = opts.Update, ...
             New = opts.New, MaxFailures = opts.MaxFailures, ...
             Quiet = opts.Quiet, Retries = opts.Retries, ...
@@ -332,7 +334,7 @@ function [file, info] = fetchModel(row, opts)
 %   folder): skipped when present, verified before the swap.
 dest = opts.Dest;
 if strlength(dest) == 0
-    dest = string(fullfile(shLowLevel.dataFolder(), 'static'));
+    dest = string(fullfile(opts.DataFolder, 'static'));
 end
 if ~isfolder(dest), mkdir(dest); end
 [~, base, ext] = fileparts(char(row.url));

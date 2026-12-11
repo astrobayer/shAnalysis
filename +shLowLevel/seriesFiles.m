@@ -23,14 +23,15 @@ function [files, archive] = seriesFiles(folder, opts)
 %   each file came from: the archive's path, or "" for a file that lies
 %   in FOLDER itself.
 %
-%   An archive is extracted on first use to
-%   <pool>/cache/shAnalysis/<path of the archive below the pool>/ and
-%   reused while it is unchanged: its size and date are kept in the file
-%   .archive-stamp in that folder, and a changed archive is extracted
-%   again. Archives inside an archive are extracted where they lie, until
-%   none is left. Where the archive is not below the pool, or the pool is
-%   not writable, the cache is
-%   fullfile(tempdir, "astrobayer-cache", "shAnalysis", <its path>).
+%   An archive is extracted on first use and reused while it is
+%   unchanged: its size and date are kept in the file .archive-stamp in
+%   the cache folder, and a changed archive is extracted again. Archives
+%   inside an archive are extracted where they lie, until none is left.
+%   The cache is fullfile(tempdir, "astrobayer-cache", "shAnalysis",
+%   <the archive's path>) unless DataPool names the pool the archive
+%   lies in: then it is <pool>/cache/shAnalysis/<path of the archive
+%   below the pool>/ (and tempdir again where that is not writable or
+%   the archive is not below the pool). No pool is looked up (v13.0.0).
 %   Nothing is ever written into FOLDER. Members are found by name,
 %   anywhere in the extracted tree, so the archive's own folder layout
 %   does not matter. Only FOLDER itself is listed, not its sub-folders;
@@ -39,13 +40,14 @@ function [files, archive] = seriesFiles(folder, opts)
 %   (*.provenance.json).
 %
 %   Inputs
-%     folder  (1,K) string  the series folder, or several (v12.0.0)
+%     folder  (1,K) string  the series folder, or several (v12.0.0);
+%                           ABSOLUTE paths (v13.0.0)
 %
 %   Options
 %     Pattern ("*.gfc*")  (1,1) string  dir() pattern for the file names,
 %                         in FOLDER and inside its archives
-%     DataPool ("")       (1,1) string  the pool the cache lies in; empty:
-%                         shLowLevel.dataPool(Probe = true)
+%     DataPool ("")       (1,1) string  the pool the cache lies in, an
+%                         absolute path; empty: the cache is below tempdir
 %
 %   Outputs
 %     files    (F,1) string  full paths, sorted by file name; strings(0,1)
@@ -54,13 +56,17 @@ function [files, archive] = seriesFiles(folder, opts)
 %                            "" for a file in FOLDER itself
 %
 %   Example
-%     a = shLowLevel.downloadData("icgem", "COST-G_RL02");  % the series' archive
+%     a = shLowLevel.downloadData("icgem", "COST-G_RL02", ...
+%         DataPool = "E:/DATAPOOL");                   % the series' archive
 %     f = shLowLevel.seriesFiles(fileparts(a(1)));     % its folder below series/
 %     ts = shSeries.read(f);
 %
 %   Error identifiers
 %     shLowLevel:seriesFiles:noFolder
 %         FOLDER (or one of the folders) is not a folder
+%     shLowLevel:seriesFiles:pathNotAbsolute
+%         FOLDER (or one of the folders) or DataPool is not an absolute
+%         path
 %     shLowLevel:seriesFiles:badArchive
 %         an archive in FOLDER cannot be extracted: corrupt or truncated
 %         (download it again), or neither the pool's cache nor tempdir
@@ -71,21 +77,27 @@ function [files, archive] = seriesFiles(folder, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude, 2026-12-01
 %   (v9.3.0); folder lists 2026-12-09 (v12.0.0); a single file wins over
-%   an archive member of its name 2026-12-10 (v12.2.0).
+%   an archive member of its name 2026-12-10 (v12.2.0); absolute paths,
+%   no pool looked up, by Claude (Fable 5.2), 2026-12-11 14:40 UTC
+%   (v13.0.0).
 arguments
     folder (1,:) string {mustBeNonempty}
     opts.Pattern (1,1) string = "*.gfc*"
     opts.DataPool (1,1) string = ""
+end
+for fo = [folder, opts.DataPool(strlength(opts.DataPool) > 0)]
+    if ~isAbsPath(fo)
+        error('shLowLevel:seriesFiles:pathNotAbsolute', ...
+            ['"%s" is not an absolute path. A series folder (and DataPool) ' ...
+             'is named by its full path; nothing is looked up.'], fo);
+    end
 end
 for fo = folder
     if ~isfolder(fo)
         error('shLowLevel:seriesFiles:noFolder', 'Not a folder: %s', fo);
     end
 end
-pool = opts.DataPool;
-if strlength(pool) == 0
-    pool = shLowLevel.dataPool(Probe = true);
-end
+pool = opts.DataPool;           % "": the cache is below tempdir
 files = strings(0, 1); archive = strings(0, 1);
 for fo = folder
     [f, a] = oneFolder(fo, opts.Pattern, pool);

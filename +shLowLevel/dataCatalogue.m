@@ -13,9 +13,12 @@ function [C, lines] = dataCatalogue(opts)
 %   GravIS, the Love numbers and CSR's mascons since v9.2.0);
 %   setup_shAnalysis prints this catalogue so you know where.
 %   [C, LINES] = shLowLevel.dataCatalogue() also returns the printed
-%   form, one string per line: a head line naming the pool (or saying how
-%   to set DATAPOOL when none is set), then per product "[ok]" with its
-%   folder, or "[missing]" with "from", "file" and "to" lines.
+%   form, one string per line: a head line naming the pool, a line on
+%   the format (every file as downloaded) and on shLowLevel.downloadData,
+%   then per product "[ok]" with its folder, or "[missing]" with "from",
+%   "file" and "to" lines. Without DataPool no folder is inspected
+%   (v13.0.0: no pool is looked up): every product is listed as
+%   "[product]" with the same three lines, its folder written <pool>/...
 %
 %   A product counts as there when its folder holds at least one file
 %   matching one of the product's patterns (searched below the folder
@@ -26,9 +29,10 @@ function [C, lines] = dataCatalogue(opts)
 %   because data are absent.
 %
 %   Options
-%     DataPool ("")  the pool root to check; empty: shLowLevel.dataPool
-%                    (Probe = true), and with no pool every product is
-%                    "[missing]" and its folder is written <pool>/...
+%     DataPool ("")  (1,1) string  the pool root to inspect, an
+%                    absolute path of an existing folder; empty: nothing
+%                    is inspected, every product is listed with present
+%                    false and its folder written <pool>/...
 %
 %   Outputs
 %     C    (P,1) struct  one per product, fields
@@ -49,8 +53,14 @@ function [C, lines] = dataCatalogue(opts)
 %            present  (1,1) logical true when a matching file is there
 %     lines  (1,:) string  the printed catalogue
 %
+%   Error identifiers
+%     shLowLevel:dataCatalogue:pathNotAbsolute
+%         DataPool is not an absolute path
+%     shLowLevel:dataCatalogue:poolNotFolder
+%         DataPool is not an existing folder (nothing is created)
+%
 %   Example
-%     [C, lines] = shLowLevel.dataCatalogue();
+%     [C, lines] = shLowLevel.dataCatalogue(DataPool = "E:/DATAPOOL");
 %     fprintf('%s\n', lines);
 %     C([C.present]).name
 %
@@ -60,13 +70,21 @@ function [C, lines] = dataCatalogue(opts)
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-11-29 (v8.0.0); files as downloaded 2026-12-01 (v9.3.0); the
 %   ITSG server layout 2026-12-09 (v12.0.0); the SINEX folder per degree
-%   2026-12-09 (v12.1.1); GAX per release series 2026-12-10 (v12.2.0).
+%   2026-12-09 (v12.1.1); GAX per release series 2026-12-10 (v12.2.0);
+%   no pool looked up, by Claude (Fable 5.2), 2026-12-11 14:40 UTC
+%   (v13.0.0).
 arguments
     opts.DataPool (1,1) string = ""
 end
 pool = opts.DataPool;
-if strlength(pool) == 0
-    pool = shLowLevel.dataPool(Probe = true);
+if strlength(pool) > 0 && ~isAbsPath(pool)
+    error('shLowLevel:dataCatalogue:pathNotAbsolute', ...
+        'DataPool "%s" is not an absolute path.', pool);
+end
+if strlength(pool) > 0 && ~isfolder(pool)
+    error('shLowLevel:dataCatalogue:poolNotFolder', ...
+        ['DataPool "%s" is not an existing folder. Nothing is created: ' ...
+         'make the folder, or name the pool you have.'], pool);
 end
 P = products();
 C = repmat(struct('id', "", 'name', "", 'folder', "", 'from', "", ...
@@ -204,15 +222,21 @@ r = string(varargin);
 end
 
 function L = render(C, pool)
-% one header line naming the pool, then per product "[ok] name path", or
-% "[missing] name" with the from / file / to lines that say where to get it
-if strlength(pool) == 0
-    L = "Data (no pool set: setx DATAPOOL <folder>, or setup_shAnalysis(DataPool = <folder>))";
-    root = "<pool>";
-else
+% a head line naming the pool, two lines on format and download, then per
+% product "[ok] name path", or "[missing]" ("[product]" when no pool was
+% given, so nothing was inspected) with the from / file / to lines
+inspected = strlength(pool) > 0;
+if inspected
     L = "Data (pool " + pool + ")";
     root = pool;
+else
+    L = "Data (no folder inspected; setup_shAnalysis(DataPool = <absolute folder>) marks what is there)";
+    root = "<pool>";
 end
+L(end+1) = "  format: keep every file as downloaded, under its own name - nothing is unpacked or renamed";
+L(end+1) = "  or let shLowLevel.downloadData(<product>, DataPool = <folder>) fetch and place them";
+mark = "[missing]";
+if ~inspected, mark = "[product]"; end
 for k = 1:numel(C)
     parts = split(C(k).folder, "/");
     to = string(fullfile(char(root), parts{:})) + filesep;
@@ -220,7 +244,7 @@ for k = 1:numel(C)
         L(end+1) = sprintf("  [ok]      %s   %s", C(k).name, C(k).path); %#ok<AGROW>
         continue
     end
-    L(end+1) = sprintf("  [missing] %s", C(k).name); %#ok<AGROW>
+    L(end+1) = sprintf("  %s %s", mark, C(k).name); %#ok<AGROW>
     L(end+1) = sprintf("            from  %s", C(k).from); %#ok<AGROW>
     f = C(k).files;
     if strlength(C(k).unpack) > 0, f = f + " (" + C(k).unpack + ")"; end
