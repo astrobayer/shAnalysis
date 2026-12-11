@@ -936,9 +936,11 @@ verifyEqual(testCase, W.nmax, 20);
 verifyEqual(testCase, W.name, string(fullfile(dd, char(nm(3)))));
 verifyError(testCase, @() shLowLevel.readDDK("DDK7", DDKFolder = dd), ...
     'shLowLevel:readDDK:notInPool');
-% a file by a relative path is refused, even where the current folder has it
+% a bare file name is found on the MATLAB path (here the current
+% folder); a name with a folder part is refused
 old = cd(dd); back = onCleanup(@() cd(old));
-verifyError(testCase, @() shLowLevel.readDDK(nm(3)), ...
+verifyEqual(testCase, shLowLevel.readDDK(nm(3), Nmax = 20).blocks, W.blocks);
+verifyError(testCase, @() shLowLevel.readDDK("./" + nm(3)), ...
     'shLowLevel:readDDK:pathNotAbsolute');
 clear back
 % the class routes take the W struct, or refuse a bare name the same way
@@ -7858,36 +7860,59 @@ end
 % ---- v13.0.0: the unified setup, test entry point and absolute paths ----
 function testReadersTakeAbsolutePathsOnly(testCase)
 %TESTREADERSTAKEABSOLUTEPATHSONLY v13.0.0 (docs/DATA_POOL.md section 1):
-%   every function that reads data is given the ABSOLUTE path of its file
-%   or folder and refuses anything else with its own pathNotAbsolute -
-%   also where the current folder holds the file, which is the case
-%   here: the test runs inside the excerpt folder. Nothing is looked up
-%   relative to the current folder or to a data pool. The same files are
-%   then read by their full path.
+%   a reader is given its FILE as an absolute path or as a bare file
+%   name which() finds on the MATLAB path - the current folder included,
+%   which MATLAB searches first (Matthias, 2026-12-11: "A filename on the
+%   Matlab path shall be fine"). A bare name is read from that one full
+%   path; a name with a folder part, a drive-relative name, "~", "" and
+%   a bare name nowhere on the path are refused with the reader's own
+%   pathNotAbsolute. FOLDERS stay absolute: a series folder, a wildcard
+%   pattern and DataPool are refused relative. The test runs inside the
+%   excerpt folder, so every bare name below is found there.
 d = testCase.TestData.dataDir;
 old = cd(d); back = onCleanup(@() cd(old)); %#ok<NASGU>
 gfc = "ITSG-Grace2018_n60_2008-04.gfc";
 assertTrue(testCase, isfile(gfc), 'the excerpt must be in the current folder');
-verifyError(testCase, @() shLowLevel.shReadGFC(gfc), ...
+% a bare name on the path reads the same file as its full path
+verifyEqual(testCase, shLowLevel.shReadGFC(gfc), ...
+    shLowLevel.shReadGFC(fullfile(d, gfc)));
+g = shCoefficients.read(gfc);
+verifyEqual(testCase, g.C, shCoefficients.read(fullfile(d, gfc)).C);
+tn = "TN-14_C30_C20_SLR_GSFC.txt";
+verifyEqual(testCase, shLowLevel.readTN14(tn), shLowLevel.readTN14(fullfile(d, tn)));
+verifyEqual(testCase, shLowLevel.readTN13("TN-13_GEOC_CSR_RL06.3.txt"), ...
+    shLowLevel.readTN13(fullfile(d, "TN-13_GEOC_CSR_RL06.3.txt")));
+snx = "ITSG-Grace2018_n96_2008-04_head12.snx";
+verifyEqual(testCase, shLowLevel.readSINEX(snx).x, ...
+    shLowLevel.readSINEX(fullfile(d, snx)).x);
+verifyEqual(testCase, shLowLevel.readLoveNumbers("loadLoveNumbers_Gegout97.txt").kn, ...
+    shLowLevel.readLoveNumbers(fullfile(d, "loadLoveNumbers_Gegout97.txt")).kn);
+nm = shLowLevel.ddkNames();
+verifyEqual(testCase, shLowLevel.readDDK(nm(3)).blocks, ...
+    shLowLevel.readDDK(fullfile(d, char(nm(3)))).blocks);
+% a bare name nowhere on the path, and every name with a folder part
+verifyError(testCase, @() shLowLevel.shReadGFC("zz_no_such_file.gfc"), ...
     'shLowLevel:shReadGFC:pathNotAbsolute');
-verifyError(testCase, @() shCoefficients.read(gfc), ...
-    'shLowLevel:shReadGFC:pathNotAbsolute');
-verifyError(testCase, @() shLowLevel.readSHM("GSM-2_x.gz"), ...
+verifyError(testCase, @() shLowLevel.readSHM("zz_no_such_GSM-2_x.gz"), ...
     'shLowLevel:readSHM:pathNotAbsolute');
-verifyError(testCase, @() shLowLevel.readSINEX( ...
-    "ITSG-Grace2018_n96_2008-04_head12.snx"), ...
+verifyError(testCase, @() shLowLevel.readSINEX("./" + snx), ...
     'shLowLevel:readSINEX:pathNotAbsolute');
-verifyError(testCase, @() shLowLevel.readTN13("TN-13_GEOC_CSR_RL06.3.txt"), ...
+verifyError(testCase, @() shLowLevel.readTN13("./TN-13_GEOC_CSR_RL06.3.txt"), ...
     'shLowLevel:readTN13:pathNotAbsolute');
-verifyError(testCase, @() shLowLevel.readTN14("TN-14_C30_C20_SLR_GSFC.txt"), ...
-    'shLowLevel:readTN14:pathNotAbsolute');
 verifyError(testCase, @() shLowLevel.readLoveNumbers( ...
-    "loadLoveNumbers_Gegout97.txt"), ...
+    "./loadLoveNumbers_Gegout97.txt"), ...
     'shLowLevel:readLoveNumbers:pathNotAbsolute');
-verifyError(testCase, @() shLowLevel.readMascon("mascon.nc"), ...
+verifyError(testCase, @() shLowLevel.readMascon("zz_no_such_mascon.nc"), ...
     'shLowLevel:readMascon:pathNotAbsolute');
-verifyError(testCase, @() shLowLevel.readGrid("grid.nc"), ...
+verifyError(testCase, @() shLowLevel.readGrid("zz_no_such_grid.nc"), ...
     'shLowLevel:readGrid:pathNotAbsolute');
+verifyError(testCase, @() shLowLevel.readDDK("./" + nm(3)), ...
+    'shLowLevel:readDDK:pathNotAbsolute');
+for rel = ["./" + tn, "..\" + tn, "sub/" + tn, "C:" + tn, "~/" + tn, ""]
+    verifyError(testCase, @() shLowLevel.readTN14(rel), ...
+        'shLowLevel:readTN14:pathNotAbsolute', "<" + rel + ">");
+end
+% folders stay absolute: a series folder, a pattern, DataPool
 verifyError(testCase, @() shLowLevel.seriesFiles("."), ...
     'shLowLevel:seriesFiles:pathNotAbsolute');
 verifyError(testCase, @() shLowLevel.seriesFiles(d, DataPool = "pool"), ...
@@ -7896,33 +7921,21 @@ verifyError(testCase, @() shSeries.fromFolder("."), ...
     'shSeries:read:pathNotAbsolute');
 verifyError(testCase, @() shSeries.read("ITSG-Grace*_n60_*.gfc"), ...
     'shSeries:read:pathNotAbsolute');
-% every relative spelling, not only a bare name
-for rel = ["./x.txt", "..\x.txt", "sub/x.txt", "C:x.txt", "~/x.txt", ""]
-    verifyError(testCase, @() shLowLevel.readTN14(rel), ...
-        'shLowLevel:readTN14:pathNotAbsolute', "<" + rel + ">");
-end
-% a basin file is an absolute path or a name of the SHIPPED folder; a file
-% of that name in the current folder is not read
+% a basin file: absolute, a shipped name, else a bare name on the path;
+% a name with a folder part is not resolved
 tmp = tempname; mkdir(tmp); c2 = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
 copyfile(fullfile(char(shLowLevel.shippedGravisFolder()), 'basins_rivbas.json'), ...
     fullfile(tmp, 'mine.json'));
 cd(tmp);
-verifyError(testCase, @() shLowLevel.readBasin("Elbe", File = "mine.json"), ...
-    'shLowLevel:readBasin:missingFile');
-reg = shLowLevel.readBasin("Elbe", File = fullfile(tmp, 'mine.json'));
 ref = shLowLevel.readBasin("Elbe");           % the shipped file, by name
 [la, lo] = ndgrid(48:0.5:54, 8:0.5:16);
-verifyEqual(testCase, reg(la, lo), ref(la, lo));
-verifyGreaterThan(testCase, nnz(reg(la, lo)), 0);
-cd(d);
-% the same files by their full path
-g = shLowLevel.shReadGFC(fullfile(d, gfc));
-verifyEqual(testCase, g.nmax, 60);
-verifyClass(testCase, shLowLevel.readTN14(fullfile(d, ...
-    'TN-14_C30_C20_SLR_GSFC.txt')), 'struct');
-verifyEqual(testCase, shSeries.read(fullfile(d, "ITSG-Grace2018_n60_*.gfc")).nEpochs, 1);
-f = shLowLevel.seriesFiles(d, Pattern = "ITSG-Grace2018_n60_*.gfc");
-verifyEqual(testCase, f, string(fullfile(d, gfc)));
+for f = ["mine.json", string(fullfile(tmp, 'mine.json'))]
+    reg = shLowLevel.readBasin("Elbe", File = f);
+    verifyEqual(testCase, reg(la, lo), ref(la, lo), f);
+end
+verifyGreaterThan(testCase, nnz(ref(la, lo)), 0);
+verifyError(testCase, @() shLowLevel.readBasin("Elbe", File = "./mine.json"), ...
+    'shLowLevel:readBasin:missingFile');
 end
 
 function testDownloadDataNeedsADataPool(testCase)

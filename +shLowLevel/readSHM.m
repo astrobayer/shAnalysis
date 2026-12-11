@@ -57,8 +57,8 @@ function out = readSHM(filename, opts)
 %
 %   Error identifiers
 %     shLowLevel:readSHM:pathNotAbsolute
-%         FILENAME is not an absolute path (v13.0.0: nothing is looked
-%         up relative to the current folder or to a data pool)
+%         FILENAME is neither an absolute path nor a bare file name
+%         that which() finds on the MATLAB path (v13.0.0)
 %     shLowLevel:readSHM:noFile        the file does not exist
 %     shLowLevel:readSHM:noHeaderEnd   no "# End of YAML header" line
 %     shLowLevel:readSHM:noRecords     header present but no data records
@@ -75,16 +75,19 @@ function out = readSHM(filename, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-08-11 (v3.3.0).
-%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
+%   Absolute paths, or a bare name on the MATLAB path: Claude (Fable 5.2,
+%   Opus 5.5), 2026-12-11 (v13.0.0).
 arguments
     filename {mustBeTextScalar}
     opts.Nmax double {mustBeScalarOrEmpty} = NaN
 end
-if ~isAbsPath(filename)
+[filename, isOk] = resolveDataFile(filename);
+if ~isOk
     error('shLowLevel:readSHM:pathNotAbsolute', ...
-        ['"%s" is not an absolute path. A file is named by its full ' ...
-         'path; nothing is looked up relative to the current folder or ' ...
-         'to a data pool.'], string(filename));
+        ['"%s" is neither an absolute path nor a file name found on the ' ...
+         'MATLAB path. Give the full path, or a bare file name that ' ...
+         'which() finds; a name with a folder part is not resolved ' ...
+         'against the current folder.'], string(filename));
 end
 if isempty(opts.Nmax)
     opts.Nmax = NaN;                   % []: no truncation, like NaN (10.6.1)

@@ -28,8 +28,9 @@ function summary = setup_shAnalysis(opts)
 %   folder, sets no environment variable and reads or writes no
 %   preference. A given DataPool is only looked at, during this call; it
 %   is not stored, and no function finds its data through it afterwards.
-%   Every function that reads data takes the ABSOLUTE path of its file
-%   or folder. You place the data, by hand or with
+%   Every function that reads data takes the ABSOLUTE path of its
+%   folder, and of a file its absolute path or a bare file name which()
+%   finds on the MATLAB path. You place the data, by hand or with
 %   shLowLevel.downloadData(PRODUCT, DataPool = POOL), in the folders
 %   the instructions name (shLowLevel.dataCatalogue, the table of
 %   docs/DATA_POOL.md section 6.1), keep every file as downloaded, and
@@ -282,7 +283,7 @@ if ~opts.Quiet
         fprintf('In this pool (shLowLevel.dataLocation(NAME, DataPool = POOL)):\n');
         fprintf('  %s\n', summary.locations);
     end
-    fprintf(['Every reader takes the absolute path of its file or folder; ' ...
+    fprintf(['Every reader takes an absolute folder, and a file by its absolute path or a bare name on the MATLAB path; ' ...
         'run the tests with runTest_shAnalysis.\n']);
 end
 end

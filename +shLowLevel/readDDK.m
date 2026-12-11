@@ -28,8 +28,10 @@ function W = readDDK(source, opts)
 %                          DDK number -> file:  DDK1=a_1d14p_4,
 %                          DDK2=1d13, DDK3=1d12, DDK4=5d11, DDK5=1d11,
 %                          DDK6=5d10, DDK7=1d10, DDK8=5d9.
-%                          A file is named by its ABSOLUTE path
-%                          (v13.0.0); so are the .mat and ASCII forms.
+%                          A file is named by its ABSOLUTE path, or
+%                          by a bare name which() finds on the MATLAB
+%                          path (v13.0.0); so are the .mat and ASCII
+%                          forms.
 %     .mat file / struct   container layout below (converted once via
 %                          W = shLowLevel.readDDK('Wbd_...'); save ddk3.mat W)
 %     ASCII file           the documented plain-text exchange layout:
@@ -107,7 +109,8 @@ function W = readDDK(source, opts)
 %         shLowLevel.downloadData("ddk", n, DataPool = POOL) (v8.0.0,
 %         was notFetched)
 %     shLowLevel:readDDK:pathNotAbsolute
-%         SOURCE (a file) or DDKFolder is not an absolute path
+%         SOURCE (a file) is neither an absolute path nor a bare name
+%         on the MATLAB path, or DDKFolder (a folder) is not absolute
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5);
 %   absolute paths and DDKFolder by Claude (Fable 5.2), 2026-12-11
@@ -126,12 +129,15 @@ if (ischar(source) || isstring(source)) && ...
     W = readDDKByName(char(source), opts.Nmax, opts.DDKFolder);
     return
 end
-if (ischar(source) || isstring(source)) && isscalar(string(source)) && ...
-        ~isAbsPath(source)
-    error('shLowLevel:readDDK:pathNotAbsolute', ...
-        ['"%s" is not an absolute path. A filter file is named by its ' ...
-         'full path; nothing is looked up relative to the current folder.'], ...
-        string(source));
+if (ischar(source) || isstring(source)) && isscalar(string(source))
+    [source, isOk] = resolveDataFile(source);
+    if ~isOk
+        error('shLowLevel:readDDK:pathNotAbsolute', ...
+            ['"%s" is neither an absolute path nor a file name found on ' ...
+             'the MATLAB path. A filter file is named by its full path or ' ...
+             'by a bare name which() finds; a name with a folder part is ' ...
+             'not resolved against the current folder.'], string(source));
+    end
 end
 if isstruct(source)
     W = source;

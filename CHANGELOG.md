@@ -35,14 +35,19 @@ with their replacement in `docs/DATA_POOL.md` section 6.5.
 
 ### Absolute paths; nothing is looked up
 
-- Every reader refuses a relative path with its own `pathNotAbsolute`,
-  also where the current folder or the MATLAB path holds the file:
+- Every reader takes its folder as an absolute path, and its file as an
+  absolute path or as a bare file name which() finds on the MATLAB path
+  (the current folder included; Matthias, 2026-12-11: "A filename on the
+  Matlab path shall be fine"), read from that full path. A name with a
+  folder part, a relative folder and a bare name nowhere on the path are
+  refused with the reader's own `pathNotAbsolute`
+  (private `resolveDataFile`):
   `shReadGFC` (and through it `shCoefficients.read`), `readSHM`,
   `readSINEX`, `readTN13`, `readTN14`, `readLoveNumbers`, `readMascon`,
   `readGrid`, `readDDK`, `seriesFiles` (and `shSeries.fromFolder`),
-  `shSeries.read` for a wildcard pattern. `readBasin` takes an absolute
-  path or the name of a file the toolbox ships in `data/gravis`; the
-  current folder is no longer searched.
+  `shSeries.read` for a wildcard pattern (a folder: absolute only).
+  `readBasin` takes an absolute path, the name of a file the toolbox
+  ships in `data/gravis`, or else a bare name on the MATLAB path.
 - `readDDK("DDK3")` needs `DDKFolder`; `standardChain` needs `TN14File`,
   `Degree1File` and, for a DDK name, `DDKFolder` (each refused before
   any file is read); `twsChain` searches `DDKFolder` and its GravIS

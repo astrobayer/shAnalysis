@@ -9,7 +9,8 @@ function folder = dataFolder(removedArg, opts)
 %   else is read (v13.0.0: no preference, and the folder is no longer
 %   made on demand).
 %   No function of shAnalysis calls this helper to find its data: every
-%   reader takes the absolute path of its file or folder. You call it
+%   reader takes the absolute path of its folder, and its file by
+%   absolute path or bare name on the MATLAB path. You call it
 %   and build the paths you pass:
 %     gf = shLowLevel.dataFolder();
 %     W  = shLowLevel.readDDK("DDK3", DDKFolder = fullfile(gf, "DDK"));

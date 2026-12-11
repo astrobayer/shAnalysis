@@ -16,9 +16,11 @@ stored once, in one folder, whichever toolbox documents it or reads it (sections
 and 3). The pool is a layout, not a place the code knows:
 
 - **Every function takes absolute paths.** A function that reads, lists, verifies or
-  downloads data is given the absolute path of the file or folder it works on. A
-  relative path is refused with an error (`<toolbox>:path:notAbsolute`), not resolved
-  against the current folder.
+  downloads data is given the absolute path of the folder it works on, and for a file
+  either its absolute path or a bare file name that MATLAB finds on its path (`which`,
+  the current folder included). Anything else - a name with a folder part, a folder
+  named relative - is refused with an error (`<toolbox>:path:notAbsolute`), not
+  resolved against the current folder.
 - **No function looks a data folder up.** No environment variable and no preference is
   read by a function that works on data, and no setup stores a data location. A
   function that needs the pool root (one that composes file names from the layout of
@@ -169,16 +171,21 @@ shAnalysis documents `GravityField/` and everything below it.
 **How sections 1, 4 and 5 read in shAnalysis (13.0.0).**
 
 - **Section 1, absolute paths.** Every function that reads data takes the
-  absolute path of its file or folder, and a relative one is refused, also
-  when the file lies in the current folder. The identifiers are
+  absolute path of its folder, and of a file its absolute path or a bare
+  file name `which` finds on the MATLAB path (the current folder
+  included); the reader then works on that full path. A name with a
+  folder part (`sub/x.gfc`, `./x.gfc`) and a relative folder are refused.
+  The identifiers are
   `shLowLevel:<function>:pathNotAbsolute` (`shReadGFC`, `readSHM`,
   `readSINEX`, `readTN13`, `readTN14`, `readDDK`, `readLoveNumbers`,
   `readMascon`, `readGrid`, `seriesFiles`, `downloadData`,
   `dataCatalogue`, `dataPool`) and `shSeries:read:pathNotAbsolute` for a
   wildcard pattern; `shCoefficients.read`, `shSeries.fromFolder` and the
-  chains pass their paths to these readers. `shLowLevel.readBasin` takes an
-  absolute path or the NAME of one of the files the toolbox ships in
-  `data/gravis`; the current folder is not searched.
+  chains pass their paths to these readers. A wildcard pattern
+  (`shSeries.read`) names a folder and stays absolute.
+  `shLowLevel.readBasin` takes an absolute path, the NAME of one of the
+  files the toolbox ships in `data/gravis`, or else a bare name on the
+  MATLAB path.
 - **Section 1, nothing is looked up.** No function finds its data by
   itself. What was a default below the pool until 12.3.2 is now named by
   the caller: `standardChain` takes `TN14File`, `Degree1File` and, for
@@ -330,7 +337,7 @@ product is absent is filtered and says what it needs.
 | `shLowLevel.downloadData(product)` wrote below the pool it looked up | `downloadData(product, DataPool = p)`; without `DataPool` or `Dest`: `shLowLevel:downloadData:noDataPool` |
 | `shLowLevel.dataCatalogue()` inspected the pool it looked up | `dataCatalogue(DataPool = p)`; without it the products are listed, none inspected |
 | `shLowLevel.seriesFiles` cached in the pool it looked up | below `tempdir`, or in the pool given as `DataPool` |
-| a relative file or folder was read from the current folder | `...:pathNotAbsolute` |
+| a relative file or folder was read from the current folder | a folder: absolute only; a file: absolute, or a bare name `which` finds on the MATLAB path; else `...:pathNotAbsolute` |
 | `demo_shAnalysis` used a series and DDK3 of the pool it looked up | `demo_shAnalysis(..., DataPool = p)` |
 | test variables `SHX_SERIES_FOLDER`, `SHX_MASCON_FILE`, `SHX_GRAVIS_FOLDER`, `SHX_DDK_FOLDER`, `SHX_EARTHROTATION_FOLDER`, `SHX_BRIDGE_FOLDER` and their preferences | `runTest_shAnalysis("deep", DataPool = p)`; the realdata tests read the layout of 6.4 |
 

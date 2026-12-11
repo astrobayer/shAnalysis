@@ -37,7 +37,8 @@ function [region, info] = readBasin(name, opts)
 %
 %   Options
 %     File ("basins_rivbas.json")  (1,1) string  a GeoJSON file: an
-%           ABSOLUTE path, or a name in the toolbox's data/gravis folder
+%           ABSOLUTE path, or a name in the toolbox's data/gravis folder,
+%           else a bare name which() finds on the MATLAB path
 %           (shLowLevel.shippedGravisFolder, not the pool's GravIS
 %           folder; basins_rivbas.json, basins_GIS.json, basins_AIS.json
 %           ship there; https://gravis.gfz.de/basins for more)
@@ -65,8 +66,8 @@ function [region, info] = readBasin(name, opts)
 %
 %   Error identifiers
 %     shLowLevel:readBasin:missingFile
-%         the GeoJSON file is neither an existing absolute path nor a
-%         file in data/gravis (v13.0.0: the current folder is not searched)
+%         the GeoJSON file is neither an existing absolute path, nor a
+%         file in data/gravis, nor a bare name on the MATLAB path
 %     shLowLevel:readBasin:unknownBasin
 %         no basin name matches NAME, even as a substring
 %     shLowLevel:readBasin:ambiguousBasin
@@ -84,15 +85,24 @@ many = ~isscalar(name);
 name = name(:).';
 file = opts.File;
 if ~isAbsPath(file)
-    % a name, not a path: one of the frozen copies the toolbox ships.
-    % Nothing is looked up relative to the current folder (v13.0.0)
+    % a name, not a path: one of the frozen copies the toolbox ships,
+    % else a bare name which() finds on the MATLAB path (v13.0.0); a name
+    % with a folder part is not resolved against the current folder
     root = fileparts(fileparts(mfilename('fullpath')));
-    file = string(fullfile(root, 'data', 'gravis', char(file)));
+    shipped = string(fullfile(root, 'data', 'gravis', char(file)));
+    if isfile(shipped)
+        file = shipped;
+    else
+        [file, isOk] = resolveDataFile(file);
+        if ~isOk, file = ""; end       % "./x.json" is not tried relative
+        file = string(file);
+    end
 end
-if ~isfile(file)
+if strlength(file) == 0 || ~isfile(file)
     error('shLowLevel:readBasin:missingFile', ...
-        ['Basin file %s is neither an existing absolute path nor a ' ...
-         'file of the toolbox''s data/gravis folder.'], opts.File);
+        ['Basin file %s is neither an existing absolute path, nor a ' ...
+         'file of the toolbox''s data/gravis folder, nor a bare file ' ...
+         'name on the MATLAB path.'], opts.File);
 end
 J = jsondecode(fileread(file));
 feats = J.features;                 % a struct array, or a cell when the

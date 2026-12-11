@@ -10,7 +10,8 @@ function [pool, source] = dataPool(opts)
 %   Nothing else is read: the preference astrobayer/dataPool is no
 %   longer read or written (v13.0.0), READING_DATA_POOL went in v9.0.0.
 %   No function of shAnalysis calls this helper to find its data: every
-%   reader takes the absolute path of its file or folder, and
+%   reader takes the absolute path of its folder (a file also by a
+%   bare name on the MATLAB path), and
 %   shLowLevel.downloadData takes the pool as its DataPool option. You
 %   call it, and build the paths you pass:
 %     pool = shLowLevel.dataPool();

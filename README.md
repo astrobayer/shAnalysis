@@ -32,7 +32,8 @@ points ask for geoMap, and they say so before doing any work.
 - **Reading.** GFC, SHM (GravIS Level-2B), SINEX normal equations,
   mascon and CF-netCDF grids, TN-13/TN-14, DDK matrices, Love numbers
   (the GROOPS layouts too), AOD1B products. **Every function that reads
-  data takes the absolute path of its file or folder; nothing is looked
+  data takes the absolute path of its folder, and of a file its absolute
+  path or a bare file name on the MATLAB path; nothing else is looked
   up** (v13.0.0). **The setup downloads nothing** (v8.0.0): the data go
   into your data pool, `<pool>/GravityField`, never into the
   toolbox - by hand, or with `shLowLevel.downloadData(product, DataPool =

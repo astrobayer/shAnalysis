@@ -11,8 +11,8 @@
 files, in which format, and the folder they go to. <b>The setup downloads nothing, creates no
 folder, sets no environment variable and reads or writes no preference.</b> You place the data,
 by hand or with <a href="ref/shLowLevel_downloadData.html">shLowLevel.downloadData</a>, and
-<b>every function that reads data takes the absolute path of its file or folder</b>: nothing is
-looked up. The data pool follows <code class="inline">docs/DATA_POOL.md</code>, the convention
+<b>every function that reads data takes the absolute path of its folder, and of a file its
+absolute path or a bare file name on the MATLAB path</b>: nothing else is looked up. The data pool follows <code class="inline">docs/DATA_POOL.md</code>, the convention
 every astrobayer toolbox shares; section 6 there is the same table the setup prints
 (<a href="ref/shLowLevel_dataCatalogue.html">shLowLevel.dataCatalogue</a>). The tests are run by
 <a href="ref/runTest_shAnalysis.html">runTest_shAnalysis</a>.</p>
@@ -63,8 +63,10 @@ shLowLevel.downloadData("ddk", 3, DataPool = pool);
     TN14File    = fullfile(gf, "TN", "TN-14_C30_C20_SLR_GSFC.txt"), ...
     Degree1File = fullfile(gf, "TN", "TN-13_GEOC_GFZ_RL06.3.txt"), ...
     Filter = "DDK3", DDKFolder = fullfile(gf, "DDK"));</pre>
-<p>A relative path is refused (<code class="inline">...:pathNotAbsolute</code>), also when the
-file lies in the current folder. <code class="inline">shLowLevel.dataPool</code>,
+<p>A file may also be named by a bare file name that <code class="inline">which</code> finds on
+the MATLAB path (the current folder included); the reader then works on that full path. A name
+with a folder part (<code class="inline">sub/x.gfc</code>, <code class="inline">./x.gfc</code>)
+and a relative folder are refused (<code class="inline">...:pathNotAbsolute</code>). <code class="inline">shLowLevel.dataPool</code>,
 <code class="inline">shLowLevel.dataFolder</code> and
 <code class="inline">shLowLevel.dataLocation</code> are optional helpers that return paths from
 <code class="inline">DataPool = ...</code> or the environment variable

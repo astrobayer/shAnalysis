@@ -90,8 +90,8 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %
 %   Error identifiers
 %     shLowLevel:readLoveNumbers:pathNotAbsolute
-%         FILENAME is not an absolute path (v13.0.0: nothing is looked
-%         up relative to the current folder or to a data pool)
+%         FILENAME is neither an absolute path nor a bare file name
+%         that which() finds on the MATLAB path (v13.0.0)
 %     shLowLevel:readLoveNumbers:badGroops
 %         a GROOPS matrix file whose 'Matrix( N x C )' line is missing or
 %         whose body does not hold N rows of C finite values, or C is
@@ -123,7 +123,8 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.5); the GROOPS layout by Claude (Opus 5.5),
 %   2026-11-29 (v8.0.0).
-%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
+%   Absolute paths, or a bare name on the MATLAB path: Claude (Fable 5.2,
+%   Opus 5.5), 2026-12-11 (v13.0.0).
 arguments
     filename {mustBeTextScalar}
     opts.Format (1,1) string {mustBeMember(opts.Format, ...
@@ -137,11 +138,13 @@ arguments
     opts.OutFrame (1,1) string {mustBeMember(opts.OutFrame, ...
         ["", "CE", "CF", "CM"])} = ""
 end
-if ~isAbsPath(filename)
+[filename, isOk] = resolveDataFile(filename);
+if ~isOk
     error('shLowLevel:readLoveNumbers:pathNotAbsolute', ...
-        ['"%s" is not an absolute path. A file is named by its full ' ...
-         'path; nothing is looked up relative to the current folder or ' ...
-         'to a data pool.'], string(filename));
+        ['"%s" is neither an absolute path nor a file name found on the ' ...
+         'MATLAB path. Give the full path, or a bare file name that ' ...
+         'which() finds; a name with a folder part is not resolved ' ...
+         'against the current folder.'], string(filename));
 end
 filename = char(filename);
 if ~isfile(filename)
