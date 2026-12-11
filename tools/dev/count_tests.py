@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """count_tests: the declared test count, per class and in total.
 
-The prediction that is checked against a runAllTests run. It exists because
+The prediction that is checked against a runTest_shAnalysis run. It exists because
 counting by hand got it wrong twice in the same way:
 
   grep -c '^function test' tests/*.m

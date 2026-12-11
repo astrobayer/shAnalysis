@@ -25,6 +25,9 @@ function tn = readTN13(filename)
 %   are skipped. Verify against your file's yaml header on first use.
 %
 %   Error identifiers
+%     shLowLevel:readTN13:pathNotAbsolute
+%         FILENAME is not an absolute path (v13.0.0: nothing is looked
+%         up relative to the current folder or to a data pool)
 %     shLowLevel:readTN13:badDegree
 %         a record is not degree 1 - TN-13 carries the geocentre only
 %     shLowLevel:readTN13:badLine
@@ -36,9 +39,16 @@ function tn = readTN13(filename)
 %
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
 
 arguments
     filename {mustBeTextScalar}
+end
+if ~isAbsPath(filename)
+    error('shLowLevel:readTN13:pathNotAbsolute', ...
+        ['"%s" is not an absolute path. A file is named by its full ' ...
+         'path; nothing is looked up relative to the current folder or ' ...
+         'to a data pool.'], string(filename));
 end
 filename = char(filename);
 if ~isfile(filename)

@@ -388,7 +388,12 @@ verifyEqual(tc, s.pathAction, "already-on-path");
 verifyEqual(tc, path, p0);
 % the path alone needs no data folder: s.dataFolder is what the one
 % resolver finds, without creating it
+% v13.0.0: DATAPOOL is set and not read; a given pool is only looked at
+verifyEqual(tc, s.dataFolder, "");
+s = setup_shAnalysis(Save = false, Docs = false, Quiet = true, ...
+    DataPool = fileparts(df));
 verifyEqual(tc, s.dataFolder, string(df));
+verifyEqual(tc, path, p0);
 verifyFalse(tc, isfolder(df));
 verifyFalse(tc, any([s.catalogue.present]));
 end
@@ -473,7 +478,7 @@ function testUserSuppliedDDKFiles(tc)
 % diagonal gains strictly ordered with the regularization strength
 % DDK1 (a_1d14) .. DDK8 (a_5d9). This test re-runs the structural and
 % ordering checks on whatever subset is available locally.
-dd = shLowLevel.dataLocation("DDKFolder", MustExist = true);
+dd = shLowLevel.dataLocation("DDKFolder");
 assumeTrue(tc, strlength(dd) > 0, ['no DDK folder in the pool: place ' ...
     'the released Wbd_2-120.a_* files in <pool>/GravityField/DDK']);
 files = dir(fullfile(dd, 'Wbd_2-120.a_*'));
@@ -848,7 +853,7 @@ function testMasconReaderOnARealFile(tc)
 %   permutation entirely - so the synthetic round trip cannot tell
 %   whether the reader orients real data correctly. A mascon series is
 %   hundreds of megabytes and cannot ship as a fixture, so this test is
-%   opt-in: point SHX_MASCON_FILE at a downloaded .nc.
+%   opt-in: a .nc in <pool>/GravityField/mascon of the run's pool.
 %
 %   Sources: CSR (www2.csr.utexas.edu/grace, no login), GSFC
 %   (earth.gsfc.nasa.gov/geo/data/grace-mascons), JPL (PO.DAAC, needs a
@@ -857,8 +862,8 @@ function testMasconReaderOnARealFile(tc)
 % then the first .nc in <dataFolder>/mascon (v6.6.0): dataLocation
 f = shLowLevel.dataLocation("MasconFile");
 assumeTrue(tc, strlength(f) > 0, ...
-    ['set SHX_MASCON_FILE (or setup_shAnalysis(MasconFile=...)) to a ' ...
-     'mascon .nc, or put one into <dataFolder>/mascon, to run this']);
+    ['no mascon .nc in <pool>/GravityField/mascon: run ' ...
+     'runTest_shAnalysis("deep", DataPool = POOL) on a pool that holds one']);
 assumeTrue(tc, isfile(f), sprintf('not a file: %s', f));
 
 mas = shLowLevel.readMascon(f);
@@ -970,7 +975,7 @@ function testRealDDKWbdBinaryFullFile(tc)
 % documented reference values - the assertions the fast test ran on the
 % fixture until v8.0.0, unchanged. And the committed excerpt is exactly
 % this file's readDDK(..., Nmax = 30), block for block.
-dd = shLowLevel.dataLocation("DDKFolder", MustExist = true);
+dd = shLowLevel.dataLocation("DDKFolder");
 f = fullfile(dd, 'Wbd_2-120.a_1d12p_4');
 assumeTrue(tc, strlength(dd) > 0 && isfile(f), ['no released DDK3 file ' ...
     'in <pool>/GravityField/DDK (Wbd_2-120.a_1d12p_4)']);
@@ -1311,9 +1316,9 @@ function testReadGridOnTheGravISGrid(testCase)
 %   bit, to the netCDF library's raw read of the same cells.
 gf = shLowLevel.dataLocation("GravisFolder");   % default <dataFolder>/GravIS
 f = fullfile(gf, 'GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc');
-assumeTrue(testCase, isfile(f), ['set SHX_GRAVIS_FOLDER (or the ' ...
-    'GravisFolder preference) to a folder holding ' ...
-    'GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc']);
+assumeTrue(testCase, strlength(gf) > 0 && isfile(f), ['no ' ...
+    'GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc in <pool>/GravityField/GravIS: ' ...
+    'run runTest_shAnalysis("deep", DataPool = POOL)']);
 [tws, lat, lon, info] = shLowLevel.readGrid(f, Var = "tws");
 verifyEqual(testCase, size(tws, [1 2]), [180 360]);
 verifyGreaterThanOrEqual(testCase, size(tws, 3), 256);
@@ -1647,17 +1652,9 @@ copyfile(src, fullfile(m96, 'ITSG-Grace2018_n96_2008-05.gfc'));
 dk = fullfile(mir, 'ITSG-Grace2018', 'daily_kalman', 'daily_n40', '2008');
 mkdir(dk);
 copyfile(fullfile(d, 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc'), dk);
-% the series location must come from the default below the pool
-envBack = string(getenv('SHX_SERIES_FOLDER'));
-hadPref = ispref('shAnalysis', 'SeriesFolder');
-prefBack = [];
-if hadPref, prefBack = getpref('shAnalysis', 'SeriesFolder'); end
-setenv('SHX_SERIES_FOLDER', '');
-if hadPref, rmpref('shAnalysis', 'SeriesFolder'); end
-c2 = onCleanup(@() restoreSeriesLocation(envBack, hadPref, prefBack)); %#ok<NASGU>
 [df, poolBack] = shxTempDataPool(); %#ok<ASGLU>
 [f, i1] = shLowLevel.downloadData("itsg", ["2008-04", "2008-05"], ...
-    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 root = string(fullfile(df, 'series', 'itsg'));
 want = string(fullfile(root, 'ITSG-Grace2018', 'monthly', 'monthly_n96', ...
     ["ITSG-Grace2018_n96_2008-04.gfc", "ITSG-Grace2018_n96_2008-05.gfc"]));
@@ -1665,13 +1662,13 @@ verifyEqual(tc, f, want);
 verifyEqual(tc, i1.dest, root);
 verifyFalse(tc, isfolder(fullfile(root, 'monthly')), 'no flat folder any more');
 [fD, iD] = shLowLevel.downloadData("itsg", "2008-04", Daily = true, ...
-    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyEqual(tc, fD, string(fullfile(root, 'ITSG-Grace2018', 'daily_kalman', ...
     'daily_n40', '2008', 'ITSG-Grace2018_Kalman_n40_2008-04-15.gfc')));
 verifyNumElements(tc, iD.missing, 29);
 % a second call skips what is there
 [~, i2] = shLowLevel.downloadData("itsg", ["2008-04", "2008-05"], ...
-    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyEqual(tc, i2.skipped, want);
 verifyEmpty(tc, i2.fetched);
 % the pool folder is a mirror as it stands
@@ -1737,7 +1734,7 @@ end
 root = string(fullfile(df, 'series', 'itsg', 'ITSG-Grace2018', 'monthly'));
 % "sinex", every month listed: the error page is refused, README is no product
 [f, i1] = shLowLevel.downloadData("itsg", "all", Product = "sinex", ...
-    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 n96 = root + filesep + "normals_SINEX" + filesep + "monthly_n96" + filesep;
 verifyEqual(tc, f, n96 + ...
     ["ITSG-Grace2018_n96_2008-04.snx.gz", "ITSG-Grace2018_n96_2008-05.snx.gz"]);
@@ -1745,59 +1742,49 @@ verifyEqual(tc, i1.missing, "2008-06");
 verifyFalse(tc, isfile(n96 + "ITSG-Grace2018_n96_2008-06.snx.gz"));
 % Nmax chooses the degree folder; there is no n60 normal equation
 f = shLowLevel.downloadData("itsg", "all", Product = "sinex", Nmax = 120, ...
-    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyEqual(tc, f, root + filesep + "normals_SINEX" + filesep + "monthly_n120" + ...
     filesep + "ITSG-Grace2018_n120_2008-04.snx.gz");
 verifyError(tc, @() shLowLevel.downloadData("itsg", "2008-04", Product = "sinex", ...
-    Nmax = 60, BaseURL = mir, Quiet = true), 'shLowLevel:downloadData:badNmax');
+    Nmax = 60, BaseURL = mir, Quiet = true, DataPool = fileparts(df)), 'shLowLevel:downloadData:badNmax');
 verifyError(tc, @() shLowLevel.downloadData("itsg", "2008-04", ...
-    Product = ["monthly", "sinex"], Nmax = 60, BaseURL = mir, Quiet = true), ...
+    Product = ["monthly", "sinex"], Nmax = 60, BaseURL = mir, Quiet = true, DataPool = fileparts(df)), ...
     'shLowLevel:downloadData:badNmax');
 verifyFalse(tc, isfolder(fullfile(root, 'monthly_n60')), ...
     'refused before the monthly product was fetched');
 % "background": every file of the month, routed to ITSG-Grace2018 by epoch
 f = shLowLevel.downloadData("itsg", "2008-04", Product = "background", ...
-    BaseURL = mir, Quiet = true);
+    BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyEqual(tc, sort(f), sort(root + filesep + "monthly_background" + filesep + bgNames));
 % several products: one list of files, "<product> <month>" for what is missing
 [f, i3] = shLowLevel.downloadData("itsg", ["2008-04", "2008-07"], ...
     Product = ["sinex", "monthly"], Release = "ITSG-Grace2018", ...
-    BaseURL = mir, Quiet = true);
+    BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyEqual(tc, f, [root + filesep + "monthly_n96" + filesep + ...
     "ITSG-Grace2018_n96_2008-04.gfc", n96 + "ITSG-Grace2018_n96_2008-04.snx.gz"]);
 verifyEqual(tc, i3.missing, ["monthly 2008-07", "sinex 2008-07"]);
 % "all" is the four; the daily product books its days
 [f, i4] = shLowLevel.downloadData("itsg", "2008-04", Product = "all", ...
-    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true);
+    Release = "ITSG-Grace2018", BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyNumElements(tc, f, 5);
 verifyNumElements(tc, i4.fetched, 1);          % the daily file; the rest was there
 verifyEqual(tc, nnz(startsWith(i4.missing, "daily 2008-04-")), 29);
 % refusals
 verifyError(tc, @() shLowLevel.downloadData("itsg", "all", Product = "all", ...
-    BaseURL = mir, Quiet = true), 'shLowLevel:downloadData:allDaily');
+    BaseURL = mir, Quiet = true, DataPool = fileparts(df)), 'shLowLevel:downloadData:allDaily');
 verifyError(tc, @() shLowLevel.downloadData("itsg", "2008-04", Daily = true, ...
-    Product = "sinex", BaseURL = mir, Quiet = true), ...
+    Product = "sinex", BaseURL = mir, Quiet = true, DataPool = fileparts(df)), ...
     'shLowLevel:downloadData:badProduct');
 verifyError(tc, @() shLowLevel.downloadData("itsg", "all", Product = "background", ...
-    Release = "ITSG-Grace_operational", BaseURL = mir, Quiet = true), ...
+    Release = "ITSG-Grace_operational", BaseURL = mir, Quiet = true, DataPool = fileparts(df)), ...
     'shLowLevel:downloadData:emptyFolder');
-verifyError(tc, @() shLowLevel.downloadData("all", Product = "sinex", Quiet = true), ...
+verifyError(tc, @() shLowLevel.downloadData("all", Product = "sinex", Quiet = true, DataPool = fileparts(df)), ...
     'shLowLevel:downloadData:allOption');
 % the catalogue lists the background folder and one SINEX row per degree
-T = shLowLevel.downloadData("itsg", List = true, BaseURL = mir);
+T = shLowLevel.downloadData("itsg", List = true, BaseURL = mir, DataPool = fileparts(df));
 verifyEqual(tc, sort(T.product(T.release == "ITSG-Grace2018"))', ...
     ["background", "daily", "monthly", "sinex", "sinex"]);
 verifyEqual(tc, sort(T.nmax(T.product == "sinex"))', [96, 120]);
-end
-
-function restoreSeriesLocation(envBack, hadPref, prefBack)
-%RESTORESERIESLOCATION Put SHX_SERIES_FOLDER and the SeriesFolder preference back.
-setenv('SHX_SERIES_FOLDER', envBack);
-if hadPref
-    setpref('shAnalysis', 'SeriesFolder', prefBack);
-elseif ispref('shAnalysis', 'SeriesFolder')
-    rmpref('shAnalysis', 'SeriesFolder');
-end
 end
 
 function testDownloadGravISFromMirror(tc)
@@ -1995,7 +1982,7 @@ ms = fullfile(mir, 'mascon'); mkdir(ms);
 nccreate(fullfile(ms, nmM), 'lwe_thickness', 'Dimensions', {'n', 2});
 ncwrite(fullfile(ms, nmM), 'lwe_thickness', [7 8]);
 prods = ["itsg", "tn", "ddk", "gravis", "loveNumbers", "mascon"];
-[f, i1] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true);
+[f, i1] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyEqual(tc, i1.product, "all");
 verifyEqual(tc, i1.dest, string(shLowLevel.dataFolder()));
 % itsg failed as a whole; tn, ddk, gravis (twice) and loveNumbers ran
@@ -2016,7 +2003,7 @@ verifyEqual(tc, nnz(startsWith(i1.failed, "Wbd_2-120")), 7);
 nT = 4; nG = 1 + 3 + 1;                       % TN files; GravIS: table, basins, grid
 verifyNumElements(tc, i1.fetched, nT + 1 + nG + 1 + 1);   % + DDK3, Love, mascon
 % again: nothing new; TN and the GravIS table refreshed, the rest skipped
-[~, i2] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true);
+[~, i2] = shLowLevel.downloadData("all", prods, BaseURL = mir, Quiet = true, DataPool = fileparts(df));
 verifyEmpty(tc, i2.fetched);
 verifyEqual(tc, sort(i2.updated), sort([string(fullfile(df, 'TN', ...
     cellstr(ls2(tn)))), string(fullfile(df, 'GravIS', ...
@@ -2548,7 +2535,7 @@ T = table(["99_TEST"; "99_TEST"], ["TEST"; "TEST"], ["Test series"; "Other serie
 list = table(1, nm, "https://example.invalid/" + nm, ...
     'VariableNames', {'idx', 'name', 'url'});
 R = shLowLevel.downloadData("icgem", [], Catalogue = T, FileList = list, ...
-    Check = true, Quiet = true);
+    Check = true, Quiet = true, DataPool = fileparts(df));
 verifyEqual(tc, R.status(R.set == "Test series"), "present");
 verifyEqual(tc, R.status(R.set == "Other series"), "missing");
 verifyEqual(tc, R.name(R.set == "Other series"), "");
@@ -2692,8 +2679,9 @@ function testRestoreCSRGADRealData(tc)
 %   6378136.3) restores CSR's own GAD (3.986004418e14 / 6378136.6); the
 %   GAD is converted to the GSM's constants first. Oracle: the GAD
 %   converted by hand with toReference, restored - bitwise.
-df = shLowLevel.dataFolder();
-assumeTrue(tc, strlength(df) > 0, 'no data pool set');
+df = shLowLevel.dataFolder(Probe = true);
+assumeTrue(tc, strlength(df) > 0, ['no data pool: run ' ...
+    'runTest_shAnalysis("deep", DataPool = POOL)']);
 d = fullfile(df, 'series', '01_GRACE_CSR_CSR_Release_06.3__GFO_');
 g = dir(fullfile(d, '96x96', 'unfiltered', 'GSM-2_2019*.gfc'));
 a = dir(fullfile(d, 'GAX_products', 'GAD', 'GAD-2_2019*.gfc'));
@@ -2735,18 +2723,18 @@ function testRegionalClosedLoopAtFullSize(testCase)
 %   the signal outside the region the basis cannot carry - reported, not
 %   asserted, because no oracle has measured it at this size.
 %
-%   Opt-in: SHX_CLOSEDLOOP_NMAX (e.g. "60" or "60,96") or the preference
-%   ClosedLoopNmax; SHX_CLOSEDLOOP_MONTHS (default 12) sets the months.
+%   Opt-in: SHX_CLOSEDLOOP_NMAX (e.g. "60" or "60,96"; the preference
+%   ClosedLoopNmax is no longer read, v13.0.0); SHX_CLOSEDLOOP_MONTHS
+%   (default 12) sets the months.
 %   On CI: run the workflow by hand (workflow_dispatch) with the input
 %   closed_loop_nmax. Without either, the test filters.
 %   Asserted: the loop completes with finite estimates and positive
 %   sigmas, or it states that one P x P matrix exceeds the largest array
 %   the machine can allocate - which is the answer the row asks for.
-nm = string(getenv('SHX_CLOSEDLOOP_NMAX'));
-if nm == "", nm = string(getpref('shAnalysis', 'ClosedLoopNmax', "")); end
+nm = string(getenv('SHX_CLOSEDLOOP_NMAX'));   % a study switch, no data location
 assumeTrue(testCase, nm ~= "", ...
-    ['set SHX_CLOSEDLOOP_NMAX (e.g. "60,96") or the preference ' ...
-     'ClosedLoopNmax to run the full-size closed loop (WP9 9d)']);
+    ['set SHX_CLOSEDLOOP_NMAX (e.g. "60,96") to run the full-size ' ...
+     'closed loop (WP9 9d)']);
 nmaxList = str2double(split(nm, ","));
 assumeTrue(testCase, all(isfinite(nmaxList) & nmaxList >= 10), ...
     sprintf('SHX_CLOSEDLOOP_NMAX is not a list of degrees: "%s"', nm));

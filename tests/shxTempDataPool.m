@@ -1,49 +1,34 @@
 function [df, cleanup] = shxTempDataPool()
 %SHXTEMPDATAPOOL A temporary data pool for one test: DATAPOOL points at it.
 %
-%   [DF, CLEANUP] = shxTempDataPool() makes shLowLevel.dataFolder resolve
-%   to DF = <tempname>/GravityField for as long as CLEANUP lives: it sets
-%   DATAPOOL to the temporary pool and clears the shared preference
-%   astrobayer/dataPool. CLEANUP restores both as found and removes the
-%   temporary pool (v9.0.0: nothing else is read, so nothing else is
-%   cleared). DF is not created (dataFolder creates it on
-%   demand, mkdir of a subfolder creates it too).
-%   Since v7.0.0 the pool wins over the old preference, so the tests that
-%   pointed the data folder somewhere with shLowLevel.dataFolder(PATH)
-%   use this instead; it writes nothing into the user's own pool.
+%   [DF, CLEANUP] = shxTempDataPool() makes a new, empty pool folder,
+%   sets the environment variable DATAPOOL to it for as long as CLEANUP
+%   lives and returns DF = <pool>/GravityField. CLEANUP restores DATAPOOL
+%   as found and removes the temporary pool. The pool root exists (a pool
+%   root is never created by the toolbox, v13.0.0); DF does not - a test
+%   makes the product folders it needs, or shLowLevel.downloadData(...,
+%   DataPool = fileparts(DF)) does. Nothing is written into the user's
+%   own pool, and no preference is read or written (v13.0.0: none exists).
+%   The functions take the pool by argument: pass fileparts(DF) as
+%   DataPool. The variable is set for the helpers
+%   (shLowLevel.dataPool, dataFolder, dataLocation), which read it.
 %
 %   Outputs
 %     df       (1,:) char       the data folder, <pool>/GravityField
-%     cleanup  onCleanup        restores the variables and preferences
+%     cleanup  onCleanup        restores DATAPOOL, removes the pool
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
-%   2026-11-28 (v7.0.0).
+%   2026-11-28 (v7.0.0); no preference, the pool root made, by Claude
+%   (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
 pool = tempname;
+mkdir(pool);
 df = fullfile(pool, 'GravityField');
 e1 = getenv('DATAPOOL');
-[h1, v1] = takePref('astrobayer', 'dataPool');
 setenv('DATAPOOL', pool);
-cleanup = onCleanup(@() restore(pool, e1, h1, v1));
+cleanup = onCleanup(@() restore(pool, e1));
 end
 
-function [had, val] = takePref(g, n)
-had = ispref(g, n); val = [];
-if had
-    val = getpref(g, n);
-    rmpref(g, n);
-end
-end
-
-function restore(pool, e1, h1, v1)
+function restore(pool, e1)
 setenv('DATAPOOL', e1);
-putPref('astrobayer', 'dataPool', h1, v1);
 if isfolder(pool), rmdir(pool, 's'); end
-end
-
-function putPref(g, n, had, val)
-if had
-    setpref(g, n, val);
-elseif ispref(g, n)
-    rmpref(g, n);
-end
 end

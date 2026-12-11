@@ -239,7 +239,7 @@ story += tbl(["", ""], [
                      "gz streaming"],
     ["Validation", "every numerical method independently validated in "
                    "Python (numpy/scipy) before MATLAB implementation; "
-                   "runAllTests (five suites) is the acceptance gate on "
+                   "runTest_shAnalysis (five suites) is the acceptance gate on "
                    "every pull request"],
     ["License", "MIT (see LICENSE; the DDK3 Wbd test excerpt MIT from its "
                 "upstream repository; ITSG/GFZ fixtures remain their "
@@ -281,96 +281,94 @@ story += [para("The toolbox itself needs nothing beyond base MATLAB, and "
                "they go to:")]
 story += code("""
 cd shAnalysis
-setup_shAnalysis(DataPool = "E:/DATAPOOL")   % path, docs, the data catalogue
-[C, lines] = shLowLevel.dataCatalogue();     % the same table, as data
+pool = "E:/DATAPOOL";                        % your data pool, an existing folder
+setup_shAnalysis(DataPool = pool)            % path (saved), docs, what the pool holds
+[C, lines] = shLowLevel.dataCatalogue(DataPool = pool);   % the same table, as data
 shLowLevel.makeTutorials(Cases = "core");   % Live Scripts to open and run
 """)
-story += [para("Data live in the data pool, never in the toolbox: "
-               "<font face='Courier'>shLowLevel.dataFolder</font> is "
-               "&lt;pool&gt;/GravityField, the pool being the DataPool "
-               "argument, the DATAPOOL environment variable or the "
-               "preference astrobayer/dataPool, as in every astrobayer "
-               "toolbox (docs/DATA_POOL.md, whose section 6 is the "
-               "catalogue). You download each product yourself and place "
-               "it in its folder; missing data never make the setup "
-               "fail. The tests of every change read only the small "
-               "excerpts committed in tests/data/excerpts.")]
+story += [para("Data live in your data pool, never in the toolbox, and "
+               "<b>nothing is looked up</b> (v13.0.0): every function "
+               "that reads data takes the absolute path of its file or "
+               "folder, and a relative one is refused. The setup "
+               "downloads nothing, creates no folder, sets no "
+               "environment variable and reads or writes no preference; "
+               "a DataPool is inspected in that call and not stored. "
+               "You download each product yourself, or with "
+               "<font face='Courier'>shLowLevel.downloadData(product, "
+               "DataPool = pool)</font>, keep every file as downloaded, "
+               "and pass the paths. "
+               "<font face='Courier'>shLowLevel.dataPool</font>, "
+               "<font face='Courier'>dataFolder</font> "
+               "(&lt;pool&gt;/GravityField) and "
+               "<font face='Courier'>dataLocation</font> are optional "
+               "helpers that build paths from DataPool = ... or the "
+               "DATAPOOL environment variable (docs/DATA_POOL.md, whose "
+               "section 6 is the catalogue and lists every change of "
+               "13.0.0). Missing data never make the setup fail. "
+               "shAnalysis needs MATLAB R2021a and no toolbox; geoMap is "
+               "optional, for maps, and the setup reports whether it "
+               "found it.")]
 
-story += [para("Test tiers and real data", "h2")]
-story += [para("Every pull request runs the fast tier: only the committed "
-               "excerpts, never the network or the pool, in five minutes "
-               "or less. The realdata tier (the tests below) and the "
-               "speed tier (budgets, benchmarks, studies) run only when "
-               "started by hand - a manual CI run with the input tier, "
-               "or runAllTests(Tier = ...); tests/shxTestTier.m is the "
-               "one list. Each realdata test reads its location from an "
-               "environment variable or a MATLAB preference and filters "
-               "itself out when there is none. This is not tidiness: the "
+story += [para("Running the tests", "h2")]
+story += code("""
+runTest_shAnalysis                                   % the fast tier
+r = runTest_shAnalysis("deep", DataPool = pool);     % fast, then realdata and speed
+% from a shell: matlab -batch "runTest_shAnalysis(Exit = true)"
+""")
+story += [para("runTest_shAnalysis is the one test entry point (v13.0.0). "
+               "It calls setup_shAnalysis(Save = false, Docs = false) "
+               "itself and restores the MATLAB path and DATAPOOL "
+               "afterwards. Every pull request runs the fast tier: only "
+               "the committed excerpts, never the network or a data pool "
+               "(DATAPOOL is cleared for the run), in five minutes or "
+               "less. The deep tier adds the realdata tests (below), "
+               "which read the pool given as DataPool, else DATAPOOL, "
+               "and the speed tier (budgets, benchmarks, studies); "
+               "tests/shxTestTier.m is the one list. A realdata test "
+               "whose product is absent is filtered and says what it "
+               "needs. This is not tidiness: the "
                "excerpts cannot "
                "see the class of failure that only appears on real data "
                "of real length &mdash; three such bugs were found the "
                "first time the toolbox was run against a full 24-year "
                "series, and the mascon reader's dimension order was only "
                "settled by a real product file.")]
-story += tbl(["Test", "What it needs", "Where it looks"], [
+story += tbl(["Test", "What it needs", "Reads, below the pool"], [
     ["testPublishedTrendOnARealSeries (testScience)",
-     "a folder of monthly GSM .gfc files, more than 24 epochs",
-     "SHX_SERIES_FOLDER or preference SeriesFolder, else "
-     "the ITSG release folders &lt;DataFolder&gt;/series/itsg/"
-     "&lt;release&gt;/monthly/monthly_n96"],
+     "the ITSG monthly series, more than 24 epochs",
+     "GravityField/series/itsg/&lt;release&gt;/monthly/monthly_n96"],
     ["testMasconReaderOnARealFile (testRobustness)",
      "a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC",
-     "SHX_MASCON_FILE or preference MasconFile, else the first .nc "
-     "in &lt;DataFolder&gt;/mascon"],
+     "the first .nc in GravityField/mascon"],
     ["testReadGridOnTheGravISGrid (testRobustness)",
-     "the GravIS Level-3 TWS grid in the GravIS folder",
-     "SHX_GRAVIS_FOLDER or preference GravisFolder, else "
-     "&lt;DataFolder&gt;/GravIS"],
+     "the GravIS Level-3 TWS grid",
+     "GravityField/GravIS"],
     ["testGravisChainsRealData (testContract)",
-     "the GravIS folder, a monthly series and the DDK binaries",
-     "SHX_GRAVIS_FOLDER, SHX_SERIES_FOLDER and SHX_DDK_FOLDER, or the "
-     "preferences GravisFolder, SeriesFolder and DDKFolder, else their "
-     "defaults (GravIS, the ITSG release folders, DDK)"],
+     "the GravIS folder, the COST-G GSM series and the DDK binaries",
+     "GravityField/GravIS, GravityField/series/02_COST-G__COST-G_Grace-Grace-FO_RL02.1, "
+     "GravityField/DDK"],
     ["testExcitationAgainstESMGFZ (testScience)",
-     "the ESMGFZ angular momentum functions (ESMGFZ/HAM, ESMGFZ/SLAM) "
-     "and a monthly series",
-     "SHX_EARTHROTATION_FOLDER or preference EarthRotationFolder, plus "
-     "the series"],
+     "the ESMGFZ angular momentum functions and the ITSG series",
+     "EarthRotation/ESMGFZ/HAM and /SLAM"],
     ["testBridgeGapsAgainstGRACE (testScience)",
-     "an HLSST series such as HLSST_SLR_COMB2023s, and a monthly series",
-     "SHX_BRIDGE_FOLDER or preference BridgeFolder, plus the series"],
+     "the HLSST series HLSST_SLR_COMB2023s and the ITSG series",
+     "GravityField/series/03_other_QuantumFrontiers_HLSST_SLR_COMB2023s"],
+    ["testRestoreCSRGADRealData (testRobustness)",
+     "CSR RL06.3 GSM and GAD files of 2019",
+     "GravityField/series/01_GRACE_CSR_CSR_Release_06.3__GFO_"],
     ["testUserSuppliedSINEXFiles (testRobustness)",
      "ITSG monthly SINEX files (*.snx, *.snx.gz)",
-     "&lt;DataFolder&gt;/series/itsg/&lt;release&gt;/monthly/normals_SINEX"],
+     "GravityField/series/itsg/&lt;release&gt;/monthly/normals_SINEX"],
     ["testUserSuppliedDDKFiles, testRealDDKWbdBinaryFullFile "
      "(testRobustness)",
      "the released DDK filters (Lmax 120)",
-     "SHX_DDK_FOLDER or preference DDKFolder, else "
-     "&lt;DataFolder&gt;/DDK"],
+     "GravityField/DDK"],
 ], [5.8 * cm, 4.9 * cm, TEXT_W - 10.7 * cm])
-story += code("""
-% four locations through setup: setenv for this session AND setpref
-setup_shAnalysis(SeriesFolder = "D:/grace/itsg", ...
-                 MasconFile = "D:/grace/GRCTellus_JPL.nc", ...
-                 GravisFolder = "D:/grace/gravis", DDKFolder = "D:/grace/DDK");
-% the other two as preferences
-setpref("shAnalysis", "EarthRotationFolder", "D:/grace/earthRotation");
-setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
-""")
-story += [para("Since v6.6.0 the setup locations need not be given: "
-               "left unset, each defaults to a place below the data "
-               "folder when that place exists, the order being the setup "
-               "option, the environment variable, the preference, the "
-               "default (<font face='Courier'>shLowLevel.dataLocation</font>"
-               " resolves them; <font face='Courier'>summary.locations</font>"
-               " reports them). A filled data folder therefore enables the "
-               "realdata tests that need it; no test downloads anything, and a "
-               "default that is not there filters as before. "
-               "(Setup exports a given location for the session and stores "
-               "it as a preference; a setenv line in startup.m also "
-               "keeps it). None of the seven is required: without their "
-               "data the suite runs complete and each reports as "
-               "filtered rather than passing silently."),
+story += [para("No variable but DATAPOOL and no preference names a data "
+               "location: the SHX_*_FOLDER variables, the "
+               "shAnalysis/&lt;name&gt; preferences and the setup's "
+               "location options went in v13.0.0. No test downloads "
+               "anything."),
           para("One more opt-in test needs no data, only time and memory "
                "(v5.27.2): testRegionalClosedLoopAtFullSize (testRobustness) "
                "runs the regional Kalman filter's closed loop at full size - "
@@ -378,8 +376,9 @@ story += [para("Since v6.6.0 the setup locations need not be given: "
                "basis of the Elbe - and logs memory and wall time per degree "
                "to tests/closedloop_log.csv. It runs when "
                "<font face='Courier'>SHX_CLOSEDLOOP_NMAX</font> (e.g. "
-               "\"60,96\") or the ClosedLoopNmax preference is set; on CI, "
-               "run the workflow by hand with the input closed_loop_nmax. "
+               "\"60,96\") is set; on CI, "
+               "run the workflow by hand with the tier deep and the input "
+               "closed_loop_nmax. "
                "tools/dev/closed_loop_budget.py prints the prediction."),
           PageBreak()]
 
@@ -983,8 +982,9 @@ story += [para("21. Time-variable decorrelation: the VDK/VADER filter "
                "falling Kaula law while GRACE errors rise with degree; "
                "(b) the resulting gain damps degrees where noise wins. "
                "VDK recomputes the gain every month from the measured N."),
-          *code("""idx = shLowLevel.shIndex(96, Nmin= 2);
-f = fullfile(shLowLevel.dataFolder(), "series", "itsg", "ITSG-Grace_operational", ...
+          *code("""gf = "E:/DATAPOOL/GravityField";       % absolute; or shLowLevel.dataFolder(DataPool = pool)
+idx = shLowLevel.shIndex(96, Nmin= 2);
+f = fullfile(gf, "series", "itsg", "ITSG-Grace_operational", ...
     "monthly", "normals_SINEX", "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB
 snx = shLowLevel.readSINEX(f, Idx = idx);          % N + x in idx order
 [ab, ~] = shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs);
@@ -2144,9 +2144,9 @@ story += bullets([
     "Real provider files beat synthetic fixtures: the test suite "
     "auto-discovers any *.snx(.gz) you drop into the test-data folder "
     "(shLowLevel.testDataDir) and sanity-checks it (files above ~30 MB "
-    "are skipped with a message), and seven opt-in tests run on real "
-    "data you point them at (see Opt-in test data).",
-    "runAllTests is the gate: run it after every toolbox update; "
+    "are skipped with a message), and ten realdata tests run on the "
+    "data pool you name (runTest_shAnalysis(\"deep\", DataPool = ...)).",
+    "runTest_shAnalysis is the gate: run it after every toolbox update; "
     "perf_log.csv accumulates machine-local timing history."])
 
 story += [para("Common silent errors this toolbox guards against", "h2")]
@@ -2340,19 +2340,22 @@ story += [para("Degree 1 is excluded by default; include it only when "
                "detrend both series or remove GIA explicitly before "
                "comparing trends.")]
 
-story += [para("G7b. Data management (v8.0.0)", "h2")]
+story += [para("G7b. Data management (v8.0.0, v13.0.0)", "h2")]
 story += code("""
-shLowLevel.dataFolder()                       % <DATAPOOL>/GravityField by default
-[C, lines] = shLowLevel.dataCatalogue();      % every product: from, files, folder
+pool = "E:/DATAPOOL";                         % your pool; nothing is looked up
+gf = shLowLevel.dataFolder(DataPool = pool);  % a helper: <pool>/GravityField
+[C, lines] = shLowLevel.dataCatalogue(DataPool = pool);   % every product: from, files, folder
 fprintf("%s\\n", lines);                       % [ok] / [missing], as setup prints
-W5 = shLowLevel.readDDK("DDK5");              % by name, from <DataFolder>/DDK
-g = shCoefficients.read(fullfile(shLowLevel.dataFolder(), "static", "EGM2008.gfc"));
-ts = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));   % both ITSG releases
+W5 = shLowLevel.readDDK("DDK5", DDKFolder = fullfile(gf, "DDK"));   % by name, from that folder
+g = shCoefficients.read(fullfile(gf, "static", "EGM2008.gfc"));     % absolute paths only
+ts = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder", DataPool = pool));
 """)
-story += [para("The setup downloads nothing. The catalogue names, for each "
+story += [para("The setup downloads nothing and stores nothing, and every "
+               "function that reads data takes the absolute path of its "
+               "file or folder (v13.0.0). The catalogue names, for each "
                "of the twelve products below &lt;pool&gt;/GravityField, the "
                "page or server folder to download it from, the files, the "
-               "folder and how to unpack it: ITSG monthly, daily, SINEX "
+               "folder and the format (as downloaded): ITSG monthly, daily, SINEX "
                "and background products from ftp.tugraz.at, ICGEM static "
                "models and time series (one folder per series, "
                "&lt;dataFolder&gt;/series/&lt;group_center_series&gt;/, "
@@ -2367,15 +2370,17 @@ story += [para("One function downloads, when you call it (v9.1.0): "
                "<font face='Courier'>shLowLevel.downloadData</font> "
                "fetches the ITSG monthly and daily solutions, ICGEM "
                "time-variable series, TN-13/TN-14, the DDK filters and "
-               "the AOD1B GAX means into exactly these folders. A file "
+               "the AOD1B GAX means into exactly these folders, below "
+               "the pool you name with DataPool (required since v13.0.0; "
+               "the pool root must exist). A file "
                "already present is skipped, so the same call made later "
                "is the update; Update = true fetches again and replaces "
                "a file only after the fresh copy has been read back.")]
 story += code("""
-shLowLevel.downloadData("itsg", "all");             % every month at n96
-shLowLevel.downloadData("tn", Update = true);       % the notes grow monthly
+shLowLevel.downloadData("itsg", "all", DataPool = pool);       % every month at n96
+shLowLevel.downloadData("tn", Update = true, DataPool = pool); % the notes grow monthly
 T = shLowLevel.downloadData("icgem", List = true);  % the ICGEM series
-[f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
+[f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02", DataPool = pool);
 """)
 
 story += [para("G8. Multi-center combination (v2.4)", "h2")]
@@ -2416,11 +2421,13 @@ story += [para("Plot S normalized by the eustatic mean: near-field "
 story += [para("G10. The standard chain in one call", "h2")]
 story += code("""
 % the whole post-processing chain, in the ONE correct order
-gia = shCoefficients.read("ICE-6G_D_trend.gfc");   % a TREND field [1/yr]
+gf  = "E:/DATAPOOL/GravityField";                  % absolute paths throughout
+gia = shCoefficients.read("D:/grace/ICE-6G_D_trend.gfc");   % a TREND field [1/yr]
 [ts, rep] = shLowLevel.standardChain("D:/grace/monthly", ...
-    TN14File = "TN-14_C30_C20_SLR_GSFC.txt", ...   % TN14 itself is a FLAG
-    Degree1 = "CSR", ...                           % provider, not a path
-    GIA = gia, Filter = "DDK3");
+    TN14File = gf + "/TN/TN-14_C30_C20_SLR_GSFC.txt", ...    % TN14 itself is a FLAG
+    Degree1 = "CSR", ...                                     % the provider's label
+    Degree1File = gf + "/TN/TN-13_GEOC_CSR_RL06.3.txt", ...  % its file
+    GIA = gia, Filter = "DDK3", DDKFolder = gf + "/DDK");
 disp(rep.steps')          % what was applied, in order, with provenance
 """)
 story += [para("Order is not a matter of taste here. The SLR C20/C30 "
@@ -3010,8 +3017,9 @@ story += [para("<b>Bottom pressure versus barystatic - one step apart.</b> "
                "<font face='Courier'>oceanChain</font> continues one "
                "step further and removes the ocean mean of GAA "
                "(Chambers &amp; Willis 2010) to isolate water mass.")]
-story += code("""[obp, rep] = shLowLevel.obpChain(ser, kn = kn, OceanMask = oc, ...
-    GADFolder = fullfile(shLowLevel.dataFolder(), "series", "GAX", ...
+story += code("""gf = "E:/DATAPOOL/GravityField";       % absolute; or shLowLevel.dataFolder(DataPool = pool)
+[obp, rep] = shLowLevel.obpChain(ser, kn = kn, OceanMask = oc, ...
+    GADFolder = fullfile(gf, "series", "GAX", ...
     ["01_GRACE_GFZ_GFZ_Release_06", "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"], "GAD"));
 size(obp.grid)                 % nLat x nLon x T, land NaN
 rep.nRefEpochs                 % epochs inside the GravIS window""")
@@ -3045,7 +3053,8 @@ story += [para("<b>The SINEX and background products.</b> The ITSG "
                "&lt;release&gt;/monthly/normals_SINEX and "
                ".../monthly_background, the server's own folders "
                "(v12.0.0).")]
-story += code("""s = fullfile(shLowLevel.dataFolder(), "series", "itsg", "ITSG-Grace_operational", ...
+story += code("""gf = "E:/DATAPOOL/GravityField";       % absolute; or shLowLevel.dataFolder(DataPool = pool)
+s = fullfile(gf, "series", "itsg", "ITSG-Grace_operational", ...
     "monthly", "normals_SINEX", "ITSG-Grace_operational_n96_2018-06.snx.gz");   % ~460 MB
 snx = shLowLevel.readSINEX(s, Only = "estimate");""")
 story += [para("<b>VDK decorrelation - the reason the SINEX product "
@@ -3128,14 +3137,11 @@ story += [para("<b>Offline by design.</b> No chain ever fetches: "
                "GAD/GAA folders on disk - however they got there "
                "(a browser, a copied drive: the chains cannot tell "
                "and do not care), and the VDK batch runs fully "
-               "offline once its SINEX archive exists. Path "
-               "resolution is three layers, explicit first: a "
-               "passed argument always wins; below it the "
-               "setup_shAnalysis preferences (SeriesFolder, "
-               "MasconFile, GravisFolder, DDKFolder - "
-               "setpref-persistent) and dataFolder() - the data "
-               "pool's GravityField folder - as the root for "
-               "fetch targets; at the bottom the shipped freezes. The "
+               "offline once its SINEX archive exists. Paths are "
+               "passed, never looked up (v13.0.0): every reader and "
+               "chain takes the absolute path of its file or folder, "
+               "downloadData takes the pool as DataPool, and only the "
+               "shipped freezes are found by the toolbox itself. The "
                "on-disk layout is uniform: temporal "
                "products under series/ (series/itsg/ laid out like the "
                "TU Graz server since v12.0.0, &lt;release&gt;/monthly/"
@@ -3183,7 +3189,8 @@ story += [para("<b>Coastal leakage, controlled twice.</b> The crude "
 story += code("""[out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
     GADFolder = gadF, GAAFolder = gaaF, ...
     CoastBufferKm = 300, RemoveLandLeakage = true);""")
-story += code("""gax = fullfile(shLowLevel.dataFolder(), "series", "GAX", ...
+story += code("""gf = "E:/DATAPOOL/GravityField";       % absolute; or shLowLevel.dataFolder(DataPool = pool)
+gax = fullfile(gf, "series", "GAX", ...
     ["01_GRACE_GFZ_GFZ_Release_06", "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"]);
 [out, rep] = shLowLevel.oceanChain(ser, kn = kn, OceanMask = oc, ...
     GADFolder = fullfile(gax, "GAD"), GAAFolder = fullfile(gax, "GAA"));
@@ -3526,7 +3533,7 @@ story += bullets([
     "present locally. Other BIN dialects untested.",
     "readMascon is tested against a synthetic JPL-style fixture and has "
     "read a real CSR mascon product (v5.8.0); the opt-in "
-    "SHX_MASCON_FILE test checks any real file you point it at "
+    "realdata test checks the first .nc in the pool's mascon folder "
     "&mdash; verify against yours (units, GIA convention, CRI flag).",
     "GIA uncertainty propagates only when a sigma field is given "
     "(removeGIA Sigma=, v5.2.0); AR(1) correction is first-order "
@@ -3557,7 +3564,7 @@ story += [para("C. License &amp; provenance", "h2"),
                "same week). Every numerical method was independently "
                "validated in Python before MATLAB implementation; MATLAB "
                "execution itself happens on the user's side with "
-               "runAllTests as the acceptance gate (118/118 green at "
+               "runAllTests (runTest_shAnalysis since v13.0.0) as the acceptance gate (118/118 green at "
                "v2.1; 134 at v2.2.2; 167 at v2.4.1; 168 at v2.4.2; 179 "
                "at v2.5 &mdash; v2.5 adds the exact constrained "
                "posterior, the basin deterministic-sigma term, the "

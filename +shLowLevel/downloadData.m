@@ -3,11 +3,17 @@ function [files, info] = downloadData(product, selection, opts)
 %
 %   The one function of shAnalysis that touches the network (v9.1.0).
 %   setup_shAnalysis never calls it; you call it when you want data, and
-%   again when you want the months published since. Every file lands in
-%   the folder docs/DATA_POOL.md section 6.1 names for it, below
-%   shLowLevel.dataFolder() (<pool>/GravityField), so
-%   shLowLevel.dataCatalogue reports it "[ok]" afterwards and the readers
-%   find it by default. Nothing is ever written into the toolbox folder.
+%   again when you want the months published since. You say where the
+%   files go (v13.0.0: no pool is looked up): DataPool = POOL, the
+%   absolute path of your data pool, which must exist - every file then
+%   lands in the folder docs/DATA_POOL.md section 6.1 names for it, below
+%   POOL/GravityField, and shLowLevel.dataCatalogue(DataPool = POOL)
+%   reports it "[ok]" afterwards - or Dest = FOLDER, one absolute folder
+%   of your choice. Without either the call is refused (noDataPool);
+%   only List = true, which writes nothing, needs neither. The call
+%   forms below leave DataPool out for brevity: every one of them takes
+%   it. The readers are given the paths: nothing finds the files by
+%   itself. Nothing is ever written into the toolbox folder.
 %
 %   FILES = shLowLevel.downloadData("itsg", MONTHS) downloads ITSG monthly
 %   solutions from TU Graz into series/itsg/<release>/monthly/
@@ -210,8 +216,13 @@ function [files, info] = downloadData(product, selection, opts)
 %     Check (false)    (1,1) logical  compare the pool with the server,
 %                      download nothing; FILES is then the report table
 %                      (v12.3.0, see above). Not with List
-%     Dest ("")        (1,1) string  target folder; "" is the pool folder
-%                      of docs/DATA_POOL.md 6.1 for the product. A folder
+%     DataPool ("")    (1,1) string  the data pool's root, an absolute
+%                      path of an EXISTING folder (it is not created;
+%                      the product folders below POOL/GravityField are).
+%                      Required unless Dest is given or List is true
+%     Dest ("")        (1,1) string  target folder, an absolute path; ""
+%                      is the pool folder of docs/DATA_POOL.md 6.1 for
+%                      the product, below DataPool. A folder
 %                      inside the toolbox is refused. For "icgem" a given
 %                      Dest receives the series' files directly, without
 %                      the per-series subfolder; for "itsg" a given Dest
@@ -366,22 +377,25 @@ function [files, info] = downloadData(product, selection, opts)
 %                     unchecked); [] otherwise (v12.3.0)
 %
 %   Example
-%     shLowLevel.downloadData("itsg", "all");                % all months, n96
-%     shLowLevel.downloadData("itsg", "all", Product = ["sinex", "background"]);
-%     shLowLevel.downloadData("itsg", 2002:2026, Product = "all");  % every ITSG product
-%     shLowLevel.downloadData("tn", Update = true);          % refresh TN-13/14
-%     shLowLevel.downloadData("ddk", 3);
-%     shLowLevel.downloadData("gravis");                     % aux, basins, TWS grid
-%     [f, info] = shLowLevel.downloadData("all");            % everything, or update it
-%     shLowLevel.downloadData("all", ["itsg", "tn", "gravis"]);
+%     pool = "E:/DATAPOOL";                    % your pool, an existing folder
+%     shLowLevel.downloadData("itsg", "all", DataPool = pool);     % all months, n96
+%     shLowLevel.downloadData("itsg", "all", Product = ["sinex", "background"], ...
+%         DataPool = pool);
+%     shLowLevel.downloadData("itsg", 2002:2026, Product = "all", DataPool = pool);
+%     shLowLevel.downloadData("tn", Update = true, DataPool = pool);   % refresh TN-13/14
+%     shLowLevel.downloadData("ddk", 3, DataPool = pool);
+%     shLowLevel.downloadData("gravis", DataPool = pool);          % aux, basins, TWS grid
+%     [f, info] = shLowLevel.downloadData("all", DataPool = pool);  % everything, or update it
+%     shLowLevel.downloadData("all", ["itsg", "tn", "gravis"], DataPool = pool);
 %     T = shLowLevel.downloadData("icgem", List = true);
 %     T(T.center == "COST-G", ["idx", "series"])
-%     [f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02");
-%     shLowLevel.downloadData("icgem", "COST-G_RL02", Update = "new"); % new months
-%     R = shLowLevel.downloadData("all", Check = true);     % what is out of date
+%     [f, info] = shLowLevel.downloadData("icgem", "COST-G_RL02", DataPool = pool);
+%     shLowLevel.downloadData("icgem", "COST-G_RL02", Update = "new", ...
+%         DataPool = pool);                                        % new months
+%     R = shLowLevel.downloadData("all", Check = true, DataPool = pool);  % what is out of date
 %     R(R.status ~= "present", ["product", "set", "name", "status"])
-%     shLowLevel.downloadData("tn", Check = true);           % stale TN-13/14?
-%     shLowLevel.downloadData("gax", ["GAC", "GAD"], GAXSeries = ...
+%     shLowLevel.downloadData("tn", Check = true, DataPool = pool);    % stale TN-13/14?
+%     shLowLevel.downloadData("gax", ["GAC", "GAD"], DataPool = pool, GAXSeries = ...
 %         ["01_GRACE/CSR/CSR Release 06", "01_GRACE/CSR/CSR Release 06.3 (GFO)"]);
 %     ts = shSeries.fromFolder(fileparts(f(1)), Pattern = "*.gfc*");
 %
@@ -398,6 +412,13 @@ function [files, info] = downloadData(product, selection, opts)
 %         List = true for "tn", "ddk" or "gax", which have no catalogue
 %     shLowLevel:downloadData:destInToolbox
 %         Dest lies inside the toolbox folder
+%     shLowLevel:downloadData:noDataPool
+%         neither DataPool nor Dest was given (and List is false): no
+%         pool is looked up, say where the files go
+%     shLowLevel:downloadData:pathNotAbsolute
+%         DataPool or Dest is not an absolute path
+%     shLowLevel:downloadData:poolNotFolder
+%         DataPool is not an existing folder (the pool root is not created)
 %     shLowLevel:downloadData:noSelection
 %         "itsg" or "icgem" without a selection
 %     shLowLevel:downloadData:badMonth
@@ -496,7 +517,9 @@ function [files, info] = downloadData(product, selection, opts)
 %   (v9.3.0); the ITSG server layout 2026-12-09 (v12.0.0); the ITSG
 %   Product option 2026-12-09 (v12.1.0); the SINEX folder per degree
 %   2026-12-09 (v12.1.1); GAX per release series and Update = "new"
-%   2026-12-10 (v12.2.0); Check 2026-12-10 (v12.3.0). The lanes are the v7.0.0 fetchers (fetchITSG,
+%   2026-12-10 (v12.2.0); Check 2026-12-10 (v12.3.0); DataPool required,
+%   absolute paths, by Claude (Fable 5.2), 2026-12-11 14:40 UTC
+%   (v13.0.0). The lanes are the v7.0.0 fetchers (fetchITSG,
 %   fetchICGEM, fetchTN, fetchDDK, fetchGAX, httpFetch, Claude Fable 5
 %   and Opus 5.5, 2026-08-07..2026-11-07), restored as private helpers.
 arguments
@@ -507,6 +530,7 @@ arguments
     opts.List (1,1) logical = false
     opts.Check (1,1) logical = false
     opts.Dest (1,1) string = ""
+    opts.DataPool (1,1) string = ""
     opts.Update (1,1) {mustBeUpdate} = false
     opts.Quiet (1,1) logical = false
     opts.Timeout (1,1) double = NaN
@@ -536,11 +560,36 @@ if isfield(opts, 'Pause')
     error('shLowLevel:downloadData:removedName', ...
         'Pause was removed in 11.0.0; use PauseSec.');
 end
+for q = [opts.Dest, opts.DataPool]
+    if strlength(q) > 0 && ~isAbsPath(q)
+        error('shLowLevel:downloadData:pathNotAbsolute', ...
+            ['"%s" is not an absolute path. DataPool and Dest are named ' ...
+             'by their full path; nothing is looked up.'], q);
+    end
+end
 if strlength(opts.Dest) > 0 && insideToolbox(opts.Dest)
     error('shLowLevel:downloadData:destInToolbox', ...
         ['Dest %s lies inside the toolbox folder. Downloads belong to ' ...
-         'the data pool: leave Dest empty or give a folder outside it.'], ...
+         'the data pool: give DataPool, or a Dest outside the toolbox.'], ...
         opts.Dest);
+end
+% where the files go is the caller's to say (v13.0.0): the pool, whose
+% root must exist - the product folders below it are made here - or Dest.
+% Only the catalogue listing (List = true) writes nothing and needs neither
+gf = "";                       % <pool>/GravityField
+if strlength(opts.DataPool) > 0
+    if ~isfolder(opts.DataPool)
+        error('shLowLevel:downloadData:poolNotFolder', ...
+            ['DataPool "%s" is not an existing folder. The pool root is ' ...
+             'not created: make it, or name the pool you have.'], opts.DataPool);
+    end
+    gf = shLowLevel.dataFolder(DataPool = opts.DataPool);
+elseif strlength(opts.Dest) == 0 && ~opts.List
+    error('shLowLevel:downloadData:noDataPool', ...
+        ['Say where the files go: DataPool = <the pool''s absolute ' ...
+         'folder> (each product then lands in its folder below ' ...
+         '<pool>/GravityField, docs/DATA_POOL.md section 6.1), or Dest = ' ...
+         '<one absolute folder>. No pool is looked up.']);
 end
 hopt = retryOptions(opts);
 none = strings(1, 0);
@@ -573,7 +622,8 @@ switch product
         prods = itsgProducts(opts);
         o = {'Release', opts.Release, ...
             'Timeout', timeoutOr(opts, 60), 'Proxy', opts.Proxy, ...
-            'Update', opts.Update, 'Quiet', opts.Quiet, 'Dest', opts.Dest};
+            'Update', opts.Update, 'Quiet', opts.Quiet, 'Dest', opts.Dest, ...
+            'DataFolder', gf};
         if strlength(opts.BaseURL) > 0, o = [o, {'BaseURL', opts.BaseURL}]; end
         if isempty(selection), selection = ""; end
         several = numel(prods) > 1;
@@ -618,7 +668,8 @@ switch product
         if ischar(selection), selection = string(selection); end
         pause0 = opts.PauseSec;
         if isnan(pause0), pause0 = 3; end
-        o = {'Dest', opts.Dest, 'Timeout', timeoutOr(opts, 300), ...
+        o = {'Dest', opts.Dest, 'DataFolder', gf, ...
+            'Timeout', timeoutOr(opts, 300), ...
             'Proxy', opts.Proxy, 'Update', opts.Update, ...
             'Quiet', opts.Quiet, 'PauseSec', pause0, 'Retries', opts.RateLimitRetries, ...
             'Type', "temporal", 'Files', opts.Files, 'Mode', opts.Mode, ...
@@ -628,7 +679,7 @@ switch product
         if opts.Check, chk = r.check; end
         info.dest = opts.Dest;
         if strlength(info.dest) == 0
-            info.dest = string(fullfile(shLowLevel.dataFolder(), 'series'));
+            info.dest = string(fullfile(gf, 'series'));
             % one series: its own folder, <pool>/series/<group>_<center>_<series>
             fld = unique(regexprep(reshape(string(files), [], 1), '[\\/][^\\/]*$', ''));
             if isscalar(r) && isscalar(fld) && strlength(fld) > 0
@@ -653,7 +704,7 @@ switch product
         rel = opts.Release;
         if strlength(rel) == 0, rel = "RL06.3"; end
         o = {'Providers', prov, 'TN14', opts.TN14, 'Release', rel, ...
-            'Update', opts.Update, 'Dest', opts.Dest, ...
+            'Update', opts.Update, 'Dest', opts.Dest, 'DataFolder', gf, ...
             'BaseURL', opts.BaseURL, 'Proxy', opts.Proxy, ...
             'Timeout', timeoutOr(opts, 60), 'Quiet', opts.Quiet, ...
             'Check', opts.Check};
@@ -669,7 +720,7 @@ switch product
     case "ddk"
         lev = 1:8;
         if ~isempty(selection), lev = double(selection); end
-        o = laneOptions(opts, 120);
+        o = laneOptions(opts, 120, gf);
         [files, r] = fetchDDK(lev, o{:}, hopt{:});
         chk = r.check;
         info = mergeLaneReport(info, r, r.url);
@@ -684,11 +735,12 @@ switch product
             Mode = opts.Mode, MaxFailures = opts.MaxFailures, ...
             PauseSec = pause0, Retries = opts.RateLimitRetries, ...
             Timeout = timeoutOr(opts, 300), BaseURL = opts.BaseURL, Proxy = opts.Proxy, ...
-            Quiet = opts.Quiet, FileList = opts.FileList, Check = opts.Check);
+            Quiet = opts.Quiet, FileList = opts.FileList, Check = opts.Check, ...
+            DataFolder = gf);
         if opts.Check, chk = r.check; end
         info.dest = opts.Dest;
         if strlength(info.dest) == 0
-            info.dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'GAX'));
+            info.dest = string(fullfile(gf, 'series', 'GAX'));
         end
         info.source = "https://icgem.gfz.de";
         if strlength(opts.BaseURL) > 0, info.source = opts.BaseURL; end
@@ -716,7 +768,7 @@ switch product
                 'Unknown GravIS item "%s"; the items are %s.', bad(1), ...
                 strjoin(known, ', '));
         end
-        o = laneOptions(opts, 300);
+        o = laneOptions(opts, 300, gf);
         [files, r] = fetchGravIS(items, o{:}, hopt{:});
         chk = r.check;
         info = mergeLaneReport(info, r, r.source);
@@ -724,7 +776,7 @@ switch product
     case "loveNumbers"
         names = "all";
         if ~isempty(selection), names = reshape(string(selection), 1, []); end
-        o = laneOptions(opts, 60);
+        o = laneOptions(opts, 60, gf);
         [files, r] = fetchLoveNumbers(names, o{:}, hopt{:});
         chk = r.check;
         info = mergeLaneReport(info, r, r.source);
@@ -732,7 +784,7 @@ switch product
     case "mascon"
         names = "CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc";
         if ~isempty(selection), names = reshape(string(selection), 1, []); end
-        o = laneOptions(opts, 600);
+        o = laneOptions(opts, 600, gf);
         [files, r] = fetchMascon(names, o{:}, hopt{:});
         chk = r.check;
         info = mergeLaneReport(info, r, r.source);
@@ -755,10 +807,10 @@ t = opts.Timeout;
 if isnan(t), t = dflt; end
 end
 
-function o = laneOptions(opts, timeoutDefault)
+function o = laneOptions(opts, timeoutDefault, gf)
 %LANEOPTIONS The name-value options the ddk, gravis, loveNumbers and mascon
 %   lanes share: Dest, BaseURL, Timeout (TIMEOUTDEFAULT when NaN), Proxy, ...
-o = {'Dest', opts.Dest, 'BaseURL', opts.BaseURL, ...
+o = {'Dest', opts.Dest, 'DataFolder', gf, 'BaseURL', opts.BaseURL, ...
     'Timeout', timeoutOr(opts, timeoutDefault), 'Proxy', opts.Proxy, ...
     'Update', opts.Update, 'Quiet', opts.Quiet, 'Check', opts.Check};
 end
@@ -825,7 +877,7 @@ if strlength(opts.BaseURL) > 0 && ~isfolder(opts.BaseURL)
          'not a folder.'], ...
         opts.BaseURL);
 end
-info.dest = string(shLowLevel.dataFolder());
+info.dest = shLowLevel.dataFolder(DataPool = opts.DataPool);
 if ~opts.Quiet
     fprintf(['downloadData all -> %s\n  %s\n  Files already present are ' ...
         'skipped; TN-13/14 and the GravIS correction tables are refreshed.\n'], ...
@@ -837,7 +889,7 @@ if ~opts.Quiet
 end
 % the options every lane takes, and those of a lane, as the user gave them
 common = [{'Quiet', opts.Quiet, 'Timeout', opts.Timeout, 'Proxy', opts.Proxy, ...
-    'Check', opts.Check}, retryOptions(opts)];
+    'Check', opts.Check, 'DataPool', opts.DataPool}, retryOptions(opts)];
 calls = struct('product', {}, 'selection', {}, 'extra', {});
 for p = prods
     mir = {};

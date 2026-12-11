@@ -1,6 +1,6 @@
 function tests = testCorrectness
 %TESTCORRECTNESS Correctness suite: class API vs validated cores, physics.
-%   runtests('testCorrectness')  (run from tests/, or use runAllTests)
+%   runtests('testCorrectness')  (run from tests/, or use runTest_shAnalysis)
 %   Claude (Fable 5), 2026-08-07.
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 tests = functiontests(localfunctions);
@@ -7666,6 +7666,9 @@ function testTwsChainFindsTheDDKFileOnTheDefaultPath(testCase)
 %   error whenever two paths differ in length - on every default
 %   Filter = "DDK3" call. A garbage file under the DDK3 name in DDKFolder
 %   must be FOUND (the first candidate) and then refused by readDDK.
+%   v13.0.0: nothing else is searched. A data pool holding the file in
+%   its DDK folder is set (DATAPOOL), and the current folder holds it
+%   too: without DDKFolder the chain still reports missingDDK.
 d = synthGsmFolder(6, 46); c1 = onCleanup(@() rmIfFolder(d));
 ddk = tempname; mkdir(ddk); c2 = onCleanup(@() rmIfFolder(ddk));
 fn = shLowLevel.ddkNames(); fn = fn(3);
@@ -7673,14 +7676,12 @@ fid = fopen(fullfile(ddk, fn), 'w'); fprintf(fid, 'not a filter\n'); fclose(fid)
 verifyError(testCase, @() shLowLevel.twsChain(d, kn = zeros(7, 1), ...
     DDKFolder = ddk, Filter = "DDK3", Quiet = true), ...
     'shLowLevel:readDDK:badLine');
-% v6.0.0: with no DDKFolder the file is found in <dataFolder>/DDK, the
-% folder fetchDDK writes and the one spelling looked in (the 'ddk' also
-% tried until then is a different folder on Linux)
 [df, c3] = shxTempDataPool(); %#ok<ASGLU>
 mkdir(fullfile(df, 'DDK'));
 copyfile(fullfile(ddk, fn), fullfile(df, 'DDK', fn));
+old = cd(ddk); c4 = onCleanup(@() cd(old)); %#ok<NASGU>
 verifyError(testCase, @() shLowLevel.twsChain(d, kn = zeros(7, 1), ...
-    Filter = "DDK3", Quiet = true), 'shLowLevel:readDDK:badLine');
+    Filter = "DDK3", Quiet = true), 'shLowLevel:twsChain:missingDDK');
 end
 
 function testOceanChainsForwardQuiet(testCase)

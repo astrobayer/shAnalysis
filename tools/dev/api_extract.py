@@ -559,7 +559,7 @@ def main():
             entries["shLowLevel"].append(e)
         else:
             silent.append(os.path.relpath(f, ROOT))
-    for f in ["setup_shAnalysis.m", "runAllTests.m", "demo_shAnalysis.m"]:
+    for f in ["setup_shAnalysis.m", "runTest_shAnalysis.m", "demo_shAnalysis.m"]:
         e = parse_function_file(os.path.join(ROOT, f))
         if e:
             entries["root"].append(e)

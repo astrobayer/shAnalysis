@@ -43,6 +43,7 @@ arguments
     opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
     opts.BaseDelay (1,1) double {mustBePositive}
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
 end
 bad = setdiff(upper(opts.Products), ["GAA","GAB","GAC","GAD"]);
 if ~isempty(bad)
@@ -50,7 +51,7 @@ if ~isempty(bad)
         'unknown product(s): %s (use GAA/GAB/GAC/GAD).', strjoin(bad, ', '));
 end
 if strlength(dest) == 0
-    dest = string(fullfile(shLowLevel.dataFolder(), 'series', 'GAX'));
+    dest = string(fullfile(opts.DataFolder, 'series', 'GAX'));
 end
 prods = upper(opts.Products);
 mirror = strlength(opts.BaseURL) > 0 && isfolder(opts.BaseURL);

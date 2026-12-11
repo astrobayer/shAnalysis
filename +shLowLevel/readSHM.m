@@ -56,6 +56,9 @@ function out = readSHM(filename, opts)
 %                          provenance is not lost on the way in
 %
 %   Error identifiers
+%     shLowLevel:readSHM:pathNotAbsolute
+%         FILENAME is not an absolute path (v13.0.0: nothing is looked
+%         up relative to the current folder or to a data pool)
 %     shLowLevel:readSHM:noFile        the file does not exist
 %     shLowLevel:readSHM:noHeaderEnd   no "# End of YAML header" line
 %     shLowLevel:readSHM:noRecords     header present but no data records
@@ -72,9 +75,16 @@ function out = readSHM(filename, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-08-11 (v3.3.0).
+%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
 arguments
     filename {mustBeTextScalar}
     opts.Nmax double {mustBeScalarOrEmpty} = NaN
+end
+if ~isAbsPath(filename)
+    error('shLowLevel:readSHM:pathNotAbsolute', ...
+        ['"%s" is not an absolute path. A file is named by its full ' ...
+         'path; nothing is looked up relative to the current folder or ' ...
+         'to a data pool.'], string(filename));
 end
 if isempty(opts.Nmax)
     opts.Nmax = NaN;                   % []: no truncation, like NaN (10.6.1)

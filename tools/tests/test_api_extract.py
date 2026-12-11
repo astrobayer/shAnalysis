@@ -132,7 +132,7 @@ class TestRealSurface(unittest.TestCase):
         for p in sorted(glob.glob(os.path.join(ROOT, "+shLowLevel", "*.m"))):
             if ax.parse_function_file(p) is None:
                 silent.append(os.path.basename(p))
-        for f in ["setup_shAnalysis.m", "runAllTests.m", "demo_shAnalysis.m"]:
+        for f in ["setup_shAnalysis.m", "runTest_shAnalysis.m", "demo_shAnalysis.m"]:
             if ax.parse_function_file(os.path.join(ROOT, f)) is None:
                 silent.append(f)
         self.assertEqual(silent, [], "public files that parse to nothing")

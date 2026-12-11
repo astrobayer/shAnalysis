@@ -536,7 +536,7 @@ def main():
         if not f.endswith(".m"): continue
         e = parse_file(os.path.join(pkg, f))
         if e: probs += audit(e, "shLowLevel." + e["name"], examples)
-    for f in ["setup_shAnalysis.m", "runAllTests.m", "demo_shAnalysis.m"]:
+    for f in ["setup_shAnalysis.m", "runTest_shAnalysis.m", "demo_shAnalysis.m"]:
         p = os.path.join(ROOT, f)
         if os.path.isfile(p):
             e = parse_file(p)

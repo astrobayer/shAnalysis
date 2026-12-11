@@ -30,6 +30,7 @@ function [files, info] = fetchMascon(names, opts)
 arguments
     names (1,:) string
     opts.Dest (1,1) string = ""
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
     opts.BaseURL (1,1) string = ""
     opts.Timeout (1,1) double = 600
     opts.Proxy (1,1) string = ""
@@ -48,7 +49,7 @@ end
 hopt = [{'Stream', true}, retryOptions(opts)];
 dest = opts.Dest;
 if strlength(dest) == 0
-    dest = string(fullfile(shLowLevel.dataFolder(), 'mascon'));
+    dest = string(fullfile(opts.DataFolder, 'mascon'));
 end
 if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 base = opts.BaseURL;

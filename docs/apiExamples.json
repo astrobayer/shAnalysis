@@ -5,8 +5,8 @@
   "run": false
  },
  {
-  "name": "runAllTests",
-  "example": "runAllTests            % 169 tests; acceptance gate on R2026a",
+  "name": "runTest_shAnalysis",
+  "example": "runTest_shAnalysis     % the fast tier; \"deep\" adds realdata and speed",
   "run": false
  },
  {
@@ -171,7 +171,7 @@
  },
  {
   "name": "shCoefficients.read",
-  "example": "g = shCoefficients.read(\"ITSG-Grace2018_n60_2008-04.gfc\", Epoch = 2008.29);",
+  "example": "g = shCoefficients.read(fullfile(dataDir, \"ITSG-Grace2018_n60_2008-04.gfc\"), Epoch = 2008.29);",
   "run": true
  },
  {
@@ -456,7 +456,7 @@
  },
  {
   "name": "shLowLevel.readLoveNumbers",
-  "example": "    LN = shLowLevel.readLoveNumbers(\"prem_load.txt\", Columns=\"n h l k\", ...\n             Nmax=96, Interp=\"pchip\", InFrame=\"CE\", OutFrame=\"CF\");\n    [up, no, ea] = g.deformation(latPts, lonPts, kn=LN.kn, hn=LN.hn, ...\n             ln=LN.ln, Mode=\"points\");",
+  "example": "    LN = shLowLevel.readLoveNumbers(fullfile(dataDir, \"prem_load.txt\"), Columns=\"n h l k\", ...\n             Nmax=96, Interp=\"pchip\", InFrame=\"CE\", OutFrame=\"CF\");\n    [up, no, ea] = g.deformation(latPts, lonPts, kn=LN.kn, hn=LN.hn, ...\n             ln=LN.ln, Mode=\"points\");",
   "run": true
  },
  {
@@ -471,17 +471,17 @@
  },
  {
   "name": "shLowLevel.readSINEX",
-  "example": "snx = shLowLevel.readSINEX(\"ITSG-Grace2018_n96_2008-04_head12.snx\");\nfprintf(\"%s with %d params\\n\", snx.kind, numel(snx.x))",
+  "example": "snx = shLowLevel.readSINEX(fullfile(dataDir, \"ITSG-Grace2018_n96_2008-04_head12.snx\"));\nfprintf(\"%s with %d params\\n\", snx.kind, numel(snx.x))",
   "run": true
  },
  {
   "name": "shLowLevel.readTN13",
-  "example": "tn13 = shLowLevel.readTN13(\"TN-13_GEOC_CSR_RL06.3.txt\");",
+  "example": "tn13 = shLowLevel.readTN13(fullfile(dataDir, \"TN-13_GEOC_CSR_RL06.3.txt\"));",
   "run": true
  },
  {
   "name": "shLowLevel.readTN14",
-  "example": "tn14 = shLowLevel.readTN14(\"TN-14_C30_C20_SLR_GSFC.txt\");",
+  "example": "tn14 = shLowLevel.readTN14(fullfile(dataDir, \"TN-14_C30_C20_SLR_GSFC.txt\"));",
   "run": true
  },
  {
@@ -556,7 +556,7 @@
  },
  {
   "name": "shLowLevel.shReadGFC",
-  "example": "g = shLowLevel.shReadGFC(\"ITSG-Grace2018_n60_2008-04.gfc\");",
+  "example": "g = shLowLevel.shReadGFC(fullfile(dataDir, \"ITSG-Grace2018_n60_2008-04.gfc\"));",
   "run": true
  },
  {
@@ -736,7 +736,7 @@
  },
  {
   "name": "shSeries.read",
-  "example": "ts2 = shSeries.read(\"ITSG-Grace*_n60_*.gfc\");   % wildcard, epoch-sorted",
+  "example": "ts2 = shSeries.read(fullfile(dataDir, \"ITSG-Grace*_n60_*.gfc\"));   % wildcard, epoch-sorted",
   "run": true
  },
  {

@@ -1,10 +1,12 @@
 function results = shxRunOnPool(suites, selected, root)
-%SHXRUNONPOOL runAllTests' selected tests on a process pool, in chunks.
+%SHXRUNONPOOL runTest_shAnalysis' selected tests on a process pool, in chunks.
 %
 %   results = shxRunOnPool(suites, selected, root)
+%   shxRunOnPool("close")
 %
 %   DESCRIPTION
-%     The pool half of runAllTests (12.3.2, CI_GUIDE D-27), kept in tests/
+%     The pool half of runTest_shAnalysis (12.3.2, CI_GUIDE D-27; the
+%     entry point was runAllTests until 13.0.0), kept in tests/
 %     because the toolbox itself runs on base MATLAB alone. The tests are
 %     packed in their order into chunks of at most a target time - a third
 %     of an even share per worker of the measured time, at least 20 s - and
@@ -17,7 +19,11 @@ function results = shxRunOnPool(suites, selected, root)
 %     threads. A pool already open is used as it is; otherwise one worker
 %     per two logical processors is started. Tests that write what every
 %     worker shares (shxWritesSharedState) run serially afterwards, in this
-%     session.
+%     session. shxRunOnPool("close") closes the open pool, if any, and
+%     returns an empty result array: the deep tier calls it before the
+%     speed tier, whose timings a pool would distort (13.0.0). DATAPOOL
+%     is passed to the workers even when empty, so a pool that was open
+%     before the fast tier cleared the variable reads no data pool either.
 %
 %   INPUTS
 %     suites    (1,K) cell of char  suite names, in run order
@@ -34,10 +40,16 @@ function results = shxRunOnPool(suites, selected, root)
 %   ERRORS
 %     none of its own; the Parallel Computing Toolbox's propagate.
 %
-%   See also runAllTests, shxWritesSharedState, parfeval
+%   See also runTest_shAnalysis, shxWritesSharedState, parfeval
 %
 %   Developed by Matthias Weigelt with the help of Claude (Claude Opus 5.5),
-%   10-Dec-2026 (12.3.2).
+%   10-Dec-2026 (12.3.2); "close" and the always-passed DATAPOOL by Claude
+%   (Fable 5.2), 2026-12-11 14:40 UTC (13.0.0).
+if nargin == 1 && (ischar(suites) || isstring(suites)) && string(suites) == "close"
+    delete(gcp('nocreate'));
+    results = matlab.unittest.TestResult.empty;
+    return
+end
 tlist = matlab.unittest.Test.empty;
 for k = 1:numel(selected)
     tlist = [tlist, reshape(selected{k}, 1, [])]; %#ok<AGROW>
@@ -67,7 +79,8 @@ catch
     envKeys = strings(1, 0);
 end
 envNames = unique([envNames, envKeys(startsWith(envKeys, "SHX_"))], 'stable');
-envNames = envNames(arrayfun(@(n) ~isempty(getenv(n)), envNames));
+envNames = envNames(arrayfun(@(n) ~isempty(getenv(n)), envNames) | ...
+    envNames == "DATAPOOL");            % DATAPOOL also when cleared
 envValues = arrayfun(@(n) string(getenv(n)), envNames);
 wait(parfevalOnAll(pool, @prepareWorker, 0, path, pwd, envNames, envValues));
 

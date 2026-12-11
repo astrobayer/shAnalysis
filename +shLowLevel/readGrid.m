@@ -58,6 +58,9 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %         latitude-longitude grid, and refuses when there are several
 %
 %   Error identifiers
+%     shLowLevel:readGrid:pathNotAbsolute
+%         FILENAME is not an absolute path (v13.0.0: nothing is looked
+%         up relative to the current folder or to a data pool)
 %     shLowLevel:readGrid:fileNotFound
 %         FILE does not exist
 %     shLowLevel:readGrid:noCoordinates
@@ -79,11 +82,12 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %         its calendar is not a standard (Gregorian) one
 %
 %   Example
-%     f = shLowLevel.downloadData("gravis", "tws");   % into <dataFolder>/GravIS
+%     f = shLowLevel.downloadData("gravis", "tws", DataPool = "E:/DATAPOOL");
+%                                         % into <pool>/GravityField/GravIS
 %     [tws, lat, lon, info] = shLowLevel.readGrid(f(1), Var = "tws");
 %     info.units                                       % "cm"
-%     shLowLevel.downloadData("loveNumbers");
-%     LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+%     shLowLevel.downloadData("loveNumbers", DataPool = "E:/DATAPOOL");
+%     LN = shLowLevel.readLoveNumbers(fullfile("E:/DATAPOOL", "GravityField", ...
 %         "loveNumbers", "loadLoveNumbers_Gegout97.txt"));
 %     g = shCoefficients.analysis(tws(:, :, 1) / 100, lat, lon, 60, ...
 %         Quantity = "ewh", kn = LN.kn(1:61), LatType = "geodetic", Fill = 0);
@@ -93,9 +97,16 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-09-10 (v5.8.0).
+%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
 arguments
     filename {mustBeTextScalar}
     opts.Var (1,1) string = ""
+end
+if ~isAbsPath(filename)
+    error('shLowLevel:readGrid:pathNotAbsolute', ...
+        ['"%s" is not an absolute path. A file is named by its full ' ...
+         'path; nothing is looked up relative to the current folder or ' ...
+         'to a data pool.'], string(filename));
 end
 filename = char(filename);
 if ~isfile(filename)

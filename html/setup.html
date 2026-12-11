@@ -5,26 +5,36 @@
 <body><div class="content">
 <span class="tag">Function</span><span class="tag">v2.5</span>
 <h1>setup_shAnalysis</h1>
-<p>One-call setup <span class="tag">v8.0.0</span>: by default it adds the toolbox to the MATLAB
-path and saves it, builds the help-browser search index, and prints the <b>data catalogue</b>
-&mdash; for every product shAnalysis reads, whether it is already in the pool, and for each
-missing one where to download it, which files, and the folder below the pool where they go.
-<b>The setup downloads nothing.</b> You place the data in the pool, by hand or with
-<a href="ref/shLowLevel_downloadData.html">shLowLevel.downloadData</a> (v9.1.0); missing
-data never make the setup fail. Without a pool it says how to set
-<code class="inline">DATAPOOL</code>. The data pool follows
-<code class="inline">docs/DATA_POOL.md</code>, the convention every astrobayer toolbox shares;
-section 6 there is the same table the setup prints
-(<a href="ref/shLowLevel_dataCatalogue.html">shLowLevel.dataCatalogue</a>).</p>
+<p>The one setup <span class="tag">v13.0.0</span>: it adds the toolbox to the MATLAB path and
+<b>saves</b> it, reports the optional geoMap, builds the help-browser search index, and prints the
+<b>data instructions</b> &mdash; for every product shAnalysis reads, where to download it, which
+files, in which format, and the folder they go to. <b>The setup downloads nothing, creates no
+folder, sets no environment variable and reads or writes no preference.</b> You place the data,
+by hand or with <a href="ref/shLowLevel_downloadData.html">shLowLevel.downloadData</a>, and
+<b>every function that reads data takes the absolute path of its file or folder</b>: nothing is
+looked up. The data pool follows <code class="inline">docs/DATA_POOL.md</code>, the convention
+every astrobayer toolbox shares; section 6 there is the same table the setup prints
+(<a href="ref/shLowLevel_dataCatalogue.html">shLowLevel.dataCatalogue</a>). The tests are run by
+<a href="ref/runTest_shAnalysis.html">runTest_shAnalysis</a>.</p>
 
 <h2>Syntax</h2>
-<pre>setup_shAnalysis                             % path, saved; docs; the data catalogue
-setup_shAnalysis(DataPool = "E:/DATAPOOL")   % the same, and stores the pool
+<pre>setup_shAnalysis                             % path, saved; docs; where to get the data
+setup_shAnalysis(DataPool = "E:/DATAPOOL")   % the same, and marks what that pool holds
 setup_shAnalysis(Save = false, Docs = false) % path for this session only
-s = setup_shAnalysis(DryRun = true)          % the plan and the catalogue, no side effect</pre>
+s = setup_shAnalysis(DryRun = true)          % the plan and the instructions, no side effect</pre>
 
-<h2>The data catalogue</h2>
+<h2>Requirements</h2>
+<p>MATLAB R2021a or newer and no toolbox. shAnalysis has no required dependency.
+<a href="mapBridge.html">geoMap</a> is optional and needed only to draw maps
+(<code class="inline">g.map</code>, <code class="inline">ts.map</code>,
+<code class="inline">shLowLevel.writeAnimation</code>); the setup says whether it found it and, if
+not, where to get it (<code class="inline">github.com/astrobayer/geoMap</code>, its setup
+<code class="inline">setup_geoMap</code>). It installs nothing.</p>
+
+<h2>The data instructions</h2>
 <pre>Data (pool E:\DATAPOOL)
+  format: keep every file as downloaded, under its own name - nothing is unpacked or renamed
+  or let shLowLevel.downloadData(&lt;product&gt;, DataPool = &lt;folder&gt;) fetch and place them
   [ok]      TN-13 geocenter and TN-14 C20/C30   E:\DATAPOOL\GravityField\TN
   [missing] DDK1-DDK8 decorrelation filters
             from  https://github.com/strawpants/GRACE-filter/tree/master/data/DDK
@@ -33,57 +43,69 @@ s = setup_shAnalysis(DryRun = true)          % the plan and the catalogue, no si
 <p>Twelve products, all below <code class="inline">&lt;pool&gt;/GravityField</code>: the TN-13
 and TN-14 technical notes, the DDK filters, the ITSG monthly, daily, SINEX and background
 products, ICGEM time series and static models, the AOD1B GAX means, the GROOPS Love numbers, the
-GravIS products and mascon files. A product is <code class="inline">[ok]</code> once a file
-matching its pattern is in its folder. <code class="inline">summary.catalogue</code> holds the
-rows, <code class="inline">summary.data</code> the printed lines. The pool is the
-<code class="inline">DataPool</code> option (stored as the preference
-<code class="inline">astrobayer/dataPool</code>, which every astrobayer toolbox reads), then the
-environment variable <code class="inline">DATAPOOL</code>, then that preference
-(<a href="ref/shLowLevel_dataPool.html">shLowLevel.dataPool</a>). Nothing else is read.</p>
+GravIS products and mascon files. With <code class="inline">DataPool</code> (an absolute path of an
+existing folder) a product is <code class="inline">[ok]</code> once a file matching its pattern is
+in its folder, else <code class="inline">[missing]</code>. Without it no folder is inspected:
+every product is listed as <code class="inline">[product]</code> with its
+<code class="inline">from</code>, <code class="inline">file</code> and <code class="inline">to</code>
+lines, the folder written <code class="inline">&lt;pool&gt;/...</code>. The pool is used in that
+call only and is not stored. <code class="inline">summary.catalogue</code> holds the rows,
+<code class="inline">summary.data</code> the printed lines,
+<code class="inline">summary.locations</code> what
+<a href="ref/shLowLevel_dataLocation.html">shLowLevel.dataLocation</a> finds in the pool.</p>
 
-<h2>Removed in 8.0.0</h2>
-<p>Until v7.0.0 the setup downloaded the data (<code class="inline">Download</code>,
-<code class="inline">DDK</code>, <code class="inline">Providers</code>,
-<code class="inline">Months</code>, <code class="inline">Nmax</code>,
-<code class="inline">Update</code>, <code class="inline">Proxy</code>) and put the test fixtures
-into <code class="inline">&lt;pool&gt;/Fixtures/shAnalysis</code>
-(<code class="inline">Fixtures</code>, <code class="inline">FixtureFetcher</code>,
-<code class="inline">FixtureList</code>, <code class="inline">TestDataFolder</code>). These options
-are gone: passing one raises <code class="inline">shAnalysis:setup:optionRemoved</code>, which says
-why. The tests read the small excerpts committed in
-<code class="inline">tests/data/excerpts</code>
-(<a href="ref/shLowLevel_testDataDir.html">shLowLevel.testDataDir</a>).</p>
+<h2>Passing the paths <span class="tag">v13.0.0</span></h2>
+<pre>pool = "E:/DATAPOOL";                         % or shLowLevel.dataPool(): DATAPOOL
+gf   = fullfile(pool, "GravityField");        % or shLowLevel.dataFolder(DataPool = pool)
+shLowLevel.downloadData("tn", DataPool = pool);
+shLowLevel.downloadData("ddk", 3, DataPool = pool);
+[ts, rep] = shLowLevel.standardChain(fullfile(gf, "series", "COST-G_RL02"), ...
+    TN14File    = fullfile(gf, "TN", "TN-14_C30_C20_SLR_GSFC.txt"), ...
+    Degree1File = fullfile(gf, "TN", "TN-13_GEOC_GFZ_RL06.3.txt"), ...
+    Filter = "DDK3", DDKFolder = fullfile(gf, "DDK"));</pre>
+<p>A relative path is refused (<code class="inline">...:pathNotAbsolute</code>), also when the
+file lies in the current folder. <code class="inline">shLowLevel.dataPool</code>,
+<code class="inline">shLowLevel.dataFolder</code> and
+<code class="inline">shLowLevel.dataLocation</code> are optional helpers that return paths from
+<code class="inline">DataPool = ...</code> or the environment variable
+<code class="inline">DATAPOOL</code>; no function calls them to find its data.</p>
 
-<h2>Removed in 9.0.0</h2>
-<p>The one-release options of v7.0.0 are gone too: <code class="inline">DataFolder</code> (use
-<code class="inline">DataPool</code>), <code class="inline">MovePool</code> (place your own SINEX
-files and released DDK filters in their product folders yourself) and
-<code class="inline">Permanent</code> (use <code class="inline">Save</code>) raise
-<code class="inline">shAnalysis:setup:optionRemoved</code>. The environment variable
-<code class="inline">READING_DATA_POOL</code> and the preference
-<code class="inline">shAnalysis/dataFolder</code> are no longer read.</p>
+<h2>Removed options</h2>
+<p><b>13.0.0:</b> <code class="inline">SeriesFolder</code>, <code class="inline">MasconFile</code>,
+<code class="inline">GravisFolder</code> and <code class="inline">DDKFolder</code>, which set
+<code class="inline">SHX_*</code> variables and preferences. <b>9.0.0:</b>
+<code class="inline">DataFolder</code>, <code class="inline">MovePool</code>,
+<code class="inline">Permanent</code>. <b>8.0.0:</b> the download and fixture options
+(<code class="inline">Download</code>, <code class="inline">DDK</code>,
+<code class="inline">Providers</code>, <code class="inline">Months</code>,
+<code class="inline">Nmax</code>, <code class="inline">Update</code>,
+<code class="inline">Proxy</code>, <code class="inline">Fixtures</code>,
+<code class="inline">FixtureFetcher</code>, <code class="inline">FixtureList</code>,
+<code class="inline">TestDataFolder</code>). Passing one raises
+<code class="inline">shAnalysis:setup:optionRemoved</code>, which says what to do instead.
+<code class="inline">docs/DATA_POOL.md</code> section 6.5 lists every change of 13.0.0.</p>
 
 <h2>Path handling</h2>
 <p>Already-on-path is detected (no duplicate entries). With
-<code class="inline">Save=true</code> (the default since v7.0.0),
+<code class="inline">Save=true</code> (the default),
 <code class="inline">savepath</code> persists the path; if that fails (no write permission on
 <code class="inline">pathdef.m</code> &mdash; common on managed machines) the
 session path stays set and a warning explains the
-<code class="inline">startup.m</code> alternative.</p>
+<code class="inline">startup.m</code> alternative. <code class="inline">Save=false</code> is for
+CI and for <code class="inline">runTest_shAnalysis</code>, which calls the setup that way.</p>
 
 <h2>DryRun</h2>
-<p><code class="inline">DryRun=true</code> returns the plan and the catalogue with
-<b>zero side effects</b>: no path change, no folder creation. Contract-tested.</p>
+<p><code class="inline">DryRun=true</code> returns the plan and the instructions with
+<b>zero side effects</b>: no path change, nothing saved, no index. Contract-tested.</p>
 
 <h2>Options</h2>
 <table>
 <tr><th>option</th><th>default</th><th>description</th></tr>
-<tr><td>Save</td><td>true</td><td>persist the path via savepath</td></tr>
+<tr><td>Save</td><td>true</td><td>persist the path via savepath; false: this session only</td></tr>
 <tr><td>Docs</td><td>true</td><td>builddocsearchdb(html/) for help-browser search, the reference pages included</td></tr>
-<tr><td>DataPool</td><td>""</td><td>the pool root, used and stored as the preference astrobayer/dataPool; empty: DATAPOOL, then that preference</td></tr>
-<tr><td>SeriesFolder, MasconFile, GravisFolder, DDKFolder</td><td>""</td><td>data locations for the realdata tests and the chains: each is exported as its <code class="inline">SHX_*</code> environment variable for the session and stored as a preference; empty, each defaults to a place below the data folder when it exists (see below)</td></tr>
-<tr><td>DryRun</td><td>false</td><td>plan and catalogue only, zero side effects</td></tr>
-<tr><td>Quiet</td><td>false</td><td>suppress progress output and the catalogue</td></tr>
+<tr><td>DataPool</td><td>""</td><td>the pool root to inspect: an absolute path of an existing folder, used in this call only, not stored; empty: no folder is inspected</td></tr>
+<tr><td>DryRun</td><td>false</td><td>plan and instructions only, zero side effects</td></tr>
+<tr><td>Quiet</td><td>false</td><td>suppress the printed output</td></tr>
 </table>
 
 <h2>Output</h2>
@@ -91,63 +113,54 @@ session path stays set and a warning explains the
 <code class="inline">pathAction</code> ("already-on-path" | "added-temporarily" |
 "added-permanently" | "planned"), <code class="inline">dataPool</code>,
 <code class="inline">dataFolder</code>, <code class="inline">plan</code>,
-<code class="inline">catalogue</code>, <code class="inline">data</code>,
-<code class="inline">moved</code>, <code class="inline">testData</code>,
-<code class="inline">locations</code>.</p>
+<code class="inline">optional</code>, <code class="inline">catalogue</code>,
+<code class="inline">data</code>, <code class="inline">locations</code>.</p>
 
-<h2>The test tiers <span class="tag">v8.0.0</span></h2>
+<h2>Running the tests: runTest_shAnalysis <span class="tag">v13.0.0</span></h2>
+<pre>runTest_shAnalysis                                  % the fast tier
+runTest_shAnalysis("deep", DataPool = "E:/DATAPOOL") % fast, then realdata and speed
+% from a shell: matlab -batch "runTest_shAnalysis(Exit = true)"</pre>
 <p>Every pull request runs the <b>fast</b> tier: only the excerpts committed in
-<code class="inline">tests/data/excerpts</code>, never the network or your pool, in five minutes
-or less. Two tiers run only when started by hand (a manual CI run with the input
-<code class="inline">tier</code>, or <code class="inline">runAllTests(Tier = ...)</code>);
-<code class="inline">tests/shxTestTier.m</code> is the one list:</p>
+<code class="inline">tests/data/excerpts</code>, never the network or a data pool
+(<code class="inline">DATAPOOL</code> is cleared for the run), in five minutes or less.
+<b>deep</b> adds two tiers; <code class="inline">tests/shxTestTier.m</code> is the one list:</p>
 <ul>
-<li><b>realdata</b> reads your pool and skips, by assumption, when its data are absent;</li>
-<li><b>speed</b> runs the speed budgets, benchmarks and one-time studies.</li>
+<li><b>realdata</b> reads the pool given as <code class="inline">DataPool</code> (else
+<code class="inline">DATAPOOL</code>) and is filtered, with the reason, where a product is absent;</li>
+<li><b>speed</b> runs the speed budgets, benchmarks and one-time studies, serially.</li>
 </ul>
-<p>The realdata tests and the data they look for:</p>
-<pre>% four locations through setup: setenv for this session AND setpref
-setup_shAnalysis(SeriesFolder = "D:/grace/itsg", ...
-                 MasconFile = "D:/grace/GRCTellus_JPL.nc", ...
-                 GravisFolder = "D:/grace/gravis", DDKFolder = "D:/grace/DDK");
-% the other two as preferences
-setpref("shAnalysis", "EarthRotationFolder", "D:/grace/earthRotation");
-setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");</pre>
+<p>The entry point calls <code class="inline">setup_shAnalysis(Save = false, Docs = false)</code>
+itself and restores the MATLAB path and <code class="inline">DATAPOOL</code> afterwards. The log is
+<code class="inline">tests/runTest_shAnalysis_results.txt</code>. The realdata tests and where in
+the pool they read (no variable, no preference):</p>
 <table>
-<tr><th>Test</th><th>Needs</th><th>Looks in</th></tr>
-<tr><td><code class="inline">testPublishedTrendOnARealSeries</code> (testScience)</td><td>a folder of monthly GSM <code class="inline">.gfc</code> files, &gt; 24 epochs (ITSG or an ICGEM series)</td><td><code class="inline">SHX_SERIES_FOLDER</code> or the <code class="inline">SeriesFolder</code> preference, else <code class="inline">&lt;DataFolder&gt;/series/itsg/monthly</code></td></tr>
-<tr><td><code class="inline">testMasconReaderOnARealFile</code> (testRobustness)</td><td>a real <a href="ref/shLowLevel_readMascon.html">mascon</a> product: CSR (no login), GSFC, or JPL PO.DAAC (free Earthdata login)</td><td><code class="inline">SHX_MASCON_FILE</code> or the <code class="inline">MasconFile</code> preference, else the first <code class="inline">.nc</code> in <code class="inline">&lt;DataFolder&gt;/mascon</code></td></tr>
-<tr><td><code class="inline">testReadGridOnTheGravISGrid</code> (testRobustness)</td><td>the GravIS Level-3 grid <code class="inline">GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc</code> (gravis.gfz.de) in the GravIS folder, read by <a href="ref/shLowLevel_readGrid.html">readGrid</a></td><td><code class="inline">SHX_GRAVIS_FOLDER</code> or the <code class="inline">GravisFolder</code> preference, else <code class="inline">&lt;DataFolder&gt;/GravIS</code></td></tr>
-<tr><td><code class="inline">testGravisChainsRealData</code> (testContract)</td><td>the GravIS folder, a monthly series and the DDK binaries: the validated chains on real data</td><td>the GravIS, series and DDK locations</td></tr>
-<tr><td><code class="inline">testExcitationAgainstESMGFZ</code> (testScience)</td><td>GRACE&rsquo;s excitation (<a href="ref/shSeries_excitation.html">ts.excitation</a>) against the ESMGFZ effective angular momentum functions in <code class="inline">ESMGFZ/HAM</code> and <code class="inline">ESMGFZ/SLAM</code> (esmdata.gfz.de, no login), and a monthly series</td><td><code class="inline">SHX_EARTHROTATION_FOLDER</code> or the <code class="inline">EarthRotationFolder</code> preference, plus the series</td></tr>
-<tr><td><code class="inline">testBridgeGapsAgainstGRACE</code> (testScience)</td><td>GRACE months held out and bridged back (<a href="ref/shSeries_bridgeGaps.html">ts.bridgeGaps</a>) from the monthly files of an HLSST series (icgem.gfz.de, no login), and a monthly series</td><td><code class="inline">SHX_BRIDGE_FOLDER</code> or the <code class="inline">BridgeFolder</code> preference, plus the series</td></tr>
-<tr><td><code class="inline">testUserSuppliedSINEXFiles</code> (testRobustness)</td><td>ITSG monthly SINEX files (<code class="inline">*.snx</code>, <code class="inline">*.snx.gz</code>)</td><td><code class="inline">&lt;DataFolder&gt;/series/itsg/sinex</code></td></tr>
-<tr><td><code class="inline">testUserSuppliedDDKFiles</code>, <code class="inline">testRealDDKWbdBinaryFullFile</code> (testRobustness)</td><td>the released DDK filters (Lmax 120)</td><td>the DDK location, else <code class="inline">&lt;DataFolder&gt;/DDK</code></td></tr>
+<tr><th>Test</th><th>Needs</th><th>Reads</th></tr>
+<tr><td><code class="inline">testPublishedTrendOnARealSeries</code> (testScience)</td><td>the ITSG monthly series, &gt; 24 epochs</td><td><code class="inline">GravityField/series/itsg/&lt;release&gt;/monthly/monthly_n96</code></td></tr>
+<tr><td><code class="inline">testMasconReaderOnARealFile</code> (testRobustness)</td><td>a real <a href="ref/shLowLevel_readMascon.html">mascon</a> product: CSR (no login), GSFC, or JPL PO.DAAC (free Earthdata login)</td><td>the first <code class="inline">.nc</code> in <code class="inline">GravityField/mascon</code></td></tr>
+<tr><td><code class="inline">testReadGridOnTheGravISGrid</code> (testRobustness)</td><td>the GravIS Level-3 grid <code class="inline">GRAVIS-3_GFZOP_0600_TWS_GRID_GFZ_0006.nc</code>, read by <a href="ref/shLowLevel_readGrid.html">readGrid</a></td><td><code class="inline">GravityField/GravIS</code></td></tr>
+<tr><td><code class="inline">testGravisChainsRealData</code> (testContract)</td><td>the GravIS folder, the COST-G GSM series and the DDK binaries: the validated chains on real data</td><td><code class="inline">GravityField/GravIS</code>, <code class="inline">GravityField/series/02_COST-G__COST-G_Grace-Grace-FO_RL02.1</code>, <code class="inline">GravityField/DDK</code></td></tr>
+<tr><td><code class="inline">testExcitationAgainstESMGFZ</code> (testScience)</td><td>GRACE&rsquo;s excitation (<a href="ref/shSeries_excitation.html">ts.excitation</a>) against the ESMGFZ effective angular momentum functions (esmdata.gfz.de, no login), and the ITSG series</td><td><code class="inline">EarthRotation/ESMGFZ/HAM</code> and <code class="inline">/SLAM</code></td></tr>
+<tr><td><code class="inline">testBridgeGapsAgainstGRACE</code> (testScience)</td><td>GRACE months held out and bridged back (<a href="ref/shSeries_bridgeGaps.html">ts.bridgeGaps</a>) from an HLSST series (icgem.gfz.de, no login), and the ITSG series</td><td><code class="inline">GravityField/series/03_other_QuantumFrontiers_HLSST_SLR_COMB2023s</code></td></tr>
+<tr><td><code class="inline">testRestoreCSRGADRealData</code> (testRobustness)</td><td>CSR RL06.3 GSM and GAD files of 2019</td><td><code class="inline">GravityField/series/01_GRACE_CSR_CSR_Release_06.3__GFO_</code></td></tr>
+<tr><td><code class="inline">testUserSuppliedSINEXFiles</code> (testRobustness)</td><td>ITSG monthly SINEX files (<code class="inline">*.snx</code>, <code class="inline">*.snx.gz</code>)</td><td><code class="inline">GravityField/series/itsg/&lt;release&gt;/monthly/normals_SINEX/monthly_n*</code></td></tr>
+<tr><td><code class="inline">testUserSuppliedDDKFiles</code>, <code class="inline">testRealDDKWbdBinaryFullFile</code> (testRobustness)</td><td>the released DDK filters (Lmax 120)</td><td><code class="inline">GravityField/DDK</code></td></tr>
 </table>
 <div class="note"><b>This is not tidiness.</b> The excerpts cannot show the class of failure that
 only appears on real data of real length: three bugs surfaced the first time the toolbox ran against
 a full 24-year series, and the mascon reader's dimension order was only settled by a real product
-file. Without their data the realdata tests skip rather than pass silently.</div>
+file. Without their data the realdata tests are filtered rather than pass silently.</div>
 <p><code class="inline">testRegionalClosedLoopAtFullSize</code> (testRobustness, speed tier)
 needs no data, only time and memory: it runs the regional Kalman filter's closed loop at full size
 and logs memory and wall time per degree to <code class="inline">tests/closedloop_log.csv</code>,
 when <code class="inline">SHX_CLOSEDLOOP_NMAX</code> (e.g. <code class="inline">"60,96"</code>)
-or the <code class="inline">ClosedLoopNmax</code> preference is set; on CI, run the workflow by hand
-with the tier <code class="inline">speed</code> and the input <code class="inline">closed_loop_nmax</code>.</p>
-<p>The four locations need not be given. Left unset, each defaults to a place below the data
-folder when that place exists: the ITSG release folders
-<code class="inline">series/itsg/&lt;release&gt;/monthly/monthly_n96</code> (laid out like the
-TU Graz server since 12.0.0, read as one series),
-<code class="inline">DDK</code>, <code class="inline">GravIS</code> and the first
-<code class="inline">.nc</code> in <code class="inline">mascon</code>. The order is the setup
-option, the environment variable, the preference, the default;
-<a href="ref/shLowLevel_dataLocation.html">shLowLevel.dataLocation</a> resolves them and
-<code class="inline">summary.locations</code> reports them.</p>
+is set; on CI, run the workflow by hand with the tier <code class="inline">deep</code> and the
+input <code class="inline">closed_loop_nmax</code>.</p>
 
 <h2 class="seealso">See Also</h2>
 <p class="seealso"><a href="dataManagement.html">data management</a>
+<a href="ref/runTest_shAnalysis.html">runTest_shAnalysis</a>
 <a href="ref/shLowLevel_dataCatalogue.html">dataCatalogue</a>
 <a href="ref/shLowLevel_readDDK.html">readDDK</a>
 <a href="readTN13.html">readTN13</a></p>
-</div><p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5); the data catalogue by Claude (Opus 5.5), 2026-11-29.</p>
+</div><p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5); the data catalogue by Claude (Opus 5.5), 2026-11-29; the unified setup and test entry point by Claude (Fable 5.2), 2026-12-11.</p>
 </body></html>

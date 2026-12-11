@@ -16,7 +16,7 @@ function [out, rep] = oceanChain(folder, opts)
 %   Full restoration (Chambers & Willis 2010) is opt-in: GADFolder=
 %   adds the model ocean signal back on the coefficient level and
 %   GAAFolder= subtracts the ocean mean of the atmospheric product per
-%   epoch; shLowLevel.downloadData("gax") puts them, 2002 on, in
+%   epoch; shLowLevel.downloadData("gax", DataPool = POOL) puts them, 2002 on, in
 %   <dataFolder>/series/GAX/<series tag>/GAD and .../GAA, one folder
 %   per release series (v12.2.0); each option takes several. Without
 %   them the TREND stays interpretable (AOD1B carries no secular trend
@@ -57,7 +57,7 @@ function [out, rep] = oceanChain(folder, opts)
 %                        begin-matched GAD file get it added back on the
 %                        coefficient level and REP records covered and
 %                        uncovered epochs (<dataFolder>/series/GAX/
-%                        <series tag>/GAD after shLowLevel.downloadData("gax"))
+%                        <series tag>/GAD after shLowLevel.downloadData("gax", DataPool = POOL))
 %     GAAFolder ("")     (1 x K) string  folder of GAA-2_*.gfc, or several
 %                        (v12.2.0); when set, the ocean MEAN
 %                        of GAA is subtracted per epoch (Chambers &

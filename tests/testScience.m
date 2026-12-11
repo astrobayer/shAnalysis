@@ -1,6 +1,6 @@
 function tests = testScience
 %TESTSCIENCE Regression against PUBLISHED values, not against ourselves.
-%   runtests('testScience')  (run from tests/, or use runAllTests)
+%   runtests('testScience')  (run from tests/, or use runTest_shAnalysis)
 %
 %   The other suites check that the code does what the code intends:
 %   contracts, identities, round trips, pinned values produced by this
@@ -185,7 +185,7 @@ function testPublishedTrendOnARealSeries(testCase)
 %TESTPUBLISHEDTRENDONAREALSERIES A real trend, when real data is present.
 %   A trend regression needs a monthly SERIES, which is far too large to
 %   ship as a fixture. This test is therefore OPT-IN: point
-%   SHX_SERIES_FOLDER at a folder of monthly .gfc files and it runs.
+%   runTest_shAnalysis("deep", DataPool = POOL) at a pool with the ITSG series and it runs.
 %   Since v6.6.0 it also runs when the default exists
 %   (shLowLevel.dataLocation): since v12.0.0 the ITSG release folders
 %   <dataFolder>/series/itsg/<release>/monthly/monthly_n96, read as one
@@ -197,16 +197,13 @@ function testPublishedTrendOnARealSeries(testCase)
 %   is conserved to a small fraction of the regional signal, and the
 %   secular change over the GRACE era is dominated by degree 2 and the
 %   polar regions.
-% the environment, the preference setup_shAnalysis stores (SeriesFolder=),
-% then the default below the data folder (v6.6.0), as the other
-% real-data tests do
+% the ITSG release folders of the pool of the run (v13.0.0: DATAPOOL as
+% runTest_shAnalysis("deep", DataPool = POOL) sets it, nothing else)
 folder = shLowLevel.dataLocation("SeriesFolder");
 assumeTrue(testCase, all(strlength(folder) > 0), ...
-    ['set SHX_SERIES_FOLDER (or setup_shAnalysis(SeriesFolder=...)) to ' ...
-     'a folder of monthly .gfc files, or fill ' ...
-     '<dataFolder>/series/itsg/<release>/monthly/monthly_n96, to run this']);
-assumeTrue(testCase, all(isfolder(folder)), ...
-    sprintf('SHX_SERIES_FOLDER is not a folder: %s', strjoin(folder, pathsep)));
+    ['no <pool>/GravityField/series/itsg/<release>/monthly/monthly_n96: ' ...
+     'run runTest_shAnalysis("deep", DataPool = POOL) on a pool that ' ...
+     'holds the ITSG monthly series']);
 
 ts = shSeries.fromFolder(folder);
 assumeGreaterThan(testCase, ts.nEpochs, 24, ...
@@ -260,17 +257,18 @@ function testExcitationAgainstESMGFZ(testCase)
 %   RL02.1 (255 months, 2002-2026) with the Gegout97 k2' and TN-14
 %   version 3: 0.343 (chi1), 0.583 (chi2), 0.690 (dLOD); the bound 0.2
 %   asserts the sign and leaves room for another product. Opt-in, as the
-%   other real-data tests: set SHX_SERIES_FOLDER and
-%   SHX_EARTHROTATION_FOLDER, or the SeriesFolder and EarthRotationFolder
-%   preferences.
+%   other real-data tests: the pool of runTest_shAnalysis("deep",
+%   DataPool = POOL), its ITSG monthly series and EarthRotation/ESMGFZ.
 sf = shLowLevel.dataLocation("SeriesFolder");   % default: the ITSG release folders
-ef = getenv('SHX_EARTHROTATION_FOLDER');
-if isempty(ef), ef = getpref('shAnalysis', 'EarthRotationFolder', ''); end
-assumeTrue(testCase, all(strlength(sf) > 0) && all(isfolder(sf)) ...
+% v13.0.0: from the pool of the run and nothing else (no SHX_ variable,
+% no preference): <pool>/EarthRotation/ESMGFZ/{HAM,SLAM}
+pool = shLowLevel.dataPool(Probe = true);
+ef = fullfile(char(pool), 'EarthRotation');
+assumeTrue(testCase, strlength(pool) > 0 && all(strlength(sf) > 0) ...
     && isfolder(fullfile(ef, 'ESMGFZ', 'HAM')) ...
-    && isfolder(fullfile(ef, 'ESMGFZ', 'SLAM')), ['set SHX_SERIES_FOLDER ' ...
-    '(a GSM series of monthly .gfc files) and SHX_EARTHROTATION_FOLDER ' ...
-    '(a folder holding ESMGFZ/HAM and ESMGFZ/SLAM)']);
+    && isfolder(fullfile(ef, 'ESMGFZ', 'SLAM')), ['needs the ITSG monthly ' ...
+    'series and <pool>/EarthRotation/ESMGFZ/HAM and /SLAM: run ' ...
+    'runTest_shAnalysis("deep", DataPool = POOL)']);
 d = shxTestDataDir();
 kn = readmatrix(fullfile(d, 'loadLoveNumbers_Gegout97.txt'), ...
     FileType = 'text', NumHeaderLines = 2);
@@ -373,16 +371,19 @@ function testBridgeGapsAgainstGRACE(testCase)
 %   error is 0.381 of the GRACE signal, and the actual error 1.032 times
 %   the predicted sigma. The bounds, 0.5 and [0.8, 1.25], assert a fill
 %   well inside the signal and a sigma that neither hides nor inflates the
-%   error, with room for another GSM series. Opt-in: set SHX_SERIES_FOLDER
-%   and SHX_BRIDGE_FOLDER (the monthly files of an HLSST series), or the
-%   SeriesFolder and BridgeFolder preferences.
+%   error, with room for another GSM series. Opt-in: the pool of
+%   runTest_shAnalysis("deep", DataPool = POOL), its ITSG monthly series
+%   and the HLSST series folder.
 sf = shLowLevel.dataLocation("SeriesFolder");   % default: the ITSG release folders
-bf = getenv('SHX_BRIDGE_FOLDER');
-if isempty(bf), bf = getpref('shAnalysis', 'BridgeFolder', ''); end
-assumeTrue(testCase, all(strlength(sf) > 0) && all(isfolder(sf)) ...
-    && isfolder(bf), ['set SHX_SERIES_FOLDER ' ...
-    '(a GSM series of monthly .gfc files) and SHX_BRIDGE_FOLDER (the ' ...
-    'monthly files of an HLSST series)']);
+% v13.0.0: from the pool of the run and nothing else: the HLSST series
+% as shLowLevel.downloadData("icgem", ...) names its folder
+gfPool = shLowLevel.dataFolder(Probe = true);
+bf = fullfile(char(gfPool), 'series', ...
+    '03_other_QuantumFrontiers_HLSST_SLR_COMB2023s');
+assumeTrue(testCase, strlength(gfPool) > 0 && all(strlength(sf) > 0) ...
+    && isfolder(bf), ['needs the ITSG monthly series and ' ...
+    '<pool>/GravityField/series/03_other_QuantumFrontiers_HLSST_SLR_COMB2023s: ' ...
+    'run runTest_shAnalysis("deep", DataPool = POOL)']);
 tn14 = fullfile(shxTestDataDir(), 'TN-14_C30_C20_SLR_GSFC.txt');
 gr = coveredByTN14(testCase, shSeries.fromFolder(sf, Pattern = "*.gfc"), tn14);
 gr = gr.applyTN14(tn14);

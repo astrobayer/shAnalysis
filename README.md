@@ -31,10 +31,12 @@ points ask for geoMap, and they say so before doing any work.
 
 - **Reading.** GFC, SHM (GravIS Level-2B), SINEX normal equations,
   mascon and CF-netCDF grids, TN-13/TN-14, DDK matrices, Love numbers
-  (the GROOPS layouts too), AOD1B products. **The setup downloads
-  nothing** (v8.0.0): the data go into the data pool,
-  `<DATAPOOL>/GravityField` (`shLowLevel.dataFolder`), never into the
-  toolbox - by hand, or with `shLowLevel.downloadData` (v9.1.0), the one
+  (the GROOPS layouts too), AOD1B products. **Every function that reads
+  data takes the absolute path of its file or folder; nothing is looked
+  up** (v13.0.0). **The setup downloads nothing** (v8.0.0): the data go
+  into your data pool, `<pool>/GravityField`, never into the
+  toolbox - by hand, or with `shLowLevel.downloadData(product, DataPool =
+  pool)` (v9.1.0), the one
   function that downloads: ITSG monthly and daily solutions, normal
   equations (SINEX, per degree since v12.1.1) and background models
   (`Product`, v12.1.0), ICGEM
@@ -44,21 +46,17 @@ points ask for geoMap, and they say so before doing any work.
   into its folder as a download by hand would leave it (v9.3.0: an
   ICGEM series stays its `.zip`; `shSeries.fromFolder` and the chains
   read the members through `shLowLevel.seriesFiles`, which extracts them
-  to `<pool>/cache/shAnalysis/`), skipping
+  to a cache), skipping
   what is there, so calling it again is the update -
-  `downloadData("all")` does all of them. `setup_shAnalysis` prints, for every product, whether it
-  is there and, if not, where to download it, which files and the folder
-  they go to (`shLowLevel.dataCatalogue`, the table of
-  `docs/DATA_POOL.md` section 6). The GravIS correction tables ship
-  frozen in `data/gravis`. The pool root is resolved as in every
-  astrobayer toolbox: the `DataPool` argument, the `DATAPOOL`
-  environment variable, the preference `astrobayer/dataPool`. The data
-  locations default below the data folder (the ITSG release folders
-  `series/itsg/<release>/monthly/monthly_n96`, laid out like the TU Graz
-  server since 12.0.0 and read as one series,
-  `DDK`, `GravIS`, `mascon`; `shLowLevel.dataLocation`), or persist
-  across sessions via
-  `setup_shAnalysis(SeriesFolder=..., GravisFolder=..., DDKFolder=...)`.
+  `downloadData("all", DataPool = pool)` does all of them.
+  `setup_shAnalysis` prints, for every product, where to download it,
+  which files, their format (as downloaded) and the folder they go to
+  (`shLowLevel.dataCatalogue`, the table of `docs/DATA_POOL.md`
+  section 6), and with `DataPool = pool` whether it is there. The GravIS
+  correction tables ship frozen in `data/gravis`. `shLowLevel.dataPool`,
+  `dataFolder` and `dataLocation` are optional helpers that build paths
+  from `DataPool = ...` or the environment variable `DATAPOOL`; no
+  preference is read or written, and the setup stores nothing.
 - **Synthesis and analysis.** Holmes-Featherstone Legendre functions to
   degree 2190, FFT grid synthesis, Clenshaw point synthesis, gradients and
   the full tensor at altitude, evaluation on the sphere or the ellipsoid,
@@ -149,9 +147,9 @@ shAnalysis/
   shSeries.m         time series of coefficient sets
   shClimatology.m    bias/trend/annual/semi-annual model
   +shLowLevel/       numerical internals (stable, package-qualified)
-  setup_shAnalysis.m path, saved path, data catalogue (downloads nothing),
-                     data locations, doc search index
-  runAllTests.m      full validation suite
+  setup_shAnalysis.m THE setup: the path, saved; the doc search index;
+                     where to get the data (downloads and stores nothing)
+  runTest_shAnalysis.m  THE test entry point: "fast" (default), "deep"
   demo_shAnalysis.m  16 selectable demonstration cases
   Contents.m         product line and version (help shAnalysis)
   CHANGELOG.md       every release with its reasoning
@@ -175,27 +173,30 @@ shAnalysis/
 
 ```matlab
 cd shAnalysis
-% the saved path, the docs, and the data catalogue: for every product,
-% [ok] or [missing] with where to download it and the folder below the
-% pool it goes to (setup downloads nothing); DataPool = stores the pool
-setup_shAnalysis(DataPool = "E:/DATAPOOL")
+% the saved path, the docs, and the data instructions: for every product
+% where to download it and the folder below the pool it goes to; with
+% DataPool, [ok] or [missing] (setup downloads and stores nothing)
+pool = "E:/DATAPOOL";                       % your data pool, an existing folder
+setup_shAnalysis(DataPool = pool)
 % or just the path, for this session:
 %   setup_shAnalysis(Save = false, Docs = false)
 shLowLevel.makeTutorials(Cases = "core");   % Live Scripts to open and run
 
-% the data go to the pool, never into the toolbox folder
-shLowLevel.downloadData("itsg", 2004:2010);  % ITSG monthly solutions
-shLowLevel.downloadData("gax");              % AOD1B GAD and GAA monthly means
-shLowLevel.downloadData("loveNumbers");      % load Love numbers (GROOPS set)
+% the data go to the pool you name, never into the toolbox folder
+shLowLevel.downloadData("itsg", 2004:2010, DataPool = pool);  % ITSG monthly solutions
+shLowLevel.downloadData("gax", DataPool = pool);              % AOD1B GAD and GAA means
+shLowLevel.downloadData("loveNumbers", DataPool = pool);      % load Love numbers (GROOPS)
 
-ts  = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder"));
-gad = shSeries.fromFolder(fullfile(shLowLevel.dataFolder(), "series", "GAX", ...
+% every reader takes absolute paths; the helpers build them from the pool
+gf  = shLowLevel.dataFolder(DataPool = pool);          % <pool>/GravityField
+ts  = shSeries.fromFolder(shLowLevel.dataLocation("SeriesFolder", DataPool = pool));
+gad = shSeries.fromFolder(fullfile(gf, "series", "GAX", ...
     ["01_GRACE_GFZ_GFZ_Release_06", "01_GRACE_GFZ_GFZ_Release_06.3__GFO_"], ...
     "GAD"));                            % GFZ's GAD, where downloadData("gax") puts it
 ts  = ts.restore(gad);                  % GSM+GAD, epoch-matched
 dts = ts - ts.mean;                     % anomalies about the mean field
 
-LN = shLowLevel.readLoveNumbers(fullfile(shLowLevel.dataFolder(), ...
+LN = shLowLevel.readLoveNumbers(fullfile(gf, ...
     "loveNumbers", "loadLoveNumbers_Gegout97.txt"));   % user-supplied, never built in
 kn = LN.kn(1:ts.nmax + 1);                        % degrees 0..nmax
 
@@ -213,69 +214,61 @@ tsm = shSeries.fromFolder(esmFolder);           % a model series: the process
 [tsK, rep] = dts.kalman(ModelSeries = tsm - tsm.mean);   % Kalman filter + smoother
 ```
 
-## Test tiers and real data
-
-Every pull request runs the **fast** tier: only the excerpts committed in
-`tests/data/excerpts`, never the network or the pool, in five minutes or
-less. The **realdata** tier reads your pool and the **speed** tier runs
-the budgets, benchmarks and studies; both run only when started by hand
-(a manual CI run with the input `tier`, or `runAllTests(Tier = ...)`),
-and `tests/shxTestTier.m` is the one list. Each realdata test reads its
-location from an environment variable or a MATLAB preference - or, for
-the four setup locations, from a default below the data folder when it
-exists (`shLowLevel.dataLocation`) - and reports as *filtered*, never as
-passed, when there is none:
+## Running the tests
 
 ```matlab
-% four locations through setup: setenv for this session AND setpref
-setup_shAnalysis(SeriesFolder = "D:/grace/itsg", ...
-                 MasconFile = "D:/grace/GRCTellus_JPL.nc", ...
-                 GravisFolder = "D:/grace/gravis", DDKFolder = "D:/grace/DDK");
-% the other two as preferences
-setpref("shAnalysis", "EarthRotationFolder", "D:/grace/earthRotation");
-setpref("shAnalysis", "BridgeFolder", "D:/grace/hlsst");
+runTest_shAnalysis                                    % the fast tier
+r = runTest_shAnalysis("deep", DataPool = "E:/DATAPOOL");   % fast, realdata, speed
+% from a shell: matlab -batch "runTest_shAnalysis(Exit = true)"
 ```
 
-| Test | Needs | Looks in |
+`runTest_shAnalysis` is the one test entry point (v13.0.0; `runAllTests`
+until then). It calls `setup_shAnalysis(Save = false, Docs = false)`
+itself and restores the MATLAB path and `DATAPOOL` afterwards. The
+complete console output plus a per-test table always land in
+`tests/runTest_shAnalysis_results.txt` (fixed name, overwritten) - upload
+that file for review; pasted console text gets truncated.
+
+Every pull request runs the **fast** tier: only the excerpts committed in
+`tests/data/excerpts`, never the network or a data pool (`DATAPOOL` is
+cleared for the run), in five minutes or less. **deep** adds the
+**realdata** tier, which reads the pool given as `DataPool` (else
+`DATAPOOL`), and the **speed** tier, which runs the budgets, benchmarks
+and studies serially; `tests/shxTestTier.m` is the one list. A realdata
+test whose product is absent reports as *filtered*, with what it needs,
+never as passed. No variable but `DATAPOOL` and no preference names a
+data location:
+
+| Test | Needs | Reads, below the pool |
 |---|---|---|
-| `testPublishedTrendOnARealSeries` | monthly GSM `.gfc` files, > 24 epochs | `SHX_SERIES_FOLDER` or preference `SeriesFolder`, else the ITSG release folders `<DataFolder>/series/itsg/<release>/monthly/monthly_n96` |
-| `testMasconReaderOnARealFile` | a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC | `SHX_MASCON_FILE` or preference `MasconFile`, else the first `.nc` in `<DataFolder>/mascon` |
-| `testReadGridOnTheGravISGrid` | the GravIS Level-3 TWS grid | `SHX_GRAVIS_FOLDER` or preference `GravisFolder`, else `<DataFolder>/GravIS` |
-| `testGravisChainsRealData` | the GravIS folder, a monthly series and the DDK binaries | `SHX_GRAVIS_FOLDER`, `SHX_SERIES_FOLDER`, `SHX_DDK_FOLDER` or the matching preferences, else their defaults (`GravIS`, the ITSG release folders, `DDK`) |
-| `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions (`ESMGFZ/HAM`, `ESMGFZ/SLAM`) and a series | `SHX_EARTHROTATION_FOLDER` or preference `EarthRotationFolder`, plus the series |
-| `testBridgeGapsAgainstGRACE` | an HLSST series such as HLSST_SLR_COMB2023s, and a series | `SHX_BRIDGE_FOLDER` or preference `BridgeFolder`, plus the series |
-| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `<DataFolder>/series/itsg/<release>/monthly/normals_SINEX/monthly_n<96\|120>` |
-| `testUserSuppliedDDKFiles`, `testRealDDKWbdBinaryFullFile` | the released DDK filters (Lmax 120) | `SHX_DDK_FOLDER` or preference `DDKFolder`, else `<DataFolder>/DDK` |
+| `testPublishedTrendOnARealSeries` | the ITSG monthly series, > 24 epochs | `GravityField/series/itsg/<release>/monthly/monthly_n96` |
+| `testMasconReaderOnARealFile` | a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC | the first `.nc` in `GravityField/mascon` |
+| `testReadGridOnTheGravISGrid` | the GravIS Level-3 TWS grid | `GravityField/GravIS` |
+| `testGravisChainsRealData` | the GravIS folder, the COST-G GSM series and the DDK binaries | `GravityField/GravIS`, `GravityField/series/02_COST-G__COST-G_Grace-Grace-FO_RL02.1`, `GravityField/DDK` |
+| `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions and the ITSG series | `EarthRotation/ESMGFZ/HAM`, `EarthRotation/ESMGFZ/SLAM` |
+| `testBridgeGapsAgainstGRACE` | the HLSST series HLSST_SLR_COMB2023s and the ITSG series | `GravityField/series/03_other_QuantumFrontiers_HLSST_SLR_COMB2023s` |
+| `testRestoreCSRGADRealData` | CSR RL06.3 GSM and GAD files of 2019 | `GravityField/series/01_GRACE_CSR_CSR_Release_06.3__GFO_` |
+| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `GravityField/series/itsg/<release>/monthly/normals_SINEX/monthly_n<96\|120>` |
+| `testUserSuppliedDDKFiles`, `testRealDDKWbdBinaryFullFile` | the released DDK filters (Lmax 120) | `GravityField/DDK` |
 
 One speed-tier test needs no data, only time and memory:
 `testRegionalClosedLoopAtFullSize` (testRobustness, v5.27.2) runs the
 regional Kalman filter's closed loop at full size - one full SH normal
 matrix per month, carried into an RBF basis of the Elbe - and logs memory
 and wall time per degree to `tests/closedloop_log.csv`. Switch it on with
-`SHX_CLOSEDLOOP_NMAX` (e.g. `"60,96"`) or the preference `ClosedLoopNmax`;
-on CI, run the workflow by hand with the tier `speed` and the input
-`closed_loop_nmax`.
+`SHX_CLOSEDLOOP_NMAX` (e.g. `"60,96"`); on CI, run the workflow by hand
+with the tier `deep` and the input `closed_loop_nmax`.
 `tools/dev/closed_loop_budget.py` prints what it should find.
 
 They exist because the fixture suite cannot see the class of failure that
 only appears on real data of real length - three bugs surfaced the first
 time the toolbox ran against a full 24-year series.
 
-## Running the tests
-
-```matlab
-results = runAllTests;        % writes tests/runAllTests_results.txt
-```
-The complete console output plus a per-test table always land in
-`tests/runAllTests_results.txt` (fixed name, overwritten) - upload that
-file for review; pasted console text gets truncated.
-
 Five suites run: numerical correctness, API contract, robustness,
 **science** (regression against values published outside this toolbox -
 defining constants, load Love numbers, the closed-form EWH kernel,
 geocentre amplitudes) and performance (speed budgets measured per
-machine). The opt-in real-data tests above run whenever their data is
-set up.
+machine, deep tier only).
 
 ## Selected headlines (v3.0.0 - v5.27.0)
 
@@ -412,15 +405,17 @@ documented call is contract-checked, including option value *types*.
 ## Data sources
 
 `shLowLevel.downloadData` downloads the products its column names into
-the pool; the others you download yourself. `setup_shAnalysis` prints
-the folder below the pool each goes to (`docs/DATA_POOL.md` section 6.1).
+the pool you name; the others you download yourself. `setup_shAnalysis`
+prints the folder below the pool each goes to (`docs/DATA_POOL.md`
+section 6.1).
 
 ```matlab
-shLowLevel.downloadData("all");                  % every product below; again = update
-shLowLevel.downloadData("itsg", "all");          % every ITSG month at n96; again = update
-shLowLevel.downloadData("tn", Update = true);    % TN-13/TN-14 grow monthly
-R = shLowLevel.downloadData("all", Check = true); % what is missing or out of date
-shLowLevel.downloadData("ddk", 3);
+pool = "E:/DATAPOOL";
+shLowLevel.downloadData("all", DataPool = pool);         % every product below; again = update
+shLowLevel.downloadData("itsg", "all", DataPool = pool); % every ITSG month at n96
+shLowLevel.downloadData("tn", Update = true, DataPool = pool);   % TN-13/TN-14 grow monthly
+R = shLowLevel.downloadData("all", Check = true, DataPool = pool);  % missing or out of date
+shLowLevel.downloadData("ddk", 3, DataPool = pool);
 T = shLowLevel.downloadData("icgem", List = true);   % the ICGEM series
 ```
 

@@ -78,6 +78,9 @@ function snx = readSINEX(filename, opts)
 %   up to Lmax ~ 120, not tuned for multi-GB normal-equation archives.
 %
 %   Error identifiers
+%     shLowLevel:readSINEX:pathNotAbsolute
+%         FILENAME is not an absolute path (v13.0.0: nothing is looked
+%         up relative to the current folder or to a data pool)
 %     shLowLevel:readSINEX:badEstimateLine
 %         a SOLUTION/ESTIMATE line carries no CN/SN parameter or does not
 %         parse
@@ -101,12 +104,19 @@ function snx = readSINEX(filename, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07.
+%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
 
 arguments
     filename {mustBeTextScalar}
     opts.Idx struct = struct([])
     opts.Output (1,1) string {mustBeMember(opts.Output, ["raw","covariance"])} = "raw"
     opts.Only (1,1) string {mustBeMember(opts.Only, ["all","estimate"])} = "all"
+end
+if ~isAbsPath(filename)
+    error('shLowLevel:readSINEX:pathNotAbsolute', ...
+        ['"%s" is not an absolute path. A file is named by its full ' ...
+         'path; nothing is looked up relative to the current folder or ' ...
+         'to a data pool.'], string(filename));
 end
 if opts.Only == "estimate"
     snx = readEstimateStreaming(filename);       % v2.2: no full-file load

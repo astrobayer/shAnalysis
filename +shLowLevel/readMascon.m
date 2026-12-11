@@ -55,6 +55,9 @@ function mas = readMascon(filename)
 %   plausible-looking wrong result.
 %
 %   Error identifiers
+%     shLowLevel:readMascon:pathNotAbsolute
+%         FILENAME is not an absolute path (v13.0.0: nothing is looked
+%         up relative to the current folder or to a data pool)
 %     shLowLevel:readMascon:ambiguousShape
 %         a square grid cannot be oriented without named dimensions
 %     shLowLevel:readMascon:badShape
@@ -73,8 +76,15 @@ function mas = readMascon(filename)
 %
 %   Claude (Fable 5), 2026-08-07; CSR support + loud time units: 2026-08-12 (v3.8.6).
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
+%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
 arguments
     filename {mustBeTextScalar}
+end
+if ~isAbsPath(filename)
+    error('shLowLevel:readMascon:pathNotAbsolute', ...
+        ['"%s" is not an absolute path. A file is named by its full ' ...
+         'path; nothing is looked up relative to the current folder or ' ...
+         'to a data pool.'], string(filename));
 end
 filename = char(filename);
 assert(isfile(filename), 'shLowLevel:readMascon:fileNotFound', 'File not found: %s', filename);

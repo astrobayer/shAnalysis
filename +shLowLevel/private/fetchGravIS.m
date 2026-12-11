@@ -31,6 +31,7 @@ function [files, info] = fetchGravIS(items, opts)
 arguments
     items (1,:) string
     opts.Dest (1,1) string = ""
+    opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
     opts.BaseURL (1,1) string = ""
     opts.Timeout (1,1) double = 300
     opts.Proxy (1,1) string = ""
@@ -43,7 +44,7 @@ end
 hopt = [{'Stream', true}, retryOptions(opts)];
 dest = opts.Dest;
 if strlength(dest) == 0
-    dest = string(fullfile(shLowLevel.dataFolder(), 'GravIS'));
+    dest = string(fullfile(opts.DataFolder, 'GravIS'));
 end
 if ~isfolder(dest) && ~opts.Check, mkdir(dest); end
 mirror = strlength(opts.BaseURL) > 0 && isfolder(opts.BaseURL);

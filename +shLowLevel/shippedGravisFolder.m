@@ -8,7 +8,7 @@ function p = shippedGravisFolder()
 %   twsChain, obpChain and oceanChain use when no GravIS folder is given.
 %   The correction tables trail the monthly solutions - for epochs after
 %   the freeze fetch fresh copies (see data/gravis/README.md, or
-%   shLowLevel.downloadData("gravis")) and pass that folder as
+%   shLowLevel.downloadData("gravis", DataPool = POOL)) and pass that folder as
 %   GRAVISFOLDER or GravisFolder=.
 %
 %   This is not the data pool's GravIS folder: that one,

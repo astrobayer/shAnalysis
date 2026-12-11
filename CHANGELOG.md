@@ -1,5 +1,82 @@
 # Changelog
 
+## [13.0.0] - 2026-12-11 - One setup, one test entry point, absolute paths
+
+A MAJOR release: the setup, the test entry point and the data handling
+follow the convention every astrobayer toolbox now shares (ci-admin
+`docs/CI_GUIDE.md` D-28 and `docs/SETUP_TEST_DATA.md`; Matthias,
+2026-12-11, "Go for shAnalysis"). Documented calls stop working, listed
+with their replacement in `docs/DATA_POOL.md` section 6.5.
+
+### One setup, one test entry point
+
+- `setup_shAnalysis` adds the path and saves it (`Save = false` for the
+  session only), builds the help index (`Docs`), reports the optional
+  geoMap (`summary.optional`) and prints the data instructions: for every
+  product where to download it, which files, that they stay as
+  downloaded, and the folder they go to. It downloads nothing, creates
+  no folder, sets no environment variable and reads or writes no
+  preference. `DataPool` must be an absolute, existing folder; it is
+  inspected (`[ok]`/`[missing]`, `summary.locations`) and not stored -
+  the preference `astrobayer/dataPool` it wrote until now is gone.
+  `SeriesFolder`, `MasconFile`, `GravisFolder` and `DDKFolder` raise
+  `shAnalysis:setup:optionRemoved`. New identifiers
+  `shAnalysis:setup:pathNotAbsolute`, `:poolNotFolder`.
+- `runAllTests.m` is renamed `runTest_shAnalysis.m`, in the root:
+  `runTest_shAnalysis(tier)` with `"fast"` (default) and `"deep"` (fast,
+  then realdata and speed); `DataPool` (deep only, set as `DATAPOOL` for
+  the run), `Exit`, `LogFile`, `Parallel`. It calls
+  `setup_shAnalysis(Save = false, Docs = false)` and restores the path
+  and `DATAPOOL`; the fast tier clears `DATAPOOL` for the run. The tiers
+  `"all"`, `"realdata"`, `"speed"` and `SkipPerformance` are gone
+  (`shAnalysis:runTest:badTier`); the log is
+  `tests/runTest_shAnalysis_results.txt`. CI calls it; the workflow input
+  `tier` is `fast` or `deep`.
+
+### Absolute paths; nothing is looked up
+
+- Every reader refuses a relative path with its own `pathNotAbsolute`,
+  also where the current folder or the MATLAB path holds the file:
+  `shReadGFC` (and through it `shCoefficients.read`), `readSHM`,
+  `readSINEX`, `readTN13`, `readTN14`, `readLoveNumbers`, `readMascon`,
+  `readGrid`, `readDDK`, `seriesFiles` (and `shSeries.fromFolder`),
+  `shSeries.read` for a wildcard pattern. `readBasin` takes an absolute
+  path or the name of a file the toolbox ships in `data/gravis`; the
+  current folder is no longer searched.
+- `readDDK("DDK3")` needs `DDKFolder`; `standardChain` needs `TN14File`,
+  `Degree1File` and, for a DDK name, `DDKFolder` (each refused before
+  any file is read); `twsChain` searches `DDKFolder` and its GravIS
+  folder only; `leakageCorrect`, `leakageDataDriven`, `gridScaling` and
+  `applyDDK` take a DDK as its W struct.
+- `downloadData` needs `DataPool` (an existing folder) or `Dest`
+  (`shLowLevel:downloadData:noDataPool`, `:pathNotAbsolute`,
+  `:poolNotFolder`); the lanes are given the data folder instead of
+  looking it up.
+- `dataPool`, `dataFolder`, `dataLocation` are optional helpers: the
+  `DataPool` argument, else `DATAPOOL`; no preference, no `SHX_*`
+  variable, no `MustExist`; `dataFolder` creates nothing; a relative pool
+  is refused. `dataCatalogue` inspects only a pool it is given;
+  `seriesFiles` caches below `tempdir` unless given `DataPool`;
+  `demo_shAnalysis` takes `DataPool`.
+- The realdata tests read the pool of the run and nothing else: the
+  `SHX_SERIES_FOLDER`, `SHX_MASCON_FILE`, `SHX_GRAVIS_FOLDER`,
+  `SHX_DDK_FOLDER`, `SHX_EARTHROTATION_FOLDER` and `SHX_BRIDGE_FOLDER`
+  variables and their preferences are not read.
+  `testGravisChainsRealData` reads the COST-G RL02.1 series by its
+  folder name, the series its anchor was measured on.
+
+### Documentation and tests
+
+`docs/DATA_POOL.md` sections 1-5 copied byte for byte from the
+convention (gracefoReading); section 6 says how they read here and has
+the before/after table. The setup, data-management, standardChain and
+overview pages, the README, `Contents.m`, the guide and the help of
+every changed function follow. Three new contract tests
+(`testReadersTakeAbsolutePathsOnly`, `testDownloadDataNeedsADataPool`,
+`testRunTestIsTheOneTestEntryPoint`); the tests that resolved a pool,
+a location or a preference now pass paths. 689 runs (fast 650,
+realdata 10, speed 29).
+
 ## [12.3.2] - 2026-12-10 - The 8j closed loops back in the fast tier; the fast tier on a pool
 
 A PATCH release: tests and the test runner only, no toolbox function

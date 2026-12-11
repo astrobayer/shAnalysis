@@ -36,8 +36,8 @@ function [region, info] = readBasin(name, opts)
 %           a (1,N) string array for several, string.empty for all
 %
 %   Options
-%     File ("basins_rivbas.json")  (1,1) string  a GeoJSON file: a path,
-%           or a name looked up in the toolbox's data/gravis folder
+%     File ("basins_rivbas.json")  (1,1) string  a GeoJSON file: an
+%           ABSOLUTE path, or a name in the toolbox's data/gravis folder
 %           (shLowLevel.shippedGravisFolder, not the pool's GravIS
 %           folder; basins_rivbas.json, basins_GIS.json, basins_AIS.json
 %           ship there; https://gravis.gfz.de/basins for more)
@@ -65,7 +65,8 @@ function [region, info] = readBasin(name, opts)
 %
 %   Error identifiers
 %     shLowLevel:readBasin:missingFile
-%         the GeoJSON file is neither a path nor in data/gravis
+%         the GeoJSON file is neither an existing absolute path nor a
+%         file in data/gravis (v13.0.0: the current folder is not searched)
 %     shLowLevel:readBasin:unknownBasin
 %         no basin name matches NAME, even as a substring
 %     shLowLevel:readBasin:ambiguousBasin
@@ -82,15 +83,16 @@ end
 many = ~isscalar(name);
 name = name(:).';
 file = opts.File;
-if ~isfile(file)
+if ~isAbsPath(file)
+    % a name, not a path: one of the frozen copies the toolbox ships.
+    % Nothing is looked up relative to the current folder (v13.0.0)
     root = fileparts(fileparts(mfilename('fullpath')));
-    cand = fullfile(root, 'data', 'gravis', char(file));
-    if ~isfile(cand)
-        error('shLowLevel:readBasin:missingFile', ...
-            ['Basin file %s is neither a path nor in the toolbox''s ' ...
-             'data/gravis folder.'], file);
-    end
-    file = string(cand);
+    file = string(fullfile(root, 'data', 'gravis', char(file)));
+end
+if ~isfile(file)
+    error('shLowLevel:readBasin:missingFile', ...
+        ['Basin file %s is neither an existing absolute path nor a ' ...
+         'file of the toolbox''s data/gravis folder.'], opts.File);
 end
 J = jsondecode(fileread(file));
 feats = J.features;                 % a struct array, or a cell when the

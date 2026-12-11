@@ -1,109 +1,76 @@
 function summary = setup_shAnalysis(opts)
-%SETUP_SHANALYSIS One-call setup: path, saved path, docs, and where the data go.
+%SETUP_SHANALYSIS One-call setup: the path, saved; the help index; what data to get.
 %
-%   setup_shAnalysis                        everything, by default
+%   setup_shAnalysis                        the whole setup
 %                                           (docs/DATA_POOL.md section 5):
-%                                           the path, saved (savepath);
-%                                           the help-browser search index;
-%                                           and the data catalogue - for
-%                                           every product shAnalysis
-%                                           reads, whether it is in the
-%                                           pool, and for each missing one
+%                                           the toolbox on the MATLAB
+%                                           path and the path SAVED
+%                                           (savepath); the optional
+%                                           geoMap checked and reported;
+%                                           the help-browser search
+%                                           index; and the data
+%                                           instructions - for every
+%                                           product shAnalysis reads,
 %                                           where to download it, which
-%                                           files and the folder it goes to
-%   setup_shAnalysis(DataPool = "E:/DATAPOOL")  the same, and stores the
-%                                           pool root for every toolbox
-%                                           (preference astrobayer/dataPool)
-%   setup_shAnalysis(Save = false, Docs = false)  the path for this
-%                                           session only, and the catalogue
+%                                           files, in which format, and
+%                                           the folder it goes to
+%   setup_shAnalysis(DataPool = "E:/DATAPOOL")  the same, and that folder
+%                                           is INSPECTED: each product is
+%                                           marked [ok] or [missing]
+%   setup_shAnalysis(Save = false)          the path for this session
+%                                           only (CI, the test entry
+%                                           point runTest_shAnalysis)
 %   setup_shAnalysis(DryRun = true, ...)    print/return the plan and the
-%                                           catalogue, do NOTHING (no path
-%                                           change, no folders)
+%                                           instructions, do NOTHING
 %
-%   The setup downloads nothing (v8.0.0). You place the data in the
-%   pool, by hand or with shLowLevel.downloadData (v9.1.0: ITSG, ICGEM
-%   series, TN, DDK, GAX; v9.2.0: GravIS, Love numbers, CSR mascons,
-%   and "all" for every one), and this setup tells you where, from
-%   shLowLevel.dataCatalogue. Missing data never make it fail: it marks
-%   each product [ok] or [missing], and without a pool it says how to set
-%   DATAPOOL. The pool is the DataPool option, then the environment
-%   variable DATAPOOL, then the preference astrobayer/dataPool
-%   (shLowLevel.dataPool); the products live in <pool>/GravityField
-%   (shLowLevel.dataFolder). The tests that run on every change read
-%   only the excerpts committed in tests/data/excerpts.
+%   What the setup never does (v13.0.0, the convention of
+%   docs/DATA_POOL.md section 5): it downloads nothing, creates no
+%   folder, sets no environment variable and reads or writes no
+%   preference. A given DataPool is only looked at, during this call; it
+%   is not stored, and no function finds its data through it afterwards.
+%   Every function that reads data takes the ABSOLUTE path of its file
+%   or folder. You place the data, by hand or with
+%   shLowLevel.downloadData(PRODUCT, DataPool = POOL), in the folders
+%   the instructions name (shLowLevel.dataCatalogue, the table of
+%   docs/DATA_POOL.md section 6.1), keep every file as downloaded, and
+%   pass the paths; shLowLevel.dataPool, shLowLevel.dataFolder and
+%   shLowLevel.dataLocation are optional helpers that build them from
+%   DataPool = POOL or the environment variable DATAPOOL.
 %
-%   Until v7.0.0 this setup also downloaded the data (Download, DDK,
-%   Providers, Months, Nmax, Update, Proxy) and put the test fixtures
-%   into <pool>/Fixtures/shAnalysis (Fixtures, FixtureFetcher,
-%   FixtureList, TestDataFolder). Those options are gone: passing one
-%   raises shAnalysis:setup:optionRemoved, which names the change. So,
-%   since v9.0.0, do the one-release options of v7.0.0: DataFolder (the
-%   old preference shAnalysis/dataFolder), MovePool (it moved files out
-%   of the old fixture folders) and Permanent (the old name of Save).
+%   Requirements: MATLAB R2021a or newer and no toolbox. shAnalysis has
+%   no required dependency; geoMap (github.com/astrobayer/geoMap, its
+%   setup: setup_geoMap) is OPTIONAL and needed only to draw maps
+%   (g.map, ts.map, shLowLevel.writeAnimation). The setup checks it and
+%   says what it found; it installs nothing.
 %
-%   The four data locations (SeriesFolder, MasconFile, GravisFolder,
-%   DDKFolder) need not be given: left empty, and with neither their
-%   environment variable nor their preference set, each defaults to a
-%   place in the pool, when that place exists:
-%     SeriesFolder    the ITSG monthly n96 folders that exist, in the
-%                     server's layout (v12.0.0): <dataFolder>/series/itsg/
-%                     ITSG-Grace2018/monthly/monthly_n96 and
-%                     .../ITSG-Grace_operational/monthly/monthly_n96
-%     DDKFolder       <dataFolder>/DDK
-%     GravisFolder    <dataFolder>/GravIS
-%     MasconFile      the first *.nc, by name, in <dataFolder>/mascon
-%   Order: the option here > the environment variable > the preference >
-%   that default. A default that does not exist is absent - the realdata
-%   tests that need it skip - and never an error. The one resolver is
-%   shLowLevel.dataLocation; summary.locations reports what each
-%   resolves to.
+%   The tests are run by runTest_shAnalysis (the fast tier reads only
+%   the excerpts committed in tests/data/excerpts).
 %
 %   Options
-%     Save (true)         addpath + savepath; if savepath fails (no write
-%                         permission on pathdef.m) a warning explains the
-%                         startup.m alternative
-%     Docs (true)         builddocsearchdb on html/ so the toolbox
-%                         pages appear in the MATLAB help-browser search.
-%                         Covers the narrative pages and the generated
-%                         html/ref/ reference pages. The index is a binary
-%                         helpsearch-v* folder and is deliberately NOT
-%                         committed (git ignores it): build it here, on
-%                         the machine that will search it
-%     DataPool ("")       the pool root; given, it is used for this call
-%                         AND stored as the preference astrobayer/dataPool,
-%                         which every toolbox reads. Empty: DATAPOOL, then
-%                         the stored preference (shLowLevel.dataPool).
-%                         Later calls resolve the pool themselves, so an
-%                         environment variable DATAPOOL still wins over
-%                         the stored preference there
-%     DryRun (false)      report the plan and the catalogue only - zero
-%                         side effects
-%     SeriesFolder ("")   folder of monthly .gfc files, or several
-%                         separated by pathsep (one series across them,
-%                         v12.0.0), exported as the
-%                         SHX_SERIES_FOLDER environment variable AND
-%                         persisted via setpref('shAnalysis',
-%                         'SeriesFolder', ...); the realdata trend,
-%                         chain, excitation and gap-bridging tests read
-%                         it. Empty: the default, the ITSG release
-%                         folders below <dataFolder>/series/itsg that
-%                         exist (shLowLevel.dataLocation)
-%     MasconFile ("")     a mascon .nc, exported as SHX_MASCON_FILE and
-%                         stored as preference 'MasconFile'. The realdata
-%                         readMascon check reads it: the synthetic fixture
-%                         writes (lon, lat, time) while the JPL file writes
-%                         (time, lat, lon), and a size check passes
-%                         either way. Empty: the first *.nc in
-%                         <dataFolder>/mascon, if any
-%     GravisFolder ("")   GravIS aux folder for the validated chains,
-%                         exported as SHX_GRAVIS_FOLDER + preference
-%                         'GravisFolder'. Empty: <dataFolder>/GravIS, if
-%                         it exists
-%     DDKFolder ("")      DDK filter binaries folder, exported as
-%                         SHX_DDK_FOLDER + preference 'DDKFolder'.
-%                         Empty: <dataFolder>/DDK, if it exists
-%     Quiet (false)       suppress progress output and the catalogue (the
+%     Save (true)         (1,1) logical  addpath + savepath; if savepath
+%                         fails (no write permission on pathdef.m) a
+%                         warning explains the startup.m alternative.
+%                         false: the path for this session only
+%     Docs (true)         (1,1) logical  builddocsearchdb on html/ so the
+%                         toolbox pages appear in the MATLAB help-browser
+%                         search. Covers the narrative pages and the
+%                         generated html/ref/ reference pages. The index
+%                         is a binary helpsearch-v* folder and is
+%                         deliberately NOT committed (git ignores it):
+%                         build it here, on the machine that will search it
+%     DataPool ("")       (1,1) string  the data pool's root to inspect:
+%                         an absolute path of an existing folder. Used in
+%                         this call only - nothing is stored. Empty: no
+%                         folder is inspected and every product is listed
+%                         with where to get it
+%     DryRun (false)      (1,1) logical  report the plan and the
+%                         instructions only - zero side effects
+%     Quiet (false)       (1,1) logical  suppress the printed output (the
 %                         warnings stay)
+%     SeriesFolder ([])  REMOVED (v13.0.0): raises shAnalysis:setup:optionRemoved
+%     MasconFile ([])  REMOVED (v13.0.0): raises shAnalysis:setup:optionRemoved
+%     GravisFolder ([])  REMOVED (v13.0.0): raises shAnalysis:setup:optionRemoved
+%     DDKFolder ([])  REMOVED (v13.0.0): raises shAnalysis:setup:optionRemoved
 %     Download ([])  REMOVED (v8.0.0): raises shAnalysis:setup:optionRemoved
 %     DDK ([])  REMOVED (v8.0.0): raises shAnalysis:setup:optionRemoved
 %     Providers ([])  REMOVED (v8.0.0): raises shAnalysis:setup:optionRemoved
@@ -124,29 +91,27 @@ function summary = setup_shAnalysis(opts)
 %       root        (1,1) string   toolbox root folder
 %       pathAction  (1,1) string   "already-on-path" | "added-temporarily"
 %                                  | "added-permanently" | "planned"
-%       dataPool    (1,1) string   the pool root; "" when none is set
-%       dataFolder  (1,1) string   <pool>/GravityField; "" when no data
-%                                  folder is set
+%       dataPool    (1,1) string   the DataPool given; "" when none
+%       dataFolder  (1,1) string   <DataPool>/GravityField; "" when no
+%                                  DataPool was given
 %       plan        (1,:) string   human-readable action list
+%       optional    (1,:) string   one line per optional dependency
+%                                  (geoMap): found and where, or not
+%                                  found and how to get it
 %       catalogue   (P,1) struct   shLowLevel.dataCatalogue: one row per
-%                                  product, with present true/false
-%       data        (1,:) string   the printed catalogue, one line each
-%       testData    (1,:) string   data locations that were set, if any,
-%                                  one line per option given among
-%                                  SeriesFolder, MasconFile, GravisFolder
-%                                  and DDKFolder; each is set with setenv
-%                                  (this session only) AND setpref (kept
-%                                  across restarts). DryRun lists
-%                                  SeriesFolder and MasconFile only
-%       locations   (1,:) string   what each of the four data locations
-%                                  resolves to, one line
-%                                  "<Name> = <path>   (<source>)" each,
-%                                  source environment | preference |
-%                                  default, or "<Name> = (absent)"
-%                                  (shLowLevel.dataLocation; DryRun too)
+%                                  product, present true/false (false
+%                                  throughout when no DataPool was given)
+%       data        (1,:) string   the printed data instructions, one
+%                                  line each
+%       locations   (1,:) string   with a DataPool: what each of
+%                                  shLowLevel.dataLocation's four names
+%                                  resolves to in it, one line
+%                                  "<Name> = <path>" or "<Name> =
+%                                  (absent)" each; empty without one
 %
 %   Example
-%     setup_shAnalysis(DataPool = "E:/DATAPOOL")   % everything, once
+%     setup_shAnalysis                             % everything, once
+%     setup_shAnalysis(DataPool = "E:/DATAPOOL")   % and what the pool holds
 %     s = setup_shAnalysis(DryRun = true)          % the plan and the data
 %     setup_shAnalysis(Save = false, Docs = false) % path for this session
 %
@@ -157,42 +122,42 @@ function summary = setup_shAnalysis(opts)
 %     shAnalysis:setup:docsFailed
 %         warning - builddocsearchdb could not build the help-browser search
 %         index; the pages themselves are still installed
-%     shAnalysis:setup:noDDKFolder
-%         warning - DDKFolder does not exist
-%     shAnalysis:setup:noGravisFolder
-%         warning - GravisFolder does not exist
-%     shAnalysis:setup:noMasconFile
-%         warning - MasconFile is not a file
-%     shAnalysis:setup:noSeriesFolder
-%         warning - SeriesFolder does not exist. This identifier and
-%         noDDKFolder, noGravisFolder and noMasconFile are BUILT from the
-%         option name ("shAnalysis:setup:no" + name), so no static scan
-%         of this file can find them - they are listed here because a
-%         caller cannot otherwise learn what to catch
 %     shAnalysis:setup:optionRemoved
-%         a removed option was given: a download or fixture option
-%         (the setup downloads nothing since v8.0.0 - the catalogue says
-%         where to get the data), or DataFolder, MovePool or Permanent
-%         (removed in v9.0.0; use DataPool and Save)
+%         a removed option was given: a data location (SeriesFolder,
+%         MasconFile, GravisFolder, DDKFolder - removed in v13.0.0, the
+%         setup stores nothing; pass the paths to the functions), a
+%         download or fixture option (removed in v8.0.0), or DataFolder,
+%         MovePool or Permanent (removed in v9.0.0; use DataPool and Save)
+%     shAnalysis:setup:pathNotAbsolute
+%         DataPool is not an absolute path
+%     shAnalysis:setup:poolNotFolder
+%         DataPool is not an existing folder (the setup creates nothing)
 %     shAnalysis:setup:savepathFailed
 %         warning - Save=true could not write pathdef.m (no write
 %         permission on the MATLAB installation is the usual cause)
+%
+%   See also runTest_shAnalysis, shLowLevel.dataCatalogue,
+%   shLowLevel.downloadData, shLowLevel.dataPool, shLowLevel.dataLocation
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.5); the pool by Claude (Opus 5.5), 2026-11-28
 %   (v7.0.0); no downloads, the catalogue 2026-11-29 (v8.0.0); the
 %   one-release options removed 2026-11-30 (v9.0.0); SeriesFolder as a
-%   list of folders 2026-12-09 (v12.0.0).
+%   list of folders 2026-12-09 (v12.0.0); the unified setup - nothing
+%   stored, no variable, no preference, DataPool inspected only, the
+%   optional dependency reported - by Claude (Fable 5.2), 2026-12-11
+%   14:40 UTC (v13.0.0).
 arguments
     opts.Save (1,1) logical = true
     opts.Docs (1,1) logical = true
     opts.DataPool (1,1) string = ""
     opts.DryRun (1,1) logical = false
-    opts.SeriesFolder (1,1) string = ""
-    opts.MasconFile (1,1) string = ""
-    opts.GravisFolder (1,1) string = ""
-    opts.DDKFolder (1,1) string = ""
     opts.Quiet (1,1) logical = false
+    % removed in v13.0.0: the setup stores no data location
+    opts.SeriesFolder = []
+    opts.MasconFile = []
+    opts.GravisFolder = []
+    opts.DDKFolder = []
     % removed in v8.0.0; declared only so that a call naming one gets an
     % error that says why, not an unknown-option error
     opts.Download = []
@@ -213,13 +178,7 @@ arguments
 end
 rejectRemovedOptions(opts);
 root = string(fileparts(mfilename('fullpath')));
-if strlength(opts.DataPool) > 0 && ...
-        strlength(shLowLevel.dataFolder(DataPool = opts.DataPool, ...
-        Probe = true)) == 0
-    error('shAnalysis:setup:badDataPool', ...
-        ['DataPool %s lies inside the toolbox folder %s; the data pool ' ...
-         'belongs outside it.'], opts.DataPool, root);
-end
+checkDataPool(opts.DataPool, root);
 
 % ------------------------------------------------------------- the plan
 plan = strings(1, 0);
@@ -238,64 +197,64 @@ elseif opts.Save
 else
     plan(end+1) = "path: addpath (this session only): " + root;
 end
+plan(end+1) = "dependencies: none required; geoMap (optional, for maps) is checked";
 if opts.Docs
     plan(end+1) = "docs: builddocsearchdb(html/) for help-browser search";
 end
-plan(end+1) = "data: check the pool for every product (nothing is downloaded)";
+if strlength(opts.DataPool) > 0
+    plan(end+1) = "data: inspect " + opts.DataPool + " for every product (nothing is downloaded or created)";
+else
+    plan(end+1) = "data: list every product and where to get it (nothing is downloaded; no folder is inspected)";
+end
 
 summary = struct('root', root, 'pathAction', "planned", ...
-    'dataPool', "", 'dataFolder', "", 'plan', plan, ...
-    'catalogue', [], 'data', strings(1, 0), ...
-    'testData', strings(1, 0), 'locations', strings(1, 0));
-
-% ---- the pool and the data folder
-if opts.DryRun
-    summary = dryRunSummary(summary, opts, plan);
-    return
-end
+    'dataPool', opts.DataPool, 'dataFolder', "", 'plan', plan, ...
+    'optional', strings(1, 0), 'catalogue', [], 'data', strings(1, 0), ...
+    'locations', strings(1, 0));
 if strlength(opts.DataPool) > 0
-    setpref('astrobayer', 'dataPool', char(opts.DataPool));
+    summary.dataFolder = string(fullfile(char(opts.DataPool), 'GravityField'));
 end
-% the given pool answers this call, as in the dry run; an empty
-% DataPool leaves the usual order (DATAPOOL, then the preference)
-summary.dataPool = shLowLevel.dataPool(DataPool = opts.DataPool, ...
-    Probe = true);
-summary.dataFolder = shLowLevel.dataFolder(DataPool = opts.DataPool, ...
-    Probe = true);
 if ~opts.Quiet
-    fprintf('setup_shAnalysis - planned actions:\n');
+    head = "setup_shAnalysis";
+    if opts.DryRun, head = head + " DRY RUN"; end
+    fprintf('%s - planned actions (MATLAB R2021a or newer, no toolbox; this is %s):\n', ...
+        head, version('-release'));
     fprintf('  %s\n', plan);
 end
 
 % ---------------------------------------------------------------- path
-if onPath
-    summary.pathAction = "already-on-path";
-else
-    addpath(char(root));
-    summary.pathAction = "added-temporarily";
-end
-if opts.Save
-    st = savepath;
-    if st == 0
-        summary.pathAction = "added-permanently";
+if ~opts.DryRun
+    if onPath
+        summary.pathAction = "already-on-path";
     else
-        warning('shAnalysis:setup:savepathFailed', ...
-            ['savepath failed (no write permission on pathdef.m?). ' ...
-             'The path is set for this session; to persist it, add\n' ...
-             '    addpath(''%s'')\nto your startup.m ' ...
-             '(see "doc startup").'], root);
+        addpath(char(root));
+        summary.pathAction = "added-temporarily";
+    end
+    if opts.Save
+        st = savepath;
+        if st == 0
+            summary.pathAction = "added-permanently";
+        else
+            warning('shAnalysis:setup:savepathFailed', ...
+                ['savepath failed (no write permission on pathdef.m?). ' ...
+                 'The path is set for this session; to persist it, add\n' ...
+                 '    addpath(''%s'')\nto your startup.m ' ...
+                 '(see "doc startup").'], root);
+        end
+    end
+    if ~opts.Quiet
+        fprintf('shAnalysis %s\n', summary.pathAction);
     end
 end
+
+% -------------------------------------------- the optional dependency
+summary.optional = describeOptional();
 if ~opts.Quiet
-    fprintf('shAnalysis %s\n', summary.pathAction);
+    fprintf('%s\n', summary.optional);
 end
 
-% ----------------------------------------------------- data locations
-summary = setDataLocations(summary, opts);
-summary.locations = describeLocations();
-
 % ---------------------------------------------------------------- docs
-if opts.Docs
+if opts.Docs && ~opts.DryRun
     try
         builddocsearchdb(char(fullfile(root, 'html')));
         if ~opts.Quiet, fprintf('help-browser search index built.\n'); end
@@ -305,11 +264,70 @@ if opts.Docs
     end
 end
 
-% ------------------------------------------------------ the catalogue
+% ------------------------------------------- the data instructions
+% read-only in every mode: a pool is looked at, nothing is created, and
+% nothing of it is kept beyond this call. The catalogue function is
+% called through its file's folder, so a dry run needs no path change
+here = cd(char(root));
+back = onCleanup(@() cd(here));
 [summary.catalogue, summary.data] = shLowLevel.dataCatalogue( ...
-    DataPool = summary.dataPool);
+    DataPool = opts.DataPool);
+if strlength(opts.DataPool) > 0
+    summary.locations = describeLocations(opts.DataPool);
+end
+clear back
 if ~opts.Quiet
     fprintf('%s\n', summary.data);
+    if ~isempty(summary.locations)
+        fprintf('In this pool (shLowLevel.dataLocation(NAME, DataPool = POOL)):\n');
+        fprintf('  %s\n', summary.locations);
+    end
+    fprintf(['Every reader takes the absolute path of its file or folder; ' ...
+        'run the tests with runTest_shAnalysis.\n']);
+end
+end
+
+function checkDataPool(pool, root)
+%CHECKDATAPOOL Refuse a DataPool that is not an absolute, existing folder
+%   outside the toolbox; an empty one is no pool and passes.
+if strlength(pool) == 0, return; end
+isAbs = startsWith(pool, "/") || startsWith(pool, "\\") || ...
+    ~isempty(regexp(char(pool), '^[A-Za-z]:[\\/]', 'once'));
+if ~isAbs
+    error('shAnalysis:setup:pathNotAbsolute', ...
+        ['DataPool "%s" is not an absolute path. Give the full path, ' ...
+         'e.g. E:\\DATAPOOL or /data/DATAPOOL.'], pool);
+end
+if ~isfolder(pool)
+    error('shAnalysis:setup:poolNotFolder', ...
+        ['DataPool "%s" is not an existing folder. The setup creates ' ...
+         'nothing: make the folder, or name the pool you have.'], pool);
+end
+norm = @(q) lower(strip(replace(string(q), "\", "/"), "right", "/"));
+p = norm(pool); r = norm(root);
+if p == r || startsWith(p, r + "/")
+    error('shAnalysis:setup:badDataPool', ...
+        ['DataPool %s lies inside the toolbox folder %s; the data pool ' ...
+         'belongs outside it.'], pool, root);
+end
+end
+
+function lines = describeOptional()
+%DESCRIBEOPTIONAL One line per optional dependency: found and where, or not
+%   found and how to get it. Nothing is installed, and nothing is required.
+% name, probe, repository, its setup, what needs it
+rows = ["geoMap", "geo.map", "https://github.com/astrobayer/geoMap", ...
+    "setup_geoMap", "maps: g.map, ts.map, shLowLevel.writeAnimation"];
+lines = strings(1, size(rows, 1));
+for k = 1:size(rows, 1)
+    loc = which(char(rows(k, 2)));
+    if isempty(loc)
+        lines(k) = "optional: " + rows(k, 1) + " not found - needed only for " + ...
+            rows(k, 5) + ". Get it from " + rows(k, 3) + " and run " + ...
+            rows(k, 4) + "; shAnalysis installs nothing.";
+    else
+        lines(k) = "optional: " + rows(k, 1) + " found (" + string(loc) + ")";
+    end
 end
 end
 
@@ -328,6 +346,18 @@ if ~isempty(given)
          'committed in tests/data/excerpts.'], ...
         strjoin(given, ", "));
 end
+removed13 = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder"];
+given = removed13(arrayfun(@(r) ~isempty(opts.(r)), removed13));
+if ~isempty(given)
+    error('shAnalysis:setup:optionRemoved', ...
+        ['%s: removed in shAnalysis 13.0.0. The setup stores no data ' ...
+         'location (no environment variable, no preference): pass the ' ...
+         'absolute path to the function that reads it, e.g. ' ...
+         'shSeries.fromFolder(FOLDER), shLowLevel.readDDK("DDK3", ' ...
+         'DDKFolder = FOLDER), twsChain(..., GravisFolder = FOLDER). ' ...
+         'shLowLevel.dataLocation(NAME, DataPool = POOL) names the ' ...
+         'four places in a pool.'], strjoin(given, ", "));
+end
 removed9 = ["DataFolder", "MovePool", "Permanent"];
 given = removed9(arrayfun(@(r) ~isempty(opts.(r)), removed9));
 if ~isempty(given)
@@ -340,78 +370,17 @@ if ~isempty(given)
 end
 end
 
-function summary = dryRunSummary(summary, opts, plan)
-%DRYRUNSUMMARY The dry run: the pool, the locations and the catalogue by
-%   read-only lookups, printed with the plan; nothing is created or set.
-% read-only lookups: no folder created, "" when no pool is set
-summary.dataPool = shLowLevel.dataPool(DataPool = opts.DataPool, ...
-    Probe = true);
-summary.dataFolder = shLowLevel.dataFolder( ...
-    DataPool = opts.DataPool, Probe = true);
-if strlength(opts.SeriesFolder) > 0
-    summary.testData(end+1) = "SHX_SERIES_FOLDER = " + opts.SeriesFolder;
-end
-if strlength(opts.MasconFile) > 0
-    summary.testData(end+1) = "SHX_MASCON_FILE = " + opts.MasconFile;
-end
-summary.locations = describeLocations();   % a probe: no side effect
-[summary.catalogue, summary.data] = shLowLevel.dataCatalogue( ...
-    DataPool = summary.dataPool);
-if ~opts.Quiet
-    fprintf('setup_shAnalysis DRY RUN - planned actions:\n');
-    fprintf('  %s\n', plan);
-    if ~isempty(summary.testData)
-        fprintf('  would set: %s\n', summary.testData);
-    end
-    fprintf('%s\n', summary.data);
-end
-end
-
-function summary = setDataLocations(summary, opts)
-%SETDATALOCATIONS Set each given data location with setenv (this session)
-%   and setpref (persistent), warn when it does not exist, list it.
-% setenv for this session AND setpref('shAnalysis', ...) for persistence
-% across sessions - the realdata tests and chains read both (env first)
-locs = ["SeriesFolder",   "SHX_SERIES_FOLDER",   "folder"
-        "MasconFile",     "SHX_MASCON_FILE",     "file"
-        "GravisFolder",   "SHX_GRAVIS_FOLDER",   "folder"
-        "DDKFolder",      "SHX_DDK_FOLDER",      "folder"];
-for li = 1:size(locs, 1)
-    val = opts.(locs(li, 1));
-    if strlength(val) == 0, continue; end
-    parts = val;
-    if locs(li, 1) == "SeriesFolder"
-        parts = split(val, pathsep)';         % a list (v12.0.0)
-        parts = parts(strlength(parts) > 0);
-    end
-    isOk = (locs(li, 3) == "folder" && all(arrayfun(@isfolder, parts))) || ...
-           (locs(li, 3) == "file" && isfile(val));
-    if ~isOk
-        warning("shAnalysis:setup:no" + locs(li, 1), ...
-            '%s is not a %s: %s', locs(li, 1), locs(li, 3), val);
-    end
-    setenv(locs(li, 2), char(val));
-    setpref('shAnalysis', char(locs(li, 1)), char(val));
-    summary.testData(end+1) = locs(li, 1) + " = " + val + ...
-        "   (env " + locs(li, 2) + " + setpref)"; %#ok<AGROW>
-end
-if ~isempty(summary.testData) && ~opts.Quiet
-    fprintf('data locations (session env + persistent preference):\n');
-    fprintf('  %s\n', summary.testData);
-end
-end
-
-function lines = describeLocations()
-% one line per data location: the path shLowLevel.dataLocation resolves
-% and the step that answered; nothing is created
+function lines = describeLocations(pool)
+% one line per name of shLowLevel.dataLocation: what it resolves to in
+% POOL; nothing is created
 names = ["SeriesFolder", "MasconFile", "GravisFolder", "DDKFolder"];
 lines = strings(1, numel(names));
 for k = 1:numel(names)
-    [p, src] = shLowLevel.dataLocation(names(k));
-    if strlength(p) == 0
+    p = shLowLevel.dataLocation(names(k), DataPool = pool);
+    if all(strlength(p) == 0)
         lines(k) = names(k) + " = (absent)";
     else
-        lines(k) = names(k) + " = " + strjoin(p, pathsep) + "   (" + src + ")";
+        lines(k) = names(k) + " = " + strjoin(p, pathsep);
     end
 end
 end

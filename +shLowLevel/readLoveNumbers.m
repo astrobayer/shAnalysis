@@ -16,7 +16,7 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %                           h l k, others k h l) - pass Columns=
 %                           explicitly, e.g. Columns="n h l k".
 %     GROOPS matrix files:  the GROOPS data collection's own layout,
-%                           as shLowLevel.downloadData("loveNumbers")
+%                           as shLowLevel.downloadData("loveNumbers", DataPool = POOL)
 %                           fetches it into <dataFolder>/loveNumbers:
 %                           a 'groops matrix' header
 %                           and 'Matrix( N x C )', then N rows, one per
@@ -83,12 +83,15 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %   Removed in 11.0.0: info.source (use info.file).
 %
 %   Example (G7 GNSS chain)
-%     LN = shLowLevel.readLoveNumbers("prem_load.txt", Columns="n h l k", ...
+%     LN = shLowLevel.readLoveNumbers(fullfile(dataDir, "prem_load.txt"), Columns="n h l k", ...
 %              Nmax=96, Interp="pchip", InFrame="CE", OutFrame="CF");
 %     [up, no, ea] = g.deformation(latPts, lonPts, kn=LN.kn, hn=LN.hn, ...
 %              ln=LN.ln, Mode="points");
 %
 %   Error identifiers
+%     shLowLevel:readLoveNumbers:pathNotAbsolute
+%         FILENAME is not an absolute path (v13.0.0: nothing is looked
+%         up relative to the current folder or to a data pool)
 %     shLowLevel:readLoveNumbers:badGroops
 %         a GROOPS matrix file whose 'Matrix( N x C )' line is missing or
 %         whose body does not hold N rows of C finite values, or C is
@@ -120,6 +123,7 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-07 (v2.5); the GROOPS layout by Claude (Opus 5.5),
 %   2026-11-29 (v8.0.0).
+%   Absolute paths only: Claude (Fable 5.2), 2026-12-11 14:40 UTC (v13.0.0).
 arguments
     filename {mustBeTextScalar}
     opts.Format (1,1) string {mustBeMember(opts.Format, ...
@@ -132,6 +136,12 @@ arguments
         ["", "CE", "CF", "CM"])} = ""
     opts.OutFrame (1,1) string {mustBeMember(opts.OutFrame, ...
         ["", "CE", "CF", "CM"])} = ""
+end
+if ~isAbsPath(filename)
+    error('shLowLevel:readLoveNumbers:pathNotAbsolute', ...
+        ['"%s" is not an absolute path. A file is named by its full ' ...
+         'path; nothing is looked up relative to the current folder or ' ...
+         'to a data pool.'], string(filename));
 end
 filename = char(filename);
 if ~isfile(filename)

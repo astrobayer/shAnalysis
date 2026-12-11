@@ -1618,9 +1618,11 @@ methods
 
     function out = applyDDK(obj, W)
         %APPLYDDK Apply a DDK (order-block-diagonal) decorrelation filter.
-        %   OUT = obj.applyDDK(W) with W anything shLowLevel.readDDK reads
-        %   (a released binary Wbd filter file, a struct, a .mat file, or
-        %   the documented ASCII exchange format). Degrees above the
+        %   OUT = obj.applyDDK(W) with W a filter struct, as
+        %   shLowLevel.readDDK("DDK3", DDKFolder = F) returns it, or the
+        %   absolute path of a file shLowLevel.readDDK reads (a released
+        %   binary Wbd filter file, a .mat file, or the documented ASCII
+        %   exchange format). Degrees above the
         %   filter's nmax are set to zero, as the reference filterSH does;
         %   degrees up to it that no block covers (n < 2) pass through
         %   unchanged. Sigmas are NOT propagated
