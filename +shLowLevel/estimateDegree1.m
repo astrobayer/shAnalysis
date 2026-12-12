@@ -93,7 +93,7 @@ function [d1, info] = estimateDegree1(ts, ocean, opts)
 %           nEff      (1,1) double  oceanFraction * (Nmax+1)^2, the
 %                     independent observations the sigmas count
 %
-%   Validated in tools/dev/validate_degree1.py: exact recovery of a known
+%   Validated in tests/oracles/validate_degree1.py: exact recovery of a known
 %   geocentre from a synthetic land/ocean world, 1.5-4% error at 2 mm
 %   noise, a demonstrable bias when the ocean model is omitted, and a
 %   rising condition number on a degenerate ocean domain.
@@ -249,7 +249,7 @@ if ~hasModel
         ['No OceanModel given. Whatever real ocean signal a model ' ...
          'would have explained is now attributed to the geocentre ' ...
          'instead, which biases the estimate (up to 177%% on the ' ...
-         'reference problem in tools/dev/validate_degree1.py).']);
+         'reference problem in tests/oracles/validate_degree1.py).']);
 end
 end
 

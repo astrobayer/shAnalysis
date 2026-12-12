@@ -55,7 +55,7 @@ the primary's span that the primary lacks - the months bridgeGaps fills.
   Printed beside the claims: SecondScale = true against false, which sets
   the option's default.
 
-Run: python3 tools/dev/validate_kalman_bridge.py (nonzero exit on any
+Run: python3 tests/oracles/validate_kalman_bridge.py (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests and docs quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

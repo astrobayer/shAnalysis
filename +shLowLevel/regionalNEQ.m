@@ -85,7 +85,7 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %                 together with their rows and columns of Cov, which
 %                 belongs to the FILTERED data (lgdToolbox's noise model).
 %                 Validated against lgdToolbox's forward models
-%                 (tools/dev/validate_regional_lgd.py): degrees 0 and 2
+%                 (tests/oracles/validate_regional_lgd.py): degrees 0 and 2
 %                 reproduce lgdReferenceJ2 to 1.7e-15 |g|, degree 0 its
 %                 50-digit Kepler pair to 5.3e-16 |g|.
 %
@@ -193,8 +193,8 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 %       intersatellite ranging data, JGR Solid Earth 123, eqs. 1-2.
 %
 %   Numerics pre-validated in Python
-%   (tools/dev/validate_regional_observations.py; kind "lgd":
-%   tools/dev/validate_regional_lgd.py).
+%   (tests/oracles/validate_regional_observations.py; kind "lgd":
+%   tests/oracles/validate_regional_lgd.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-10-20 (kind "lgd": 2026-10-21, WP8 8h).

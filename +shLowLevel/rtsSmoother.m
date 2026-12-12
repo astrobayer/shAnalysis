@@ -23,7 +23,7 @@ function smo = rtsSmoother(filt, opts)
 %   the full pass; L >= T-1 reproduces the full smoother to rounding
 %   (unit-tested) and the error against it decays with growing L at
 %   the rate of the process memory (Python-measured:
-%   tools/dev/validate_kalman_qc.py L1/L2).
+%   tests/oracles/validate_kalman_qc.py L1/L2).
 %
 %   Inputs
 %     filt  (1 x 1) struct  from shLowLevel.kalmanFilter run with
@@ -67,7 +67,7 @@ function smo = rtsSmoother(filt, opts)
 %
 %   Reference: Rauch, Tung & Striebel (1965); Kurtenbach, DGK C-683
 %   (2012), Sec. 3.3.3; Kvas, TU Graz PhD thesis (2019), Sec. 2.3.
-%   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
+%   Numerics pre-validated in Python (tests/oracles/validate_kalman.py).
 %
 %   Error identifiers
 %     shLowLevel:rtsSmoother:badFunctionals

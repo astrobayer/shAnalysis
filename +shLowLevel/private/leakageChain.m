@@ -7,7 +7,7 @@ function [F, algorithm, method] = leakageChain(choice, sz, latDeg, lonDeg, ...
 %   WFILT, shLowLevel.shSynthesis back onto the same grid. It is the one
 %   place the toolbox builds that map: shLowLevel.leakageCorrect,
 %   shLowLevel.gridScaling and shLowLevel.leakageDataDriven all call it
-%   (CLAUDE.md, A17: one fact, one place).
+%   (HANDOVER.md, A17: one fact, one place).
 %
 %   CHOICE is the callers' Algorithm option:
 %     "chain"     F runs analysis -> filter -> synthesis on every call,
@@ -15,7 +15,7 @@ function [F, algorithm, method] = leakageChain(choice, sz, latDeg, lonDeg, ...
 %     "operator"  F applies the same map as two matrix products per order,
 %                 built once (leakageOperator below): its rounding is
 %                 reordered, 4.7e-15 relative per application
-%                 (tools/dev/validate_leakage_operator.py). It needs a
+%                 (tests/oracles/validate_leakage_operator.py). It needs a
 %                 ring grid and a degree filter ([] or a weight vector of
 %                 NMAX+1 values); otherwise F is [] and the CALLER raises
 %                 its own noOperator identifier, naming METHOD.

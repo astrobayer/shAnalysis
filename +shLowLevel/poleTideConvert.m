@@ -31,7 +31,7 @@ function varargout = poleTideConvert(varargin)
 %   The ocean C21 and S21 terms have different constants (OceanCoefC and
 %   OceanCoefS). Validated against the IERS 2010 text: the deltas at
 %   2005.0 and 2015.0 are pinned from eqs. 6.22/6.24 in
-%   testCorrectness/testPoleTideConvert, and tools/dev/validate_poletide.py
+%   testCorrectness/testPoleTideConvert, and tests/oracles/validate_poletide.py
 %   checks A->A = 0, A->B = -(B->A) and the dominant-term dS21 trend.
 %   Magnitudes 1e-11..1e-10 over 2005-2020.
 %

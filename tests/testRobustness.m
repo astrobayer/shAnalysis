@@ -1245,7 +1245,7 @@ verifyNotEqual(testCase, a, c);
 end
 
 function [C, S, GM, R] = wp3Coefficients()
-%WP3COEFFICIENTS The deterministic set tools/dev/validate_ellipsoid.py pins
+%WP3COEFFICIENTS The deterministic set tests/oracles/validate_ellipsoid.py pins
 %   against, rebuilt without an RNG so both languages hold the same numbers.
 nmax = 40;
 [n, m] = ndgrid(0:nmax, 0:nmax);

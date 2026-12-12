@@ -69,7 +69,7 @@ function [x, out] = neqCombine(neqs, opts)
 %     [x, out] = shLowLevel.neqCombine([a, b]);
 %     disp(out.sigma2')          % who carries how much noise power
 %
-%   Numerics pre-validated in Python (tools/dev/validate_neqcombine.py,
+%   Numerics pre-validated in Python (tests/oracles/validate_neqcombine.py,
 %   5 checks: fixed == stacked GLS, factor recovery, redundancy
 %   invariant, combined beats singles, equal-noise symmetry).
 %

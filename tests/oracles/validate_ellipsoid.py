@@ -33,7 +33,7 @@ CLAIMS
   reference sphere at high latitudes, so the (R/r)^p_n law amplifies high
   degrees there, and the size of the error a geodetic latitude would make.
 
-Run: python3 tools/dev/validate_ellipsoid.py
+Run: python3 tests/oracles/validate_ellipsoid.py
 Nonzero exit if any claim fails.
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5), 2026-09-10.
@@ -68,7 +68,7 @@ def ellipsoid_radius(lat_deg, a=A_WGS84, f=F_WGS84):
 # ----------------------------------------------------------------- ALFs
 def pbar(nmax, phi):
     """4pi-normalised Pbar_nm(sin phi) - textbook recursion, as in
-    tools/dev/validate_gradient.py, deliberately NOT MATLAB's
+    tests/oracles/validate_gradient.py, deliberately NOT MATLAB's
     Holmes-Featherstone scaling."""
     t, u = np.sin(phi), np.cos(phi)
     P = np.zeros((nmax + 1, nmax + 1))

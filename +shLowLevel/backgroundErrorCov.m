@@ -25,7 +25,7 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 %   of the HB-STAR project), which is not this toolbox's. Split = 1 when TSB is a reference much
 %   better than TSA.
 %
-%   Validated in tools/dev/validate_background_error.py: with 4000 epochs
+%   Validated in tests/oracles/validate_background_error.py: with 4000 epochs
 %   the full estimate is within 0.064 (relative Frobenius) of the true
 %   covariance and its diagonal within 5.0% (CLAIM 1, bounds 3 sqrt(P/T)
 %   and 3 sqrt(2/T)); the degree form is unbiased for an isotropic error

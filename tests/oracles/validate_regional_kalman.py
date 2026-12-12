@@ -31,7 +31,7 @@ that does not share the code under test.
            sum((F Ps) .* F, 2), equal the diagonal of F Ps F' formed
            explicitly, and are exactly diag(Ps) for F = I.
 
-Run: python3 tools/dev/validate_regional_kalman.py  (nonzero exit on any
+Run: python3 tests/oracles/validate_regional_kalman.py  (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

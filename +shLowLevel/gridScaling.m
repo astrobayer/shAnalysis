@@ -80,7 +80,7 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
 %                     regression
 %   Removed in 11.0.0: info.epochs (use info.nEpochs).
 %
-%   Python-validated in tools/dev/validate_leakage.py: amplitude
+%   Python-validated in tests/oracles/validate_leakage.py: amplitude
 %   invariance (k depends on the pattern, not the model's scale, to
 %   1e-15), error reduction on a field whose mixture differs from the
 %   model's, and NaN coverage where the model is silent.

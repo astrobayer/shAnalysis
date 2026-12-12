@@ -89,7 +89,7 @@ Printed beside the claims, not claimed: every case's error rms and z-rms
 for both outputs, the share of the truth the basis represents, and the
 alphas of E.
 
-Run: python3 tools/dev/validate_regional_lgd_mascon.py  (nonzero exit on
+Run: python3 tests/oracles/validate_regional_lgd_mascon.py  (nonzero exit on
 any failed claim; prints the numbers the MATLAB test and docs quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

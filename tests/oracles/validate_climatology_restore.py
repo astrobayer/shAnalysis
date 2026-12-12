@@ -37,7 +37,7 @@ filtered epochs. "observations" (c = H obs) stays the default.
            below the signal the restored fit noise is small, and so is the
            difference - which is A34's own condition, stated.)
 
-Run: python3 tools/dev/validate_climatology_restore.py (nonzero exit on any
+Run: python3 tests/oracles/validate_climatology_restore.py (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests and docs quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

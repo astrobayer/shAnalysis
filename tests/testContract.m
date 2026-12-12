@@ -115,7 +115,7 @@ end
 
 function testDeformationIDs(tc)
 % shSynthesisDeformation raised shSynthesis:* identifiers until v3.33.1,
-% so a caller could not catch by owner (CLAUDE.md A3). These are the
+% so a caller could not catch by owner (HANDOVER.md A3). These are the
 % identifiers it owns; the ERRORS block of the file documents the same two.
 g = randomField(10, 2020);
 z = zeros(11, 1);
@@ -2631,7 +2631,7 @@ verifyLessThan(testCase, info.areaFraction, 1);
 end
 
 function [C, S, GM, R] = wp3Coefficients()
-%WP3COEFFICIENTS The deterministic set tools/dev/validate_ellipsoid.py pins
+%WP3COEFFICIENTS The deterministic set tests/oracles/validate_ellipsoid.py pins
 %   against, rebuilt without an RNG so both languages hold the same numbers.
 nmax = 40;
 [n, m] = ndgrid(0:nmax, 0:nmax);

@@ -47,7 +47,7 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %   reaches a minimum, and then RISES again as the iteration begins to
 %   fit noise. Meanwhile the residual keeps shrinking, so "iterate until
 %   nothing changes" is precisely the wrong instruction - on the
-%   reference problem in tools/dev/validate_stopping.py the final
+%   reference problem in tests/oracles/validate_stopping.py the final
 %   solution is 361x worse than the best one, and a step-size tolerance
 %   of 1e-3 stops 89x past the optimum (1e-4 never triggers at all).
 %
@@ -123,7 +123,7 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %             applies it as two matrix products per order and iteration -
 %             the same map, its rounding reordered (4.7e-15 relative per
 %             step, 1.3e-15 after 160 iterations,
-%             tools/dev/validate_leakage_operator.py); it needs a ring
+%             tests/oracles/validate_leakage_operator.py); it needs a ring
 %             grid and a degree filter ("none" or "gauss<radiusKm>").
 %             "auto" takes the operator where it applies
 %             and its factors fit 2 GB (about nmax 500 on 1001 rings), and
@@ -174,7 +174,7 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
 %   mask. With an exact mask on a synthetic disc it recovers the truth
 %   to better than 1e-3; with no mask it converges more slowly and
 %   overshoots at the edges. Python-validated in
-%   tools/dev/validate_leakage.py (fixed point, zero-in/zero-out,
+%   tests/oracles/validate_leakage.py (fixed point, zero-in/zero-out,
 %   monotone residual, divergence bound).
 %
 %   Example
@@ -332,7 +332,7 @@ end
 % synthesis on every call, as before v6.2.0. "operator" builds F once, per
 % order, and applies it as two products per order: the same map, its
 % floating-point operations in another order. Measured in
-% tools/dev/validate_leakage_operator.py: 4.7e-15 relative per step,
+% tests/oracles/validate_leakage_operator.py: 4.7e-15 relative per step,
 % 1.3e-15 after 160 iterations. The private leakageChain builds it, for
 % gridScaling and leakageDataDriven as well.
 [F, algorithm, method] = leakageChain(opts.Algorithm, size(grid), latDeg, ...

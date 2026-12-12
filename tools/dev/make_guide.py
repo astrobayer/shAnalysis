@@ -6,7 +6,7 @@ at build time, so a release bump needs no edit here.
 Rebuilt after the original builder was lost; content reconstructed from the
 shipped Edition-2 PDF, updated for v2.4.2, with all display equations
 rendered as matplotlib mathtext (Computer Modern) images instead of the
-former flattened inline text. Figures live in tools/dev/guide_assets/ IN
+former flattened inline text. Figures live in docs/src/guide_assets/ IN
 THE REPO - they were lost once when the container path they used to be
 read from vanished, and were recovered from the shipped PDF.
 
@@ -41,8 +41,7 @@ OUT = os.environ.get("SHX_GUIDE_OUT",
                                   "shAnalysis_workflow_guide.pdf"))
 # figures live IN THE REPO (they were lost once when a container path
 # vanished; recovered from the shipped PDF and committed since v3.1.2)
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                      "guide_assets")
+ASSETS = os.path.join(_ROOT, "docs", "src", "guide_assets")
 EQDIR = "/tmp/guide_eq"
 os.makedirs(EQDIR, exist_ok=True)
 
@@ -1573,7 +1572,7 @@ story += [para("which for Slepian tapers is exactly G' (2.2e-15 in the "
                "oracle), so <font face='Courier'>regionalProject</font> "
                "generalises <font face='Courier'>slepianProject</font>. Only "
                "the grid points inside the buffered region are formed. "
-               "Measured in tools/dev/validate_regional_basis.py: the radial "
+               "Measured in tests/oracles/validate_regional_basis.py: the radial "
                "basis function against scipy's Legendre series to 1.2e-14, "
                "the projector's normal equations to 2e-11, and the Elbe "
                "polygon's area, 140 031 km<super>2</super>, against the mask "
@@ -1609,7 +1608,7 @@ story += [para("with t<sub>0</sub> = cos psi<sub>0</sub> and f<sub>n</sub> "
                "cap - and caps neither tile nor are orthogonal: a smooth 1 m "
                "layer projects to interior caps of median 1.02 m with a "
                "spread of 0.53 to 1.20 (nmax 30). Measured in "
-               "tools/dev/validate_regional_mascon.py: c<sub>n</sub> against "
+               "tests/oracles/validate_regional_mascon.py: c<sub>n</sub> against "
                "40-digit values to 4e-17, a column of T against scipy's "
                "Legendre series to 9.4e-14, the projector at a resolvable "
                "level to 1.1e-14.")]
@@ -1651,7 +1650,7 @@ story += [para("and on the SH basis it is, bit for bit, the model "
                "as well as Q, and in his simulation it made results worse, "
                "so both default to off. info.representation reports the "
                "share of the model's regional signal energy the basis "
-               "carries. Measured in tools/dev/validate_regional_process.py: "
+               "carries. Measured in tests/oracles/validate_regional_process.py: "
                "a VAR(1) simulated in an RBF basis is recovered through the "
                "whole pipeline within the sampling error over 60 seeds.")]
 story += code("""
@@ -1682,7 +1681,7 @@ story += [para("through the Cholesky factor of C (Woehnke et al. 2025, eq. A6). 
                "neqCombine contribution with l'Pl and the observation count, "
                "so several kinds of one epoch combine with variance "
                "components before they update the filter. Measured in "
-               "tools/dev/validate_regional_observations.py: the point design "
+               "tests/oracles/validate_regional_observations.py: the point design "
                "against the Legendre series of an RBF to 4e-15, the "
                "directional design against its analytic ECEF gradient to "
                "4e-10 (the oracle's own finite-difference floor), and the "
@@ -1726,7 +1725,7 @@ story += [para("with F = T for the output series, the EWH design at the "
                "In a closed loop with a known VAR(1) the basin-mean error is "
                "1.07 predicted sigmas (RMS over 60 seeds), the predicted "
                "sigma honest to within the error of the estimated model. "
-               "Measured in tools/dev/validate_regional_kalman.py.")]
+               "Measured in tests/oracles/validate_regional_kalman.py.")]
 story += code("""
 B = tsGrace.regionalBasis("Elbe", Type = "slepian", Threshold = 0.5);
 [tsK, out] = tsGrace.regionalKalman(B, ModelSeries = tsESM, kn = kn, QScale = 10);
@@ -1765,7 +1764,7 @@ story += [para("which is the test: exact to 5.6e-15. A basis built on an index "
                "the region grown by 300 km, helps without a background (1.04 "
                "against 1.20 cm) and costs in every seed with one, so it is "
                "not a chain option. Measured in "
-               "tools/dev/validate_regional_rcr.py.")]
+               "tests/oracles/validate_regional_rcr.py.")]
 story += code("""
 [tsK, out] = tsGrace.regionalKalman(B, ModelSeries = tsESM, kn = kn, ...
     Background = tsHydrologyModel);              % removed, filtered, restored
@@ -1780,7 +1779,7 @@ story += [para("The observation climatology the chains remove and restore "
                "three climatology strengths, and never more than 2% above "
                "leaving the climatology in the filter. The same option exists "
                "on kalmanChain; the default is unchanged. Measured in "
-               "tools/dev/validate_climatology_restore.py.")]
+               "tests/oracles/validate_climatology_restore.py.")]
 story += code("""
 [tsK, out] = tsGrace.regionalKalman(B, ModelSeries = tsESM, kn = kn, ...
     FitClimatology = "filtered");                % fit it to a first pass
@@ -1805,7 +1804,7 @@ story += [para("The design is the potential's gradient design along e at B "
                "data's own filtered call, and Cov belongs to the filtered data; "
                "rows left non-finite or outside Valid are dropped with their "
                "part of Cov. Checked against lgdToolbox's own forward models in "
-               "tools/dev/validate_regional_lgd.py: degrees 0 and 2 with C00 = 1 "
+               "tests/oracles/validate_regional_lgd.py: degrees 0 and 2 with C00 = 1 "
                "and C20 = -J2/sqrt(5) reproduce lgdReferenceJ2 to 1.7e-15 of "
                "|g| at the satellites, degree 0 its 50-digit Kepler pair to "
                "5.3e-16 of |g|, and degrees 2..30 agree with Cartesian "
@@ -1829,7 +1828,7 @@ story += [para("so the correlations of the estimated Q are kept; one block is "
                "predicted state m and covariance P,")]
 story += eq(r"-2\log L_t=\log\left|I+PN\right|+m^{\mathsf{T}}Nm-2m^{\mathsf{T}}b-u^{\mathsf{T}}\left(P^{-1}+N\right)^{-1}u+c_t,\quad u=b-Nm,")
 story += [para("where c_t = log|R| + l'R^-1 l is free of the model and is left "
-               "out. Checked in tools/dev/validate_regional_adaptive.py: the sum "
+               "out. Checked in tests/oracles/validate_regional_adaptive.py: the sum "
                "equals the dense joint Gaussian likelihood to 3.9e-15, gaps "
                "included; for one block its maximum is the EM fixed point of "
                "Shumway and Stoffer (1982) to 1.3e-8; with true factors (4, "
@@ -1859,7 +1858,7 @@ story += [para("rho the local practical range and tau set so that the pointwise 
                "Proj', the dynamics still from the model series) or StartCov, "
                "and QScale, QBlocks and EstimateQScale scale it: the block "
                "scales are the coarse form of a Sigma that varies in space. "
-               "Checked in tools/dev/validate_matern_prior.py: the stationary "
+               "Checked in tests/oracles/validate_matern_prior.py: the stationary "
                "series equals the closed form through the Legendre function of "
                "complex degree to 1.1e-14; constant fields give the Matern "
                "degree variances to 3.0e-14; with two hemispheres of different "
@@ -1888,7 +1887,7 @@ story += [para("Land mass with its sea-level fingerprint (v5.30.0)", "h3"),
                "mass, and each column's total mass is zero by construction. "
                "B.fingerprint.coreLandEWH * a is the region's mean land EWH, "
                "which regionalKalman returns as out.landMean with its sigma. "
-               "In the closed loop of tools/dev/validate_sea_level_basis.py "
+               "In the closed loop of tests/oracles/validate_sea_level_basis.py "
                "(Lmax 30, a box whose edge is the coast), the ocean response a "
                "coastal-masked basis ignores shifts its land mass by +5.7 to "
                "+6.6%. With the fingerprint the estimate is within 0.6% of what "
@@ -1911,7 +1910,7 @@ story += [para("Background-model error from release differences (v5.31.0)", "h3"
                "independent and of equal size, C = S_d / 2 (Structure full, "
                "diagonal or degree; Shrinkage toward the diagonal). "
                "regionalKalman's AddNoiseCov adds C to every epoch's noise. "
-               "Checked in tools/dev/validate_background_error.py: consistent "
+               "Checked in tests/oracles/validate_background_error.py: consistent "
                "to 0.064 with 4000 epochs. In a closed loop with a background "
                "error four times the formal variance at degrees 2-4, the "
                "formal-only filter is overconfident (z-rms 1.38). With C from "
@@ -1932,7 +1931,7 @@ story += [para("Ocean mass validated: the sea-level budget and bottom pressure (
                "the residual total - steric - mass with bias, trend, annual "
                "and semi-annual terms and an AR(1)-corrected sigma, and calls "
                "the budget closed when the residual trend is within two "
-               "sigma. In tools/dev/validate_ocean_validation.py a closed "
+               "sigma. In tests/oracles/validate_ocean_validation.py a closed "
                "budget with AR(1) noise is called closed in 92.8% of 400 "
                "seeds, and a 0.6 mm/yr gap is called open in all of them. "
                "shLowLevel.bprCompare takes one bottom-pressure recorder and "

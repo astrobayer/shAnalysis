@@ -32,7 +32,7 @@ The references are lgdToolbox's own forward models, re-implemented here:
            same operator called on the design alone misfits by the
            measured amount.
 
-Run: python3 tools/dev/validate_regional_lgd.py  (nonzero exit on any
+Run: python3 tests/oracles/validate_regional_lgd.py  (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

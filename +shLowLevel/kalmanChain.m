@@ -72,7 +72,7 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %   both observe the epoch; an epoch only TSB has is an epoch the process
 %   model alone would otherwise bridge. With the process model fixed this
 %   is the joint posterior of both series
-%   (tools/dev/validate_kalman_bridge.py CLAIM 1, 3.3e-14). The default
+%   (tests/oracles/validate_kalman_bridge.py CLAIM 1, 3.3e-14). The default
 %   grid (Epochs = []) is OBSIN's epochs plus every TSB epoch inside
 %   OBSIN's span that OBSIN lacks - the months shLowLevel.bridgeGaps
 %   fills. In the closed loop of that file (nmax 12, an 11-month gap, a
@@ -122,7 +122,7 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %            false, fits the climatology to that smoothed series at the
 %            output epochs, removes it from OBSIN, filters the residual and
 %            restores it - twice the cost. In the closed loop of
-%            tools/dev/validate_climatology_restore.py (noise rising to
+%            tests/oracles/validate_climatology_restore.py (noise rising to
 %            3 cm per coefficient at degree 30) the grid RMS is 14.5 cm
 %            with "observations", 0.89-1.96 cm with "filtered" and
 %            0.90-2.02 cm with Climatology = false; "filtered" is the better
@@ -268,7 +268,7 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 %       satellite data in near real-time, PhD thesis, TU Graz
 %       (Verlag der TU Graz 2020, doi:10.3217/978-3-85125-771-7).
 %
-%   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
+%   Numerics pre-validated in Python (tests/oracles/validate_kalman.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 20:10 UTC. FitClimatology: Claude (Opus 5.5), 2026-10-21

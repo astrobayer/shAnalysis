@@ -30,7 +30,7 @@ function [C, info] = maternCovariance(idx, opts)
 %   are truncated to the band limit, the discretisation error of this
 %   approach; for constant fields there is none.
 %
-%   Validated in tools/dev/validate_matern_prior.py: the stationary
+%   Validated in tests/oracles/validate_matern_prior.py: the stationary
 %   Legendre series equals the closed form d/dlambda [P_nu(-cos psi) /
 %   (4 sin(pi nu))], nu (nu + 1) = -kappa~^2, to 1.1e-14 (CLAIM 1);
 %   constant fields give the diagonal Matern degree variances to 3.0e-14

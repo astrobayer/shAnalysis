@@ -19,7 +19,7 @@ function rep = bprCompare(obp, station, opts)
 %     rms          sqrt(mean (o - g)^2)
 %     gain         sum o g / sum g^2, the slope of o on g
 %     ampRatio     std(g) / std(o)
-%   Validated in tools/dev/validate_ocean_validation.py CLAIM 4 (the
+%   Validated in tests/oracles/validate_ocean_validation.py CLAIM 4 (the
 %   conversion, the pixel across lon 0/360, the formulas to 1.1e-16).
 %
 %   Inputs

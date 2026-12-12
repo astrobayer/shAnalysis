@@ -32,7 +32,7 @@ checked against a route that does not share the code under test.
   CLAIM 5  the representation diagnostic is 1 for a series in the span of
            T and lies in (0, 1) for one that is not.
 
-Run: python3 tools/dev/validate_regional_process.py  (nonzero exit on any
+Run: python3 tests/oracles/validate_regional_process.py  (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

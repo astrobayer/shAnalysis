@@ -16,7 +16,7 @@ CLAIM 3  The GravIS TWS grid read by scipy.io.netcdf_file, a reader that
          land cells in the first and last epoch. PIN values for the
          MATLAB real-file test. Skipped when the file is not there.
 
-Run: python3 tools/dev/validate_readgrid.py
+Run: python3 tests/oracles/validate_readgrid.py
 Exit 0 when every claim holds.
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5), 2026-09-10.

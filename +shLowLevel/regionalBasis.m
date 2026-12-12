@@ -96,7 +96,7 @@ function B = regionalBasis(idx, region, opts)
 %   mean land EWH of each column over the unbuffered region, so the
 %   region's land mass change is coreLandEWH * a. The surface density
 %   uses kernelFactors' densities (5517 and 1000 kg/m^3), as mascon does.
-%   Validated in tools/dev/validate_sea_level_basis.py: the iterated solve
+%   Validated in tests/oracles/validate_sea_level_basis.py: the iterated solve
 %   equals a dense solve of the same equation to 7.5e-15, every column
 %   conserves mass to 1.2e-15 and the solve is linear to 8.0e-16; in a
 %   closed loop (Lmax 30, a Greenland-like box whose edge is the coast,
@@ -297,9 +297,9 @@ function B = regionalBasis(idx, region, opts)
 %     Reuter, R. (1982), Integralformeln der Einheitssphaere und
 %       harmonische Splinefunktionen, PhD thesis, RWTH Aachen.
 %
-%   Numerics pre-validated in Python (tools/dev/validate_regional_basis.py;
-%   the mascon type in tools/dev/validate_regional_mascon.py; Ocean in
-%   tools/dev/validate_sea_level_basis.py).
+%   Numerics pre-validated in Python (tests/oracles/validate_regional_basis.py;
+%   the mascon type in tests/oracles/validate_regional_mascon.py; Ocean in
+%   tests/oracles/validate_sea_level_basis.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-10-20; the mascon type 2026-10-23; Ocean 2026-11-06 (WP9 9h).

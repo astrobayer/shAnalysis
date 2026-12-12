@@ -20,7 +20,7 @@ the two lists below:
   BACKLOG     a numerical lane with no class route yet. It may only
               shrink: an entry that becomes reachable is a FINDING until
               it is deleted, so the list cannot go stale in the direction
-              that looks safe (the NO_BASELINE lesson, CLAUDE.md 6.3).
+              that looks safe (the NO_BASELINE lesson, HANDOVER.md 6.3).
 
 DELEGATES pins each WP7 method that calls a lane directly to that lane:
 the method must exist in its class and its code must call the lane.

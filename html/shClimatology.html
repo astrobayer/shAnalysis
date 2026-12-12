@@ -45,7 +45,7 @@ W<sub>t</sub> = (I + N<sub>t</sub>&Sigma;<sub>d</sub>)<sup>-1</sup>N<sub>t</sub>
 rank-deficient month enters as it is. With &Sigma;<sub>d</sub> = 0 it is the generalized least-squares fit of
 the solutions with their full covariances.</p>
 <p>The gain depends on how the noise changes from month to month. In the closed loop of
-<code class="inline">tools/dev/validate_neq_climatology.py</code>, where the direction of the stripes changes
+<code class="inline">tests/oracles/validate_neq_climatology.py</code>, where the direction of the stripes changes
 every month, the trend error is 0.44 of an equal-weight fit's (0.66 when weighting by the formal sigmas),
 and the trend sigma is honest only with &Sigma;<sub>d</sub> given. When the covariance has the same shape
 every month the gain is nil, because GLS with identical regressors and a time-invariant correlation is a

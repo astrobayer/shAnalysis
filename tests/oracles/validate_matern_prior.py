@@ -47,7 +47,7 @@ Claims, each bound written before its run:
            series of a stationary process in every seed, and below that
            of the stationary prior of the mean parameters in every seed
 
-Run: python3 tools/dev/validate_matern_prior.py   (numpy, mpmath)
+Run: python3 tests/oracles/validate_matern_prior.py   (numpy, mpmath)
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 2026-11-06.

@@ -19,7 +19,7 @@ function [clim, info] = neqClimatology(neqs, opts)
 %   squares fit of the solutions x_t = N_t^-1 b_t with their full
 %   covariances; with Sigma_d it is the Schur reduction of the joint
 %   normal equation in theta and every delta_t
-%   (tools/dev/validate_neq_climatology.py CLAIMs 1-3, 1.0e-15 to
+%   (tests/oracles/validate_neq_climatology.py CLAIMs 1-3, 1.0e-15 to
 %   1.8e-14 relative).
 %
 %   What it buys, measured on synthetic data in that file (CLAIM 4,

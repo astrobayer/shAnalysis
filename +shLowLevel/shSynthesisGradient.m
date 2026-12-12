@@ -148,7 +148,7 @@ function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, opts)
 %     Holmes & Featherstone (2002), J Geod 76 - the Legendre recursion
 %     whose exact latitude derivative shLowLevel.legendreALFDeriv carries.
 %
-%   Python-validated before implementation (tools/dev/validate_gradient.py):
+%   Python-validated before implementation (tests/oracles/validate_gradient.py):
 %   all three components against 5-point finite differences of an
 %   independent scalar synthesis at 1e-12 (the difference floor), the
 %   radial identities d(potential)/dr = -gravity_disturbance and

@@ -176,7 +176,7 @@ function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
 %       influence of ENSO on global terrestrial water storage using
 %       GRACE, Geophys. Res. Lett. 39, L16705, doi:10.1029/2012GL052495
 %       - the Hilbert phase estimator.
-%     Python-validated in tools/dev/validate_leakage_datadriven.py: the
+%     Python-validated in tests/oracles/validate_leakage_datadriven.py: the
 %       decomposition closes to 4e-15, the phase measure/shift pair are
 %       mutual inverses to 7e-15 deg, and a closed loop removes 63% of
 %       the filtering damage. testCorrectness measures 55.3% on its own

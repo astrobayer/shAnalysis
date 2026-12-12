@@ -572,7 +572,7 @@ def main():
         sys.exit(1)
     print("help_audit: 0 findings - all public help complete "
           "(struct outputs: %d field lists verified against the source, "
-          "%d delegated, %d still prose - see CLAUDE.md A12)"
+          "%d delegated, %d still prose - see HANDOVER.md A12)"
           % (STRUCT_STATS["listed"], STRUCT_STATS["delegated"],
              STRUCT_STATS["prose"]))
 

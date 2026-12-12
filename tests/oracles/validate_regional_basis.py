@@ -4,7 +4,7 @@
 Independent numpy/scipy port of the regional basis that
 shLowLevel.regionalBasis, shLowLevel.regionalProject and
 shLowLevel.readBasin implement, written BEFORE the MATLAB code
-(CLAUDE.md section 2). Every claim is checked against a route that does
+(HANDOVER.md section 2). Every claim is checked against a route that does
 not share the code under test:
 
   CLAIM 0  node grids. The icosahedral grid of frequency f = j + 1 has
@@ -30,7 +30,7 @@ not share the code under test:
            refined; a basin crossing lon 0 (Loire) and a ring around the
            south pole are inside where they should be.
 
-Run: python3 tools/dev/validate_regional_basis.py   (nonzero exit on any
+Run: python3 tests/oracles/validate_regional_basis.py   (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
