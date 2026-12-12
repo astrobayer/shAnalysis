@@ -20,7 +20,7 @@ second is the one that matters scientifically:
               trend - and a comment saying so is worth less than a
               number.
 
-Run: python3 tools/dev/validate_gia_sigma.py
+Run: python3 tests/oracles/validate_gia_sigma.py
 Nonzero exit if either claim fails.
 
 Developed by Matthias Weigelt with the help of Claude, 2026-09-09.

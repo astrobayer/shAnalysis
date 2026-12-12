@@ -45,7 +45,7 @@ climatology fitted to noisy observations is restored through T Proj c
 unfiltered, so its noise comes back - with this fixture's noise, which
 rises to 3 cm per coefficient at degree 30, it dominates the error.
 
-Run: python3 tools/dev/validate_regional_rcr.py  (nonzero exit on any
+Run: python3 tests/oracles/validate_regional_rcr.py  (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests and docs quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

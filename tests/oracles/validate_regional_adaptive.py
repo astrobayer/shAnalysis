@@ -42,7 +42,7 @@ likelihood of one epoch is, up to log|R| + l'R^-1 l (free of alpha),
            Proj cf(T S T') Proj'; Proj T = I makes it the identity when cf
            is, and congruence keeps it positive semidefinite.
 
-Run: python3 tools/dev/validate_regional_adaptive.py  (nonzero exit on any
+Run: python3 tests/oracles/validate_regional_adaptive.py  (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

@@ -1,5 +1,23 @@
 # Changelog
 
+## [13.0.1] - 2026-12-12 - The common repository layout
+
+A PATCH: the file layout every astrobayer toolbox shares (ci-admin
+`docs/REPO_LAYOUT.md`; Matthias, 2026-12-12: "Consolidate the file structure
+of each repo. They should be similar for easy orientation"). No function,
+option or error identifier changes; the root classes stay at the root.
+
+### Changed
+- The single point of truth is `HANDOVER.md` (the former `CLAUDE.md`);
+  `CLAUDE.md` is now the short session entry (commands, layout).
+- `NOTICE` is `THIRD_PARTY_NOTICES.md`.
+- The Python oracles `tools/dev/validate_*.py` and `regional_oracle_lib.py` are
+  in `tests/oracles/` (the duplicate `tools/validate_poletide.py` is removed).
+- `tools/dev/RECORD.md`, `HANDOVER_shAnalysis_RETIRED.md`, `numerics_review/`
+  and `readability_review/` are in `docs/dev/`; the guide's figures
+  (`guide_assets/`) are in `docs/src/`.
+- The README opens with Install, Tests, Data, Layout, Documentation and Licence.
+
 ## [13.0.0] - 2026-12-11 - One setup, one test entry point, absolute paths
 
 A MAJOR release: the setup, the test entry point and the data handling

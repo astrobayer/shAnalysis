@@ -13,7 +13,7 @@ Every page carries every section; a section with nothing to say says so,
 because a missing section and an empty one are different claims.
 
 Two WP6 premises did not survive measurement and are recorded in
-CLAUDE.md rather than papered over:
+HANDOVER.md rather than papered over:
   - per-entity Version History from CHANGELOG.md by name match: the
     pre-registered bar was a match rate > 80%. A loose match reaches 81%
     but matches `filter` against releases that never mention it; a match

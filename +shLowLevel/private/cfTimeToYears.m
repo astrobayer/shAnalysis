@@ -12,7 +12,7 @@ function [yrs, msg] = cfTimeToYears(tRaw, units)
 %   each caller raises under its own identifier. It is the one place the
 %   toolbox reads a CF time axis - shLowLevel.readMascon and
 %   shLowLevel.readGrid both call it, because two parsers of one fact
-%   drift apart (CLAUDE.md, A17). readMascon's own pattern accepted two-
+%   drift apart (HANDOVER.md, A17). readMascon's own pattern accepted two-
 %   digit months only, and so refused GravIS files.
 %
 %   Inputs

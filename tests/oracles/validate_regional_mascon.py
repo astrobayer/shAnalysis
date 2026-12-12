@@ -3,7 +3,7 @@
 
 Independent numpy/scipy port of the mascon basis that
 shLowLevel.regionalBasis(..., Type = "mascon") implements, written
-BEFORE the MATLAB code (CLAUDE.md section 2).
+BEFORE the MATLAB code (HANDOVER.md section 2).
 
 A mascon k is a spherical cap of angular radius psi0 centred on the node
 x_k, carrying a uniform layer of 1 m equivalent water height. Its
@@ -47,7 +47,7 @@ c_n / ((2n+1) f_n). Its coefficients a are the caps' EWH in metres.
            EWH near 1 in the interior - measured, so that the help can
            say what a mascon coefficient means for a smooth load.
 
-Run: python3 tools/dev/validate_regional_mascon.py   (nonzero exit on any
+Run: python3 tests/oracles/validate_regional_mascon.py   (nonzero exit on any
 failed claim; prints the numbers the MATLAB tests quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

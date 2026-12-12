@@ -225,7 +225,7 @@ methods
         %   tested as a third option and rejected: it never won and lost by
         %   4x across the 2017-2018 mission gap, because the two epochs
         %   bracketing a gap each collect half a year of weight
-        %   (tools/dev/validate_meanperiod.py holds the measured table).
+        %   (tests/oracles/validate_meanperiod.py holds the measured table).
         %
         %   The epoch attached to G is the epoch centroid of the averaged
         %   months for "arithmetic" - which is the epoch that estimator
@@ -727,7 +727,7 @@ methods
         %   it. The offset is FIXED, so the model gains no free
         %   parameters - it only gains the ability to fit both spans.
         %   Ignoring it mis-estimates the amplitude badly (validated in
-        %   tools/dev/validate_alias.py: 0.41 error on a unit-scale
+        %   tests/oracles/validate_alias.py: 0.41 error on a unit-scale
         %   synthetic). On a series that lies entirely on one side of
         %   SplitEpoch the offset has no effect.
         %

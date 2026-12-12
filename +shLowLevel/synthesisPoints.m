@@ -50,7 +50,7 @@ function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
 %
 %   Clenshaw is not bitwise, and cannot be: it sums the same terms in a
 %   different order. It is validated against the direct path and against
-%   a 60-digit reference in tools/dev/validate_points_clenshaw.py; both
+%   a 60-digit reference in tests/oracles/validate_points_clenshaw.py; both
 %   paths land within a few tens of eps of the truth and neither
 %   dominates the other.
 %

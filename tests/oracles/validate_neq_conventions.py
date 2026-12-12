@@ -40,7 +40,7 @@ Claims, bounds written before their run:
            C20 difference of the two real solutions before and after the
            tide conversion with the given dC - printed, not claimed.
 
-Run: python3 tools/dev/validate_neq_conventions.py [gfz.snx itsg.snx]
+Run: python3 tests/oracles/validate_neq_conventions.py [gfz.snx itsg.snx]
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 2026-11-19.

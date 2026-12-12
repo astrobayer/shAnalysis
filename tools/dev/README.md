@@ -75,7 +75,7 @@ python3 tools/dev/make_guide.py      # api_data -> docs/..._guide.pdf
 
 ## Guide figures
 
-`tools/dev/guide_assets/` holds the ten figures the guide embeds. They
+`docs/src/guide_assets/` holds the ten figures the guide embeds. They
 live in the repository on purpose: they were previously read from a
 container path that did not survive a session, which meant the shipped
 PDF could not be rebuilt by anyone. `make_figs.py` regenerates three of

@@ -45,7 +45,7 @@ Claims, bounds written before their run unless stated:
   CLAIM 6  the projector of the fingerprint basis reproduces its own
            coefficients: Proj T2 = I to 1e-8 where the rank is full
 
-Run: python3 tools/dev/validate_sea_level_basis.py   (numpy)
+Run: python3 tests/oracles/validate_sea_level_basis.py   (numpy)
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 2026-11-06.

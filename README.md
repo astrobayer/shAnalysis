@@ -27,6 +27,183 @@ units, latitude convention and provenance so that any renderer - or a
 plain `imagesc` - can draw it honestly. Only the two drawing entry
 points ask for geoMap, and they say so before doing any work.
 
+## Install
+
+```matlab
+cd shAnalysis
+setup_shAnalysis                                  % the path (saved), the doc index, the data instructions
+setup_shAnalysis(Save = false, Docs = false)      % this session only
+setup_shAnalysis(DataPool = "E:/DATAPOOL")        % also [ok] / [missing] per product
+```
+
+The setup downloads and stores nothing; [Data](#data) says what to place where.
+
+## Tests
+
+```matlab
+runTest_shAnalysis                                    % the fast tier
+r = runTest_shAnalysis("deep", DataPool = "E:/DATAPOOL");   % fast, realdata, speed
+% from a shell: matlab -batch "runTest_shAnalysis(Exit = true)"
+```
+
+`runTest_shAnalysis` is the one test entry point (v13.0.0; `runAllTests`
+until then). It calls `setup_shAnalysis(Save = false, Docs = false)`
+itself and restores the MATLAB path and `DATAPOOL` afterwards. The
+complete console output plus a per-test table always land in
+`tests/runTest_shAnalysis_results.txt` (fixed name, overwritten) - upload
+that file for review; pasted console text gets truncated.
+
+Every pull request runs the **fast** tier: only the excerpts committed in
+`tests/data/excerpts`, never the network or a data pool (`DATAPOOL` is
+cleared for the run), in five minutes or less. **deep** adds the
+**realdata** tier, which reads the pool given as `DataPool` (else
+`DATAPOOL`), and the **speed** tier, which runs the budgets, benchmarks
+and studies serially; `tests/shxTestTier.m` is the one list. A realdata
+test whose product is absent reports as *filtered*, with what it needs,
+never as passed. No variable but `DATAPOOL` and no preference names a
+data location:
+
+| Test | Needs | Reads, below the pool |
+|---|---|---|
+| `testPublishedTrendOnARealSeries` | the ITSG monthly series, > 24 epochs | `GravityField/series/itsg/<release>/monthly/monthly_n96` |
+| `testMasconReaderOnARealFile` | a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC | the first `.nc` in `GravityField/mascon` |
+| `testReadGridOnTheGravISGrid` | the GravIS Level-3 TWS grid | `GravityField/GravIS` |
+| `testGravisChainsRealData` | the GravIS folder, the COST-G GSM series and the DDK binaries | `GravityField/GravIS`, `GravityField/series/02_COST-G__COST-G_Grace-Grace-FO_RL02.1`, `GravityField/DDK` |
+| `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions and the ITSG series | `EarthRotation/ESMGFZ/HAM`, `EarthRotation/ESMGFZ/SLAM` |
+| `testBridgeGapsAgainstGRACE` | the HLSST series HLSST_SLR_COMB2023s and the ITSG series | `GravityField/series/03_other_QuantumFrontiers_HLSST_SLR_COMB2023s` |
+| `testRestoreCSRGADRealData` | CSR RL06.3 GSM and GAD files of 2019 | `GravityField/series/01_GRACE_CSR_CSR_Release_06.3__GFO_` |
+| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `GravityField/series/itsg/<release>/monthly/normals_SINEX/monthly_n<96\|120>` |
+| `testUserSuppliedDDKFiles`, `testRealDDKWbdBinaryFullFile` | the released DDK filters (Lmax 120) | `GravityField/DDK` |
+
+One speed-tier test needs no data, only time and memory:
+`testRegionalClosedLoopAtFullSize` (testRobustness, v5.27.2) runs the
+regional Kalman filter's closed loop at full size - one full SH normal
+matrix per month, carried into an RBF basis of the Elbe - and logs memory
+and wall time per degree to `tests/closedloop_log.csv`. Switch it on with
+`SHX_CLOSEDLOOP_NMAX` (e.g. `"60,96"`); on CI, run the workflow by hand
+with the tier `deep` and the input `closed_loop_nmax`.
+`tools/dev/closed_loop_budget.py` prints what it should find.
+
+They exist because the fixture suite cannot see the class of failure that
+only appears on real data of real length - three bugs surfaced the first
+time the toolbox ran against a full 24-year series.
+
+Five suites run: numerical correctness, API contract, robustness,
+**science** (regression against values published outside this toolbox -
+defining constants, load Love numbers, the closed-form EWH kernel,
+geocentre amplitudes) and performance (speed budgets measured per
+machine, deep tier only).
+
+## Data
+
+`shLowLevel.downloadData` downloads the products its column names into
+the pool you name; the others you download yourself. `setup_shAnalysis`
+prints the folder below the pool each goes to (`docs/DATA_POOL.md`
+section 6.1).
+
+```matlab
+pool = "E:/DATAPOOL";
+shLowLevel.downloadData("all", DataPool = pool);         % every product below; again = update
+shLowLevel.downloadData("itsg", "all", DataPool = pool); % every ITSG month at n96
+shLowLevel.downloadData("tn", Update = true, DataPool = pool);   % TN-13/TN-14 grow monthly
+R = shLowLevel.downloadData("all", Check = true, DataPool = pool);  % missing or out of date
+shLowLevel.downloadData("ddk", 3, DataPool = pool);
+T = shLowLevel.downloadData("icgem", List = true);   % the ICGEM series
+```
+
+| What | Where | Read by | `downloadData` |
+|---|---|---|---|
+| ITSG monthly / daily solutions | ftp.tugraz.at/pub/ITSG/GRACE | `shSeries.fromFolder`, `shCoefficients.read` | `"itsg"` |
+| ICGEM static models and time series | icgem.gfz.de | `shCoefficients.read`, `shSeries.fromFolder` | `"icgem"` (series) |
+| TN-13 (degree 1), TN-14 (C20/C30) | GFZ ISDC technical notes | `shLowLevel.readTN13`, `readTN14` | `"tn"` |
+| DDK filter matrices | github.com/strawpants/GRACE-filter | `shLowLevel.readDDK` | `"ddk"` |
+| Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` | `"loveNumbers"` |
+| GravIS Level-2B tables (GIA included), basins, Level-3 grids | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid`, the GravIS chains | `"gravis"` |
+| CSR RL06.3 mascon grid (JPL, GSFC: Earthdata login, by hand) | download.csr.utexas.edu | `shLowLevel.readMascon` | `"mascon"` |
+| AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shSeries.read`, the ocean chains | `"gax"` |
+| ITSG monthly SINEX normals and background models | ftp.tugraz.at/pub/ITSG/GRACE | `shLowLevel.readSINEX` | |
+| HLSST + SLR series for the mission gap | icgem.gfz.de | `shSeries.fromFolder`, `ts.bridgeGaps` | `"icgem"` |
+| ESMGFZ angular momentum functions | esmdata.gfz.de | the excitation check | |
+
+**On COST-G covariances.** COST-G publishes its combined *solutions*
+through ICGEM, and combines on the normal-equation level internally, but
+does not distribute per-month SINEX normal equations or covariance
+matrices as a public product - Dahle et al. (2025) note the
+variance-covariance information is not available for the combined
+solutions. There is therefore no COST-G SINEX product to read. For a
+full covariance use **ITSG**, which does publish monthly SINEX normal
+equations (`shLowLevel.readSINEX`), or the GravIS **VDK-filtered**
+Level-2B products if what you want is the filtered result rather than
+the covariance itself.
+
+## Layout
+
+The common layout of every astrobayer toolbox (ci-admin `docs/REPO_LAYOUT.md`), with
+one exception: the three classes, `demo_shAnalysis`, `Contents.m` and `demos.xml` sit at
+the root by design, outside the package.
+
+```
+shAnalysis/
+  shCoefficients.m   one coefficient set (value class, immutable)
+  shSeries.m         time series of coefficient sets
+  shClimatology.m    bias/trend/annual/semi-annual model
+  +shLowLevel/       numerical internals (stable, package-qualified)
+  setup_shAnalysis.m THE setup: the path, saved; the doc search index;
+                     where to get the data (downloads and stores nothing)
+  runTest_shAnalysis.m  THE test entry point: "fast" (default), "deep"
+  demo_shAnalysis.m  16 selectable demonstration cases
+  Contents.m         product line and version (help shAnalysis)
+  CHANGELOG.md       every release with its reasoning
+  HANDOVER.md        the single point of truth: status, decisions, work packages
+  CLAUDE.md          the session entry: commands, layout
+  LICENSE, THIRD_PARTY_NOTICES.md, CITATION.cff, info.xml, demos.xml
+  data/gravis/       GravIS correction tables, frozen (committed; the
+                     only data in the toolbox - downloads go to the pool)
+  docs/              DATA_POOL.md, apiExamples.json; the guide PDF when built
+                     locally; src/guide_assets (the guide's figures); dev/
+                     (RECORD.md, the reviews, the retired handover)
+  html/              doc pages for MATLAB's `doc` browser (html/ref/:
+                     one generated page per public entity)
+  tests/             correctness / contract / robustness / science /
+                     performance; tests/data/excerpts holds the small
+                     real-data excerpts (1.0 MB) the tests read, cut by
+                     tests/data/make_excerpts.m and recorded with source,
+                     licence and SHA-256 in tests/data/SOURCES.json
+                     (attribution in THIRD_PARTY_NOTICES.md); tests/shxTestTier.m names
+                     the realdata and speed tiers; tests/oracles holds the
+                     Python oracles (validate_*.py)
+  tools/             CI gates; tools/dev/ the doc generators and the
+                     repository checks (see its README)
+```
+
+## Documentation
+
+- **The workflow & theory guide (PDF)** is **not committed to the
+  repository**; since v5.24.1 CI builds it on every run and attaches it to
+  every [GitHub release](https://github.com/astrobayer/shAnalysis/releases).
+  The newest one is always at
+  **[releases/latest/download/shAnalysis_workflow_guide.pdf](https://github.com/astrobayer/shAnalysis/releases/latest/download/shAnalysis_workflow_guide.pdf)**.
+  It covers the processing chain, filter theory, uncertainty propagation,
+  the Kalman and regional chains, worked recipes, and a chapter reproducing
+  the GravIS Greenland series step by step. To build it from a checkout:
+  `pip install -r tools/dev/guide-requirements.txt`, then
+  `python3 tools/dev/make_guide.py`, which writes
+  `docs/shAnalysis_workflow_guide.pdf` (left untracked on purpose).
+- **MATLAB help.** Every public function and method carries a help block
+  with typed inputs and outputs; `doc` opens the pages in `html/` - a
+  reference page per entity under `html/ref/`, narrative pages for the
+  chains and the theory (`setup_shAnalysis(Docs=true)` builds the search
+  index).
+- **API reference.** `html/apiReference.html`, generated from the help
+  blocks, with an executable example per function.
+- **Live Scripts.** `shLowLevel.makeTutorials` writes them;
+  `demo_shAnalysis` runs 16 selectable demonstration cases.
+
+## Licence
+
+See [LICENSE](LICENSE); third-party material and its terms in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## What it covers
 
 - **Reading.** GFC, SHM (GravIS Level-2B), SINEX normal equations,
@@ -117,59 +294,6 @@ New numerics are pre-validated by an independent numpy oracle committed
 in the same release (`tools/dev/validate_*.py`), and the MATLAB suite
 runs on every pull request on a self-hosted R2026a runner.
 
-## Documentation
-
-- **The workflow & theory guide (PDF)** is **not committed to the
-  repository**; since v5.24.1 CI builds it on every run and attaches it to
-  every [GitHub release](https://github.com/astrobayer/shAnalysis/releases).
-  The newest one is always at
-  **[releases/latest/download/shAnalysis_workflow_guide.pdf](https://github.com/astrobayer/shAnalysis/releases/latest/download/shAnalysis_workflow_guide.pdf)**.
-  It covers the processing chain, filter theory, uncertainty propagation,
-  the Kalman and regional chains, worked recipes, and a chapter reproducing
-  the GravIS Greenland series step by step. To build it from a checkout:
-  `pip install -r tools/dev/guide-requirements.txt`, then
-  `python3 tools/dev/make_guide.py`, which writes
-  `docs/shAnalysis_workflow_guide.pdf` (left untracked on purpose).
-- **MATLAB help.** Every public function and method carries a help block
-  with typed inputs and outputs; `doc` opens the pages in `html/` - a
-  reference page per entity under `html/ref/`, narrative pages for the
-  chains and the theory (`setup_shAnalysis(Docs=true)` builds the search
-  index).
-- **API reference.** `html/apiReference.html`, generated from the help
-  blocks, with an executable example per function.
-- **Live Scripts.** `shLowLevel.makeTutorials` writes them;
-  `demo_shAnalysis` runs 16 selectable demonstration cases.
-
-## Layout
-
-```
-shAnalysis/
-  shCoefficients.m   one coefficient set (value class, immutable)
-  shSeries.m         time series of coefficient sets
-  shClimatology.m    bias/trend/annual/semi-annual model
-  +shLowLevel/       numerical internals (stable, package-qualified)
-  setup_shAnalysis.m THE setup: the path, saved; the doc search index;
-                     where to get the data (downloads and stores nothing)
-  runTest_shAnalysis.m  THE test entry point: "fast" (default), "deep"
-  demo_shAnalysis.m  16 selectable demonstration cases
-  Contents.m         product line and version (help shAnalysis)
-  CHANGELOG.md       every release with its reasoning
-  data/gravis/       GravIS correction tables, frozen (committed; the
-                     only data in the toolbox - downloads go to the pool)
-  docs/              apiExamples.json; the guide PDF when built locally
-  html/              doc pages for MATLAB's `doc` browser (html/ref/:
-                     one generated page per public entity)
-  tests/             correctness / contract / robustness / science /
-                     performance; tests/data/excerpts holds the small
-                     real-data excerpts (1.0 MB) the tests read, cut by
-                     tests/data/make_excerpts.m and recorded with source,
-                     licence and SHA-256 in tests/data/SOURCES.json
-                     (attribution in NOTICE); tests/shxTestTier.m names
-                     the realdata and speed tiers
-  tools/             CI gates; tools/dev/ the doc generators and the
-                     Python oracles (see its README)
-```
-
 ## Quick start
 
 ```matlab
@@ -214,62 +338,6 @@ avg = tsF.basinAverage(B, Deconvolve=true, Op=op);   % unbiased basin series
 tsm = shSeries.fromFolder(esmFolder);           % a model series: the process
 [tsK, rep] = dts.kalman(ModelSeries = tsm - tsm.mean);   % Kalman filter + smoother
 ```
-
-## Running the tests
-
-```matlab
-runTest_shAnalysis                                    % the fast tier
-r = runTest_shAnalysis("deep", DataPool = "E:/DATAPOOL");   % fast, realdata, speed
-% from a shell: matlab -batch "runTest_shAnalysis(Exit = true)"
-```
-
-`runTest_shAnalysis` is the one test entry point (v13.0.0; `runAllTests`
-until then). It calls `setup_shAnalysis(Save = false, Docs = false)`
-itself and restores the MATLAB path and `DATAPOOL` afterwards. The
-complete console output plus a per-test table always land in
-`tests/runTest_shAnalysis_results.txt` (fixed name, overwritten) - upload
-that file for review; pasted console text gets truncated.
-
-Every pull request runs the **fast** tier: only the excerpts committed in
-`tests/data/excerpts`, never the network or a data pool (`DATAPOOL` is
-cleared for the run), in five minutes or less. **deep** adds the
-**realdata** tier, which reads the pool given as `DataPool` (else
-`DATAPOOL`), and the **speed** tier, which runs the budgets, benchmarks
-and studies serially; `tests/shxTestTier.m` is the one list. A realdata
-test whose product is absent reports as *filtered*, with what it needs,
-never as passed. No variable but `DATAPOOL` and no preference names a
-data location:
-
-| Test | Needs | Reads, below the pool |
-|---|---|---|
-| `testPublishedTrendOnARealSeries` | the ITSG monthly series, > 24 epochs | `GravityField/series/itsg/<release>/monthly/monthly_n96` |
-| `testMasconReaderOnARealFile` | a real mascon product: CSR (no login), GSFC, or JPL PO.DAAC | the first `.nc` in `GravityField/mascon` |
-| `testReadGridOnTheGravISGrid` | the GravIS Level-3 TWS grid | `GravityField/GravIS` |
-| `testGravisChainsRealData` | the GravIS folder, the COST-G GSM series and the DDK binaries | `GravityField/GravIS`, `GravityField/series/02_COST-G__COST-G_Grace-Grace-FO_RL02.1`, `GravityField/DDK` |
-| `testExcitationAgainstESMGFZ` | the ESMGFZ angular momentum functions and the ITSG series | `EarthRotation/ESMGFZ/HAM`, `EarthRotation/ESMGFZ/SLAM` |
-| `testBridgeGapsAgainstGRACE` | the HLSST series HLSST_SLR_COMB2023s and the ITSG series | `GravityField/series/03_other_QuantumFrontiers_HLSST_SLR_COMB2023s` |
-| `testRestoreCSRGADRealData` | CSR RL06.3 GSM and GAD files of 2019 | `GravityField/series/01_GRACE_CSR_CSR_Release_06.3__GFO_` |
-| `testUserSuppliedSINEXFiles` | ITSG monthly SINEX files | `GravityField/series/itsg/<release>/monthly/normals_SINEX/monthly_n<96\|120>` |
-| `testUserSuppliedDDKFiles`, `testRealDDKWbdBinaryFullFile` | the released DDK filters (Lmax 120) | `GravityField/DDK` |
-
-One speed-tier test needs no data, only time and memory:
-`testRegionalClosedLoopAtFullSize` (testRobustness, v5.27.2) runs the
-regional Kalman filter's closed loop at full size - one full SH normal
-matrix per month, carried into an RBF basis of the Elbe - and logs memory
-and wall time per degree to `tests/closedloop_log.csv`. Switch it on with
-`SHX_CLOSEDLOOP_NMAX` (e.g. `"60,96"`); on CI, run the workflow by hand
-with the tier `deep` and the input `closed_loop_nmax`.
-`tools/dev/closed_loop_budget.py` prints what it should find.
-
-They exist because the fixture suite cannot see the class of failure that
-only appears on real data of real length - three bugs surfaced the first
-time the toolbox ran against a full 24-year series.
-
-Five suites run: numerical correctness, API contract, robustness,
-**science** (regression against values published outside this toolbox -
-defining constants, load Love numbers, the closed-form EWH kernel,
-geocentre amplitudes) and performance (speed budgets measured per
-machine, deep tier only).
 
 ## Selected headlines (v3.0.0 - v5.27.0)
 
@@ -403,48 +471,6 @@ test suite (its list is in `.github/workflows/ci.yml`); `tools/doc_sync_audit.py
 the workflow guide against the source and against each other - every
 documented call is contract-checked, including option value *types*.
 
-## Data sources
-
-`shLowLevel.downloadData` downloads the products its column names into
-the pool you name; the others you download yourself. `setup_shAnalysis`
-prints the folder below the pool each goes to (`docs/DATA_POOL.md`
-section 6.1).
-
-```matlab
-pool = "E:/DATAPOOL";
-shLowLevel.downloadData("all", DataPool = pool);         % every product below; again = update
-shLowLevel.downloadData("itsg", "all", DataPool = pool); % every ITSG month at n96
-shLowLevel.downloadData("tn", Update = true, DataPool = pool);   % TN-13/TN-14 grow monthly
-R = shLowLevel.downloadData("all", Check = true, DataPool = pool);  % missing or out of date
-shLowLevel.downloadData("ddk", 3, DataPool = pool);
-T = shLowLevel.downloadData("icgem", List = true);   % the ICGEM series
-```
-
-| What | Where | Read by | `downloadData` |
-|---|---|---|---|
-| ITSG monthly / daily solutions | ftp.tugraz.at/pub/ITSG/GRACE | `shSeries.fromFolder`, `shCoefficients.read` | `"itsg"` |
-| ICGEM static models and time series | icgem.gfz.de | `shCoefficients.read`, `shSeries.fromFolder` | `"icgem"` (series) |
-| TN-13 (degree 1), TN-14 (C20/C30) | GFZ ISDC technical notes | `shLowLevel.readTN13`, `readTN14` | `"tn"` |
-| DDK filter matrices | github.com/strawpants/GRACE-filter | `shLowLevel.readDDK` | `"ddk"` |
-| Load and deformation Love numbers (GROOPS set) | ftp.tugraz.at/pub/ITSG/groops | `shLowLevel.readLoveNumbers` | `"loveNumbers"` |
-| GravIS Level-2B tables (GIA included), basins, Level-3 grids | gravis.gfz.de, ISDC | `shLowLevel.readSHM`, `shLowLevel.readGrid`, the GravIS chains | `"gravis"` |
-| CSR RL06.3 mascon grid (JPL, GSFC: Earthdata login, by hand) | download.csr.utexas.edu | `shLowLevel.readMascon` | `"mascon"` |
-| AOD1B monthly means (GAA/GAB/GAC/GAD) | ICGEM / GFZ | `shSeries.read`, the ocean chains | `"gax"` |
-| ITSG monthly SINEX normals and background models | ftp.tugraz.at/pub/ITSG/GRACE | `shLowLevel.readSINEX` | |
-| HLSST + SLR series for the mission gap | icgem.gfz.de | `shSeries.fromFolder`, `ts.bridgeGaps` | `"icgem"` |
-| ESMGFZ angular momentum functions | esmdata.gfz.de | the excitation check | |
-
-**On COST-G covariances.** COST-G publishes its combined *solutions*
-through ICGEM, and combines on the normal-equation level internally, but
-does not distribute per-month SINEX normal equations or covariance
-matrices as a public product - Dahle et al. (2025) note the
-variance-covariance information is not available for the combined
-solutions. There is therefore no COST-G SINEX product to read. For a
-full covariance use **ITSG**, which does publish monthly SINEX normal
-equations (`shLowLevel.readSINEX`), or the GravIS **VDK-filtered**
-Level-2B products if what you want is the filtered result rather than
-the covariance itself.
-
 ## History
 
 Releases before v3.0.0 are described in the CHANGELOG. v3.0.0 was a
@@ -457,7 +483,7 @@ classes.
 ## Citing
 
 See [CITATION.cff](CITATION.cff). The committed third-party test
-excerpts and their licences are listed in [NOTICE](NOTICE) and
+excerpts and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
 `tests/data/excerpts/README.md`.
 
 Developed by Matthias Weigelt with the help of Claude.

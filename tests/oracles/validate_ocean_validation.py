@@ -25,7 +25,7 @@ Claims, bounds written before their run:
            correlation, the gain and the RMS equal their formulas to
            1e-12 on a synthetic station
 
-Run: python3 tools/dev/validate_ocean_validation.py   (numpy)
+Run: python3 tests/oracles/validate_ocean_validation.py   (numpy)
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 2026-11-12.

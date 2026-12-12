@@ -9,7 +9,7 @@ function [neq, idxOut, info] = neqAddCoefficients(neq, idx, obs)
 %   value v of coefficient p with 1-sigma s adds
 %       N(p,p) += 1/s^2,   b(p) += v/s^2,   ltpl += v^2/s^2,   nobs += 1,
 %   which is the stacked least-squares problem with the row x_p = v
-%   appended (tools/dev/validate_neq_low_degree.py CLAIMs 1-2, 2.2e-15).
+%   appended (tests/oracles/validate_neq_low_degree.py CLAIMs 1-2, 2.2e-15).
 %   ltpl and nobs are updated only where NEQ carries them, so the result
 %   still enters shLowLevel.neqCombine's variance component estimation.
 %

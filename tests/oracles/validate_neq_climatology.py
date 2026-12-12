@@ -47,7 +47,7 @@ which never inverts N_t (a rank-deficient month is fine) and is
   Printed: the memory of N_theta per nmax (6 terms): 0.26 GB at nmax 30,
   0.81 at 40, 3.98 at 60, 25.5 at 96 - the limit the help must state.
 
-Run: python3 tools/dev/validate_neq_climatology.py (nonzero exit on any
+Run: python3 tests/oracles/validate_neq_climatology.py (nonzero exit on any
 failed claim).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

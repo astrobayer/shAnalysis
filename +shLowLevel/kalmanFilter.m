@@ -80,7 +80,7 @@ function filt = kalmanFilter(model, obs, opts)
 %            The neq term omits log|R| + l'R^-1 l, which the normal
 %            equation does not carry and which no model parameter
 %            changes; for N = R^-1, b = R^-1 l the two differ by exactly
-%            that (tools/dev/validate_regional_adaptive.py CLAIM 1, 1.8e-14). Both
+%            that (tests/oracles/validate_regional_adaptive.py CLAIM 1, 1.8e-14). Both
 %            are formed through Cholesky factors, never an inverse; the
 %            sum over epochs equals the dense Gaussian -2 log likelihood
 %            of all observations under the joint process prior (CLAIM 1,
@@ -145,7 +145,7 @@ function filt = kalmanFilter(model, obs, opts)
 %       satellite data in near real-time, PhD thesis, TU Graz
 %       (Verlag der TU Graz 2020, doi:10.3217/978-3-85125-771-7), Secs. 2.2-2.3.
 %
-%   Numerics pre-validated in Python (tools/dev/validate_kalman.py).
+%   Numerics pre-validated in Python (tests/oracles/validate_kalman.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 20:10 UTC.
@@ -337,7 +337,7 @@ xPl = xm + K * (l - xm(1:P));
 % Joseph-stabilized update (v3.22): identical to (I-KH)Pm in
 % exact arithmetic, but immune to the (I-K)Pm cancellation when
 % R is small against the prior - the strong-daily-data regime.
-% Measured (tools/dev/validate_kalman_qc.py J2, 50-digit ref):
+% Measured (tests/oracles/validate_kalman_qc.py J2, 50-digit ref):
 % standard 1.3e-6 relative error, Joseph 1.9e-13.
 IKH = eye(Pc);
 IKH(:, 1:P) = IKH(:, 1:P) - K;

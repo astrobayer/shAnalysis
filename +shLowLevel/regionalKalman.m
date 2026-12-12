@@ -33,7 +33,7 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %   solution mode: the same process model bit for bit, the same estimator
 %   - the information-form update agrees with kalmanChain's gain form to
 %   5.6e-15 relative in the states and 8.9e-16 in the sigmas
-%   (tools/dev/validate_regional_kalman.py CLAIM 1). That is its oracle.
+%   (tests/oracles/validate_regional_kalman.py CLAIM 1). That is its oracle.
 %
 %   Observation modes (by class of OBSIN):
 %     shSeries   solution mode: every epoch is an SH solution with noise
@@ -65,7 +65,7 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %   5.6e-15). Steffen et al. (2026) name this as the treatment of long
 %   wavelengths and of signal outside the region; neither they nor
 %   Woehnke et al. (2025) apply it. Measured in a closed loop
-%   (tools/dev/validate_regional_rcr.py; nmax 30, a polar cap, a 30 cm
+%   (tests/oracles/validate_regional_rcr.py; nmax 30, a polar cap, a 30 cm
 %   neighbour and a degree-2..4 random walk): the outside signal raised
 %   the grid RMS over the region by 28%, and with an 80% background the
 %   error came within 3.6% of what the same data give without any outside
@@ -114,7 +114,7 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %   in space. StartCov likewise replaces Sigma0, the filter's start. A
 %   model series of a few years cannot estimate a full Q in K unknowns;
 %   a prior has K x K structure from two fields. In the closed loop of
-%   tools/dev/validate_matern_prior.py (CLAIM 6) the true non-stationary
+%   tests/oracles/validate_matern_prior.py (CLAIM 6) the true non-stationary
 %   prior gives smoothed sigmas that are honest (z-rms 0.98-1.02 over 20
 %   seeds) where a diagonal Q from a 60-epoch model series gives 1.14, at
 %   0.94 of its error.
@@ -172,7 +172,7 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %                    residual and restores it through Proj - twice the
 %                    cost; 0.89-1.96 against 14.5 cm grid RMS in the
 %                    closed loop of
-%                    tools/dev/validate_climatology_restore.py (see
+%                    tests/oracles/validate_climatology_restore.py (see
 %                    kalmanChain). Ignored when Climatology = false and
 %                    in records mode.
 %     Lag (Inf)      (1,1) double  smoothing lag in epochs
@@ -350,9 +350,9 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 %       stochastic partial differential equation approach, J. R. Stat.
 %       Soc. B 73, 423-498.
 %
-%   Numerics pre-validated in Python (tools/dev/validate_regional_kalman.py,
-%   tools/dev/validate_regional_rcr.py, tools/dev/validate_regional_
-%   adaptive.py, tools/dev/validate_matern_prior.py).
+%   Numerics pre-validated in Python (tests/oracles/validate_regional_kalman.py,
+%   tests/oracles/validate_regional_rcr.py, tools/dev/validate_regional_
+%   adaptive.py, tests/oracles/validate_matern_prior.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-10-21 (Background: 2026-10-21, WP8 8e; process-noise scales:

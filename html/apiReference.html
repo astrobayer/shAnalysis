@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="shAnalysis.css">
 </head><body><div class="content">
-<h1>shAnalysis API reference (v13.0.0)</h1>
+<h1>shAnalysis API reference (v13.0.1)</h1>
 <p>Generated from the source arguments blocks and help text - inputs,
 name-value options with defaults, and outputs for every public function
 and method. Regenerated with every release; the source of truth is the
@@ -269,7 +269,7 @@ code itself.</p>
   Memory/cost: precomputes G, Fq (M x P each) and W (M x M); Lmax 40
   gives M = 3362, ~180 MB total; every f(Sigma) costs two M x P x P
   products. Numerics pre-validated in Python
-  (tools/dev/validate_condfun.py).</pre>
+  (tests/oracles/validate_condfun.py).</pre>
 </div>
 <div class="entry" id="shLowLevel.buildNoiseCov">
 <h3><code>shLowLevel.buildNoiseCov(Xres, idx, opts)</code></h3>
@@ -883,7 +883,7 @@ code itself.</p>
       influence of ENSO on global terrestrial water storage using
       GRACE, Geophys. Res. Lett. 39, L16705, doi:10.1029/2012GL052495
       - the Hilbert phase estimator.
-    Python-validated in tools/dev/validate_leakage_datadriven.py: the
+    Python-validated in tests/oracles/validate_leakage_datadriven.py: the
       decomposition closes to 4e-15, the phase measure/shift pair are
       mutual inverses to 7e-15 deg, and a closed loop removes 63% of
       the filtering damage. testCorrectness measures 55.3% on its own
@@ -972,7 +972,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.neqAddCoefficients">
 <h3><code>shLowLevel.neqAddCoefficients(neq, idx, obs)</code></h3>
 <p class="h1line">Add single-coefficient observations to a normal equation.</p>
-<p>[NEQ, IDXOUT] = shLowLevel.neqAddCoefficients(NEQ, IDX, OBS) adds independent values of single coefficients - C20 and C30 from SLR (shLowLevel.readTN14), degree 1 from shLowLevel.readTN13 - to a normal equation N x = b as pseudo-observations, so they are estimated JOINTLY with the rest instead of substituted into the solution. Each value v of coefficient p with 1-sigma s adds N(p,p) += 1/s^2,   b(p) += v/s^2,   ltpl += v^2/s^2,   nobs += 1, which is the stacked least-squares problem with the row x_p = v appended (tools/dev/validate_neq_low_degree.py CLAIMs 1-2, 2.2e-15). ltpl and nobs are updated only where NEQ carries them, so the result still enters shLowLevel.neqCombine&#x27;s variance component estimation.</p>
+<p>[NEQ, IDXOUT] = shLowLevel.neqAddCoefficients(NEQ, IDX, OBS) adds independent values of single coefficients - C20 and C30 from SLR (shLowLevel.readTN14), degree 1 from shLowLevel.readTN13 - to a normal equation N x = b as pseudo-observations, so they are estimated JOINTLY with the rest instead of substituted into the solution. Each value v of coefficient p with 1-sigma s adds N(p,p) += 1/s^2,   b(p) += v/s^2,   ltpl += v^2/s^2,   nobs += 1, which is the stacked least-squares problem with the row x_p = v appended (tests/oracles/validate_neq_low_degree.py CLAIMs 1-2, 2.2e-15). ltpl and nobs are updated only where NEQ carries them, so the result still enters shLowLevel.neqCombine&#x27;s variance component estimation.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>neq</code></td><td>1 x 1</td><td>struct</td><td>required</td></tr><tr><td><code>idx</code></td><td>1 x 1</td><td>struct</td><td>required</td></tr><tr><td><code>obs</code></td><td>1 x 1</td><td>struct</td><td>required</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
 <tr><td><code>neq</code></td><td>(1,1) struct  fields N (Q x Q), b (Q x 1), and ltpl and nobs (1,1) where the input carried them</td></tr>
@@ -990,7 +990,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.neqClimatology">
 <h3><code>shLowLevel.neqClimatology(neqs, opts)</code></h3>
 <p class="h1line">Climatology estimated from every month&#x27;s normal equation.</p>
-<p>CLIM = shLowLevel.neqClimatology(NEQS) estimates the six climatology terms of shClimatology - bias, trend, annual and semi-annual cos/sin - for every coefficient from the monthly normal equations themselves, instead of fitting them to filtered solutions. Month t&#x27;s normal equation N_t x = b_t observes x_t = (d_t&#x27; kron I) theta + delta_t,   delta_t ~ N(0, Sigma_d), with d_t the six time functions at t (around T0) and delta_t the month&#x27;s deviation from the climatology. Reducing delta_t leaves the month&#x27;s contribution W_t = (I + N_t Sigma_d)^-1 N_t,   r_t = (I + N_t Sigma_d)^-1 b_t, which never inverts N_t, so a rank-deficient month enters as it is, and which is (N_t^-1 + Sigma_d)^-1 where N_t is regular. Then N_theta = sum_t (d_t d_t&#x27;) kron W_t,   b_theta = sum_t d_t kron r_t, theta = N_theta^-1 b_theta,   Cov(theta) = N_theta^-1. With DeviationCov = [] (Sigma_d = 0) this is the generalized least- squares fit of the solutions x_t = N_t^-1 b_t with their full covariances; with Sigma_d it is the Schur reduction of the joint normal equation in theta and every delta_t (tools/dev/validate_neq_climatology.py CLAIMs 1-3, 1.0e-15 to 1.8e-14 relative).</p>
+<p>CLIM = shLowLevel.neqClimatology(NEQS) estimates the six climatology terms of shClimatology - bias, trend, annual and semi-annual cos/sin - for every coefficient from the monthly normal equations themselves, instead of fitting them to filtered solutions. Month t&#x27;s normal equation N_t x = b_t observes x_t = (d_t&#x27; kron I) theta + delta_t,   delta_t ~ N(0, Sigma_d), with d_t the six time functions at t (around T0) and delta_t the month&#x27;s deviation from the climatology. Reducing delta_t leaves the month&#x27;s contribution W_t = (I + N_t Sigma_d)^-1 N_t,   r_t = (I + N_t Sigma_d)^-1 b_t, which never inverts N_t, so a rank-deficient month enters as it is, and which is (N_t^-1 + Sigma_d)^-1 where N_t is regular. Then N_theta = sum_t (d_t d_t&#x27;) kron W_t,   b_theta = sum_t d_t kron r_t, theta = N_theta^-1 b_theta,   Cov(theta) = N_theta^-1. With DeviationCov = [] (Sigma_d = 0) this is the generalized least- squares fit of the solutions x_t = N_t^-1 b_t with their full covariances; with Sigma_d it is the Schur reduction of the joint normal equation in theta and every delta_t (tests/oracles/validate_neq_climatology.py CLAIMs 1-3, 1.0e-15 to 1.8e-14 relative).</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>neqs</code></td><td>1 x n</td><td>-</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>Nmax</code></td><td>n x m</td><td>double</td><td>[]</td></tr><tr><td><code>DeviationCov</code></td><td>n x m</td><td>double</td><td>[]</td></tr><tr><td><code>T0</code></td><td>1 x 1</td><td>double</td><td>NaN</td></tr><tr><td><code>GM</code></td><td>1 x 1</td><td>double</td><td>3.986004415e14</td></tr><tr><td><code>R</code></td><td>1 x 1</td><td>double</td><td>6378136.3</td></tr><tr><td><code>Pattern</code></td><td>1 x 1</td><td>string</td><td>&quot;*.snx*&quot;</td></tr><tr><td><code>MaxMemGB</code></td><td>1 x 1</td><td>double</td><td>8</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -1016,7 +1016,7 @@ code itself.</p>
     [x, out] = shLowLevel.neqCombine([a, b]);
     disp(out.sigma2&#x27;)          % who carries how much noise power
 
-  Numerics pre-validated in Python (tools/dev/validate_neqcombine.py,
+  Numerics pre-validated in Python (tests/oracles/validate_neqcombine.py,
   5 checks: fixed == stacked GLS, factor recovery, redundancy
   invariant, combined beats singles, equal-noise symmetry).</pre>
 </div>
@@ -1326,7 +1326,7 @@ code itself.</p>
 <div class="entry" id="shLowLevel.regionalKalman">
 <h3><code>shLowLevel.regionalKalman(obsIn, B, opts)</code></h3>
 <p class="h1line">Kalman-smoothed regional gravity field in a local basis.</p>
-<p>[TS, OUT] = shLowLevel.regionalKalman(OBSIN, B, ModelSeries=TSM) is the single point of access to the regional Kalman filter: Kurtenbach&#x27;s normal-equation filter (2012, DGK C-683, Sec. 3.3) and the RTS smoother on the coefficients a of the regional basis B of shLowLevel.regionalBasis, after Woehnke et al. (2025, RBF) and Steffen et al. (2026, Slepian). It chains the pieces the earlier rows built and changes none of them: 1. the process model in the basis from the model series TSM (shLowLevel.regionalProcessModel: climatology removed, every epoch projected onto B, VAR(Order) by Yule-Walker, Kurtenbach&#x27;s alpha and ground noise on request) 2. one normal equation in the basis per epoch: the observation series&#x27; coefficients with their covariance (shLowLevel.regionalNEQ, kind &quot;solution&quot;), or the records the caller built - any kind of regionalNEQ, combined per epoch with shLowLevel.neqCombine 3. the forward filter in its normal-equation mode (shLowLevel.kalmanFilter) and the RTS smoother (shLowLevel.rtsSmoother) - together the joint least-squares adjustment over all epochs (Kvas 2019, Sec. 2.3; Python-validated in an RBF basis to 2e-15, gaps included) 4. the smoothed coefficients carried out through linear functionals F a whose sigmas come from the FULL smoothed covariance, sqrt(diag(F Ps F&#x27;)): SH coefficients x = T a (the output series), EWH at the points of the region and the area-weighted basin mean of EWH. Formal sigmas of an shSeries are per coefficient, so the basin sigma could not be recovered from TS afterwards - this is where it is formed. On the SH basis (B.T = I) the chain IS shLowLevel.kalmanChain in solution mode: the same process model bit for bit, the same estimator - the information-form update agrees with kalmanChain&#x27;s gain form to 5.6e-15 relative in the states and 8.9e-16 in the sigmas (tools/dev/validate_regional_kalman.py CLAIM 1). That is its oracle.</p>
+<p>[TS, OUT] = shLowLevel.regionalKalman(OBSIN, B, ModelSeries=TSM) is the single point of access to the regional Kalman filter: Kurtenbach&#x27;s normal-equation filter (2012, DGK C-683, Sec. 3.3) and the RTS smoother on the coefficients a of the regional basis B of shLowLevel.regionalBasis, after Woehnke et al. (2025, RBF) and Steffen et al. (2026, Slepian). It chains the pieces the earlier rows built and changes none of them: 1. the process model in the basis from the model series TSM (shLowLevel.regionalProcessModel: climatology removed, every epoch projected onto B, VAR(Order) by Yule-Walker, Kurtenbach&#x27;s alpha and ground noise on request) 2. one normal equation in the basis per epoch: the observation series&#x27; coefficients with their covariance (shLowLevel.regionalNEQ, kind &quot;solution&quot;), or the records the caller built - any kind of regionalNEQ, combined per epoch with shLowLevel.neqCombine 3. the forward filter in its normal-equation mode (shLowLevel.kalmanFilter) and the RTS smoother (shLowLevel.rtsSmoother) - together the joint least-squares adjustment over all epochs (Kvas 2019, Sec. 2.3; Python-validated in an RBF basis to 2e-15, gaps included) 4. the smoothed coefficients carried out through linear functionals F a whose sigmas come from the FULL smoothed covariance, sqrt(diag(F Ps F&#x27;)): SH coefficients x = T a (the output series), EWH at the points of the region and the area-weighted basin mean of EWH. Formal sigmas of an shSeries are per coefficient, so the basin sigma could not be recovered from TS afterwards - this is where it is formed. On the SH basis (B.T = I) the chain IS shLowLevel.kalmanChain in solution mode: the same process model bit for bit, the same estimator - the information-form update agrees with kalmanChain&#x27;s gain form to 5.6e-15 relative in the states and 8.9e-16 in the sigmas (tests/oracles/validate_regional_kalman.py CLAIM 1). That is its oracle.</p>
 <b>Inputs</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>obsIn</code></td><td>1 x 1</td><td>-</td><td>required</td></tr><tr><td><code>B</code></td><td>1 x 1</td><td>struct</td><td>required</td></tr></table>
 <b>Options (name = value)</b><table><tr><th>name</th><th>size</th><th>type</th><th>default</th></tr><tr><td><code>ModelSeries</code></td><td>1 x 1</td><td>shSeries</td><td>-</td></tr><tr><td><code>Order</code></td><td>1 x 1</td><td>double</td><td>1</td></tr><tr><td><code>Shrink</code></td><td>1 x 1</td><td>double</td><td>0</td></tr><tr><td><code>Structure</code></td><td>1 x 1</td><td>string</td><td>&quot;full&quot;</td></tr><tr><td><code>CondFun</code></td><td>n x m</td><td>-</td><td>[]</td></tr><tr><td><code>QScale</code></td><td>: x 1</td><td>double</td><td>1</td></tr><tr><td><code>QBlocks</code></td><td>: x 1</td><td>double</td><td>[]</td></tr><tr><td><code>EstimateQScale</code></td><td>1 x 1</td><td>logical</td><td>false</td></tr><tr><td><code>GroundNoise</code></td><td>1 x 1</td><td>double</td><td>0</td></tr><tr><td><code>kn</code></td><td>n x m</td><td>double</td><td>[]</td></tr><tr><td><code>Epochs</code></td><td>: x 1</td><td>double</td><td>[]</td></tr><tr><td><code>Tolerance</code></td><td>1 x 1</td><td>double</td><td>0.5/365.25</td></tr><tr><td><code>NoiseCov</code></td><td>n x 1</td><td>double</td><td>[]</td></tr><tr><td><code>Climatology</code></td><td>1 x 1</td><td>logical</td><td>true</td></tr><tr><td><code>FitClimatology</code></td><td>1 x 1</td><td>string</td><td>&quot;observations&quot;</td></tr><tr><td><code>Lag</code></td><td>1 x 1</td><td>double</td><td>Inf</td></tr><tr><td><code>QC</code></td><td>1 x 1</td><td>string</td><td>&quot;none&quot;</td></tr><tr><td><code>QCAlpha</code></td><td>1 x 1</td><td>double</td><td>1e-3</td></tr><tr><td><code>StoreCov</code></td><td>1 x 1</td><td>string</td><td>&quot;full&quot;</td></tr><tr><td><code>AddNoiseCov</code></td><td>n x 1</td><td>double</td><td>[]</td></tr><tr><td><code>ProcessCov</code></td><td>n x m</td><td>double</td><td>[]</td></tr><tr><td><code>StartCov</code></td><td>n x m</td><td>double</td><td>[]</td></tr><tr><td><code>Background</code></td><td>n x m</td><td>-</td><td>[]</td></tr></table>
 <b>Outputs</b><table><tr><th>name</th><th>description</th></tr>
@@ -1445,7 +1445,7 @@ code itself.</p>
 
   Reference: Rauch, Tung &amp; Striebel (1965); Kurtenbach, DGK C-683
   (2012), Sec. 3.3.3; Kvas, TU Graz PhD thesis (2019), Sec. 2.3.
-  Numerics pre-validated in Python (tools/dev/validate_kalman.py).</pre>
+  Numerics pre-validated in Python (tests/oracles/validate_kalman.py).</pre>
 </div>
 <div class="entry" id="shLowLevel.safeMove">
 <h3><code>shLowLevel.safeMove(src, dst, opts)</code></h3>
@@ -1701,7 +1701,7 @@ code itself.</p>
     Holmes &amp; Featherstone (2002), J Geod 76 - the Legendre recursion
     whose exact latitude derivative shLowLevel.legendreALFDeriv carries.
 
-  Python-validated before implementation (tools/dev/validate_gradient.py):
+  Python-validated before implementation (tests/oracles/validate_gradient.py):
   all three components against 5-point finite differences of an
   independent scalar synthesis at 1e-12 (the difference floor), the
   radial identities d(potential)/dr = -gravity_disturbance and
@@ -3287,4 +3287,4 @@ code itself.</p>
 <tr><td><code>obj</code></td><td>(1 x 1) shClimatology   copy with the note appended to its history</td></tr>
 </table>
 </div>
-<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 11-Dec-2026 (v13.0.0). Generated by tools - do not edit.</p></div></body></html>
+<p class="provenance">Developed by Matthias Weigelt with the help of Claude (Fable 5), 12-Dec-2026 (v13.0.1). Generated by tools - do not edit.</p></div></body></html>

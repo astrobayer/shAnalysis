@@ -51,7 +51,7 @@ before the filter and it is restored afterwards. By default (<code class="inline
 it is fitted to the observations themselves, so the noise of that fit comes back unfiltered in
 every epoch. <code class="inline">FitClimatology = "filtered"</code> (v5.22.0) fits it instead to a first
 pass of the chain run without a climatology, removes that, filters the residual and restores it:
-twice the cost, and in the regional closed loop of <code class="inline">tools/dev/validate_climatology_restore.py</code>
+twice the cost, and in the regional closed loop of <code class="inline">tests/oracles/validate_climatology_restore.py</code>
 (noise rising to 3 cm per coefficient at degree 30) a grid RMS of 0.89&ndash;1.96 cm against 14.5 cm.
 Where the noise is below the signal the two fits differ little. <code class="inline">regionalKalman</code>
 takes the same option.</p>
@@ -87,7 +87,7 @@ where the primary has no month, tsB alone observes it, so the 2017&ndash;18 gap 
 estimator itself rather than by a separate fill. The default grid is the primary's epochs plus
 every tsB epoch inside its span that it lacks, and <code class="inline">rep.observedBy</code> says
 which series observed each epoch. In the closed loop of
-<code class="inline">tools/dev/validate_kalman_bridge.py</code> the gap error at 750&nbsp;km is
+<code class="inline">tests/oracles/validate_kalman_bridge.py</code> the gap error at 750&nbsp;km is
 0.34 of the signal, against 0.46 for <a href="ref/shLowLevel_bridgeGaps.html">bridgeGaps</a>'
 calibrated fill and 0.69 for the chain without tsB.</p>
 

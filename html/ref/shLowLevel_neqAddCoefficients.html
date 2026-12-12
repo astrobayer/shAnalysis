@@ -14,7 +14,7 @@
 <h2>Syntax</h2>
 <div class="syntax"><code>[neq, idxOut, info] = shLowLevel.neqAddCoefficients(neq, idx, obs)</code></div>
 <h2>Description</h2>
-<p>[NEQ, IDXOUT] = shLowLevel.neqAddCoefficients(NEQ, IDX, OBS) adds independent values of single coefficients - C20 and C30 from SLR (<a href="shLowLevel_readTN14.html"><code>shLowLevel.readTN14</code></a>), degree 1 from <a href="shLowLevel_readTN13.html"><code>shLowLevel.readTN13</code></a> - to a normal equation N x = b as pseudo-observations, so they are estimated JOINTLY with the rest instead of substituted into the solution. Each value v of coefficient p with 1-sigma s adds N(p,p) += 1/s^2,   b(p) += v/s^2,   ltpl += v^2/s^2,   nobs += 1, which is the stacked least-squares problem with the row x_p = v appended (tools/dev/validate_neq_low_degree.py CLAIMs 1-2, 2.2e-15). ltpl and nobs are updated only where NEQ carries them, so the result still enters <a href="shLowLevel_neqCombine.html"><code>shLowLevel.neqCombine</code></a>&#x27;s variance component estimation.</p>
+<p>[NEQ, IDXOUT] = shLowLevel.neqAddCoefficients(NEQ, IDX, OBS) adds independent values of single coefficients - C20 and C30 from SLR (<a href="shLowLevel_readTN14.html"><code>shLowLevel.readTN14</code></a>), degree 1 from <a href="shLowLevel_readTN13.html"><code>shLowLevel.readTN13</code></a> - to a normal equation N x = b as pseudo-observations, so they are estimated JOINTLY with the rest instead of substituted into the solution. Each value v of coefficient p with 1-sigma s adds N(p,p) += 1/s^2,   b(p) += v/s^2,   ltpl += v^2/s^2,   nobs += 1, which is the stacked least-squares problem with the row x_p = v appended (tests/oracles/validate_neq_low_degree.py CLAIMs 1-2, 2.2e-15). ltpl and nobs are updated only where NEQ carries them, so the result still enters <a href="shLowLevel_neqCombine.html"><code>shLowLevel.neqCombine</code></a>&#x27;s variance component estimation.</p>
 <h2>Examples</h2>
 <details class="example"><summary>From the help block</summary><div><pre><code>    tn = shLowLevel.readTN14(tn14File);
     k = find(abs(tn.epochs - snx.epoch) &lt; 1/24, 1);   % the same month
@@ -35,7 +35,7 @@
 <p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
 <h2>See Also</h2>
 <ul class="seealso"><li><a href="shLowLevel_readTN14.html"><code>shLowLevel.readTN14</code></a></li><li><a href="shLowLevel_readTN13.html"><code>shLowLevel.readTN13</code></a></li><li><a href="shLowLevel_neqCombine.html"><code>shLowLevel.neqCombine</code></a></li><li><a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a></li></ul>
-<p class="prov">shAnalysis v13.0.0 (11-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+<p class="prov">shAnalysis v13.0.1 (12-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
 </div>
 </body>
 </html>

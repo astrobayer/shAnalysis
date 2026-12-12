@@ -108,7 +108,7 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 %       Bestimmung kurzzeitiger Variationen des Erdschwerefeldes aus Daten
 %       der Satellitenmission GRACE, DGK C-683, Sec. 3.2, 4.3.5, 5.2.
 %
-%   Numerics pre-validated in Python (tools/dev/validate_regional_process.py).
+%   Numerics pre-validated in Python (tests/oracles/validate_regional_process.py).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-10-20.

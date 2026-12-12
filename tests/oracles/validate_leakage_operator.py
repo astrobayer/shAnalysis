@@ -32,7 +32,7 @@ Claims, bounds written before their run:
 
 Timing is printed, not claimed: numpy is not MATLAB (A22).
 
-Run: python3 tools/dev/validate_leakage_operator.py   (numpy)
+Run: python3 tests/oracles/validate_leakage_operator.py   (numpy)
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 2026-11-18.

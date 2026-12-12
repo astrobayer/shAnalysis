@@ -1,6 +1,6 @@
 """make_figs.py - regenerate guide figures from the Python port + real data.
 
-Outputs to tools/dev/guide_assets: d01.png (triangle + spectrum, real
+Outputs to docs/src/guide_assets: d01.png (triangle + spectrum, real
 ITSG 2008-04), d04_gains.png (Gaussian / fan / DDK3 gain triangles),
 d04_diff.png (NEW: signed-difference triangle on the real GRACE-FO -
 GRACE field, full sine wing incl. sectorals - the v2.4.2 fix).
@@ -25,7 +25,7 @@ import shx_port as sp  # noqa: E402
 DATA = _os.environ.get("SHX_TESTDATA_FOLDER",
                        _os.path.join(ROOT, "tests", "data", "excerpts"))
 OUT = _os.environ.get("SHX_GUIDE_ASSETS",
-                      _os.path.join(_HERE, "guide_assets"))
+                      _os.path.join(ROOT, "docs", "src", "guide_assets"))
 
 g1 = sp.read_gfc(f"{DATA}/ITSG-Grace2018_n60_2008-04.gfc")
 g2 = sp.read_gfc(f"{DATA}/ITSG-Grace_operational_n60_2025-12.gfc")

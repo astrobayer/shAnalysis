@@ -626,7 +626,7 @@ methods
     end
 
     function [lat, lon, obs, mask, nmax] = leakageFixture(~, nmax)
-        % the 6-degree disc of tools/dev/validate_leakage.py, filtered
+        % the 6-degree disc of tests/oracles/validate_leakage.py, filtered
         % with a 500 km Gaussian - the problem testCorrectness uses at
         % nmax 24, here at whatever degree the budget asks for
         lat = linspace(-89, 89, 2 * nmax + 1);

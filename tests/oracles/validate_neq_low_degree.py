@@ -46,7 +46,7 @@ columns, so it is determined by its pseudo-observations alone.
            normal equations the gain is as large as their C20/C30
            correlations, which have not been measured.
 
-Run: python3 tools/dev/validate_neq_low_degree.py (nonzero exit on any
+Run: python3 tests/oracles/validate_neq_low_degree.py (nonzero exit on any
 failed claim).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

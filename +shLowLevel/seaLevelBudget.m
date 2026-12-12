@@ -16,7 +16,7 @@ function rep = seaLevelBudget(mass, total, steric, opts)
 %   budget (WCRP Global Sea Level Budget Group 2018 and its updates) is
 %   the real-data check, run where the products are.
 %
-%   Validated in tools/dev/validate_ocean_validation.py: the trend
+%   Validated in tests/oracles/validate_ocean_validation.py: the trend
 %   identity to 4.4e-16 and a noise-free closed budget to 1.1e-17 mm/yr
 %   (CLAIM 1); with AR(1) noise (phi 0.5, 1.5 mm per component, 180
 %   months) a closed budget is called closed in 93.0% of 400 seeds

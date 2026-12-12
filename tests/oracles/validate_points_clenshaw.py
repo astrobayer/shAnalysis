@@ -25,7 +25,7 @@ WHAT THIS ESTABLISHES
             starting value; tests/perf_baseline.csv budgets both paths so
             the real MATLAB crossover can replace it.
 
-Run: python3 tools/dev/validate_points_clenshaw.py [--bench]
+Run: python3 tests/oracles/validate_points_clenshaw.py [--bench]
 Nonzero exit if AGREE or TRUTH fails.
 
 Developed by Matthias Weigelt with the help of Claude, 2026-09-09.

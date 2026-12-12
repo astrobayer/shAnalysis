@@ -64,7 +64,7 @@ function [f, info] = buildCondFun(idx, opts)
 %          with the basis projector. Basis.Proj Basis.T = I, so with
 %          Z = 1 and no taper it is the identity (to 1.1e-10, the
 %          projector's own tolerance), and congruence keeps it positive
-%          semidefinite (tools/dev/validate_regional_adaptive.py
+%          semidefinite (tests/oracles/validate_regional_adaptive.py
 %          CLAIM 5). Pass it as
 %          regionalKalman(..., CondFun = f) or as regionalProcessModel's
 %          CondFun
@@ -97,7 +97,7 @@ function [f, info] = buildCondFun(idx, opts)
 %   Memory/cost: precomputes G, Fq (M x P each) and W (M x M); Lmax 40
 %   gives M = 3362, ~180 MB total; every f(Sigma) costs two M x P x P
 %   products. Numerics pre-validated in Python
-%   (tools/dev/validate_condfun.py).
+%   (tests/oracles/validate_condfun.py).
 %
 %   Error identifiers
 %     shLowLevel:buildCondFun:badGrid

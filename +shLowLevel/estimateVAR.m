@@ -138,8 +138,8 @@ function model = estimateVAR(X, opts)
 %     Luetkepohl, H. (2005), New introduction to multiple time series
 %       analysis, Springer.
 %
-%   Numerics pre-validated in Python (tools/dev/validate_kalman.py);
-%   Order > 1 against tools/dev/validate_regional_adaptive.py CLAIM 4.
+%   Numerics pre-validated in Python (tests/oracles/validate_kalman.py);
+%   Order > 1 against tests/oracles/validate_regional_adaptive.py CLAIM 4.
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-17, 20:10 UTC.

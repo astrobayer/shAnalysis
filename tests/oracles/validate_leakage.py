@@ -21,7 +21,7 @@ Everything is checked against known truth on a synthetic cap, plus the
 identities the MATLAB port must reproduce. Numbers printed here become
 the pinned expectations in tests/testCorrectness.m.
 
-Run: python3 tools/dev/validate_leakage.py
+Run: python3 tests/oracles/validate_leakage.py
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5),
 2026-08-11 (v3.2.0).

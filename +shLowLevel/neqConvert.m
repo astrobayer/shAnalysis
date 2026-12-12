@@ -28,7 +28,7 @@ function out = neqConvert(snx, opts)
 %   the permanent tide - over 1000 formal sigmas - and leaks into the
 %   coefficients N correlates with it; shLowLevel.kalmanChain therefore
 %   refuses a mix unless told to convert (Conventions = "convert").
-%   Validated in tools/dev/validate_neq_conventions.py.
+%   Validated in tests/oracles/validate_neq_conventions.py.
 %
 %   Inputs
 %     snx   (1,1) struct  as returned by shLowLevel.readSINEX: n, m, cs,

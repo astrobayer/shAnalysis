@@ -37,7 +37,7 @@ Claims, bounds written before their run:
            errors the mean of trace(C_hat) / trace(C) is within 0.02 of 1
            (the former divisor T - 1 gives T / (T - 1) = 1.25)
 
-Run: python3 tools/dev/validate_background_error.py   (numpy)
+Run: python3 tests/oracles/validate_background_error.py   (numpy)
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 2026-11-06.

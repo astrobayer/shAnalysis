@@ -721,7 +721,7 @@ verifyEqual(testCase, t4.epochs, t([1 3 5]));
 end
 
 % ------------------------------------------- mean over a period (v3.29.0)
-% Reference values frozen from tools/dev/validate_meanperiod.py; the
+% Reference values frozen from tests/oracles/validate_meanperiod.py; the
 % signal below is exactly inside the fit space, so "model" must return the
 % analytic window mean and "arithmetic" must miss it by the frozen amount.
 
@@ -1074,7 +1074,7 @@ end
 function testResolutionMapRadiusIsAChoice(testCase)
 %TESTRESOLUTIONMAPRADIUSISACHOICE The km conversion is not a hidden constant.
 %   resolutionMap turned degrees into kilometres with a hardcoded 6371
-%   (CLAUDE.md A13). It is now the RadiusKm option, default unchanged, so
+%   (HANDOVER.md A13). It is now the RadiusKm option, default unchanged, so
 %   this pins BOTH halves: the default still gives the old numbers, and
 %   scaling the radius scales the half-widths exactly. Metamorphic, so no
 %   tolerance is needed beyond the arithmetic of the product itself.
@@ -1702,7 +1702,7 @@ function testSynthesisPointsMethodsAgree(testCase)
 %   in synthesisPoints evaluate the SAME series, so they must agree - but
 %   they cannot agree bitwise, because Clenshaw sums the same terms in a
 %   different order. The bound is the one measured by the committed
-%   oracle tools/dev/validate_points_clenshaw.py, which reports 4e-15 at
+%   oracle tests/oracles/validate_points_clenshaw.py, which reports 4e-15 at
 %   nmax 60 and 2.8e-14 at nmax 120 over these quantities and Nmin
 %   values; 5e-14 is about 2x that worst case, and bounds the reordering
 %   of a sum of (nmax+1)^2/2 terms whose partial sums cancel.
@@ -1756,7 +1756,7 @@ end
 function testRemoveGIASigmaQuadrature(testCase)
 %TESTREMOVEGIASIGMAQUADRATURE WP5 5c: the GIA rate sigma enters the
 %   per-epoch stacks in quadrature as sigmaRate*(t-T0), exactly.
-%   Validated in tools/dev/validate_gia_sigma.py against a 20000-sample
+%   Validated in tests/oracles/validate_gia_sigma.py against a 20000-sample
 %   Monte Carlo; here the closed form is checked to machine precision
 %   because no sampling is involved.
 nmax = 3; T = 12; n1 = nmax + 1;
@@ -1795,7 +1795,7 @@ function testRemoveGIASigmaMatchesMonteCarlo(testCase)
 %   standard error 1/sqrt(2N); at N = 4000 that is 1.1%, so 6% is about
 %   5 sigma of the estimator - loose enough not to flake, far tighter
 %   than the sqrt(T) = 3.5x error the independence mistake would make.
-%   Cross-checked at 20000 samples in tools/dev/validate_gia_sigma.py.
+%   Cross-checked at 20000 samples in tests/oracles/validate_gia_sigma.py.
 rng(52);
 T = 12; N = 4000;
 ep = 2008 + (0:T-1)'/12;
@@ -2018,7 +2018,7 @@ end
 % ------------------------------------------------------ leakage (roadmap 8)
 function [lat, lon, truth, obs, mask, nmax] = leakageFixture()
 %LEAKAGEFIXTURE A 6-degree disc, filtered with a 500 km Gaussian.
-%   The reference problem of tools/dev/validate_leakage.py: a cap near
+%   The reference problem of tests/oracles/validate_leakage.py: a cap near
 %   the resolution limit, where a Gaussian removes about half the peak
 %   and spreads the rest across the boundary.
 nmax = 24;
@@ -2038,7 +2038,7 @@ end
 
 function testLeakageCorrectRecoversAKnownDisc(testCase)
 %TESTLEAKAGECORRECTRECOVERSAKNOWNDISC Known truth in, known truth out.
-%   Python-validated properties (tools/dev/validate_leakage.py): with an
+%   Python-validated properties (tests/oracles/validate_leakage.py): with an
 %   exact mask the iteration recovers the disc, removes the leakage
 %   outside it entirely, and beats the filtered field by a wide margin.
 % noise-free synthetic data: the unregularised warning is expected
@@ -2050,7 +2050,7 @@ verifyLessThan(testCase, max(obs(:)), 0.9, ...
     'the fixture must actually lose signal, or it tests nothing');
 
 % Gain = 2 halves the iteration count on this problem (validated in
-% tools/dev/validate_leakage.py; 3 is still stable, 5 diverges)
+% tests/oracles/validate_leakage.py; 3 is still stable, 5 diverges)
 [m, info] = shLowLevel.leakageCorrect(obs, lat, lon, ...
     Filter = "gauss500", Mask = mask, Nmax = nmax, ...
     Gain = 2, MaxIter = 400, Quiet = true);
@@ -2083,7 +2083,7 @@ function testLeakageCorrectStopsOnTheDiscrepancyPrinciple(testCase)
 %TESTLEAKAGECORRECTSTOPSONTHEDISCREPANCYPRINCIPLE Stopping IS regularisation.
 %   The iteration semiconverges: the error against the truth falls, then
 %   rises, while the residual keeps shrinking - so a step-size tolerance
-%   is the wrong rule (validated in tools/dev/validate_stopping.py: the
+%   is the wrong rule (validated in tests/oracles/validate_stopping.py: the
 %   final solution is 361x worse than the best, and Tol = 1e-3 stops 89x
 %   past the optimum). With NoiseLevel the run stops when the residual
 %   reaches the noise, which is what makes the answer reproducible.
@@ -2238,7 +2238,7 @@ function testReadSHMFieldAndRate(testCase)
 %   records for a FIELD or GRDOTA records for a RATE in 1/yr. The
 %   keyword is the only thing telling the two apart, so reading them
 %   with the wrong assumption is how a rate silently becomes a field.
-%   Values pinned from tools/dev/validate_shm.py against the full files.
+%   Values pinned from tests/oracles/validate_shm.py against the full files.
 dd = testCase.TestData.dataDir;
 
 M = shLowLevel.readSHM(fullfile(dd, 'GRAVIS-2B_MEAN_n10_trimmed.shm'));
@@ -2294,7 +2294,7 @@ end
 % ------------------------------------------------- S2 tidal alias removal
 function testRemoveAliasRecoversAKnownHarmonic(testCase)
 %TESTREMOVEALIASRECOVERSAKNOWNHARMONIC The 161-day alias, phase offset and all.
-%   Pinned against tools/dev/validate_alias.py: the harmonic is removed
+%   Pinned against tests/oracles/validate_alias.py: the harmonic is removed
 %   exactly, the deterministic terms it was fitted with survive
 %   untouched, and the GRACE/GRACE-FO phase offset demonstrably matters.
 n1 = 5;
@@ -2351,7 +2351,7 @@ end
 % --------------------------------------------------- open-ocean RMS metric
 function testOceanRMSErosionAndWeighting(testCase)
 %TESTOCEANRMSEROSIONANDWEIGHTING The GRACE noise metric, both halves right.
-%   Pinned against tools/dev/validate_oceanrms.py: the erosion must move
+%   Pinned against tests/oracles/validate_oceanrms.py: the erosion must move
 %   the boundary by exactly the requested distance, and the average must
 %   be area-weighted (an unweighted RMS over a lat/lon grid over-counts
 %   the polar rows, which white noise hides and structure exposes).
@@ -2410,7 +2410,7 @@ function testEstimateDegree1RecoversAKnownGeocentre(testCase)
 %TESTESTIMATEDEGREE1RECOVERSAKNOWNGEOCENTRE Swenson et al. (2008).
 %   Build a world whose degree-1 content is known, blind the "observer"
 %   to it, and check it comes back. Pinned against
-%   tools/dev/validate_degree1.py.
+%   tests/oracles/validate_degree1.py.
 lat = -89:4:89;
 lon = 0:4:356;
 [LO, LA] = meshgrid(lon, lat);
@@ -2485,7 +2485,7 @@ end
 % ------------------------------------------- tailored sensitivity kernels
 function testSensitivityKernelTradeOff(testCase)
 %TESTSENSITIVITYKERNELTRADEOFF Alpha must be a real dial, not a knob.
-%   Pinned against tools/dev/validate_senskernel.py: the two limits are
+%   Pinned against tests/oracles/validate_senskernel.py: the two limits are
 %   exact, leakage rises and noise falls monotonically with Alpha, and
 %   at matched noise the tailored kernel leaks less than a Gaussian.
 idx = shLowLevel.shIndex(30, Nmin = 0);
@@ -3436,7 +3436,7 @@ end
 % -------------------------------------------------- kalman QC (v3.21)
 function testChi2QuantilePinnedValues(testCase)
 %TESTCHI2QUANTILEPINNEDVALUES chi2Quantile against scipy chi2.ppf
-%   reference values (computed once, tools/dev/validate_kalman_qc.py),
+%   reference values (computed once, tests/oracles/validate_kalman_qc.py),
 %   to half their last printed decimal: the quantile is exact.
 verifyEqual(testCase, shLowLevel.chi2Quantile(0.999, 1677), ...
     1861.6807, AbsTol = 5e-5);        % scipy: 1861.6807
@@ -3507,7 +3507,7 @@ function testKalmanJosephSurvivesHarshR(testCase)
 %   agree with the NEQ information form (the numerically clean path)
 %   to 1e-9 relative - the standard (I-K)Pm update fails this at
 %   ~1e-6 (measured against a 50-digit reference in
-%   tools/dev/validate_kalman_qc.py J2). Also: the Wiener-limit and
+%   tests/oracles/validate_kalman_qc.py J2). Also: the Wiener-limit and
 %   batch-LSA equivalence tests above pin that Joseph changes nothing
 %   in exact arithmetic.
 rng(47);
@@ -3624,7 +3624,7 @@ end
 % ------------------------------------- NEQ conventions (v6.3.0, WP9 9e)
 function testNeqConvertIsTheOracleIdentities(testCase)
 %TESTNEQCONVERTISTHEORACLEIDENTITIES shLowLevel.neqConvert against the
-%   claims of tools/dev/validate_neq_conventions.py. CLAIM 1: the scaled
+%   claims of tests/oracles/validate_neq_conventions.py. CLAIM 1: the scaled
 %   normal equation holds for the scaled solution, N2 (D x) = D^-1 N x,
 %   to 1e-13 of b (a product, so conditioning does not enter; the oracle
 %   measured 2.1e-16). CLAIM 3: the tide shift moves C20 by exactly dC
@@ -4597,7 +4597,7 @@ function testLeakageDataDrivenRemovesFilteringDamage(testCase)
 %   loop on one synthetic basin cannot pin a percentage that would
 %   transfer to a real catchment - what must hold is the direction, by
 %   a margin far outside round-off. The Python oracle
-%   tools/dev/validate_leakage_datadriven.py measures 63% on its own
+%   tests/oracles/validate_leakage_datadriven.py measures 63% on its own
 %   Gauss-Legendre grid; the two differ because the grids differ, not
 %   because the method does.
 f = leakageDDCFixture();
@@ -4674,7 +4674,7 @@ verifyTrue(testCase, isfinite(b.phaseDeg) && abs(b.phaseDeg) <= 180);
 end
 
 function [C, S, GM, R] = wp3Coefficients()
-%WP3COEFFICIENTS The deterministic set tools/dev/validate_ellipsoid.py pins
+%WP3COEFFICIENTS The deterministic set tests/oracles/validate_ellipsoid.py pins
 %   against, rebuilt without an RNG so both languages hold the same numbers.
 nmax = 40;
 [n, m] = ndgrid(0:nmax, 0:nmax);
@@ -4691,7 +4691,7 @@ end
 
 function testEllipsoidSynthesisMatchesOracle(testCase)
 %TESTELLIPSOIDSYNTHESISMATCHESORACLE WP3 acceptance: synthesis on the WGS84
-%   ellipsoid against tools/dev/validate_ellipsoid.py, which evaluates the
+%   ellipsoid against tests/oracles/validate_ellipsoid.py, which evaluates the
 %   same series point by point through an independent (textbook) Legendre
 %   route. The bound is the WP's 1e-12, on max|diff| / max|pin| per
 %   quantity - normalised by the field, as testSynthesisPointsMethodsAgree
@@ -4959,7 +4959,7 @@ end
 function testRotationExcitationInvertsChenWilson(testCase)
 %TESTROTATIONEXCITATIONINVERTSCHENWILSON rotationExcitation is Chen &
 %   Wilson (2003) eq. (1) solved for the excitation. Checked three ways:
-%   the unit responses against tools/dev/validate_excitation.py, which
+%   the unit responses against tests/oracles/validate_excitation.py, which
 %   solves the equation independently; the inverse pair - eq. (1) as
 %   printed, written out here, turns the excitation into coefficient
 %   changes and the lane must return it; and a static field on every
@@ -5016,7 +5016,7 @@ function testRotationExcitationIERS2010AndLengthOfDay(testCase)
 %   day L0 = 86400 s (IERS Conventions 2010, Glossary and eq. 7.21; since
 %   10.4.0, before which it was 2 pi / Omega = 86164.1 s, Q5 of the
 %   numerics review of 9.3.1; Omega was removed in 11.0.0).
-%   Every number is pinned from tools/dev/validate_excitation.py CLAIMs 4
+%   Every number is pinned from tests/oracles/validate_excitation.py CLAIMs 4
 %   and 5, which also checks C and A against ESMGFZ's own Table 2.1.
 kn = [0; 0.027; -0.301];
 [u, info] = shLowLevel.rotationExcitation(1e-10, 1e-10, C20 = 1e-10, ...
@@ -5064,7 +5064,7 @@ end
 
 function testBridgeGapsCalibration(testCase)
 %TESTBRIDGEGAPSCALIBRATION the gap fill's offset, per-degree scale and
-%   sigma on the small case of tools/dev/validate_bridge.py CLAIM 0 - nmax
+%   sigma on the small case of tests/oracles/validate_bridge.py CLAIM 0 - nmax
 %   2, six reference months, eight bridge months, no smoothing - pinned;
 %   the filled months flagged in their names and in info.bridged; the
 %   reference months untouched; and a bridge equal to the reference fills
@@ -5386,7 +5386,7 @@ function testLeakageCorrectOperatorIsTheChain(testCase)
 %TESTLEAKAGECORRECTOPERATORISTHECHAIN The per-order operator is the chain.
 %   Algorithm = "operator" applies analysis -> degree filter -> synthesis
 %   as one factored map per order. It is the same map with its floating-
-%   point operations reordered: tools/dev/validate_leakage_operator.py
+%   point operations reordered: tests/oracles/validate_leakage_operator.py
 %   bounds one step at 1e-13 and 160 iterations at 1e-12 relative
 %   (measured 4.7e-15 and 1.3e-15), and that 1e-12 is the bound here, on
 %   the field relative to its maximum. The stops must be the same
@@ -7195,7 +7195,7 @@ end
 % ------------------------- WP8 8j: LGD records in a mascon basis (D141)
 function testRegionalKalmanLgdMasconNeedsTheBackground(testCase)
 %TESTREGIONALKALMANLGDMASCONNEEDSTHEBACKGROUND The closed loop of
-%   tools/dev/validate_regional_lgd_mascon.py (lgdToolbox D141; row 8j):
+%   tests/oracles/validate_regional_lgd_mascon.py (lgdToolbox D141; row 8j):
 %   a 300 km Gaussian load under LGD records, mascons over a 1200 km cap,
 %   the process model from a model series of the right process. Without a
 %   background the broad global field - which the regional basis cannot
@@ -8397,7 +8397,7 @@ function testGaussianWeightsAgainstTheBesselRatio(testCase)
 %   form of the Jekeli weights, W_n = I_{n+1/2}(b) / I_{1/2}(b) with
 %   b = ln 2 / (1 - cos(r/R)), from base MATLAB's scaled besseli. That
 %   oracle agrees with the review's 60-digit mpmath table
-%   (tools/dev/numerics_review/gauss_oracle.csv) to 8.6e-15 over
+%   (docs/dev/numerics_review/gauss_oracle.csv) to 8.6e-15 over
 %   n <= 60 at 300 km. Tolerance: the help's claim, 2.4e-14 (measured
 %   3.1e-15 against the Bessel ratio).
 n = (0:60)';
@@ -9543,7 +9543,7 @@ function testGaussianWeightsHighDegreesAgainstMpmath(testCase)
 %   guard fired, which then zeroed weights of about 1e-8 (relative error
 %   1 from n = 85 at 300 km). Oracle: 60-digit mpmath values of the
 %   Bessel ratio I_{n+1/2}(b)/I_{1/2}(b), R = 6378.1363 km, from the
-%   review's table (tools/dev/numerics_review/gauss_oracle.csv), copied
+%   review's table (docs/dev/numerics_review/gauss_oracle.csv), copied
 %   here. Tolerance 3e-12 relative, about 3x the measured 1e-12 worst
 %   over 50..2000 km, n <= 240. Below the switch degree (76 at 300 km)
 %   the weights are the recursion's, bitwise: the n <= 60 values equal a

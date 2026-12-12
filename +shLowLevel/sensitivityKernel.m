@@ -50,7 +50,7 @@ function [k, info] = sensitivityKernel(idx, region, opts)
 %             degrees where a compact basin's leakage lives). The
 %             benefit over a Gaussian depends strongly on this choice
 %             AND on the problem's dimensionality. The 1-D zonal
-%             validation (tools/dev/validate_senskernel.py) measured
+%             validation (tests/oracles/validate_senskernel.py) measured
 %             2% to 16% less leakage at matched noise and gain, largest
 %             at a high-degree weighting; on full 2-D basins the audit
 %             (2026-08-12) measured 1% to 42%, LARGEST at the low-degree
@@ -76,7 +76,7 @@ function [k, info] = sensitivityKernel(idx, region, opts)
 %                         off 1 means the constraint could not be
 %                         applied, e.g. a degenerate region
 %
-%   Validated in tools/dev/validate_senskernel.py: the trade-off is
+%   Validated in tests/oracles/validate_senskernel.py: the trade-off is
 %   monotone in Alpha (so it is a real dial), the two limits are exact,
 %   an L-curve corner exists, and at matched noise the tailored kernel
 %   leaks less than a Gaussian.

@@ -24,7 +24,7 @@ claim is checked against a route that does not share the code under test.
   CLAIM 6  a difference of two point functionals (the LGD shape) is the
            difference of their design rows, and is recovered as such.
 
-Run: python3 tools/dev/validate_regional_observations.py  (nonzero exit on
+Run: python3 tests/oracles/validate_regional_observations.py  (nonzero exit on
 any failed claim; prints the numbers the MATLAB tests quote).
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5.5),

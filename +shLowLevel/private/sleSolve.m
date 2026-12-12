@@ -8,7 +8,7 @@ function [S, it, dS, kap, conv] = sleSolve(sigL, O, Y, w, fSD, fNU, rhoW, tol, m
 %   toolbox solves it: shLowLevel.seaLevelFingerprint calls it with one
 %   load and shLowLevel.regionalBasis (Ocean) with every basis column -
 %   two copies of the loop drifted into existence in v5.30.0 and were
-%   merged in v6.0.6 (CLAUDE.md, A17: two parsers of one fact).
+%   merged in v6.0.6 (HANDOVER.md, A17: two parsers of one fact).
 %
 %   Inputs
 %     sigL   (Ngrid,K) double  land loads [kg/m^2] on the quadrature grid

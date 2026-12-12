@@ -23,7 +23,7 @@ WHERE THE EQUATIONS COME FROM
   The authors also publish a MATLAB "DataDrivenCorrection Bundle" under
   GPL-3. shAnalysis is MIT, so NOTHING here is derived from that code:
   this file is written from the thesis equations above, which is also
-  what CLAUDE.md section 2 requires ("reuse is by re-implementation").
+  what HANDOVER.md section 2 requires ("reuse is by re-implementation").
 
 THE DECOMPOSITION, AND WHY IT IS EXACT
   Write the true field g as its catchment-confined part g*R and the rest
@@ -81,7 +81,7 @@ THE DATA-DRIVEN ESTIMATE
   uniform-layer approximation (2.26) makes exact. CLAIM 5 runs the method of
   scale, f = s (gbar_c - lhat) (eq. 3.28), on CLAIM 3's closed loop (v5.9.0).
 
-Run: python3 tools/dev/validate_leakage_datadriven.py
+Run: python3 tests/oracles/validate_leakage_datadriven.py
 Nonzero exit if any claim fails.
 
 Developed by Matthias Weigelt with the help of Claude (Opus 5), 2026-09-09.
@@ -108,7 +108,7 @@ PHASE_TOL = 1e-6
 
 
 # --------------------------------------------------------------- SH core
-# Conventions match tools/dev/validate_leakage.py: fully normalised ALFs,
+# Conventions match tests/oracles/validate_leakage.py: fully normalised ALFs,
 # C[n, m] / S[n, m], colatitude in radians, Gauss-Legendre grid.
 def legendre_alf(nmax, theta):
     """Fully normalised associated Legendre functions P[n, m, i]."""
@@ -156,7 +156,7 @@ def synthesis(C, S, theta, lam):
 def analysis(grid, theta, w, lam, nmax):
     """Coefficients from a Gauss grid - exact inverse of synthesis.
 
-    Same pair as tools/dev/validate_leakage.py, deliberately: the Gauss
+    Same pair as tests/oracles/validate_leakage.py, deliberately: the Gauss
     weights already carry sin(theta) dtheta, so every order takes the
     SAME factor and m = 0 is not a special case. Getting that wrong is
     how the first draft of this file made smooth(constant) return zero,
