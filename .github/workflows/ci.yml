@@ -81,6 +81,19 @@
 # Developed by Matthias Weigelt with the help of Claude (Fable 5),
 # 2026-08-08 (v2.6.0); Claude (Sonnet 5), 2026-09-05 (v2.7.0).
 
+# WHO RUNS WHERE (CI_GUIDE D-26, D-29; 2026-12-14). The admission is in the
+# shared workflows of astrobayer/ci-actions, not in this file, and a caller
+# cannot widen it:
+#   - the owner's pull request (a branch of this repository): `local` on
+#     A8; `hosted` is skipped, no hosted minute;
+#   - a pull request from the fork of a member of the organisation: `hosted`
+#     on GitHub's machines (Ubuntu and Windows); `local` is skipped;
+#   - a fork pull request of anybody else: both skipped, also after an
+#     approval.
+# The required check stays `local / MATLAB local`. The owner reads the
+# hosted result of a developer's pull request before merging it.
+# Hosted job: developed by Matthias Weigelt with the help of Anthropic
+# Claude Fable 5.2, 2026-12-14.
 name: shAnalysis CI
 
 # push is limited to main. An unrestricted 'push:' alongside
@@ -114,6 +127,10 @@ on:
         description: "WP9 9d: degrees of the full-size closed loop, e.g. 60,96 (empty: skip)"
         required: false
         default: ""
+      hosted:
+        description: "Also run the fast tier on GitHub's machines (Ubuntu and Windows). Off by default: the owner's runs are on A8"
+        type: boolean
+        default: false
       closed_loop_months:
         description: "WP9 9d: months of the closed loop (default 12)"
         required: false
@@ -224,3 +241,24 @@ jobs:
             disp(table(results));
             assertSuccess(results);
         end
+
+  # THE FAST TIER ON GITHUB'S MACHINES, for the organisation's developers
+  # (CI_GUIDE D-29): their pull requests come from forks and never reach A8.
+  # The shared workflow admits a fork pull request of a MEMBER and a manual
+  # run by the owner, and skips everything else before a runner is assigned.
+  # It runs the same gate as `local`, runTest_shAnalysis("fast"), which
+  # clears DATAPOOL and reads the committed excerpts only; the Parallel
+  # Computing Toolbox is installed so that the tests run on a pool as on A8.
+  # NOT run here: the guide build and the Python audits of `local`'s script
+  # (the shared hosted workflow has no script step); they run on A8 when the
+  # owner takes the commits onto a branch. 25 minutes is a bound NOT YET
+  # MEASURED on a hosted machine; the first run replaces it.
+  hosted:
+    if: ${{ github.event_name == 'pull_request' || inputs.hosted }}
+    uses: astrobayer/ci-actions/.github/workflows/matlab-hosted.yml@v3.0.1
+    with:
+      products: Parallel_Computing_Toolbox
+      timeout-minutes: 25
+      artifacts: tests/runTest_shAnalysis_results.txt
+      shards: |
+        [{"name": "fast", "command": "addpath(pwd); results = runTest_shAnalysis('fast'); disp(table(results)); assertSuccess(results);"}]
