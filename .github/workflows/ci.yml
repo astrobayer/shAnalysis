@@ -251,14 +251,16 @@ jobs:
   # Computing Toolbox is installed so that the tests run on a pool as on A8.
   # NOT run here: the guide build and the Python audits of `local`'s script
   # (the shared hosted workflow has no script step); they run on A8 when the
-  # owner takes the commits onto a branch. 25 minutes is a bound NOT YET
-  # MEASURED on a hosted machine; the first run replaces it.
+  # owner takes the commits onto a branch. 15 minutes: MEASURED on the
+  # first hosted run (49268067916, 2026-12-14, green on both),
+  # ubuntu-latest took 7:47 and windows-latest 8:39 in all, the latter
+  # with the MATLAB cache stored for the first time.
   hosted:
     if: ${{ github.event_name == 'pull_request' || inputs.hosted }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-hosted.yml@v3.0.1
     with:
       products: Parallel_Computing_Toolbox
-      timeout-minutes: 25
+      timeout-minutes: 15
       artifacts: tests/runTest_shAnalysis_results.txt
       shards: |
         [{"name": "fast", "command": "addpath(pwd); results = runTest_shAnalysis('fast'); disp(table(results)); assertSuccess(results);"}]
