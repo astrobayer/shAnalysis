@@ -1492,21 +1492,19 @@ api = string(fileread(fullfile(root, 'html', 'apiReference.html')));
 verifyTrue(testCase, contains(api, "API reference (v" + v.Version + ")"), ...
     'html/apiReference.html is stale - regenerate it');
 
-% ver() name: short, no version number, no dangling sentence
-mv = ver('shAnalysis');
-assumeNotEmpty(testCase, mv, ...
-    'ver() needs the toolbox folder to be named shAnalysis');
-% a second shAnalysis on the path makes ver return two; name them, so a
-% red run says which folder the machine's path holds besides this one
-onPath = split(string(path), pathsep);
-here = onPath(isfile(fullfile(onPath, 'Contents.m')) & ...
-    isfile(fullfile(onPath, 'setup_shAnalysis.m')));
-verifyEqual(testCase, numel(mv), 1, "shAnalysis installations on the " + ...
-    "path: " + strjoin(here, "; "));
-assumeEqual(testCase, numel(mv), 1, 'cannot check the version of two installations');
-verifyEqual(testCase, string(mv.Version), v.Version);
-verifyLessThan(testCase, strlength(string(mv.Name)), 60);
-verifyFalse(testCase, contains(string(mv.Name), digitsPattern));
+% ver() name: short, no version number, no dangling sentence. Read from
+% the Contents.m of the tree under test, the two lines ver() reports
+% (line 1 the name, line 2 "Version <v> ..."): ver() itself searches the
+% whole path and also finds an installed copy beside a scratch clone,
+% which made this check red on the owner's machine for a reason that is
+% not the tree's (14.0.2).
+lines = splitlines(string(fileread(fullfile(root, 'Contents.m'))));
+name = strtrim(extractAfter(lines(1), "%"));
+vTok = regexp(lines(2), '^%\s*Version\s+(\S+)', 'tokens', 'once');
+verifyNotEmpty(testCase, vTok, 'line 2 of Contents.m must read "% Version <v> ..."');
+verifyEqual(testCase, string(vTok{1}), v.Version);
+verifyLessThan(testCase, strlength(name), 60);
+verifyFalse(testCase, contains(name, digitsPattern));
 end
 
 function testHelpBrowserTocIsComplete(testCase)

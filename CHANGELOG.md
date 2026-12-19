@@ -1,5 +1,14 @@
 # Changelog
 
+## [14.0.2] - 2026-12-19 - The version test reads the tree under test
+
+### Fixed
+- `testVersionMetadataIsConsistent` checks the name and version lines MATLAB's `ver` reports
+  by reading them from the `Contents.m` of the tree under test, instead of calling `ver`,
+  which searches the whole path: with an installed shAnalysis beside a scratch clone it found
+  both, and the test was red on the owner's machine for a reason that was not the tree's
+  (one of 698 at 14.0.0 and 14.0.1). Tests only; no function changes.
+
 ## [14.0.1] - 2026-12-19 - The common entry helper with a memo
 
 ### Changed
