@@ -1,5 +1,13 @@
 # Changelog
 
+## [14.0.1] - 2026-12-19 - The common entry helper with a memo
+
+### Changed
+- The common entry helper `optionsEntry` 1.3.0 (ci-admin #69): a call that gives only small
+  name-value pairs, or only a stamped options struct, is answered from a memo of what the
+  engine returned for the same input (not for a derived default, a former name or a failed
+  call). `tests/tOptionsConformance.m` re-pinned. No result changes.
+
 ## [14.0.0] - 2026-12-19 - Every option through the common options engine
 
 A MAJOR release (Matthias, 2026-12-18: "I want every public function to be switched to the
