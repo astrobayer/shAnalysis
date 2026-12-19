@@ -1,4 +1,4 @@
-function folder = dataFolder(removedArg, opts)
+function folder = dataFolder(varargin)
 %DATAFOLDER The gravity-field product folder of a data pool, <pool>/GravityField.
 %
 %   F = shLowLevel.dataFolder() is an OPTIONAL helper (docs/DATA_POOL.md
@@ -64,11 +64,11 @@ function folder = dataFolder(removedArg, opts)
 %   old preference removed 2026-11-30 (v9.0.0); a helper only, nothing
 %   created, no preference, by Claude (Fable 5.2), 2026-12-11 14:40 UTC
 %   (v13.0.0).
-arguments
-    removedArg (1,1) string = ""
-    opts.Probe (1,1) logical = false
-    opts.DataPool (1,1) string = ""
+arguments (Repeating)
+    varargin
 end
+[opts, ~, leading] = shLowLevel.internal.optionsEntry("dataFolder", string.empty, varargin, 1);
+removedArg = leadingArguments_dataFolder(leading{:});
 if strlength(removedArg) > 0
     error('shLowLevel:dataFolder:removed', ...
         ['shLowLevel.dataFolder(%s) was removed in shAnalysis 9.0.0: the ' ...
@@ -93,5 +93,12 @@ if insideToolbox(folder)
         ['The data folder %s lies inside the toolbox folder %s. Data ' ...
          'belong to the data pool: name a folder outside the toolbox.'], ...
         char(folder), rootDir);
+end
+end
+
+function removedArg = leadingArguments_dataFolder(removedArg)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    removedArg (1,1) string = ""
 end
 end

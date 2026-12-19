@@ -1,4 +1,4 @@
-function stats = spatialStats(A, B, latDeg, lonDeg, opts)
+function stats = spatialStats(A, B, latDeg, lonDeg, varargin)
 %SPATIALSTATS Area-weighted spatial comparison of two grids.
 %
 %   STATS = shLowLevel.spatialStats(A, B, LATDEG, LONDEG) compares two
@@ -47,24 +47,27 @@ arguments
     B double
     latDeg (1,:) double
     lonDeg (1,:) double
-    opts.Mask = []
-    opts.Weights double = []
 end
+arguments (Repeating)
+    varargin
+end
+[~, dataPairs] = shLowLevel.internal.optionsEntry("spatialStats", ["Mask" "Weights"], varargin);
+data = dataArguments_spatialStats(dataPairs{:});
 if ~isequal(size(A), size(B), [numel(latDeg), numel(lonDeg)])
     error('shLowLevel:spatialStats:sizeMismatch', ...
         'A and B must be numel(lat) x numel(lon).');
 end
-if isempty(opts.Weights)
+if isempty(data.Weights)
     w = cosd(latDeg(:)) * ones(1, numel(lonDeg));
 else
-    w = opts.Weights;
+    w = data.Weights;
     if ~isequal(size(w), size(A))
         error('shLowLevel:spatialStats:badWeights', ...
             'Weights must match the grid size.');
     end
 end
 use = isfinite(A) & isfinite(B);
-if ~isempty(opts.Mask), use = use & logical(opts.Mask); end
+if ~isempty(data.Mask), use = use & logical(data.Mask); end
 w(~use) = 0;
 if sum(w(:)) <= 0
     error('shLowLevel:spatialStats:emptyMask', 'No usable grid points.');
@@ -80,4 +83,12 @@ corr = wm(a.*b) / (stdA * stdB);
 crmsd = sqrt(wm((a - b).^2));
 stats = struct('bias', bias, 'rmsd', rmsd, 'crmsd', crmsd, 'corr', corr, ...
     'stdA', stdA, 'stdB', stdB, 'ratio', stdB / stdA, 'nUsed', nnz(use));
+end
+
+function data = dataArguments_spatialStats(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Mask = []
+    data.Weights double = []
+end
 end

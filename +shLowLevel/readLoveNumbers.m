@@ -1,4 +1,4 @@
-function [LN, info] = readLoveNumbers(filename, opts)
+function [LN, info] = readLoveNumbers(filename, varargin)
 %READLOVENUMBERS Read load Love numbers from a user-supplied table file.
 %
 %   LN = shLowLevel.readLoveNumbers(FILE) parses a plain-text load-Love-number
@@ -127,17 +127,11 @@ function [LN, info] = readLoveNumbers(filename, opts)
 %   Opus 5.5), 2026-12-11 (v13.0.0).
 arguments
     filename {mustBeTextScalar}
-    opts.Format (1,1) string {mustBeMember(opts.Format, ...
-        ["auto", "table", "groops"])} = "auto"
-    opts.Columns (1,1) string = "auto"
-    opts.Nmax double {mustBeScalarOrEmpty} = []
-    opts.Interp (1,1) string {mustBeMember(opts.Interp, ...
-        ["none", "pchip"])} = "none"
-    opts.InFrame (1,1) string {mustBeMember(opts.InFrame, ...
-        ["", "CE", "CF", "CM"])} = ""
-    opts.OutFrame (1,1) string {mustBeMember(opts.OutFrame, ...
-        ["", "CE", "CF", "CM"])} = ""
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("readLoveNumbers", string.empty, varargin);
 [filename, isOk] = resolveDataFile(filename);
 if ~isOk
     error('shLowLevel:readLoveNumbers:pathNotAbsolute', ...

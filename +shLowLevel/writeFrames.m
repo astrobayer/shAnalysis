@@ -1,4 +1,4 @@
-function writeFrames(frames, filename, opts)
+function writeFrames(frames, filename, varargin)
 %WRITEFRAMES Write ready-made RGB frames to a video container.
 %
 %   shLowLevel.writeFrames(FRAMES, 'out.avi', FrameRate=..., ...)
@@ -52,10 +52,12 @@ function writeFrames(frames, filename, opts)
 arguments
     frames uint8
     filename (1,1) string
-    opts.FrameRate (1,1) double {mustBePositive} = 4
-    opts.Sidecar (1,1) logical = true
-    opts.SidecarExtra (1,1) struct = struct()
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("writeFrames", "SidecarExtra", varargin);
+data = dataArguments_writeFrames(dataPairs{:});
 assert(ndims(frames) == 4 && size(frames, 3) == 3, ...
     'shLowLevel:writeFrames:badSize', ...
     'FRAMES must be H x W x 3 x T uint8 (got %s).', mat2str(size(frames)));
@@ -85,7 +87,7 @@ for k = 1:T
     writeVideo(vw, frames(:, :, :, k));
 end
 if opts.Sidecar
-    extra = opts.SidecarExtra;
+    extra = data.SidecarExtra;
     extra.nFrames = T;
     extra.frameRate = opts.FrameRate;
     % the geometry, recorded rather than inferred: two exports of the
@@ -93,5 +95,12 @@ if opts.Sidecar
     % the sidecar alone, not from guessing at the renderer
     extra.frameSize = [size(frames, 1), size(frames, 2)];
     writeSidecar(filename, extra);
+end
+end
+
+function data = dataArguments_writeFrames(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.SidecarExtra (1,1) struct = struct()
 end
 end

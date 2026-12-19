@@ -1,4 +1,4 @@
-function [model, info] = regionalProcessModel(ts, B, opts)
+function [model, info] = regionalProcessModel(ts, B, varargin)
 %REGIONALPROCESSMODEL Kurtenbach's process model in a regional basis.
 %
 %   [MODEL, INFO] = shLowLevel.regionalProcessModel(TS, B) estimates the
@@ -115,15 +115,13 @@ function [model, info] = regionalProcessModel(ts, B, opts)
 arguments
     ts (1,1) shSeries
     B (1,1) struct
-    opts.Order (1,1) double {mustBeInteger, mustBePositive} = 1
-    opts.Shrink (1,1) double {mustBeNonnegative} = 0
-    opts.Structure (1,1) string {mustBeMember(opts.Structure, ["full", "diagonal"])} = "full"
-    opts.CondFun = []
-    opts.Climatology (1,1) logical = true
-    opts.QScale (1,1) double {mustBePositive} = 1
-    opts.GroundNoise (1,1) double {mustBeNonnegative} = 0
-    opts.kn double = []
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "regionalProcessModel", ["CondFun" "kn"], varargin);
+data = dataArguments_regionalProcessModel(dataPairs{:});
 if ~all(isfield(B, {'T', 'Proj', 'idx', 'type', 'region'}))
     error('shLowLevel:regionalProcessModel:badBasis', ...
         'B must be a basis from shLowLevel.regionalBasis.');
@@ -133,7 +131,7 @@ if ts.nmax < idx.Lmax
     error('shLowLevel:regionalProcessModel:nmaxMismatch', ...
         'The series reaches degree %d, the basis needs %d.', ts.nmax, idx.Lmax);
 end
-if opts.GroundNoise > 0 && isempty(opts.kn)
+if opts.GroundNoise > 0 && isempty(data.kn)
     error('shLowLevel:regionalProcessModel:missingLoveNumbers', ...
         ['GroundNoise is an EWH standard deviation [m] and needs the load ' ...
          'Love numbers kn to become a Stokes variance; the toolbox never ' ...
@@ -152,7 +150,7 @@ A = shLowLevel.regionalProject(resid.Cs, resid.Ss, B);
 % ---- ground noise in the basis
 G = [];
 if opts.GroundNoise > 0
-    f = shLowLevel.kernelFactors("ewh", idx.Lmax, ts.GM, ts.R, kn = opts.kn);
+    f = shLowLevel.kernelFactors("ewh", idx.Lmax, ts.GM, ts.R, kn = data.kn);
     vs = opts.GroundNoise^2 ./ (idx.P * f(idx.n + 1).^2);
     G = full(B.Proj * (vs .* B.Proj'));
     G = (G + G') / 2;
@@ -160,7 +158,7 @@ end
 
 % ---- 3. VAR(p), then alpha
 model = shLowLevel.estimateVAR(A, Order = opts.Order, Shrink = opts.Shrink, ...
-    CondFun = opts.CondFun, Structure = opts.Structure, Sigma0Add = G);
+    CondFun = data.CondFun, Structure = opts.Structure, Sigma0Add = G);
 if opts.QScale ~= 1
     model.Q = opts.QScale * model.Q;
 end
@@ -197,4 +195,12 @@ X(~isC, :) = Sr(li(~isC), :);
 S = Ym * X;
 E = S - Ym * full(B.T * A);
 rep = 1 - sum(wm .* sum(E.^2, 2)) / sum(wm .* sum(S.^2, 2));
+end
+
+function data = dataArguments_regionalProcessModel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CondFun = []
+    data.kn double = []
+end
 end

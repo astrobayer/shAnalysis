@@ -1,4 +1,4 @@
-function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
+function [grid, latDeg, lonDeg, info] = readGrid(filename, varargin)
 %READGRID Read a gridded field or stack from a CF netCDF file.
 %   [GRID, LAT, LON, INFO] = shLowLevel.readGrid(FILE) reads the one
 %   latitude-longitude field in FILE - a 2-D grid, or a 3-D stack with a
@@ -101,8 +101,11 @@ function [grid, latDeg, lonDeg, info] = readGrid(filename, opts)
 %   Opus 5.5), 2026-12-11 (v13.0.0).
 arguments
     filename {mustBeTextScalar}
-    opts.Var (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("readGrid", string.empty, varargin);
 [filename, isOk] = resolveDataFile(filename);
 if ~isOk
     error('shLowLevel:readGrid:pathNotAbsolute', ...

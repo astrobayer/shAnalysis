@@ -1,4 +1,4 @@
-function rep = seaLevelBudget(mass, total, steric, opts)
+function rep = seaLevelBudget(mass, total, steric, varargin)
 %SEALEVELBUDGET Ocean mass against altimetry minus steric sea level.
 %
 %   REP = shLowLevel.seaLevelBudget(MASS, TOTAL, STERIC) closes the sea-
@@ -91,8 +91,11 @@ arguments
     mass (1,1) struct
     total (1,1) struct
     steric (1,1) struct
-    opts.Tolerance (1,1) double {mustBePositive} = 0.05
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("seaLevelBudget", string.empty, varargin);
 [tm, vm] = series(mass);
 [tt, vt] = series(total);
 [ts, vs] = series(steric);

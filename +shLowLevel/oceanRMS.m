@@ -1,4 +1,4 @@
-function [rmsVal, info] = oceanRMS(grid, latDeg, lonDeg, ocean, opts)
+function [rmsVal, info] = oceanRMS(grid, latDeg, lonDeg, ocean, varargin)
 %OCEANRMS Open-ocean RMS of a field - the standard GRACE noise metric.
 %
 %   RMSVAL = shLowLevel.oceanRMS(GRID, LATDEG, LONDEG, OCEAN) returns the
@@ -81,11 +81,11 @@ arguments
     latDeg double
     lonDeg double
     ocean
-    opts.MinDistanceKm (1,1) double {mustBeNonnegative} = 1000
-    opts.Weighted (1,1) logical = true
-    opts.Subsample (1,1) double {mustBeInteger, mustBePositive} = 1
-    opts.R (1,1) double {mustBePositive, mustBeFinite} = 6378136.3
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("oceanRMS", string.empty, varargin);
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
 nLat = numel(latDeg);

@@ -1,4 +1,4 @@
-function [W, info] = designFilter(SigmaC, SigmaS, opts)
+function [W, info] = designFilter(SigmaC, SigmaS, varargin)
 %DESIGNFILTER Build a DDK-class anisotropic filter from user covariances.
 %
 %   W = shLowLevel.designFilter(SIGMAC, SIGMAS) constructs the Wiener-
@@ -81,15 +81,15 @@ function [W, info] = designFilter(SigmaC, SigmaS, opts)
 arguments
     SigmaC double
     SigmaS double
-    opts.Alpha (1,1) double {mustBePositive} = 1
-    opts.KaulaRMS (1,1) double {mustBePositive} = 1e-5
-    opts.DegVar double = []
-    opts.Noise double = []
-    opts.Signal double = []
-    opts.Idx = []
-    opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
-    opts.Name (1,1) string = "designFilter"
-    opts.Kaula
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "designFilter", ["DegVar" "Noise" "Signal" "Idx" "Kaula"], varargin);
+data = dataArguments_designFilter(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if isfield(opts, 'Kaula')
     error('shLowLevel:designFilter:removedName', 'Kaula was removed in 11.0.0; use KaulaRMS.');
@@ -174,5 +174,16 @@ for k = 1:numel(nvec)
     assert(~isempty(hit), 'shLowLevel:designFilter:idxMiss', ...
         'Idx has no entry for n=%d, m=%d, %s.', nvec(k), m, cs);
     sel(k) = hit;
+end
+end
+
+function data = dataArguments_designFilter(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.DegVar double = []
+    data.Noise double = []
+    data.Signal double = []
+    data.Idx = []
+    data.Kaula
 end
 end

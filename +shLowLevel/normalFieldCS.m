@@ -1,4 +1,4 @@
-function [Cn, info] = normalFieldCS(nmax, opts)
+function [Cn, info] = normalFieldCS(nmax, varargin)
 %NORMALFIELDCS Even zonal harmonics of an ellipsoidal normal field.
 %
 %   [CN, INFO] = shLowLevel.normalFieldCS(NMAX, System="WGS84") returns the
@@ -65,19 +65,18 @@ function [Cn, info] = normalFieldCS(nmax, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
     nmax (1,1) double {mustBeInteger, mustBeNonnegative}
-    opts.System (1,1) string ...
-        {mustBeMember(opts.System, ["WGS84","GRS80"])} = "WGS84"
-    opts.GM (1,1) double = NaN
-    opts.SemiMajorAxis (1,1) double = NaN
-    opts.Flattening (1,1) double = NaN
-    opts.AngularVelocity (1,1) double = NaN
-    opts.a
-    opts.f
 end
-if isfield(opts, 'a')
+arguments (Repeating)
+    varargin
+end
+% a and f are removed names (11.0.0), declared only to refuse them with a pointed message:
+% data, so that any value of them reaches the refusal
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("normalFieldCS", ["a" "f"], varargin);
+data = dataArguments_normalFieldCS(dataPairs{:});
+if isfield(data, 'a')
     error('shLowLevel:normalFieldCS:removedName', 'a was removed in 11.0.0; use SemiMajorAxis.');
 end
-if isfield(opts, 'f')
+if isfield(data, 'f')
     error('shLowLevel:normalFieldCS:removedName', 'f was removed in 11.0.0; use Flattening.');
 end
 switch opts.System
@@ -110,4 +109,12 @@ for k = 1:floor(nmax/2)
 end
 info = struct('GM', d.GM, 'a', d.a, 'f', d.f, 'omega', d.omega, ...
     'J2', J2, 'e2', e2, 'm', m, 'q0', q0, 'system', opts.System);
+end
+
+function data = dataArguments_normalFieldCS(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.a
+    data.f
+end
 end

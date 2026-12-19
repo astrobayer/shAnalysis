@@ -15,6 +15,9 @@ import re
 import sys
 
 import os as _os
+import os as _osrc_os, sys as _osrc_sys
+_osrc_sys.path.insert(0, _osrc_os.path.join(_osrc_os.path.dirname(_osrc_os.path.abspath(__file__)), '..'))
+from options_source import read_lines, read_text  # the options as declared (14.0.0)
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 # tools/dev -> tools -> repo root. Derived, never hardcoded: an
 # absolute path from an authoring session made this write into a
@@ -426,8 +429,7 @@ CONVENTION_DESCS = {
 
 
 def parse_function_file(path):
-    with open(path, encoding="utf-8") as _fh:
-        raw = _fh.read().split("\n")
+    raw = read_text(path).split("\n")
     lines = raw
     m = None
     i = last = 0
@@ -476,7 +478,7 @@ def parse_function_file(path):
 
 
 def parse_classdef(path):
-    src = open(path).read()
+    src = read_text(path)
     lines = src.split("\n")
     cname = re.search(r"^classdef\s+(\w+)", src, re.M).group(1)
     ci = [i for i, L in enumerate(lines) if L.startswith("classdef")][0]

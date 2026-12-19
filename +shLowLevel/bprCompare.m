@@ -1,4 +1,4 @@
-function rep = bprCompare(obp, station, opts)
+function rep = bprCompare(obp, station, varargin)
 %BPRCOMPARE A bottom-pressure recorder against an obpChain grid.
 %
 %   REP = shLowLevel.bprCompare(OBP, STATION) compares the series of one
@@ -79,11 +79,14 @@ function rep = bprCompare(obp, station, opts)
 arguments
     obp (1,1) struct
     station (1,1) struct
-    opts.Units (1,1) string {mustBeMember(opts.Units, ["hPa", "cm"])} = "hPa"
-    opts.Tolerance (1,1) double {mustBePositive} = 0.05
-    opts.RhoWater (1,1) double {mustBePositive} = 1000
-    opts.Gravity (1,1) double {mustBePositive} = 9.80665
-    opts.G
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("bprCompare", "G", varargin);
+data = dataArguments_bprCompare(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if isfield(opts, 'G')
     error('shLowLevel:bprCompare:removedName', 'G was removed in 11.0.0; use Gravity.');
@@ -152,4 +155,11 @@ rep = struct('pixel', [la(i), lo(j)], ...
     'rms', sqrt(mean((o - g).^2)), ...
     'gain', sum(o .* g) / sum(g.^2), ...
     'ampRatio', std(g) / std(o));
+end
+
+function data = dataArguments_bprCompare(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.G
+end
 end

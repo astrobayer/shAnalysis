@@ -1,4 +1,4 @@
-function [rec, info] = regionalNEQ(B, kind, opts)
+function [rec, info] = regionalNEQ(B, kind, varargin)
 %REGIONALNEQ Gravity information of any level as a normal equation in a basis.
 %
 %   [REC, INFO] = shLowLevel.regionalNEQ(B, KIND, ...) turns one epoch of
@@ -201,24 +201,17 @@ function [rec, info] = regionalNEQ(B, kind, opts)
 arguments
     B (1,1) struct
     kind (1,1) string {mustBeMember(kind, ["solution", "neq", "points", "lgd"])}
-    opts.Solution double = []
-    opts.Cov double = []
-    opts.NEQ struct = struct([])
-    opts.Values double = []
-    opts.LatDeg double = []
-    opts.LonDeg double = []
-    opts.Height double = 0
-    opts.Quantity (1,1) string = "ewh"
-    opts.Direction double = []
-    opts.Combine double = []
-    opts.PositionA double = []
-    opts.PositionB double = []
-    opts.Operator = []
-    opts.Valid = []
-    opts.kn double = []
-    opts.GM (1,1) double {mustBePositive} = 3.986004415e14
-    opts.R (1,1) double {mustBePositive} = 6378136.3
-    opts.Name (1,1) string = ""
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "regionalNEQ", ...
+    ["Solution", "Cov", "NEQ", "Values", "LatDeg", "LonDeg", "Direction", "Combine", ...
+     "PositionA", "PositionB", "Operator", "Valid", "kn"], varargin);
+data = dataArguments_regionalNEQ(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if ~all(isfield(B, {'T', 'idx'}))
     error('shLowLevel:regionalNEQ:badBasis', ...
@@ -485,4 +478,23 @@ end
 N = full(B.T' * Nsh * B.T);
 N = (N + N') / 2;
 b = full(B.T' * bsh);
+end
+
+function data = dataArguments_regionalNEQ(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Solution double = []
+    data.Cov double = []
+    data.NEQ struct = struct([])
+    data.Values double = []
+    data.LatDeg double = []
+    data.LonDeg double = []
+    data.Direction double = []
+    data.Combine double = []
+    data.PositionA double = []
+    data.PositionB double = []
+    data.Operator = []
+    data.Valid = []
+    data.kn double = []
+end
 end

@@ -1,4 +1,4 @@
-function [Cf, Sf] = shFanFilter(C, S, rDegKm, rOrdKm, opts)
+function [Cf, Sf] = shFanFilter(C, S, rDegKm, rOrdKm, varargin)
 %SHFANFILTER Han fan filter: separable degree x order Gaussian smoothing.
 %
 %   [CF, SF] = shLowLevel.shFanFilter(C, S, RDEGKM, RORDKM) applies the fan
@@ -27,8 +27,11 @@ arguments
     S double
     rDegKm (1,1) double {mustBePositive}
     rOrdKm (1,1) double {mustBePositive}
-    opts.R (1,1) double = 6378136.3
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("shFanFilter", string.empty, varargin);
 nmax = size(C, 1) - 1;
 Wn = shLowLevel.shGaussianWeights(nmax, rDegKm, RadiusKm = opts.R / 1e3);
 Wm = shLowLevel.shGaussianWeights(nmax, rOrdKm, RadiusKm = opts.R / 1e3);

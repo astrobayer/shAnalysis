@@ -1,4 +1,4 @@
-function r = ellipsoidRadius(latDeg, opts)
+function r = ellipsoidRadius(latDeg, varargin)
 %ELLIPSOIDRADIUS Geocentric radius of a reference ellipsoid at a latitude.
 %   R = shLowLevel.ellipsoidRadius(LATDEG) is the distance from the
 %   Earth's centre to the surface of the WGS84 ellipsoid at each
@@ -55,9 +55,11 @@ function r = ellipsoidRadius(latDeg, opts)
 arguments
     latDeg double {mustBeGreaterThanOrEqual(latDeg, -90), ...
         mustBeLessThanOrEqual(latDeg, 90)}
-    opts.SemiMajorAxis (1,1) double {mustBePositive} = 6378137
-    opts.Flattening (1,1) double {mustBeNonnegative, mustBeLessThan(opts.Flattening, 1)} = 1/298.257223563
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("ellipsoidRadius", string.empty, varargin);
 e2 = opts.Flattening * (2 - opts.Flattening);
 % cosd, not cos(deg2rad()): it is exact at +-90, where the pole must come
 % out as b and not as b plus a rounding of cos(pi/2)

@@ -1,4 +1,4 @@
-function s = vceRescale(noiseCov, Xres, idx, opts)
+function s = vceRescale(noiseCov, Xres, idx, varargin)
 %VCERESCALE Per-month variance factors for the noise covariance shape.
 %   s = shLowLevel.vceRescale(noiseCov, Xres, idx) estimates one variance
 %   factor per month such that the month's noise covariance is
@@ -49,10 +49,12 @@ arguments
     noiseCov   % (P,P) double, or block struct from buildNoiseCov(Assemble='blocks')
     Xres double
     idx (1,1) struct
-    opts.Nmin (1,1) double = round(2/3 * idx.Lmax)
-    opts.Rows logical = true(0, 1)   % extra row mask (banded VCE, v2.2)
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("vceRescale", string.empty, varargin);
+if isempty(opts.Nmin), opts.Nmin = round(2/3 * idx.Lmax); end   % derived from idx
 if ~all(isfinite(Xres), 'all')
     bad = find(any(~isfinite(Xres), 1));
     error('shLowLevel:vceRescale:notFinite', ...

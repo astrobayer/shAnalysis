@@ -1,4 +1,4 @@
-function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, opts)
+function val = synthesisPoints(C, S, GM, R, latDeg, lonDeg, r, varargin)
 %SYNTHESISPOINTS Gravity field quantities at arbitrary 3-D points.
 %
 %   VAL = shLowLevel.synthesisPoints(C, S, GM, R, LATDEG, LONDEG, RGEO)
@@ -116,14 +116,11 @@ arguments
         mustBeLessThanOrEqual(latDeg, 90)}
     lonDeg (:,1) double
     r (:,1) double {mustBePositive}
-    opts.Quantity (1,1) string {mustBeMember(opts.Quantity, ...
-        ["potential", "gravity_disturbance", "gravity_anomaly"])} = "potential"
-    opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
-    opts.Method (1,1) string {mustBeMember(opts.Method, ...
-        ["auto", "direct", "clenshaw"])} = "auto"
-    opts.ClenshawFrom (1,1) double {mustBeInteger, mustBePositive} = 1
-    opts.MaxMemGB (1,1) double {mustBePositive} = 4
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("synthesisPoints", string.empty, varargin);
 P = numel(latDeg);
 if numel(lonDeg) ~= P || numel(r) ~= P
     error('shLowLevel:synthesisPoints:sizeMismatch', ...

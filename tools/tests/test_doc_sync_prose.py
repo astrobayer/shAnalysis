@@ -111,7 +111,8 @@ class Identifiers(unittest.TestCase):
         # (setup's "shAnalysis:setup:no" + name went with its location
         # options), so the prefix half is asserted on the scanner itself
         # and not on a member of a set that is now empty
-        self.assertEqual(prefix, set())
+        # 14.0.0: the one prefix is the options engine's (shLowLevel:options:<kind>)
+        self.assertEqual(prefix, {"shLowLevel:options:"})
         m = dsa.IDLIT.search("warning(\"shAnalysis:setup:no\" + name, 'x')")
         self.assertIsNotNone(m)
         self.assertEqual(m.group(1), "shAnalysis:setup:no")

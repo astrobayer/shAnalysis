@@ -1,4 +1,4 @@
-function [out, rep] = obpChain(folder, opts)
+function [out, rep] = obpChain(folder, varargin)
 %OBPCHAIN Ocean-bottom-pressure fields (GravIS Level-3 OBP recipe).
 %
 %   [OUT, REP] = shLowLevel.obpChain(FOLDER, kn = KN, OceanMask = OC,
@@ -118,27 +118,17 @@ function [out, rep] = obpChain(folder, opts)
 %   2026-12-10 (v12.2.0).
 arguments
     folder (1,1) string
-    opts.kn double = []
-    opts.OceanMask = []
-    opts.GADFolder (1,:) string = ""
-    opts.GravisFolder (1,1) string = ""
-    opts.GIAFile (1,1) string = "GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz"
-    opts.GIAEpoch (1,1) double = 2011
-    opts.GridStep (1,1) double {mustBePositive} = 1
-    opts.SpanEnd double {mustBeScalarOrEmpty} = []
-    opts.Filter (1,1) string = "gauss445"
-    opts.RefPeriod (1,2) double = [2002.25, 2020.25]
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.Quiet (1,1) logical = false
 end
-% the Filter spec is read FIRST, by the one parser of the vocabulary,
-% so a malformed spec fails before any data is touched (A25)
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("obpChain", ["kn" "OceanMask"], varargin);
+data = dataArguments_obpChain(dataPairs{:});
 [fspec, msg] = shLowLevel.filterSpec(opts.Filter, Allowed = ["none", "gauss"]);
 if msg ~= ""
     error('shLowLevel:obpChain:badFilter', '%s', msg);
 end
-if isempty(opts.kn)
+if isempty(data.kn)
     error('shLowLevel:obpChain:noKn', ...
         'obpChain requires load Love numbers: pass kn = ... explicitly.');
 end
@@ -148,7 +138,7 @@ if all(strlength(opts.GADFolder) == 0)
          '(shLowLevel.downloadData("gax", DataPool = POOL) puts GAD in ' ...
          '<dataFolder>/series/GAX/<series tag>/GAD).']);
 end
-if isempty(opts.OceanMask)
+if isempty(data.OceanMask)
     % documented as REQUIRED, and until v5.7.1 not refused: an empty mask
     % masked nothing, so the grid kept its land values and the ocean mean
     % came back empty - read from the code, not run (no GAD data; A28)
@@ -187,13 +177,13 @@ end
 % ---- synthesis
 st = opts.GridStep;
 lat = (-90+st/2 : st : 90-st/2)'; lon = (st/2 : st : 360-st/2)';
-if isa(opts.OceanMask, 'function_handle')
+if isa(data.OceanMask, 'function_handle')
     [LO, LA] = meshgrid(lon, lat);
-    mk = logical(opts.OceanMask(LA, LO));
+    mk = logical(data.OceanMask(LA, LO));
 else
-    mk = logical(opts.OceanMask);
+    mk = logical(data.OceanMask);
 end
-kn = opts.kn; if size(kn, 2) > 1, kn = kn(:, 2); end
+kn = data.kn; if size(kn, 2) > 1, kn = kn(:, 2); end
 E = synthesizeEwhStack(Cs, Ss, GM, R, lat, lon, kn);
 E = E * 100;                                             % m -> cm
 steps(end+1) = sprintf("EWH synthesis %d epochs, %g-deg grid", T, st);
@@ -222,4 +212,12 @@ out = struct('grid', G, 'lat', lat, 'lon', lon, 'epochs', ep, ...
 rep = struct('steps', steps, 'version', shLowLevel.version(), ...
     'nEpochs', T, 'nGadRestored', nGad, 'nRefEpochs', nnz(inRef));
 if ~opts.Quiet, fprintf('  %s\n', steps(nL2B+1:end)); end
+end
+
+function data = dataArguments_obpChain(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.OceanMask = []
+end
 end

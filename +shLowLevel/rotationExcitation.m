@@ -1,4 +1,4 @@
-function [chi, info] = rotationExcitation(C21, S21, opts)
+function [chi, info] = rotationExcitation(C21, S21, varargin)
 %ROTATIONEXCITATION Earth-rotation excitation of the degree-2 coefficients.
 %   CHI = shLowLevel.rotationExcitation(C21, S21, kn = KN) is the
 %   mass-load excitation of polar motion that a series of degree-2,
@@ -117,8 +117,8 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %
 %   Error identifiers
 %     shLowLevel:rotationExcitation:noEarth
-%         Earth is neither a convention name nor a struct with M, R, C
-%         and A
+%         Earth is a struct without M, R, C and A (anything that is
+%         neither text nor a struct: shLowLevel:options:badType, 14.0.0)
 %     shLowLevel:rotationExcitation:badEarth
 %         the convention is unknown, a constant is not a positive finite
 %         scalar, or C does not exceed A
@@ -154,41 +154,40 @@ function [chi, info] = rotationExcitation(C21, S21, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-09-10 (v5.10.0; IERS 2010 constants and dLOD v5.11.0).
+%   Error identifiers revised 2026-12-19 03:05 UTC with Claude Opus 5.5 (14.0.0:
+%   the type of Earth is the options engine's).
 arguments
     C21 (:,1) double
     S21 (:,1) double
-    opts.Earth = "IERS2010"
-    opts.kn double = []
-    opts.C20 (:,1) double = []
-    opts.Reference (1,1) string {mustBeMember(opts.Reference, ...
-        ["mean", "none"])} = "mean"
-    opts.PolarFactor (1,1) double {mustBePositive} = 1.098
-    opts.AxialFactor (1,1) double {mustBePositive} = 0.753
-    opts.DayLength (1,1) double {mustBePositive, mustBeFinite} = 86400
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("rotationExcitation", ["kn" "C20"], varargin);
+data = dataArguments_rotationExcitation(dataPairs{:});
 E = resolveEarth(opts.Earth);
-if isempty(opts.kn)
+if isempty(data.kn)
     error('shLowLevel:rotationExcitation:missingLoveNumbers', ...
         ['kn is required: load Love numbers are always user-supplied ' ...
          '(shLowLevel.readLoveNumbers), and kn(3) is k2''.']);
 end
-if numel(opts.kn) < 3
+if numel(data.kn) < 3
     error('shLowLevel:rotationExcitation:knTooShort', ...
-        'kn has %d entries; the degree-2 value is kn(3).', numel(opts.kn));
+        'kn has %d entries; the degree-2 value is kn(3).', numel(data.kn));
 end
 T = numel(C21);
-if T == 0 || numel(S21) ~= T || (~isempty(opts.C20) && numel(opts.C20) ~= T)
+if T == 0 || numel(S21) ~= T || (~isempty(data.C20) && numel(data.C20) ~= T)
     error('shLowLevel:rotationExcitation:badSize', ...
         ['C21, S21 and C20 need one value per epoch each ' ...
-         '(C21 has %d, S21 %d, C20 %d).'], T, numel(S21), numel(opts.C20));
+         '(C21 has %d, S21 %d, C20 %d).'], T, numel(S21), numel(data.C20));
 end
-if ~all(isfinite([C21; S21; opts.C20]))
+if ~all(isfinite([C21; S21; data.C20]))
     error('shLowLevel:rotationExcitation:nanInput', ...
         ['The coefficients hold NaN or Inf. The mean over the series ' ...
          'cannot skip a gap - drop those epochs first (ts.dropNaN).']);
 end
 
-k2 = opts.kn(3);
+k2 = data.kn(3);
 mas = 180 / pi * 3600e3;                 % milliarcseconds per radian
 r2m = E.R^2 * E.M;
 % eq. (1) solved for chi
@@ -204,12 +203,12 @@ if opts.Reference == "mean"
 end
 chi3 = [];
 dLOD = [];
-if ~isempty(opts.C20)
+if ~isempty(data.C20)
     removed(3) = 0;
     if opts.Reference == "mean"
-        removed(3) = mean(opts.C20);
+        removed(3) = mean(data.C20);
     end
-    chi3 = axialScale * (opts.C20 - removed(3));
+    chi3 = axialScale * (data.C20 - removed(3));
     dLOD = lodScale * chi3;
 end
 chi = struct('chi1', polarScale * (C21 - removed(1)), ...
@@ -270,4 +269,12 @@ if ~(E.C > E.A)
          'principal moments, is what polar motion rests on.']);
 end
 E = struct('M', E.M, 'R', E.R, 'C', E.C, 'A', E.A);
+end
+
+function data = dataArguments_rotationExcitation(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.C20 (:,1) double = []
+end
 end

@@ -1,4 +1,4 @@
-function out = neqConvert(snx, opts)
+function out = neqConvert(snx, varargin)
 %NEQCONVERT Bring a SINEX solution or normal equation to another GM, R or tide system.
 %
 %   OUT = shLowLevel.neqConvert(SNX, GM = GM2, R = R2) rescales a solution
@@ -75,11 +75,11 @@ function out = neqConvert(snx, opts)
 
 arguments
     snx (1,1) struct
-    opts.GM (1,1) double = NaN
-    opts.R (1,1) double = NaN
-    opts.TideSystem (1,1) string = ""
-    opts.PermanentTide (1,1) double = NaN
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("neqConvert", string.empty, varargin);
 need = ["n", "m", "cs", "x", "sig", "M", "kind", "GM", "R", "tideSystem"];
 miss = need(~isfield(snx, need));
 if ~isempty(miss)

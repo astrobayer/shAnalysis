@@ -1,4 +1,4 @@
-function [noiseCov, info] = buildNoiseCov(Xres, idx, opts)
+function [noiseCov, info] = buildNoiseCov(Xres, idx, varargin)
 %BUILDNOISECOV Monthly-solution noise covariance (shape matrix).
 %   [noiseCov, info] = shLowLevel.buildNoiseCov(Xres, idx) estimates the noise
 %   covariance from the residual coefficient series Xres (P x T, residuals
@@ -68,17 +68,17 @@ function [noiseCov, info] = buildNoiseCov(Xres, idx, opts)
 arguments
     Xres double
     idx (1,1) struct
-    opts.Mode {mustBeMember(opts.Mode, {'empirical','full'})} = 'empirical'
-    opts.FullCov double = []
-    opts.Shrinkage (1,1) double {mustBeInRange(opts.Shrinkage, 0, 1)} = 0.1
-    opts.Assemble {mustBeMember(opts.Assemble, {'full','blocks'})} = 'full'
 end
-
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("buildNoiseCov", "FullCov", varargin);
+data = dataArguments_buildNoiseCov(dataPairs{:});
 if strcmp(opts.Mode, 'full')
-    assert(~isempty(opts.FullCov) && isequal(size(opts.FullCov), [idx.P idx.P]), ...
+    assert(~isempty(data.FullCov) && isequal(size(data.FullCov), [idx.P idx.P]), ...
         'shLowLevel:buildNoiseCov:badFullCov', ...
-        'opts.FullCov must be P x P in idx ordering.');
-    Nf = (opts.FullCov + opts.FullCov') / 2;
+        'data.FullCov must be P x P in idx ordering.');
+    Nf = (data.FullCov + data.FullCov') / 2;
     if strcmp(opts.Assemble, 'full')
         noiseCov = Nf;
         info.mode = 'full';
@@ -206,4 +206,11 @@ dAll = zeros(idx.P, 1);
 for k = 1:numel(rowsC), dAll(rowsC{k}) = diag(matsC{k}); end
 noiseCov = struct('layout', 'blocks', 'blocks', {rowsC}, 'mats', {matsC}, ...
     'diagN', dAll, 'P', idx.P);
+end
+
+function data = dataArguments_buildNoiseCov(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.FullCov double = []
+end
 end

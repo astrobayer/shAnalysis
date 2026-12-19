@@ -1,4 +1,4 @@
-function B = regionalBasis(idx, region, opts)
+function B = regionalBasis(idx, varargin)
 %REGIONALBASIS A local basis for a region, as a linear map to SH coefficients.
 %
 %   B = shLowLevel.regionalBasis(IDX, REGION) builds a set of K
@@ -305,25 +305,16 @@ function B = regionalBasis(idx, region, opts)
 %   2026-10-20; the mascon type 2026-10-23; Ocean 2026-11-06 (WP9 9h).
 arguments
     idx (1,1) struct
-    region = []
-    opts.Type (1,1) string {mustBeMember(opts.Type, ["rbf", "slepian", "mascon", "sh"])} = "rbf"
-    opts.BufferKm (1,1) double {mustBeNonnegative} = 600
-    opts.Grid (1,1) string {mustBeMember(opts.Grid, ["icosahedral", "reuter"])} = "icosahedral"
-    opts.Level double {mustBeScalarOrEmpty, mustBeInteger, mustBeNonnegative} = []
-    opts.Kernel (1,1) string {mustBeMember(opts.Kernel, ["kaula", "shannon", "amplitude"])} = "kaula"
-    opts.DegreeAmplitude double = []
-    opts.Threshold double {mustBeScalarOrEmpty} = []
-    opts.NKeep double {mustBeScalarOrEmpty} = []
-    opts.CapRadiusKm double {mustBeScalarOrEmpty, mustBePositive} = []
-    opts.kn double = []
-    opts.Ocean = []
-    opts.hn double = []
-    opts.SeaLevelTol (1,1) double {mustBePositive} = 1e-12
-    opts.SeaLevelMaxIter (1,1) double {mustBeInteger, mustBePositive} = 200
-    opts.EigTol (1,1) double {mustBePositive} = 1e-10
-    opts.R (1,1) double {mustBePositive} = 6378136.3
-    opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
-    opts.BasinFile (1,1) string = "basins_rivbas.json"
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+    "regionalBasis", ["DegreeAmplitude" "kn" "Ocean" "hn"], varargin, 1);
+region = leadingArguments_regionalBasis(leading{:});
+data = dataArguments_regionalBasis(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 P = idx.P;
 regName = "";
@@ -749,4 +740,21 @@ T = phi(idx.n + 1) .* shLowLevel.ylm(deg2rad(nodes(:, 1)), ...
     deg2rad(nodes(:, 2)), idx)';
 nd = struct('nodes', nodes, 'kernel', phi, 'kernelName', kernelName, ...
     'grid', gridName, 'level', level, 'nGlobal', nGlobal, 'capRadiusKm', capKm);
+end
+
+function region = leadingArguments_regionalBasis(region)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    region = []
+end
+end
+
+function data = dataArguments_regionalBasis(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.DegreeAmplitude double = []
+    data.kn double = []
+    data.Ocean = []
+    data.hn double = []
+end
 end

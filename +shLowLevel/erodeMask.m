@@ -1,4 +1,4 @@
-function [mk2, dmin] = erodeMask(mk, lat, lon, bufferKm, opts)
+function [mk2, dmin] = erodeMask(mk, lat, lon, bufferKm, varargin)
 %ERODEMASK Erode a region mask by a great-circle boundary buffer.
 %   MK2 = shLowLevel.erodeMask(MK, LAT, LON, KM) keeps only mask pixels whose
 %   great-circle distance to the nearest OUTSIDE pixel exceeds
@@ -36,8 +36,11 @@ arguments
     lat double
     lon double
     bufferKm (1,1) double
-    opts.R (1,1) double {mustBePositive, mustBeFinite} = 6378136.3
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("erodeMask", string.empty, varargin);
 Re = opts.R / 1e3;                   % [km], the radius evalMask uses
 if bufferKm <= 0, mk2 = mk; dmin = []; return, end
 out = ~mk;

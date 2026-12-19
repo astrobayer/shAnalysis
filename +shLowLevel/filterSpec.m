@@ -1,4 +1,4 @@
-function [spec, msg] = filterSpec(F, opts)
+function [spec, msg] = filterSpec(F, varargin)
 %FILTERSPEC Read a filter specification - the one parser of the vocabulary.
 %   SPEC = shLowLevel.filterSpec(F) reads F, a filter specification in
 %   the form every lane with a Filter option takes, and says what it
@@ -66,9 +66,11 @@ function [spec, msg] = filterSpec(F, opts)
 %   2026-09-10 (v5.7.0).
 arguments
     F
-    opts.Allowed (1,:) string {mustBeMember(opts.Allowed, ...
-        ["none", "gauss", "ddk", "W"])} = ["none", "gauss", "ddk", "W"]
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("filterSpec", string.empty, varargin);
 spec = struct('kind', "", 'radiusKm', NaN, 'ddk', NaN, 'W', [], 'name', "");
 msg = "";
 if isstruct(F)

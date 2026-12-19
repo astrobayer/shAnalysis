@@ -71,7 +71,7 @@ methods
         obj.history = h(:);
     end
 
-    function obj = shSeries(in, opts)
+    function obj = shSeries(in, varargin)
         %SHSERIES Construct from an shCoefficients array or raw stacks.
         %   ts = shSeries(objArray)
         %   ts = shSeries(Cs, Epochs=..., Ss=...)  (raw-stack form via opts)
@@ -130,26 +130,27 @@ methods
         % the caller gave it; stackDefaults declares the defaults.
         arguments
             in
-            opts.Ss double
-            opts.Epochs (:,1) double
-            opts.GM (1,1) double
-            opts.R (1,1) double
-            opts.ProductType (1,1) string
-            opts.TideSystem (1,1) string
-            opts.Names (:,1) string
-            opts.SigmaCs double
-            opts.SigmaSs double
-            opts.History string
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries", ["Ss" "Epochs" "Names" "SigmaCs" "SigmaSs" "History"], varargin);
+        data = dataArguments_shSeries(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if isa(in, 'shCoefficients')
-            if ~isempty(fieldnames(opts))
+            stated = setdiff(string(fieldnames(opts)), ["meta", opts.meta.assumed]);
+            if ~isempty(stated)
                 error('shSeries:shSeries:badInput', ...
                     ['The object-array form takes no name-value options; ' ...
                      'they apply to the raw-stack form only.']);
             end
             obj = fromCoefficientArray(obj, in(:));
         else
-            given = namedargs2cell(opts);
+            given = namedargs2cell(rmfield(opts, ["meta", intersect(opts.meta.assumed, ...
+                ["GM" "R" "ProductType" "TideSystem"])]));
             obj = fromStacks(obj, in, stackDefaults(given{:}));
         end
     end
@@ -187,7 +188,7 @@ methods
     end
 
     % --------------------------------------------------- series statistics
-    function [g, info] = mean(obj, opts)
+    function [g, info] = mean(obj, varargin)
         %MEAN Mean field, over the whole series or a user-given window.
         %   G = ts.mean() averages every epoch and returns an
         %   shCoefficients whose sigmas are the standard error of the
@@ -297,13 +298,11 @@ methods
         %   See also select, climatology, at
         arguments
             obj
-            opts.Range = []
-            opts.Estimator (1,1) string ...
-                {mustBeMember(opts.Estimator, ["arithmetic", "model"])} = "arithmetic"
-            opts.Periods (1,:) double = double.empty(1,0)
-            opts.Omitnan (1,1) logical = true
-            opts.MinEpochs (1,1) double {mustBePositive} = 1
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_mean", string.empty, varargin);
         hasRange = ~isempty(opts.Range);
         if hasRange
             rg = rangeToYears(opts.Range);
@@ -387,7 +386,7 @@ methods
             History = [obj.history; note]);
     end
 
-    function [clim, resid] = climatology(obj, opts)
+    function [clim, resid] = climatology(obj, varargin)
         %CLIMATOLOGY Bias/trend/annual/semi-annual (+extra periods) fit.
         %   [CLIM, RESID] = ts.climatology(Robust=false, T0=mean(epochs),
         %       Periods=[], Weights=[])
@@ -428,19 +427,19 @@ methods
         %
         arguments
             obj
-            opts.Robust (1,1) logical = false
-            opts.T0 (1,1) double = NaN
-            opts.Periods (1,:) double = double.empty(1,0)
-            opts.Weights (:,1) double = []
-            opts.ARCorrect (1,1) logical = false
-            opts.HuberK (1,1) double
-            opts.MaxIter (1,1) double
         end
-        % D-011: HuberK and MaxIter go to the lane only when given, so its
-        % defaults stay the only ones
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_climatology", "Weights", varargin);
+        data = dataArguments_shSeries_climatology(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
+        end
         lane = struct();
-        if isfield(opts, 'HuberK'), lane.HuberK = opts.HuberK; end
-        if isfield(opts, 'MaxIter'), lane.MaxIter = opts.MaxIter; end
+        if ~isempty(opts.HuberK), lane.HuberK = opts.HuberK; end
+        if ~isempty(opts.MaxIter), lane.MaxIter = opts.MaxIter; end
         laneArgs = namedargs2cell(lane);
         obj.assertClean('climatology');
         if any(~isfinite(obj.epochs))
@@ -488,7 +487,7 @@ methods
         end
     end
 
-    function out = trendBreaks(obj, opts)
+    function out = trendBreaks(obj, varargin)
         %TRENDBREAKS Piecewise-linear trends with break significance.
         %   OUT = ts.trendBreaks(Breaks=[2016.0], Periods=[], T0=,
         %       ARCorrect=false) fits the standard climatology design
@@ -549,11 +548,11 @@ methods
         %
         arguments
             obj
-            opts.Breaks (1,:) double
-            opts.Periods (1,:) double = double.empty(1,0)
-            opts.T0 (1,1) double = NaN
-            opts.ARCorrect (1,1) logical = false
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_trendBreaks", string.empty, varargin);
         assert(~isempty(opts.Breaks), 'shSeries:trendBreaks:noBreaks', ...
             'trendBreaks needs at least one break epoch.');
         obj.assertClean('trendBreaks');
@@ -642,7 +641,7 @@ methods
             "fan filtered (deg %g km, ord %g km)", rDegKm, rOrdKm);
     end
 
-    function out = applyTN14(obj, tn, opts)
+    function out = applyTN14(obj, tn, varargin)
         %APPLYTN14 Replace C20 (and flagged C30) per month from TN-14.
         %   OUT = ts.applyTN14("TN-14.txt") - series-level convenience
         %   around shCoefficients.applyTN14 (v2.4.1; the per-month epoch
@@ -664,9 +663,11 @@ methods
         arguments
             obj
             tn
-            opts.Tolerance (1,1) double = 0.05
-            opts.ReplaceC30 (1,1) string = "auto"
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_applyTN14", string.empty, varargin);
         arr = shCoefficients.empty(0, 1);
         for k = 1:obj.nEpochs
             g = obj.at(k);
@@ -676,7 +677,7 @@ methods
         out = shSeries(arr);
     end
 
-    function out = addDegree1(obj, tn, opts)
+    function out = addDegree1(obj, tn, varargin)
         %ADDDEGREE1 Insert TN-13 geocenter degree-1 per month.
         %   OUT = ts.addDegree1("TN-13.txt") - series-level convenience
         %   around shCoefficients.addDegree1 (v2.4.1).
@@ -695,8 +696,11 @@ methods
         arguments
             obj
             tn
-            opts.Tolerance (1,1) double = 0.05
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_addDegree1", string.empty, varargin);
         arr = shCoefficients.empty(0, 1);
         for k = 1:obj.nEpochs
             g = obj.at(k);
@@ -705,7 +709,7 @@ methods
         out = shSeries(arr);
     end
 
-    function out = removeAlias(obj, opts)
+    function out = removeAlias(obj, varargin)
         %REMOVEALIAS Remove a tidal alias harmonic from every epoch.
         %   TS2 = ts.removeAlias() fits, per coefficient, a harmonic at
         %   the S2 tidal alias period (161 days) TOGETHER WITH bias,
@@ -770,11 +774,11 @@ methods
         %   (Opus 5), 2026-08-11 (v3.4.0).
         arguments
             obj
-            opts.Period (1,1) double {mustBePositive} = 161/365.25
-            opts.PhaseOffset (1,1) double = 100
-            opts.SplitEpoch (1,1) double = 2018.0
-            opts.T0 (1,1) double = NaN
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_removeAlias", string.empty, varargin);
         obj.assertClean('removeAlias');
         t = obj.epochs(:);
         if any(~isfinite(t))
@@ -818,7 +822,7 @@ methods
             opts.Period * 365.25, opts.PhaseOffset, opts.SplitEpoch);
     end
 
-    function [out, info] = removeGIA(obj, gia, opts)
+    function [out, info] = removeGIA(obj, gia, varargin)
         %REMOVEGIA Subtract a glacial isostatic adjustment model.
         %   OUT = ts.removeGIA(GIA, T0=mean(epochs)) subtracts the linear
         %   GIA signal  giaRate * (t - T0)  from every epoch. GIA is an
@@ -895,9 +899,13 @@ methods
         arguments
             obj
             gia (1,1) shCoefficients
-            opts.T0 (1,1) double = NaN
-            opts.Sigma = []
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_removeGIA", "Sigma", varargin);
+        data = dataArguments_shSeries_removeGIA(dataPairs{:});
         if ~all(isfinite(obj.epochs))
             error('shSeries:removeGIA:noEpoch', ...
                 ['removeGIA requires a finite epoch for every entry - ' ...
@@ -905,7 +913,7 @@ methods
         end
         % a model with other GM/R (GravIS ICE-6G_D: R = 6378136.46) is
         % converted to the series' constants first, as toReference does
-        [gia, opts.Sigma, giaNote] = giaToSeriesConstants(obj, gia, opts.Sigma);
+        [gia, data.Sigma, giaNote] = giaToSeriesConstants(obj, gia, data.Sigma);
         t0 = opts.T0;
         if isnan(t0), t0 = mean(obj.epochs); end
         n1 = obj.nmax + 1;
@@ -915,7 +923,7 @@ methods
         gS(1:nc, 1:nc) = gia.S(1:nc, 1:nc);
 
         % rate sigmas: explicit Sigma wins, else the model's own
-        [sC, sS] = giaRateSigma(opts.Sigma, gia);
+        [sC, sS] = giaRateSigma(data.Sigma, gia);
 
         out = obj;
         for k = 1:obj.nEpochs
@@ -975,7 +983,7 @@ methods
     end
 
     % --------------------------------------------------------- GAX restore
-    function [rep, h] = compare(obj, others, opts)
+    function [rep, h] = compare(obj, others, varargin)
         %COMPARE Temporal comparison against other series (v2.6.0).
         %   REP = ts.compare(TS2) or ts.compare({TS2, TS3, ...})
         %   delegates to shLowLevel.compareSeries with OBJ as the reference.
@@ -1007,23 +1015,24 @@ methods
         arguments
             obj
             others
-            opts.Names
-            opts.Tolerance
-            opts.Basin
-            opts.Idx
-            opts.LatDeg
-            opts.LonDeg
-            opts.Quantity
-            opts.kn
-            opts.Mask
-            opts.Plot
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_compare", ...
+            ["Names", "Tolerance", "Basin", "Idx", "LatDeg", "LonDeg", "Quantity", "kn", "Mask", ...
+             "Plot"], varargin);
+        data = dataArguments_shSeries_compare(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
         end
         if ~iscell(others), others = {others}; end
-        args = namedargs2cell(opts);
+        args = namedargs2cell(rmfield(opts, "meta"));
         [rep, h] = shLowLevel.compareSeries([{obj}, others], args{:});
     end
 
-    function out = restore(obj, gax, opts)
+    function out = restore(obj, gax, varargin)
         %RESTORE Add a background (GAA/GAB/GAC/GAD) series, epoch-matched.
         %   OUT = ts.restore(GAXSERIES, Tolerance=0.05, AllowMissing=false)
         %   Each epoch of OBJ is matched to the nearest GAX epoch within
@@ -1056,9 +1065,11 @@ methods
         arguments
             obj
             gax (1,1) shSeries
-            opts.Tolerance (1,1) double = 0.05
-            opts.AllowMissing (1,1) logical = false
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_restore", string.empty, varargin);
         if obj.nmax ~= gax.nmax
             error('shSeries:restore:sizeMismatch', ...
                 'nmax differs (%d vs %d) - truncate first.', obj.nmax, gax.nmax);
@@ -1187,7 +1198,7 @@ methods
     end
 
     % ------------------------------------------------------- classic chain
-    function out = destripe(obj, opts)
+    function out = destripe(obj, varargin)
         %DESTRIPE Swenson & Wahr / P3M6, applied per epoch.
         %   Outputs
         %     out        (1 x 1) shSeries   destriped per month
@@ -1212,10 +1223,11 @@ methods
         %
         arguments
             obj
-            opts.MinOrder (1,1) double = 6
-            opts.PolyOrder (1,1) double = 3
-            opts.WindowLength double = []
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_destripe", string.empty, varargin);
         obj.assertClean('destripe');
         out = obj;
         for k = 1:obj.nEpochs
@@ -1310,7 +1322,7 @@ methods
             nnz(bad), obj.nEpochs);
     end
 
-    function out = select(obj, which, opts)
+    function out = select(obj, varargin)
         %SELECT Subset the series by index, mask, or time range.
         %   OUT = ts.select(WHICH) with WHICH one of
         %     logical (1,T)   keep masked epochs
@@ -1357,9 +1369,13 @@ methods
         %   See also mean, dropNaN
         arguments
             obj
-            which {mustBeVector(which, "allow-all-empties")} = []
-            opts.Range = []
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, ~, leading] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_select", string.empty, varargin, 1);
+        which = leadingArguments_shSeries_select(leading{:});
         T = obj.nEpochs;
         if ~isempty(opts.Range)
             assert(isempty(which), 'shSeries:select:badInput', ...
@@ -1400,7 +1416,7 @@ methods
     end
 
     % ---------------------------------------------------------- tvANS chain
-    function [out, op, info] = filter(obj, method, opts)
+    function [out, op, info] = filter(obj, method, varargin)
         %FILTER Optimal time-variable filtering of the series.
         %   [TSF, OP, INFO] = ts.filter("tvANS", Constraints=..., NoiseCov=...,
         %   SignalMode="isotropic"|"inhomogeneous", NIterSignal=3,
@@ -1472,18 +1488,13 @@ methods
         arguments
             obj
             method (1,1) string {mustBeMember(method, "tvANS")} %#ok<INUSA>
-            opts.NoiseCov double = []
-            opts.Constraints double = []
-            opts.SignalMode (1,1) string = "isotropic"
-            opts.NIterSignal (1,1) double = 3
-            opts.Robust (1,1) logical = false
-            opts.Nmin (1,1) double = 2
-            opts.Blocks (1,1) string ...
-                {mustBeMember(opts.Blocks, ["auto","on","off"])} = "auto"
-            opts.Shrinkage double {mustBeScalarOrEmpty} = []
-            opts.VCEMinDegree double {mustBeScalarOrEmpty} = []
-            opts.VCEBands (1,:) double = []
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_filter", ["NoiseCov" "Constraints"], varargin);
+        data = dataArguments_shSeries_filter(dataPairs{:});
         obj.assertClean('filter');
         if any(~isfinite(obj.epochs))
             error('shSeries:filter:noEpoch', ...
@@ -1498,8 +1509,8 @@ methods
         % single home of their defaults stays shLowLevel.tvANSFilter.
         % NOTE: everything goes through ONE 'Name', value cell - MATLAB
         % forbids following name=value syntax with a cell expansion.
-        fwd = {'NoiseCov', opts.NoiseCov, ...
-               'Constraints', opts.Constraints, ...
+        fwd = {'NoiseCov', data.NoiseCov, ...
+               'Constraints', data.Constraints, ...
                'SignalMode', char(opts.SignalMode), ...
                'NIterSignal', opts.NIterSignal, ...
                'Robust', opts.Robust, ...
@@ -1531,10 +1542,10 @@ methods
         end
         out.history(end+1) = sprintf(...
             "tvANS filtered (SignalMode=%s, constraints=%d)", ...
-            opts.SignalMode, size(opts.Constraints, 2));
+            opts.SignalMode, size(data.Constraints, 2));
     end
 
-    function [avg, info] = basinAverage(obj, B, opts)
+    function [avg, info] = basinAverage(obj, B, varargin)
         %BASINAVERAGE Basin averages, naive or exactly deconvolved.
         %   AVG = ts.basinAverage(B) - naive averages B'*x ./ diag(B'*B),
         %   K x T, with B (P x K) basin kernels in shLowLevel.shIndex ordering
@@ -1580,16 +1591,19 @@ methods
         arguments
             obj
             B double
-            opts.Deconvolve (1,1) logical = false
-            opts.Op struct = struct()
-            opts.Ridge (1,1) double {mustBeNonnegative} = 0   % relative, see shLowLevel.basinDeconvolve
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_basinAverage", "Op", varargin);
+        data = dataArguments_shSeries_basinAverage(dataPairs{:});
         if opts.Deconvolve
-            if isempty(fieldnames(opts.Op))
+            if isempty(fieldnames(data.Op))
                 error('shSeries:basinAverage:missingOp', ...
                     'Deconvolve=true requires Op=op from ts.filter("tvANS", ...).');
             end
-            [avg, info] = shLowLevel.basinDeconvolve(B, opts.Op, Ridge = opts.Ridge);
+            [avg, info] = shLowLevel.basinDeconvolve(B, data.Op, Ridge = opts.Ridge);
         else
             idx = shLowLevel.shIndex(obj.nmax);
             if size(B,1) ~= idx.P
@@ -1606,7 +1620,7 @@ methods
         end
     end
 
-    function b = toGrid(obj, latDeg, lonDeg, opts)
+    function b = toGrid(obj, latDeg, lonDeg, varargin)
         %TOGRID Synthesize every epoch into one stack, with its metadata.
         %   B = ts.toGrid(LAT, LON, Quantity=..., kn=...,
         %       LatType=...) is shCoefficients.toGrid over a
@@ -1673,22 +1687,13 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Quantity (1,1) string = "ewh"
-            opts.kn double = []
-            opts.hn double = []
-            opts.Nmin (1,1) double = 0
-            opts.Nmax (1,1) double = NaN
-            opts.Height (1,1) double = 0
-            opts.RhoEarth (1,1) double = 5517
-            opts.RhoWater (1,1) double = 1000
-            opts.LatType (1,1) string ...
-                {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
-            opts.Flattening (1,1) double = 1/298.257223563
-            opts.Surface (1,1) string ...
-                {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
-            opts.SemiMajorAxis (1,1) double = 6378137
-            opts.MaxMemGB (1,1) double {mustBePositive} = 4
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_toGrid", ["kn" "hn"], varargin);
+        data = dataArguments_shSeries_toGrid(dataPairs{:});
         T = obj.nEpochs;
         assert(T > 0, 'shSeries:toGrid:empty', 'The series has no epochs.');
         nlat = numel(latDeg); nlon = numel(lonDeg);
@@ -1705,7 +1710,7 @@ methods
         for k = 1:T
             g = obj.at(k);
             [Zk, lat, lon] = g.synthesis(latDeg, lonDeg, ...
-                Quantity = opts.Quantity, kn = opts.kn, hn = opts.hn, ...
+                Quantity = opts.Quantity, kn = data.kn, hn = data.hn, ...
                 Nmin = opts.Nmin, Nmax = nmaxEff, Height = opts.Height, ...
                 RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
                 LatType = opts.LatType, Flattening = opts.Flattening, ...
@@ -1714,7 +1719,7 @@ methods
             c00(k) = obj.Cs(1, 1, k);
         end
         [~, ~, units] = shLowLevel.kernelFactors(char(opts.Quantity), ...
-            nmaxEff, obj.GM, obj.R, kn = opts.kn, hn = opts.hn, ...
+            nmaxEff, obj.GM, obj.R, kn = data.kn, hn = data.hn, ...
             RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
         nm = "";
         if ~isempty(obj.names), nm = obj.names(1); end
@@ -1730,7 +1735,7 @@ methods
     % testContract pins every one of them bitwise against the lane it
     % calls. A lane's options are declared WITHOUT defaults and forwarded
     % only when the caller gives them, so a default lives in one place.
-    function [out, info] = kalman(obj, opts)
+    function [out, info] = kalman(obj, varargin)
         %KALMAN Kalman-smoothed series (Kurtenbach/Kvas), solution mode.
         %   [TSK, INFO] = ts.kalman(ModelSeries = TSM) runs
         %   shLowLevel.kalmanChain with TS as the observations: the VAR
@@ -1791,31 +1796,25 @@ methods
         %     [tsb, info] = ts.kalman(ModelSeries = tsm, SecondSeries = hl);
         arguments
             obj
-            opts.ModelSeries
-            opts.Order
-            opts.Structure
-            opts.Shrink
-            opts.CondFun
-            opts.Epochs
-            opts.Tolerance
-            opts.NoiseCov
-            opts.Climatology
-            opts.FitClimatology
-            opts.Smoother
-            opts.QC
-            opts.QCAlpha
-            opts.StoreCov
-            opts.SecondSeries
-            opts.SecondSigma
-            opts.SecondScale
-            opts.SecondTolerance
-            opts.MinOverlap
         end
-        fwd = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_kalman", ...
+            ["ModelSeries", "Order", "Structure", "Shrink", "CondFun", "Epochs", "Tolerance", ...
+             "NoiseCov", "Climatology", "FitClimatology", "Smoother", "QC", "QCAlpha", ...
+             "StoreCov", "SecondSeries", "SecondSigma", "SecondScale", "SecondTolerance", ...
+             "MinOverlap"], varargin);
+        data = dataArguments_shSeries_kalman(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        fwd = namedargs2cell(rmfield(opts, "meta"));
         [out, info] = shLowLevel.kalmanChain(obj, fwd{:});
     end
 
-    function [modes, pcs, varExplained, info] = eof(obj, opts)
+    function [modes, pcs, varExplained, info] = eof(obj, varargin)
         %EOF Empirical orthogonal functions of the series.
         %   [MODES, PCS, VE, INFO] = ts.eof() decomposes the series into
         %   spatial modes and unit-variance principal components by an SVD
@@ -1843,14 +1842,21 @@ methods
         %     [modes, pcs, ve] = resid.eof(NModes = 3);
         arguments
             obj
-            opts.NModes
-            opts.Center
         end
-        fwd = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_eof", ["NModes" "Center"], varargin);
+        data = dataArguments_shSeries_eof(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        fwd = namedargs2cell(rmfield(opts, "meta"));
         [modes, pcs, varExplained, info] = shLowLevel.eofAnalysis(obj, fwd{:});
     end
 
-    function write(obj, folder, opts)
+    function write(obj, folder, varargin)
         %WRITE Export every epoch to its own ICGEM .gfc file.
         %   ts.write(FOLDER) writes epoch k with g.write, through ts.at(k),
         %   so each file is what g.write writes for that epoch. The files
@@ -1905,19 +1911,20 @@ methods
         arguments
             obj
             folder (1,1) string
-            opts.FileNames (:,1) string = string.empty(0,1)
-            opts.Comment (1,1) string = ""
-            opts.Sidecar (1,1) logical = false
-            opts.TideSystem (1,1) string {mustBeMember(opts.TideSystem, ...
-                ["", "tide_free", "zero_tide", "mean_tide", "unknown"])} = ""
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_write", "FileNames", varargin);
+        data = dataArguments_shSeries_write(dataPairs{:});
         if ~isfolder(folder)
             error('shSeries:write:noFolder', ...
                 'Folder "%s" does not exist; write does not create it.', ...
                 folder);
         end
         T = obj.nEpochs;
-        names = opts.FileNames;
+        names = data.FileNames;
         if isempty(names)
             names = obj.names + ".gfc";
         end
@@ -1952,7 +1959,7 @@ methods
         end
     end
 
-    function [dq, info] = gradient(obj, latDeg, lonDeg, opts)
+    function [dq, info] = gradient(obj, latDeg, lonDeg, varargin)
         %GRADIENT North/east/up gradient of every epoch, stacked.
         %   [DQ, INFO] = ts.gradient(LAT, LON, ...) is g.gradient of each
         %   epoch g = ts.at(k), with DQ.north, DQ.east and DQ.up stacked
@@ -2000,23 +2007,20 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Quantity
-            opts.kn
-            opts.hn
-            opts.Nmin
-            opts.Nmax
-            opts.Height
-            opts.Surface
-            opts.SemiMajorAxis
-            opts.RhoEarth
-            opts.RhoWater
-            opts.Mode
-            opts.Units
-            opts.MaxMemGB
-            opts.LatType
-            opts.Flattening
         end
-        fwd = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_gradient", ...
+            ["Quantity", "kn", "hn", "Nmin", "Nmax", "Height", "Surface", "SemiMajorAxis", ...
+             "RhoEarth", "RhoWater", "Mode", "Units", "MaxMemGB", "LatType", ...
+             "Flattening"], varargin);
+        data = dataArguments_shSeries_gradient(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        fwd = namedargs2cell(rmfield(opts, "meta"));
         T = obj.nEpochs;
         g = obj.at(1);
         [d, info] = g.gradient(latDeg, lonDeg, fwd{:});
@@ -2039,7 +2043,7 @@ methods
         end
     end
 
-    function [mCorr, info] = leakageCorrect(obj, latDeg, lonDeg, opts)
+    function [mCorr, info] = leakageCorrect(obj, latDeg, lonDeg, varargin)
         %LEAKAGECORRECT Forward-model leakage correction of every epoch.
         %   [M, INFO] = ts.leakageCorrect(LAT, LON, Filter = F, kn = KN)
         %   synthesizes each epoch on the grid (g.synthesis, geocentric,
@@ -2098,26 +2102,24 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Filter
-            opts.Quantity (1,1) string = "ewh"
-            opts.kn double = []
-            opts.Mask
-            opts.Nmax
-            opts.Gain
-            opts.NoiseLevel
-            opts.ResidualRegion
-            opts.Tau
-            opts.MaxIter
-            opts.Tol
-            opts.Quiet
-            opts.Algorithm
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_leakageCorrect", ...
+            ["Filter", "kn", "Mask", "Nmax", "Gain", "NoiseLevel", "ResidualRegion", "Tau", ...
+             "MaxIter", "Tol", "Quiet", "Algorithm"], varargin);
+        data = dataArguments_shSeries_leakageCorrect(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if ~isfield(opts, 'Filter')
             error('shSeries:leakageCorrect:noFilter', ...
                 ['Filter is required: pass the filter the data actually ' ...
                  'saw ("none", "gauss<radiusKm>", "DDKn" or a W struct).']);
         end
-        fwd = [namedargs2cell(rmfield(opts, ["Quantity", "kn"])), ...
+        fwd = [namedargs2cell(rmfield(opts, ["Quantity", "kn", "meta"])), ...
             {'GM', obj.GM, 'R', obj.R}];
         T = obj.nEpochs;
         infos = cell(1, T);
@@ -2135,7 +2137,7 @@ methods
         info = [infos{:}];
     end
 
-    function [fHat, info] = leakageDataDriven(obj, latDeg, lonDeg, opts)
+    function [fHat, info] = leakageDataDriven(obj, latDeg, lonDeg, varargin)
         %LEAKAGEDATADRIVEN Model-free leakage correction of a catchment mean.
         %   [FHAT, INFO] = ts.leakageDataDriven(LAT, LON, Mask = R,
         %   Filter = F, kn = KN) synthesizes every epoch on the grid
@@ -2192,13 +2194,16 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Filter
-            opts.Quantity (1,1) string = "ewh"
-            opts.kn double = []
-            opts.Mask
-            opts.Nmax
-            opts.Variant
-            opts.Algorithm
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_leakageDataDriven", ...
+            ["Filter" "kn" "Mask" "Nmax" "Variant" "Algorithm"], varargin);
+        data = dataArguments_shSeries_leakageDataDriven(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if ~isfield(opts, 'Filter')
             error('shSeries:leakageDataDriven:noFilter', ...
@@ -2215,13 +2220,13 @@ methods
             end
             stack(:, :, k) = Z;
         end
-        fwd = [namedargs2cell(rmfield(opts, ["Quantity", "kn"])), ...
+        fwd = [namedargs2cell(rmfield(opts, ["Quantity", "kn", "meta"])), ...
             {'GM', obj.GM, 'R', obj.R}];
         [fHat, info] = shLowLevel.leakageDataDriven(stack, latDeg, lonDeg, ...
             fwd{:});
     end
 
-    function out = poleTideConvert(obj, opts)
+    function out = poleTideConvert(obj, varargin)
         %POLETIDECONVERT Move every epoch's C21/S21 to another mean pole.
         %   OUT = ts.poleTideConvert(From = "IERS2010", To = "IERS2018")
         %   applies shLowLevel.poleTideConvert to each epoch at its own
@@ -2244,14 +2249,18 @@ methods
         %     ts18 = ts.poleTideConvert(From = "IERS2010", To = "IERS2018");
         arguments
             obj
-            opts.From
-            opts.To
-            opts.Mode
-            opts.SolidCoef
-            opts.OceanCoefC
-            opts.OceanCoefS
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_poleTideConvert", ...
+            ["From" "To" "Mode" "SolidCoef" "OceanCoefC" "OceanCoefS"], varargin);
+        data = dataArguments_shSeries_poleTideConvert(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         out = obj;
         for k = 1:obj.nEpochs
             [C2, S2] = shLowLevel.poleTideConvert(obj.Cs(:, :, k), ...
@@ -2262,7 +2271,7 @@ methods
         out.history(end+1) = "poleTideConvert: C21/S21 of every epoch moved to another mean pole";
     end
 
-    function [d1, info] = estimateDegree1(obj, ocean, opts)
+    function [d1, info] = estimateDegree1(obj, ocean, varargin)
         %ESTIMATEDEGREE1 Geocentre coefficients of every epoch, from the series.
         %   [D1, INFO] = ts.estimateDegree1(OCEAN, kn = KN) is
         %   shLowLevel.estimateDegree1(ts, OCEAN, ...): C10, C11 and S11 for
@@ -2309,17 +2318,21 @@ methods
         arguments
             obj
             ocean
-            opts.kn
-            opts.OceanModel
-            opts.LatDeg
-            opts.LonDeg
-            opts.Nmax
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_estimateDegree1", ["kn" "OceanModel" "LatDeg" "LonDeg" "Nmax"], varargin);
+        data = dataArguments_shSeries_estimateDegree1(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [d1, info] = shLowLevel.estimateDegree1(obj, ocean, args{:});
     end
 
-    function [tsComb, info] = combineCenters(obj, others, opts)
+    function [tsComb, info] = combineCenters(obj, others, varargin)
         %COMBINECENTERS Combine this series with other centres' by VCE.
         %   [TSCOMB, INFO] = ts.combineCenters({TSB, TSC}) is
         %   shLowLevel.combineCenters({ts, TSB, TSC}): one variance factor
@@ -2351,13 +2364,18 @@ methods
         arguments
             obj
             others (1,:) cell
-            opts.Tolerance
-            opts.AllowMissing
-            opts.Robust
-            opts.MaxIter
-            opts.Tol
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_combineCenters", ...
+            ["Tolerance" "AllowMissing" "Robust" "MaxIter" "Tol"], varargin);
+        data = dataArguments_shSeries_combineCenters(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [tsComb, info] = shLowLevel.combineCenters([{obj}, others], args{:});
     end
 
@@ -2390,7 +2408,7 @@ methods
         [a, rec] = shLowLevel.slepianProject(obj.Cs, obj.Ss, G, idx);
     end
 
-    function B = regionalBasis(obj, region, opts)
+    function B = regionalBasis(obj, varargin)
         %REGIONALBASIS A local basis for a region, at this series's degree.
         %   B = ts.regionalBasis(REGION) is
         %   shLowLevel.regionalBasis(shLowLevel.shIndex(ts.nmax), REGION):
@@ -2435,26 +2453,19 @@ methods
         %     a = ts.regionalProject(B);
         arguments
             obj
-            region = []
-            opts.Nmin
-            opts.Type
-            opts.BufferKm
-            opts.Grid
-            opts.Level
-            opts.Kernel
-            opts.DegreeAmplitude
-            opts.Threshold
-            opts.NKeep
-            opts.CapRadiusKm
-            opts.kn
-            opts.Ocean
-            opts.hn
-            opts.SeaLevelTol
-            opts.SeaLevelMaxIter
-            opts.EigTol
-            opts.R
-            opts.OverSample
-            opts.BasinFile
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_regionalBasis", ...
+            ["Nmin", "Type", "BufferKm", "Grid", "Level", "Kernel", "DegreeAmplitude", ...
+             "Threshold", "NKeep", "CapRadiusKm", "kn", "Ocean", "hn", "SeaLevelTol", ...
+             "SeaLevelMaxIter", "EigTol", "R", "OverSample", "BasinFile"], varargin, 1);
+        region = leadingArguments_shSeries_regionalBasis(leading{:});
+        data = dataArguments_shSeries_regionalBasis(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if isfield(opts, 'Nmin')
             idx = shLowLevel.shIndex(obj.nmax, Nmin = opts.Nmin);
@@ -2462,7 +2473,7 @@ methods
         else
             idx = shLowLevel.shIndex(obj.nmax);
         end
-        args = namedargs2cell(opts);
+        args = namedargs2cell(rmfield(opts, "meta"));
         B = shLowLevel.regionalBasis(idx, region, args{:});
     end
 
@@ -2492,7 +2503,7 @@ methods
         [a, rec] = shLowLevel.regionalProject(obj.Cs, obj.Ss, B);
     end
 
-    function [model, info] = regionalProcessModel(obj, B, opts)
+    function [model, info] = regionalProcessModel(obj, B, varargin)
         %REGIONALPROCESSMODEL Kurtenbach's process model of this series in a basis.
         %   [MODEL, INFO] = ts.regionalProcessModel(B) is
         %   shLowLevel.regionalProcessModel(ts, B): the climatology of this
@@ -2530,20 +2541,23 @@ methods
         arguments
             obj
             B (1,1) struct
-            opts.Order
-            opts.Shrink
-            opts.Structure
-            opts.CondFun
-            opts.Climatology
-            opts.QScale
-            opts.GroundNoise
-            opts.kn
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_regionalProcessModel", ...
+            ["Order", "Shrink", "Structure", "CondFun", "Climatology", "QScale", "GroundNoise", ...
+             "kn"], varargin);
+        data = dataArguments_shSeries_regionalProcessModel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [model, info] = shLowLevel.regionalProcessModel(obj, B, args{:});
     end
 
-    function [tsK, info] = regionalKalman(obj, B, opts)
+    function [tsK, info] = regionalKalman(obj, B, varargin)
         %REGIONALKALMAN The regional Kalman filter on this series, in a basis.
         %   [TSK, INFO] = ts.regionalKalman(B, ModelSeries = TSM) is
         %   shLowLevel.regionalKalman(ts, B, ModelSeries = TSM): this
@@ -2606,35 +2620,25 @@ methods
         arguments
             obj
             B (1,1) struct
-            opts.ModelSeries
-            opts.Order
-            opts.Shrink
-            opts.Structure
-            opts.CondFun
-            opts.QScale
-            opts.QBlocks
-            opts.EstimateQScale
-            opts.GroundNoise
-            opts.kn
-            opts.Epochs
-            opts.Tolerance
-            opts.NoiseCov
-            opts.Climatology
-            opts.FitClimatology
-            opts.Lag
-            opts.QC
-            opts.QCAlpha
-            opts.StoreCov
-            opts.Background
-            opts.ProcessCov
-            opts.StartCov
-            opts.AddNoiseCov
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_regionalKalman", ...
+            ["ModelSeries", "Order", "Shrink", "Structure", "CondFun", "QScale", "QBlocks", ...
+             "EstimateQScale", "GroundNoise", "kn", "Epochs", "Tolerance", "NoiseCov", ...
+             "Climatology", "FitClimatology", "Lag", "QC", "QCAlpha", "StoreCov", "Background", ...
+             "ProcessCov", "StartCov", "AddNoiseCov"], varargin);
+        data = dataArguments_shSeries_regionalKalman(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [tsK, info] = shLowLevel.regionalKalman(obj, B, args{:});
     end
 
-    function [C, info] = backgroundErrorCov(obj, other, opts)
+    function [C, info] = backgroundErrorCov(obj, other, varargin)
         %BACKGROUNDERRORCOV Background-model error covariance from two releases.
         %   [C, INFO] = tsA.backgroundErrorCov(TSB) is
         %   shLowLevel.backgroundErrorCov(tsA, TSB): the error covariance
@@ -2672,23 +2676,26 @@ methods
         arguments
             obj
             other
-            opts.Structure
-            opts.Split
-            opts.Shrinkage
-            opts.RemoveMean
-            opts.Nmin
-            opts.Tolerance
-            opts.Shrink
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_backgroundErrorCov", ...
+            ["Structure" "Split" "Shrinkage" "RemoveMean" "Nmin" "Tolerance" "Shrink"], varargin);
+        data = dataArguments_shSeries_backgroundErrorCov(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if isfield(opts, 'Shrink')
             error('shSeries:backgroundErrorCov:removedName', ...
                 'Shrink was removed in 11.0.0; use Shrinkage.');
         end
-        args = namedargs2cell(opts);
+        args = namedargs2cell(rmfield(opts, "meta"));
         [C, info] = shLowLevel.backgroundErrorCov(obj, other, args{:});
     end
 
-    function [C, info] = maternCovariance(obj, opts)
+    function [C, info] = maternCovariance(obj, varargin)
         %MATERNCOVARIANCE An SPDE-Matern prior covariance for this index.
         %   [C, INFO] = ts.maternCovariance(PracticalRangeKm = RHO) is
         %   shLowLevel.maternCovariance(shLowLevel.shIndex(ts.nmax),
@@ -2720,18 +2727,23 @@ methods
         %     tsK = ts.regionalKalman(B, ModelSeries = tsModel, ProcessCov = C);
         arguments
             obj
-            opts.PracticalRangeKm
-            opts.Sigma
-            opts.kn
-            opts.OverSample
-            opts.MaxMemGB
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_maternCovariance", ...
+            ["PracticalRangeKm" "Sigma" "kn" "OverSample" "MaxMemGB"], varargin);
+        data = dataArguments_shSeries_maternCovariance(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [C, info] = shLowLevel.maternCovariance(shLowLevel.shIndex(obj.nmax), ...
             "GM", obj.GM, "R", obj.R, args{:});
     end
 
-    function [b, info] = basinKernel(obj, region, opts)
+    function [b, info] = basinKernel(obj, region, varargin)
         %BASINKERNEL A basin kernel in the index basinAverage reads.
         %   [B, INFO] = ts.basinKernel(REGION) is
         %   shLowLevel.basinKernel(shLowLevel.shIndex(ts.nmax), REGION): the
@@ -2764,17 +2776,22 @@ methods
         arguments
             obj
             region
-            opts.BufferKm
-            opts.TaperKm
-            opts.R
-            opts.OverSample
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_basinKernel", ["BufferKm" "TaperKm" "R" "OverSample"], varargin);
+        data = dataArguments_shSeries_basinKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [b, info] = shLowLevel.basinKernel(shLowLevel.shIndex(obj.nmax), ...
             region, args{:});
     end
 
-    function [k, info] = sensitivityKernel(obj, region, opts)
+    function [k, info] = sensitivityKernel(obj, region, varargin)
         %SENSITIVITYKERNEL A tailored basin kernel in basinAverage's index.
         %   [K, INFO] = ts.sensitivityKernel(REGION) is
         %   shLowLevel.sensitivityKernel(shLowLevel.shIndex(ts.nmax), REGION):
@@ -2812,20 +2829,23 @@ methods
         arguments
             obj
             region
-            opts.Alpha
-            opts.Noise
-            opts.FarField
-            opts.BufferKm
-            opts.TaperKm
-            opts.R
-            opts.OverSample
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_sensitivityKernel", ...
+            ["Alpha" "Noise" "FarField" "BufferKm" "TaperKm" "R" "OverSample"], varargin);
+        data = dataArguments_shSeries_sensitivityKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [k, info] = shLowLevel.sensitivityKernel( ...
             shLowLevel.shIndex(obj.nmax), region, args{:});
     end
 
-    function [ab, info] = signalVarianceKaula(obj, opts)
+    function [ab, info] = signalVarianceKaula(obj, varargin)
         %SIGNALVARIANCEKAULA The VDK signal model of this series.
         %   [AB, INFO] = ts.signalVarianceKaula() is
         %   shLowLevel.signalVarianceKaula(ts.Cs, ts.Ss, ts.epochs): the
@@ -2850,14 +2870,22 @@ methods
         %     gf = ts.at(k).vdkApply(N, ab(mo, :), Idx = idx);
         arguments
             obj
-            opts.LRange
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_signalVarianceKaula", "LRange", varargin);
+        data = dataArguments_shSeries_signalVarianceKaula(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [ab, info] = shLowLevel.signalVarianceKaula(obj.Cs, obj.Ss, ...
             obj.epochs, args{:});
     end
 
-    function [k, info] = basinScaling(obj, op, b, opts)
+    function [k, info] = basinScaling(obj, op, b, varargin)
         %BASINSCALING Basin scaling factor, with this series as the model.
         %   [K, INFO] = tsModel.basinScaling(OP, B) is
         %   shLowLevel.basinScaling(OP, B, tsModel): the series is pushed
@@ -2888,15 +2916,21 @@ methods
             obj
             op
             b
-            opts.Idx
-            opts.TYears
-            opts.PerMonth
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_basinScaling", ["Idx" "TYears" "PerMonth"], varargin);
+        data = dataArguments_shSeries_basinScaling(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [k, info] = shLowLevel.basinScaling(op, b, obj, args{:});
     end
 
-    function [f, info] = buildCondFun(obj, opts)
+    function [f, info] = buildCondFun(obj, varargin)
         %BUILDCONDFUN The CondFun conditioner for this series' index.
         %   [F, INFO] = tsModel.buildCondFun(kn = KN) is
         %   shLowLevel.buildCondFun(shLowLevel.shIndex(tsModel.nmax),
@@ -2927,19 +2961,22 @@ methods
         %     tsK = tsObs.kalman(ModelSeries = tsModel, CondFun = cf);
         arguments
             obj
-            opts.kn
-            opts.Psi0Km
-            opts.Regions
-            opts.NLat
-            opts.NLon
-            opts.Basis
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_buildCondFun", ["kn" "Psi0Km" "Regions" "NLat" "NLon" "Basis"], varargin);
+        data = dataArguments_shSeries_buildCondFun(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [f, info] = shLowLevel.buildCondFun(shLowLevel.shIndex(obj.nmax), ...
             "GM", obj.GM, "R", obj.R, args{:});
     end
 
-    function [out, info] = bridgeGaps(obj, bridge, opts)
+    function [out, info] = bridgeGaps(obj, bridge, varargin)
         %BRIDGEGAPS Fill the months this series lacks from a second series.
         %   [OUT, INFO] = ts.bridgeGaps(TSB) is shLowLevel.bridgeGaps(ts,
         %   TSB): it fills every month ts lacks within its span from the
@@ -2970,15 +3007,21 @@ methods
         arguments
             obj
             bridge
-            opts.RadiusKm
-            opts.Tolerance
-            opts.MinOverlap
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_bridgeGaps", ["RadiusKm" "Tolerance" "MinOverlap"], varargin);
+        data = dataArguments_shSeries_bridgeGaps(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [out, info] = shLowLevel.bridgeGaps(obj, bridge, args{:});
     end
 
-    function [tbl, info] = excitation(obj, opts)
+    function [tbl, info] = excitation(obj, varargin)
         %EXCITATION Earth-rotation excitation of the series' degree-2 terms.
         %   [TBL, INFO] = ts.excitation(Earth = E, kn = KN) runs
         %   shLowLevel.rotationExcitation on the series' C21 and S21 -
@@ -3021,17 +3064,20 @@ methods
         %     tbl = ts.excitation(kn = kn, TN14 = tnFile);
         arguments
             obj
-            opts.Earth
-            opts.kn
-            opts.TN14 = []
-            opts.Tolerance
-            opts.Reference
-            opts.PolarFactor
-            opts.AxialFactor
-            opts.DayLength
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shSeries_excitation", ...
+            ["Earth", "kn", "TN14", "Tolerance", "Reference", "PolarFactor", "AxialFactor", ...
+             "DayLength"], varargin);
+        data = dataArguments_shSeries_excitation(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         src = obj;
-        fwd = rmfield(opts, intersect(fieldnames(opts), {'TN14', 'Tolerance'}));
+        fwd = rmfield(opts, intersect(fieldnames(opts), {'TN14', 'Tolerance', 'meta'}));
         if ~isempty(opts.TN14)
             tnArgs = {};
             if isfield(opts, 'Tolerance')
@@ -3079,7 +3125,7 @@ methods
 end
 
 methods (Static)
-    function obj = read(files, opts)
+    function obj = read(files, varargin)
         %READ Read a series of gfc files (pattern or list), sorted by epoch.
         %   TS = shSeries.read("GSM-2_*.gfc") or shSeries.read(fileList).
         %   A pattern whose folder part holds no wildcard also reads the
@@ -3108,8 +3154,11 @@ methods (Static)
         %         the pattern matched no file, or matched only provenance sidecars
         arguments
             files
-            opts.Truncate (1,1) double = NaN
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_read", string.empty, varargin);
         if (ischar(files) || (isstring(files) && isscalar(files))) ...
                 && contains(string(files), ["*", "?"])
             if ~(startsWith(string(files), ["/", "\\"]) || ...
@@ -3159,7 +3208,7 @@ methods (Static)
         obj = shSeries(arr);
     end
 
-    function obj = fromFolder(folders, opts)
+    function obj = fromFolder(folders, varargin)
         %FROMFOLDER Read every matching gfc file in a folder as a series.
         %   TS = shSeries.fromFolder(FOLDER)
         %   TS = shSeries.fromFolder(dest, Pattern="*n96*.gfc*", Truncate=60)
@@ -3193,9 +3242,11 @@ methods (Static)
         %
         arguments
             folders (1,:) string {mustBeNonempty}
-            opts.Pattern (1,1) string = "*.gfc*"
-            opts.Truncate (1,1) double = NaN
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shSeries_fromFolder", string.empty, varargin);
         for fo = folders
             assert(isfolder(fo), 'shSeries:fromFolder:noFiles', ...
                 'Not a folder: %s', fo);
@@ -3594,4 +3645,374 @@ function [ep, ord] = sortWithNaN(ep)
 % sort by epoch, NaNs kept at the end in original order
 [~, ord] = sort(ep);
 ep = ep(ord);
+end
+
+function data = dataArguments_shSeries(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ss double
+    data.Epochs (:,1) double
+    data.Names (:,1) string
+    data.SigmaCs double
+    data.SigmaSs double
+    data.History string
+end
+end
+
+function data = dataArguments_shSeries_climatology(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Weights (:,1) double = []
+end
+end
+
+function data = dataArguments_shSeries_removeGIA(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Sigma = []
+end
+end
+
+function data = dataArguments_shSeries_compare(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Names
+    data.Tolerance
+    data.Basin
+    data.Idx
+    data.LatDeg
+    data.LonDeg
+    data.Quantity
+    data.kn
+    data.Mask
+    data.Plot
+end
+end
+
+function which = leadingArguments_shSeries_select(which)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    which {mustBeVector(which, "allow-all-empties")} = []
+end
+end
+
+function data = dataArguments_shSeries_filter(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.NoiseCov double = []
+    data.Constraints double = []
+end
+end
+
+function data = dataArguments_shSeries_basinAverage(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Op struct = struct()
+end
+end
+
+function data = dataArguments_shSeries_toGrid(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+end
+end
+
+function data = dataArguments_shSeries_kalman(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.ModelSeries
+    data.Order
+    data.Structure
+    data.Shrink
+    data.CondFun
+    data.Epochs
+    data.Tolerance
+    data.NoiseCov
+    data.Climatology
+    data.FitClimatology
+    data.Smoother
+    data.QC
+    data.QCAlpha
+    data.StoreCov
+    data.SecondSeries
+    data.SecondSigma
+    data.SecondScale
+    data.SecondTolerance
+    data.MinOverlap
+end
+end
+
+function data = dataArguments_shSeries_eof(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.NModes
+    data.Center
+end
+end
+
+function data = dataArguments_shSeries_write(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.FileNames (:,1) string = string.empty(0,1)
+end
+end
+
+function data = dataArguments_shSeries_gradient(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Quantity
+    data.kn
+    data.hn
+    data.Nmin
+    data.Nmax
+    data.Height
+    data.Surface
+    data.SemiMajorAxis
+    data.RhoEarth
+    data.RhoWater
+    data.Mode
+    data.Units
+    data.MaxMemGB
+    data.LatType
+    data.Flattening
+end
+end
+
+function data = dataArguments_shSeries_leakageCorrect(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Filter
+    data.kn double = []
+    data.Mask
+    data.Nmax
+    data.Gain
+    data.NoiseLevel
+    data.ResidualRegion
+    data.Tau
+    data.MaxIter
+    data.Tol
+    data.Quiet
+    data.Algorithm
+end
+end
+
+function data = dataArguments_shSeries_leakageDataDriven(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Filter
+    data.kn double = []
+    data.Mask
+    data.Nmax
+    data.Variant
+    data.Algorithm
+end
+end
+
+function data = dataArguments_shSeries_poleTideConvert(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.From
+    data.To
+    data.Mode
+    data.SolidCoef
+    data.OceanCoefC
+    data.OceanCoefS
+end
+end
+
+function data = dataArguments_shSeries_estimateDegree1(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn
+    data.OceanModel
+    data.LatDeg
+    data.LonDeg
+    data.Nmax
+end
+end
+
+function data = dataArguments_shSeries_combineCenters(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Tolerance
+    data.AllowMissing
+    data.Robust
+    data.MaxIter
+    data.Tol
+end
+end
+
+function region = leadingArguments_shSeries_regionalBasis(region)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    region = []
+end
+end
+
+function data = dataArguments_shSeries_regionalBasis(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Nmin
+    data.Type
+    data.BufferKm
+    data.Grid
+    data.Level
+    data.Kernel
+    data.DegreeAmplitude
+    data.Threshold
+    data.NKeep
+    data.CapRadiusKm
+    data.kn
+    data.Ocean
+    data.hn
+    data.SeaLevelTol
+    data.SeaLevelMaxIter
+    data.EigTol
+    data.R
+    data.OverSample
+    data.BasinFile
+end
+end
+
+function data = dataArguments_shSeries_regionalProcessModel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Order
+    data.Shrink
+    data.Structure
+    data.CondFun
+    data.Climatology
+    data.QScale
+    data.GroundNoise
+    data.kn
+end
+end
+
+function data = dataArguments_shSeries_regionalKalman(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.ModelSeries
+    data.Order
+    data.Shrink
+    data.Structure
+    data.CondFun
+    data.QScale
+    data.QBlocks
+    data.EstimateQScale
+    data.GroundNoise
+    data.kn
+    data.Epochs
+    data.Tolerance
+    data.NoiseCov
+    data.Climatology
+    data.FitClimatology
+    data.Lag
+    data.QC
+    data.QCAlpha
+    data.StoreCov
+    data.Background
+    data.ProcessCov
+    data.StartCov
+    data.AddNoiseCov
+end
+end
+
+function data = dataArguments_shSeries_backgroundErrorCov(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Structure
+    data.Split
+    data.Shrinkage
+    data.RemoveMean
+    data.Nmin
+    data.Tolerance
+    data.Shrink
+end
+end
+
+function data = dataArguments_shSeries_maternCovariance(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.PracticalRangeKm
+    data.Sigma
+    data.kn
+    data.OverSample
+    data.MaxMemGB
+end
+end
+
+function data = dataArguments_shSeries_basinKernel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.BufferKm
+    data.TaperKm
+    data.R
+    data.OverSample
+end
+end
+
+function data = dataArguments_shSeries_sensitivityKernel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Alpha
+    data.Noise
+    data.FarField
+    data.BufferKm
+    data.TaperKm
+    data.R
+    data.OverSample
+end
+end
+
+function data = dataArguments_shSeries_signalVarianceKaula(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.LRange
+end
+end
+
+function data = dataArguments_shSeries_basinScaling(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Idx
+    data.TYears
+    data.PerMonth
+end
+end
+
+function data = dataArguments_shSeries_buildCondFun(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn
+    data.Psi0Km
+    data.Regions
+    data.NLat
+    data.NLon
+    data.Basis
+end
+end
+
+function data = dataArguments_shSeries_bridgeGaps(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.RadiusKm
+    data.Tolerance
+    data.MinOverlap
+end
+end
+
+function data = dataArguments_shSeries_excitation(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Earth
+    data.kn
+    data.TN14 = []
+    data.Tolerance
+    data.Reference
+    data.PolarFactor
+    data.AxialFactor
+    data.DayLength
+end
 end

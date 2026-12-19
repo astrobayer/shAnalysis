@@ -1,4 +1,4 @@
-function [Cf, Sf, Wn] = shGaussianFilter(C, S, radius_km, opts)
+function [Cf, Sf, Wn] = shGaussianFilter(C, S, radius_km, varargin)
 %SHGAUSSIANFILTER Apply isotropic Gaussian smoothing to Stokes coefficients.
 %
 %   [CF, SF] = SHGAUSSIANFILTER(C, S, RADIUS_KM) multiplies each degree n
@@ -35,17 +35,31 @@ arguments
     C
     S
     radius_km
-    opts.RadiusKm (1,1) double      % no default: shGaussianWeights holds it
-    opts.R
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("shGaussianFilter", "R", varargin);
+data = dataArguments_shGaussianFilter(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if isfield(opts, 'R')
     error('shLowLevel:shGaussianFilter:removedName', 'R was removed in 11.0.0; use RadiusKm.');
 end
 nmax = size(C,1) - 1;
-args = namedargs2cell(opts);
+args = namedargs2cell(rmfield(opts, ["meta", intersect(opts.meta.assumed, ...
+        ["RadiusKm"])]));
 Wn = shLowLevel.shGaussianWeights(nmax, radius_km, args{:});
 
 Cf = C .* Wn;   % broadcast over rows (degree), same weight across all orders in a row
 Sf = S .* Wn;
 
+end
+
+function data = dataArguments_shGaussianFilter(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.R
+end
 end

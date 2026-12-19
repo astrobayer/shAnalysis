@@ -1,5 +1,5 @@
 % shAnalysis - Spherical harmonic analysis toolbox
-% Version 13.0.1 (R2026a-compatible) 12-Dec-2026
+% Version 14.0.0 (R2026a-compatible) 19-Dec-2026
 %
 % The line above is what ver('shAnalysis') reports as the product name:
 % keep it a SHORT name, not a sentence and not a version string (pinned
@@ -57,6 +57,9 @@
 %   shLowLevel.seriesFiles - the files of a series folder, the members of
 %                     its archives included (extracted to the pool's
 %                     cache): what shSeries.read/fromFolder list.
+%   shLowLevel.optionSet - the options of every function and method:
+%                     their table ("-doc"), a completed, checked and
+%                     stamped set; one engine for all (v14.0.0).
 %
 % Internals (package +shLowLevel, stable but not the primary API)
 %   The numerical layer the classes delegate to: Legendre recursions and

@@ -1,4 +1,4 @@
-function [Cf, Sf] = shDestripe(C, S, opts)
+function [Cf, Sf] = shDestripe(C, S, varargin)
 %SHDESTRIPE Remove correlated (north-south striping) noise from Stokes
 %   coefficients, following Swenson & Wahr (2006).
 %
@@ -48,11 +48,11 @@ function [Cf, Sf] = shDestripe(C, S, opts)
 arguments
     C double
     S double
-    opts.MinOrder (1,1) double {mustBeInteger, mustBeNonnegative} = 6
-    opts.PolyOrder (1,1) double {mustBeInteger, mustBeNonnegative} = 3
-    opts.WindowLength double {mustBeScalarOrEmpty, mustBeInteger, ...
-        mustBePositive} = []
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("shDestripe", string.empty, varargin);
 minOrder = opts.MinOrder;
 polyOrder = opts.PolyOrder;
 windowLength = opts.WindowLength;

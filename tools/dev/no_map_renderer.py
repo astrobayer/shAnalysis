@@ -48,6 +48,8 @@ BRIDGE = {
     "shCoefficients.m",
     "shSeries.m",
     "demo_shAnalysis.m",
+    # 14.0.0: the options of writeAnimation (CRS = "equirectangular") live in the schema
+    "+shLowLevel/private/optionsSchemas.m",
 }
 
 # Coastline data and projection formulae: the two things that make a map a

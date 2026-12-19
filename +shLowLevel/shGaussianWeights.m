@@ -1,4 +1,4 @@
-function Wn = shGaussianWeights(nmax, radius_km, opts)
+function Wn = shGaussianWeights(nmax, radius_km, varargin)
 %SHGAUSSIANWEIGHTS Degree-domain weights for isotropic Gaussian smoothing.
 %
 %   WN = SHGAUSSIANWEIGHTS(NMAX, RADIUS_KM) computes the Jekeli (1981)
@@ -57,8 +57,14 @@ function Wn = shGaussianWeights(nmax, radius_km, opts)
 arguments
     nmax (1,1) double
     radius_km (1,1) double
-    opts.RadiusKm (1,1) double = 6378.1363
-    opts.R
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("shGaussianWeights", "R", varargin);
+data = dataArguments_shGaussianWeights(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if isfield(opts, 'R')
     error('shLowLevel:shGaussianWeights:removedName', 'R was removed in 11.0.0; use RadiusKm.');
@@ -96,4 +102,11 @@ if nmax >= 1
     Wn(k:end) = WB(k:end);
 end
 
+end
+
+function data = dataArguments_shGaussianWeights(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.R
+end
 end

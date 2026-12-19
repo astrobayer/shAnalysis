@@ -1,4 +1,4 @@
-function h = plotCovariance(M, idx, opts)
+function h = plotCovariance(M, idx, varargin)
 %PLOTCOVARIANCE Covariance/correlation image with order-block boundaries.
 %
 %   H = shLowLevel.plotCovariance(M, IDX) shows a P x P covariance (e.g. from
@@ -28,12 +28,13 @@ function h = plotCovariance(M, idx, opts)
 arguments
     M double
     idx (1,1) struct
-    opts.Type (1,1) string ...
-        {mustBeMember(opts.Type, ["correlation","covariance"])} = "correlation"
-    opts.BlockLines (1,1) logical = true
-    opts.Ax = []
 end
-if isempty(opts.Ax), ax = gca; else, ax = opts.Ax; end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("plotCovariance", "Ax", varargin);
+data = dataArguments_plotCovariance(dataPairs{:});
+if isempty(data.Ax), ax = gca; else, ax = data.Ax; end
 assert(isequal(size(M), [idx.P idx.P]), 'shLowLevel:plotCovariance:badSize', ...
     'M must be P x P for the supplied idx (P = %d).', idx.P);
 if opts.Type == "correlation"
@@ -62,4 +63,11 @@ if opts.BlockLines
     hold(ax, 'off');
 end
 h = ax;
+end
+
+function data = dataArguments_plotCovariance(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ax = []
+end
 end

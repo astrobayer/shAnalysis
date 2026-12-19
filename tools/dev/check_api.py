@@ -24,6 +24,9 @@ import re
 import sys
 
 import os as _os
+import os as _osrc_os, sys as _osrc_sys
+_osrc_sys.path.insert(0, _osrc_os.path.join(_osrc_os.path.dirname(_osrc_os.path.abspath(__file__)), '..'))
+from options_source import read_lines, read_text  # the options as declared (14.0.0)
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
 ROOT = _os.environ.get("SHX_ROOT", _os.path.dirname(_os.path.dirname(_HERE)))
 
@@ -48,7 +51,7 @@ def strip_comments(txt):
 
 
 def class_api(path):
-    src = open(path, encoding="utf-8").read()
+    src = read_text(path)
     api = set()
     for m in re.finditer(r"^\s*function\s+(?:\[[^\]]*\]\s*=\s*|\w+\s*=\s*)?"
                          r"([\w\.]+)\s*[\(\n,]", fold(src), re.M):
@@ -74,7 +77,7 @@ def class_api(path):
 def pkg_signatures():
     sig = {}
     for p in sorted(glob.glob(os.path.join(ROOT, "+shLowLevel", "*.m"))):
-        head = fold(open(p, encoding="utf-8").read()[:2000])
+        head = fold(read_text(p)[:2000])
         mm = re.search(r"function\s+(?:\[[^\]]*\]\s*=\s*|\w+\s*=\s*)?"
                        r"(\w+)\s*\(([^)]*)\)", head)
         if not mm:
@@ -165,7 +168,7 @@ def scan_pkg(name, text, sig):
 
 def scan_inputparser(path):
     bad = []
-    src = fold(open(path, encoding="utf-8").read())
+    src = fold(read_text(path))
     declared = set(re.findall(
         r"add(?:Parameter|Optional|Required)\s*\(\s*\w+\s*,\s*['\"](\w+)['\"]",
         src))
@@ -182,7 +185,7 @@ def scan_inputparser(path):
 def html_snippets():
     out = []
     for p in sorted(glob.glob(os.path.join(ROOT, "html", "*.html"))):
-        src = open(p, encoding="utf-8", errors="replace").read()
+        src = read_text(p)
         for i, b in enumerate(re.findall(r"<pre[^>]*>(.*?)</pre>",
                                          src, re.S)):
             out.append((f"{os.path.basename(p)}#pre{i}",

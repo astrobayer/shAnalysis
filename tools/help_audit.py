@@ -24,6 +24,9 @@ Developed by Matthias Weigelt with the help of Claude (Fable 5),
 2026-08-10 (v3.0.1); structural section rules 2026-09-08 (v3.0.2).
 """
 import json, os, re, sys
+import os as _osrc_os, sys as _osrc_sys
+_osrc_sys.path.insert(0, _osrc_os.path.join(_osrc_os.path.dirname(_osrc_os.path.abspath(__file__))))
+from options_source import read_lines, read_text  # the options as declared (14.0.0)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TYPEWORDS = r"(double|string|logical|struct|table|cell|char|graphics|function|datetime|shCoefficients|shSeries|shClimatology|matlab\.[\w.]+)"
@@ -41,8 +44,7 @@ def join_cont(lines):
     return out
 
 def parse_file(path):
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        lines = fh.readlines()
+    lines = read_lines(path)
     return parse_from(lines, 0, os.path.basename(path)[:-2])
 
 def parse_from(lines, i0, expect):
@@ -544,8 +546,7 @@ def main():
     for cls in ["shCoefficients.m", "shSeries.m", "shClimatology.m"]:
         p = os.path.join(ROOT, cls)
         if not os.path.isfile(p): continue
-        with open(p, encoding="utf-8", errors="replace") as fh:
-            lines = fh.readlines()
+        lines = read_lines(p)
         # walk methods blocks, tracking each block's Access/Hidden attrs;
         # a block opened by '<ind>methods...' closes at '<ind>end'
         i = 0; seen = set()

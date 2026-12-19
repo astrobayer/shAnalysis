@@ -1,4 +1,4 @@
-function smo = rtsSmoother(filt, opts)
+function smo = rtsSmoother(filt, varargin)
 %RTSSMOOTHER Rauch-Tung-Striebel backward pass for kalmanFilter output.
 %
 %   SMO = shLowLevel.rtsSmoother(FILT) runs the fixed-interval RTS
@@ -83,10 +83,12 @@ function smo = rtsSmoother(filt, opts)
 
 arguments
     filt (1,1) struct
-    opts.Lag (1,1) double {mustBeNonnegative} = Inf
-    opts.Functionals double = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("rtsSmoother", "Functionals", varargin);
+data = dataArguments_rtsSmoother(dataPairs{:});
 useFile = filt.storeCov == "matfile";
 if filt.storeCov ~= "full" && ~useFile
     error('shLowLevel:rtsSmoother:needFullCov', ...
@@ -105,7 +107,7 @@ end
 B = filt.B;
 P = filt.P;
 T = size(filt.xf, 2);
-F = opts.Functionals;
+F = data.Functionals;
 doF = ~isempty(F);
 if doF && size(F, 2) ~= P
     error('shLowLevel:rtsSmoother:badFunctionals', ...
@@ -186,4 +188,11 @@ end
 function s = functionalSigma(F, Ps)
 % sqrt(diag(F Ps F')) without forming the m x m product.
 s = sqrt(max(full(sum((F * Ps) .* F, 2)), 0));
+end
+
+function data = dataArguments_rtsSmoother(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Functionals double = []
+end
 end

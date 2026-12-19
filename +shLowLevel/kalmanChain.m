@@ -1,4 +1,4 @@
-function [ts, rep] = kalmanChain(obsIn, opts)
+function [ts, rep] = kalmanChain(obsIn, varargin)
 %KALMANCHAIN Kalman-smoothed SH series in one call (Kurtenbach/Kvas).
 %
 %   [TS, REP] = shLowLevel.kalmanChain(OBSIN, ModelSeries=TSM) is the
@@ -276,29 +276,16 @@ function [ts, rep] = kalmanChain(obsIn, opts)
 
 arguments
     obsIn
-    opts.ModelSeries (1,1) shSeries
-    opts.Order (1,1) double {mustBeInteger, mustBePositive} = 1
-    opts.Shrink (1,1) double {mustBeNonnegative} = 0
-    opts.Structure (1,1) string {mustBeMember(opts.Structure, ["full","diagonal","orderblock"])} = "full"
-    opts.CondFun = []
-    opts.Epochs (:,1) double = []
-    opts.Tolerance (1,1) double {mustBePositive} = 0.5/365.25
-    opts.NoiseCov double = []
-    opts.Climatology (1,1) logical = true
-    opts.FitClimatology (1,1) string {mustBeMember(opts.FitClimatology, ["observations", "filtered"])} = "observations"
-    opts.Smoother (1,1) logical = true
-    opts.QC (1,1) string {mustBeMember(opts.QC, ["none","flag","reject"])} = "none"
-    opts.QCAlpha (1,1) double {mustBeInRange(opts.QCAlpha, 0, 1, "exclusive")} = 1e-3
-    opts.StoreCov (1,1) string {mustBeMember(opts.StoreCov, ["auto","full","matfile"])} = "auto"
-    opts.Pattern (1,1) string = "*.snx*"
-    opts.NeqWeights (:,1) double = []
-    opts.Conventions (1,1) string {mustBeMember(opts.Conventions, ["check","convert"])} = "check"
-    opts.PermanentTide (1,1) double = NaN
-    opts.SecondSeries (1,1) shSeries
-    opts.SecondSigma = "overlap"
-    opts.SecondScale (1,1) logical = true
-    opts.SecondTolerance (1,1) double {mustBePositive} = 0.05
-    opts.MinOverlap (1,1) double {mustBeInteger, mustBePositive} = 24
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "kalmanChain", ...
+    ["ModelSeries" "CondFun" "Epochs" "NoiseCov" "NeqWeights" "SecondSeries"], varargin);
+data = dataArguments_kalmanChain(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 hasSecond = isfield(opts, 'SecondSeries');
 if hasSecond && ~isa(obsIn, 'shSeries')
@@ -428,7 +415,8 @@ if tsObs.nmax ~= nmax
 end
 if opts.Climatology && opts.FitClimatology == "filtered"
     % A34: fit the climatology to a first pass without one
-    o1 = opts;
+    % what the caller stated (the recursion completes its own defaults), no stamp
+    o1 = rmfield(opts, ["meta", opts.meta.assumed(~contains(opts.meta.assumed, "."))]);
     o1.Climatology = false;
     o1.FitClimatology = "observations";
     a1 = namedargs2cell(o1);
@@ -792,5 +780,17 @@ elseif ~isempty(o.l)
     o = struct('l', [], 'R', [], 'N', N + diag(w), 'b', b + bb);
 else
     o = struct('l', [], 'R', [], 'N', diag(w), 'b', bb);
+end
+end
+
+function data = dataArguments_kalmanChain(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.ModelSeries (1,1) shSeries
+    data.CondFun = []
+    data.Epochs (:,1) double = []
+    data.NoiseCov double = []
+    data.NeqWeights (:,1) double = []
+    data.SecondSeries (1,1) shSeries
 end
 end

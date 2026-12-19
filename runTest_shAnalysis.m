@@ -160,7 +160,7 @@ if tier == "deep"
 end
 
 suites = {'testCorrectness', 'testContract', 'testRobustness', ...
-    'testScience'};
+    'testScience', 'tOptionsEngine', 'tOptionsConformance'};   % 14.0.0: the options standard
 if tier == "deep"
     suites{end+1} = 'testPerformance';
 end

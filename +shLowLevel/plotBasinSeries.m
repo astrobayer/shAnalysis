@@ -1,4 +1,4 @@
-function h = plotBasinSeries(tYears, c, sigma, opts)
+function h = plotBasinSeries(tYears, c, varargin)
 %PLOTBASINSERIES Basin time series with 1-sigma band, gaps, trend.
 %
 %   H = shLowLevel.plotBasinSeries(TYEARS, C, SIGMA) draws the standard basin-
@@ -27,14 +27,15 @@ function h = plotBasinSeries(tYears, c, sigma, opts)
 arguments
     tYears (:,1) double
     c (:,1) double
-    sigma double = []
-    opts.Label (1,1) string = "basin average"
-    opts.Units (1,1) string = ""
-    opts.GapThreshold (1,1) double = 0.3
-    opts.Trend (1,1) logical = true
-    opts.Ax = []
 end
-if isempty(opts.Ax), ax = gca; else, ax = opts.Ax; end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+    "plotBasinSeries", "Ax", varargin, 1);
+sigma = leadingArguments_plotBasinSeries(leading{:});
+data = dataArguments_plotBasinSeries(dataPairs{:});
+if isempty(data.Ax), ax = gca; else, ax = data.Ax; end
 [tYears, ord] = sort(tYears); c = c(ord);
 if ~isempty(sigma), sigma = sigma(ord); end
 hold(ax, 'on');
@@ -72,4 +73,18 @@ if strlength(opts.Units) > 0, ylabel(ax, char(opts.Units)); end
 legend(ax, 'Location', 'best');
 if ~isempty(sigma) && yl(2) > yl(1), ylim(ax, yl); end
 h = ax;
+end
+
+function sigma = leadingArguments_plotBasinSeries(sigma)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    sigma double = []
+end
+end
+
+function data = dataArguments_plotBasinSeries(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ax = []
+end
 end

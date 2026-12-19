@@ -9,13 +9,14 @@ function c = retryOptions(opts)
 %   fields MaxTries and BaseDelay that the options struct OPTS holds, in
 %   that order, for webFetch and httpFetch; an option not given is not
 %   forwarded, so httpFetch's own default is the only one. {} when OPTS
-%   holds neither.
+%   holds neither. An empty field is not given (the options engine gives every
+%   option, empty where the caller gave none; 14.0.0).
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-12-05 (v10.4.4).
 c = {};
 for nm = ["MaxTries", "BaseDelay"]
-    if isfield(opts, nm)
+    if isfield(opts, nm) && ~isempty(opts.(nm))   % 14.0.0: the engine gives every option
         c = [c, {char(nm), opts.(nm)}]; %#ok<AGROW>
     end
 end

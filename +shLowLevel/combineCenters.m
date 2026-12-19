@@ -1,4 +1,4 @@
-function [tsComb, info] = combineCenters(tsCell, opts)
+function [tsComb, info] = combineCenters(tsCell, varargin)
 %COMBINECENTERS VCE-weighted combination of multi-center monthly series.
 %
 %   [TSCOMB, INFO] = shLowLevel.combineCenters({tsITSG, tsCSR, tsGFZ}) combines
@@ -93,12 +93,11 @@ function [tsComb, info] = combineCenters(tsCell, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
     tsCell (1,:) cell
-    opts.Tolerance (1,1) double = 0.05
-    opts.AllowMissing (1,1) logical = true
-    opts.Robust (1,1) logical = false
-    opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 6
-    opts.Tol (1,1) double = 1e-3
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("combineCenters", string.empty, varargin);
 C = numel(tsCell);
 [nmax, tide, GM, R] = checkCenters(tsCell);
 idx = shLowLevel.shIndex(nmax, Nmin = 0);

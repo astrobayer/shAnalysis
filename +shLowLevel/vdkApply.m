@@ -1,4 +1,4 @@
-function [xf, info] = vdkApply(x, N, degOfPar, sigM, opts)
+function [xf, info] = vdkApply(x, N, degOfPar, sigM, varargin)
 %VDKAPPLY Apply the VDK/VADER decorrelation filter to one solution.
 %
 %   XF = shLowLevel.vdkApply(X, N, DEGOFPAR, SIGM) computes
@@ -74,8 +74,11 @@ arguments
     N (:,:) double
     degOfPar (:,1) double
     sigM double
-    opts.Alpha (1,1) double {mustBeNonnegative} = 1
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("vdkApply", string.empty, varargin);
 P = numel(x);
 if ~isequal(size(N), [P, P]) || numel(degOfPar) ~= P
     error('shLowLevel:vdkApply:badSize', ...

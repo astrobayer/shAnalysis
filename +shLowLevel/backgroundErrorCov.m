@@ -1,4 +1,4 @@
-function [C, info] = backgroundErrorCov(tsA, tsB, opts)
+function [C, info] = backgroundErrorCov(tsA, tsB, varargin)
 %BACKGROUNDERRORCOV Background-model error covariance from two releases.
 %
 %   C = shLowLevel.backgroundErrorCov(TSA, TSB) estimates the covariance
@@ -101,13 +101,14 @@ function [C, info] = backgroundErrorCov(tsA, tsB, opts)
 arguments
     tsA
     tsB
-    opts.Structure (1,1) string {mustBeMember(opts.Structure, ["full", "diagonal", "degree"])} = "full"
-    opts.Split (1,1) double {mustBePositive} = 0.5
-    opts.Shrinkage (1,1) double {mustBeInRange(opts.Shrinkage, 0, 1)} = 0
-    opts.RemoveMean (1,1) logical = true
-    opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
-    opts.Tolerance (1,1) double {mustBePositive} = 0.5/365.25
-    opts.Shrink
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("backgroundErrorCov", "Shrink", varargin);
+data = dataArguments_backgroundErrorCov(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if isfield(opts, 'Shrink')
     error('shLowLevel:backgroundErrorCov:removedName', ...
@@ -212,5 +213,12 @@ end
 if numel(unique(kb)) < numel(kb)
     error('shLowLevel:backgroundErrorCov:ambiguousEpochs', ...
         'An epoch of TSB lies within Tolerance of two epochs of TSA.');
+end
+end
+
+function data = dataArguments_backgroundErrorCov(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Shrink
 end
 end

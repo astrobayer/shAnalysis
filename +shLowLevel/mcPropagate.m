@@ -1,4 +1,4 @@
-function out = mcPropagate(fun, g, opts)
+function out = mcPropagate(fun, g, varargin)
 %MCPROPAGATE Monte-Carlo uncertainty propagation through arbitrary chains.
 %
 %   OUT = shLowLevel.mcPropagate(FUN, G) draws coefficient samples consistent
@@ -67,26 +67,26 @@ function out = mcPropagate(fun, g, opts)
 arguments
     fun (1,1) function_handle
     g (1,1) shCoefficients
-    opts.N (1,1) double {mustBeInteger, mustBePositive} = 500
-    opts.Cov double = []
-    opts.Idx struct = struct([])
-    opts.Seed double = []
-    opts.KeepSamples (1,1) logical = false
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("mcPropagate", ["Cov" "Idx"], varargin);
+data = dataArguments_mcPropagate(dataPairs{:});
 if ~isempty(opts.Seed)
     rngCaller = rng;
     restoreRng = onCleanup(@() rng(rngCaller)); %#ok<NASGU> restored on return
     rng(opts.Seed);
 end
 
-useCov = ~isempty(opts.Cov);
+useCov = ~isempty(data.Cov);
 if useCov
-    assert(~isempty(fieldnames(opts.Idx)), 'shLowLevel:mcPropagate:needIdx', ...
+    assert(~isempty(fieldnames(data.Idx)), 'shLowLevel:mcPropagate:needIdx', ...
         'Cov sampling requires Idx = shLowLevel.shIndex(...) matching Cov ordering.');
-    idx = opts.Idx;
-    assert(isequal(size(opts.Cov), [idx.P idx.P]), 'shLowLevel:mcPropagate:badCov', ...
+    idx = data.Idx;
+    assert(isequal(size(data.Cov), [idx.P idx.P]), 'shLowLevel:mcPropagate:badCov', ...
         'Cov must be P x P for the supplied Idx (P = %d).', idx.P);
-    [L, flag] = chol((opts.Cov + opts.Cov')/2, 'lower');
+    [L, flag] = chol((data.Cov + data.Cov')/2, 'lower');
     assert(flag == 0, 'shLowLevel:mcPropagate:covNotPD', ...
         'Cov is not positive definite.');
 else
@@ -132,4 +132,12 @@ sg = sqrt(v * opts.N / max(opts.N - 1, 1));
 out = struct('mean', reshape(mu, size(fun(g))), ...
     'sigma', reshape(sg, size(fun(g))), 'N', opts.N);
 if opts.KeepSamples, out.samples = smp; end
+end
+
+function data = dataArguments_mcPropagate(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Cov double = []
+    data.Idx struct = struct([])
+end
 end

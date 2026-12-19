@@ -1,4 +1,4 @@
-function [modes, pcs, varExplained, info] = eofAnalysis(ts, opts)
+function [modes, pcs, varExplained, info] = eofAnalysis(ts, varargin)
 %EOFANALYSIS Empirical orthogonal functions of a coefficient series.
 %
 %   [MODES, PCS, VAREXPLAINED, INFO] = shLowLevel.eofAnalysis(TS) decomposes
@@ -46,9 +46,11 @@ function [modes, pcs, varExplained, info] = eofAnalysis(ts, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
     ts (1,1) shSeries
-    opts.NModes (1,1) double {mustBeInteger, mustBePositive} = 6
-    opts.Center (1,1) logical = true
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("eofAnalysis", string.empty, varargin);
 assert(~any(isnan(ts.Cs(:))) && ~any(isnan(ts.Ss(:))), ...
     'shLowLevel:eofAnalysis:nanInSeries', ...
     'EOF analysis needs a NaN-free series - bridge the gap with dropNaN.');

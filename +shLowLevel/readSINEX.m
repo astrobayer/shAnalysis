@@ -1,4 +1,4 @@
-function snx = readSINEX(filename, opts)
+function snx = readSINEX(filename, varargin)
 %READSINEX Read gravity-field SINEX files (solutions, covariances, NEQs).
 %
 %   SNX = shLowLevel.readSINEX(FILENAME) parses the SINEX blocks used by
@@ -109,10 +109,12 @@ function snx = readSINEX(filename, opts)
 
 arguments
     filename {mustBeTextScalar}
-    opts.Idx struct = struct([])
-    opts.Output (1,1) string {mustBeMember(opts.Output, ["raw","covariance"])} = "raw"
-    opts.Only (1,1) string {mustBeMember(opts.Only, ["all","estimate"])} = "all"
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("readSINEX", "Idx", varargin);
+data = dataArguments_readSINEX(dataPairs{:});
 [filename, isOk] = resolveDataFile(filename);
 if ~isOk
     error('shLowLevel:readSINEX:pathNotAbsolute', ...
@@ -124,7 +126,7 @@ end
 if opts.Only == "estimate"
     snx = readEstimateStreaming(filename);       % v2.2: no full-file load
     % v5.23.1: Idx reorders this path too (it was silently ignored)
-    snx = reorderToIndex(snx, opts.Idx);
+    snx = reorderToIndex(snx, data.Idx);
     return
 end
 filename = char(filename);
@@ -156,7 +158,7 @@ if opts.Output == "covariance" && strcmp(kind, 'NEQ') && ~isempty(M)
 end
 
 % ---- optional reordering to a shIndex ordering
-snx = reorderToIndex(snx, opts.Idx);
+snx = reorderToIndex(snx, data.Idx);
 end
 
 % ---------------------------------------------------------------- local
@@ -456,4 +458,11 @@ snx = struct('n', nA(1:nEst), 'm', mA(1:nEst), 'cs', csA(1:nEst), ...
     'note', 'streaming Only="estimate": matrix blocks and STATISTICS skipped');
 snx.GM = hdr.GM; snx.R = hdr.R; snx.tideSystem = hdr.tideSystem;
 snx.stats = struct([]);
+end
+
+function data = dataArguments_readSINEX(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Idx struct = struct([])
+end
 end

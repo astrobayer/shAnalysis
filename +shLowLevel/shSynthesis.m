@@ -1,4 +1,4 @@
-function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latDeg, lonDeg, opts)
+function [grid, lat, lon, P] = shSynthesis(C, S, GM, R, latDeg, lonDeg, varargin)
 %SHSYNTHESIS Spherical harmonic synthesis of a global/regional grid.
 %
 %   [GRID, LAT, LON] = SHSYNTHESIS(C, S, GM, R, LATDEG, LONDEG) synthesizes
@@ -125,24 +125,17 @@ arguments
     R double
     latDeg double
     lonDeg double
-    opts.Quantity = 'geoid'
-    opts.Nmin = 0
-    opts.Nmax = size(C,1)-1
-    opts.kn = []
-    opts.RhoEarth = 5517
-    opts.RhoWater = 1000
-    opts.P = []
-    opts.Method = 'auto'    % 'auto' | 'direct' | 'fft' (v2.1)
-    opts.MaxMemGB = 4       % Legendre-block memory budget (v2.2)
-    opts.hn = []            % load Love numbers h'_n (v2.3)
-    opts.Height = 0         % evaluation height above R [m] (v2.3)
-    opts.Surface (1,1) string {mustBeMember(opts.Surface, ["sphere", "ellipsoid"])} = "sphere"
-    opts.SemiMajorAxis (1,1) double {mustBePositive} = 6378137
-    opts.Flattening (1,1) double {mustBeNonnegative, mustBeLessThan(opts.Flattening, 1)} = 1/298.257223563
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "shSynthesis", ["Nmax" "kn" "P" "hn"], varargin);
+data = dataArguments_shSynthesis(dataPairs{:});
+if isempty(data.Nmax), data.Nmax = size(C,1)-1; end
 quantity = lower(opts.Quantity);
 nmin = opts.Nmin;
-nmax = opts.Nmax;
+nmax = data.Nmax;
 
 if size(C,1) ~= size(C,2) || size(S,1) ~= size(S,2) || size(C,1) ~= size(S,1)
     error('shLowLevel:shSynthesis:badInput', 'C and S must be square matrices of equal size.');
@@ -159,10 +152,10 @@ nlon = numel(lon);
 latRad = deg2rad(lat);
 lonRad = deg2rad(lon);
 
-if isempty(opts.P)
+if isempty(data.P)
     banded = [];                                 % Legendre in memory bands
 else
-    P = opts.P;
+    P = data.P;
     if size(P,1) < nmax+1 || size(P,3) ~= nlat
         error('shLowLevel:shSynthesis:badP', ...
             'Supplied P is incompatible with nmax/latDeg (size %s).', mat2str(size(P)));
@@ -179,7 +172,7 @@ if onEllipsoid
     % kernelFactors validates it on the sphere path.
     mustBeNonnegative(opts.Height);
     [kernel, radialExp] = shLowLevel.kernelFactors(quantity, nmax, GM, R, ...
-        kn = opts.kn, hn = opts.hn, ...
+        kn = data.kn, hn = data.hn, ...
         RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
     if isempty(radialExp)
         why = '';
@@ -199,8 +192,8 @@ if onEllipsoid
         Flattening = opts.Flattening) + opts.Height;
     qLat = (R ./ rLat) .^ radialExp(:);       % (nmax+1) x nlat
 else
-    kernel = shLowLevel.kernelFactors(quantity, nmax, GM, R, kn = opts.kn, ...
-        hn = opts.hn, Height = opts.Height, ...
+    kernel = shLowLevel.kernelFactors(quantity, nmax, GM, R, kn = data.kn, ...
+        hn = data.hn, Height = opts.Height, ...
         RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
     qLat = [];                                 % no radial factor on the sphere
 end
@@ -227,7 +220,7 @@ if isempty(banded)
     needBytes = (nmax+1)^2 * nlat * 8;
     banded = needBytes > opts.MaxMemGB * 2^30;
 end
-if ~banded && isempty(opts.P)
+if ~banded && isempty(data.P)
     % symmetric-latitude parity trick: Pbar_nm(-lat) = (-1)^(n+m) Pbar_nm(lat)
     % -> compute the recursion only for unique |lat| and mirror (validated:
     % exact identity), halving the Legendre cost for symmetric grids.
@@ -328,5 +321,15 @@ if onEllipsoid
 else
     a = sum(KC .* Pk, 1)';
     b = sum(KS .* Pk, 1)';
+end
+end
+
+function data = dataArguments_shSynthesis(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Nmax = []    % filled from the positional arguments after the call
+    data.kn = []
+    data.P = []
+    data.hn = []
 end
 end

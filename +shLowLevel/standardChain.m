@@ -1,4 +1,4 @@
-function [ts, rep] = standardChain(folder, opts)
+function [ts, rep] = standardChain(folder, varargin)
 %STANDARDCHAIN Canonical GRACE/GRACE-FO post-processing in one call.
 %
 %   [TS, REP] = shLowLevel.standardChain(FOLDER) encodes the standard
@@ -150,25 +150,16 @@ function [ts, rep] = standardChain(folder, opts)
 %   2026-12-11 14:40 UTC (v13.0.0).
 arguments
     folder (1,:) string {mustBeNonempty}
-    opts.Pattern (1,1) string = "*.gfc*"
-    opts.Truncate (1,1) double = NaN
-    opts.TN14 (1,1) logical = true
-    opts.TN14File (1,1) string = ""
-    opts.Degree1 (1,1) string {mustBeMember(opts.Degree1, ...
-        ["GFZ", "CSR", "JPL", "none"])} = "GFZ"
-    opts.Degree1File (1,1) string = ""
-    opts.Reference = []
-    opts.GIA = []
-    opts.GIAEpoch (1,1) double = NaN
-    opts.Filter = "gauss300"
-    opts.DDKFolder (1,1) string = ""
-    opts.Tolerance (1,1) double {mustBePositive} = 0.05
-    opts.OnMissing (1,1) string {mustBeMember(opts.OnMissing, ...
-        ["drop", "error"])} = "drop"
-    opts.Quiet (1,1) logical = false
 end
-% the Filter spec is read FIRST, by the one parser of the vocabulary,
-% so a malformed spec fails before any data is touched (A25)
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "standardChain", ["Reference" "GIA"], varargin);
+data = dataArguments_standardChain(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
+end
 [fspec, msg] = shLowLevel.filterSpec(opts.Filter);
 if msg ~= ""
     error('shLowLevel:standardChain:badFilter', '%s', msg);
@@ -377,4 +368,12 @@ if ~any(keep)
         what, min(tableEpochs), max(tableEpochs));
 end
 ts = ts.select(keep);
+end
+
+function data = dataArguments_standardChain(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Reference = []
+    data.GIA = []
+end
 end

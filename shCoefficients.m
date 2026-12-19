@@ -72,7 +72,7 @@ methods
         obj.history = h(:);
     end
 
-    function obj = shCoefficients(C, S, opts)
+    function obj = shCoefficients(varargin)
         %SHCOEFFICIENTS Construct from coefficient matrices.
         %
         %   Inputs
@@ -108,41 +108,33 @@ methods
         %         C and S are not square matrices of equal size, or SigmaC=/SigmaS=
         %         do not match the size of C/S
         %
-        arguments
-            C double = 0
-            S double = 0
-            opts.SigmaC double = []
-            opts.SigmaS double = []
-            opts.GM (1,1) double {mustBePositive} = 3.986004415e14
-            opts.R (1,1) double {mustBePositive} = 6378136.3
-            opts.Epoch (1,1) double = NaN
-            opts.ProductType (1,1) string = "unknown"
-            opts.TideSystem (1,1) string = "unknown"
-            opts.Name (1,1) string = ""
-            opts.Header struct = struct()
-            opts.VariableTerms = []
-            opts.History string = string.empty(0,1)
+        arguments (Repeating)
+            varargin
         end
+        [opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients", ["SigmaC" "SigmaS" "Header" "VariableTerms" "History"], varargin, 2);
+        [C, S] = leadingArguments_shCoefficients(leading{:});
+        data = dataArguments_shCoefficients(dataPairs{:});
         if ~isequal(size(C), size(S)) || size(C,1) ~= size(C,2)
             error('shCoefficients:shCoefficients:badInput', ...
                 'C and S must be square matrices of equal size.');
         end
-        if ~isempty(opts.SigmaC) && ~isequal(size(opts.SigmaC), size(C))
+        if ~isempty(data.SigmaC) && ~isequal(size(data.SigmaC), size(C))
             error('shCoefficients:shCoefficients:badInput', 'sigmaC must match size(C).');
         end
-        if ~isempty(opts.SigmaS) && ~isequal(size(opts.SigmaS), size(S))
+        if ~isempty(data.SigmaS) && ~isequal(size(data.SigmaS), size(S))
             error('shCoefficients:shCoefficients:badInput', 'sigmaS must match size(S).');
         end
         obj.C = C; obj.S = S;
-        obj.sigmaC = opts.SigmaC; obj.sigmaS = opts.SigmaS;
+        obj.sigmaC = data.SigmaC; obj.sigmaS = data.SigmaS;
         obj.GM = opts.GM; obj.R = opts.R;
         obj.epoch = opts.Epoch;
         obj.productType = opts.ProductType;
         obj.tideSystem = opts.TideSystem;
         obj.name = opts.Name;
-        obj.header = opts.Header;
-        obj.variableTerms = opts.VariableTerms;
-        obj.history = opts.History;
+        obj.header = data.Header;
+        obj.variableTerms = data.VariableTerms;
+        obj.history = data.History;
         if isempty(obj.history)
             obj.history = sprintf("created (Nmax=%d)", obj.nmax);
         end
@@ -269,7 +261,7 @@ methods
         out.history(end+1) = sprintf("scaled by %.6g", f);
     end
 
-    function [rep, h] = compare(obj, other, opts)
+    function [rep, h] = compare(obj, other, varargin)
         %COMPARE Full comparison against another solution (v2.6.0).
         %   REP = g.compare(G2, ...) delegates to shLowLevel.compareSolutions
         %   with OBJ as the first solution; the options are that function's
@@ -296,15 +288,18 @@ methods
         arguments
             obj
             other
-            opts.LatDeg
-            opts.LonDeg
-            opts.Quantity
-            opts.kn
-            opts.Mask
-            opts.Names
-            opts.Plot
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_compare", ...
+            ["LatDeg" "LonDeg" "Quantity" "kn" "Mask" "Names" "Plot"], varargin);
+        data = dataArguments_shCoefficients_compare(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [rep, h] = shLowLevel.compareSolutions(obj, other, args{:});
     end
 
@@ -378,7 +373,7 @@ methods
         out.history(end+1) = sprintf("truncated to nmax=%d", nmaxNew);
     end
 
-    function out = setCoefficient(obj, n, m, Cval, Sval, opts)
+    function out = setCoefficient(obj, n, m, Cval, varargin)
         %SETCOEFFICIENT Replace a single (n,m) coefficient pair.
         %
         %   Inputs
@@ -403,10 +398,14 @@ methods
             n (1,1) double {mustBeInteger, mustBeNonnegative}
             m (1,1) double {mustBeInteger, mustBeNonnegative}
             Cval (1,1) double
-            Sval (1,1) double = NaN
-            opts.SigmaC (1,1) double = NaN
-            opts.SigmaS (1,1) double = NaN
         end
+        arguments (Repeating)
+            varargin
+        end
+        [~, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_setCoefficient", ["SigmaC" "SigmaS"], varargin, 1);
+        Sval = leadingArguments_shCoefficients_setCoefficient(leading{:});
+        data = dataArguments_shCoefficients_setCoefficient(dataPairs{:});
         if n > obj.nmax || m > n
             error('shCoefficients:setCoefficient:badIndex', ...
                 'Invalid (n,m) = (%d,%d) for nmax=%d.', n, m, obj.nmax);
@@ -414,19 +413,19 @@ methods
         out = obj;
         out.C(n+1, m+1) = Cval;
         if ~isnan(Sval), out.S(n+1, m+1) = Sval; end
-        if ~isnan(opts.SigmaC) || ~isnan(opts.SigmaS)
+        if ~isnan(data.SigmaC) || ~isnan(data.SigmaS)
             % writing either sigma initializes BOTH stacks full-size:
             % sigmas are paired throughout the toolbox and a partially
             % sigma'd object would break shSeries stacking (v2.5.1)
             if isempty(out.sigmaC), out.sigmaC = nan(obj.nmax + 1); end
             if isempty(out.sigmaS), out.sigmaS = nan(obj.nmax + 1); end
         end
-        if ~isnan(opts.SigmaC), out.sigmaC(n+1, m+1) = opts.SigmaC; end
-        if ~isnan(opts.SigmaS), out.sigmaS(n+1, m+1) = opts.SigmaS; end
+        if ~isnan(data.SigmaC), out.sigmaC(n+1, m+1) = data.SigmaC; end
+        if ~isnan(data.SigmaS), out.sigmaS(n+1, m+1) = data.SigmaS; end
         out.history(end+1) = sprintf("set C/S(%d,%d)", n, m);
     end
 
-    function out = applyTN14(obj, tn, opts)
+    function out = applyTN14(obj, tn, varargin)
         %APPLYTN14 Replace C20 (and C30 where provided) from a TN-14 table.
         %   OUT = obj.applyTN14(TN) with TN from shLowLevel.readTN14 (or a
         %   filename). Requires a finite obj.epoch; the nearest TN epoch
@@ -463,10 +462,11 @@ methods
         arguments
             obj
             tn
-            opts.Tolerance (1,1) double = 0.05
-            opts.ReplaceC30 (1,1) string ...
-                {mustBeMember(opts.ReplaceC30, ["auto","never","always"])} = "auto"
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shCoefficients_applyTN14", string.empty, varargin);
         if ischar(tn) || isstring(tn), tn = shLowLevel.readTN14(tn); end
         if ~isfinite(obj.epoch)
             error('shCoefficients:applyTN14:noEpoch', ...
@@ -495,7 +495,7 @@ methods
             did, tnEpochs(k));
     end
 
-    function out = addDegree1(obj, tn, opts)
+    function out = addDegree1(obj, tn, varargin)
         %ADDDEGREE1 Insert TN-13 geocenter (degree-1) coefficients.
         %   OUT = obj.addDegree1(TN) with TN from shLowLevel.readTN13 (or a
         %   filename) sets C10, C11, S11 (with their sigmas) from the
@@ -530,8 +530,12 @@ methods
         arguments
             obj
             tn
-            opts.Tolerance (1,1) double = 0.05
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_addDegree1", string.empty, varargin);
         if ischar(tn) || isstring(tn), tn = shLowLevel.readTN13(tn); end
         if ~isfinite(obj.epoch)
             error('shCoefficients:addDegree1:noEpoch', ...
@@ -556,7 +560,7 @@ methods
     end
 
     % ---------------------------------------------------------- filtering
-    function out = destripe(obj, opts)
+    function out = destripe(obj, varargin)
         %DESTRIPE Swenson & Wahr (2006) / P3M6 decorrelation.
         %   OUT = obj.destripe(MinOrder=6, PolyOrder=3, WindowLength=[])
         %   Formal errors are passed through UNCHANGED (the destriping
@@ -577,10 +581,11 @@ methods
         %
         arguments
             obj
-            opts.MinOrder (1,1) double = 6
-            opts.PolyOrder (1,1) double = 3
-            opts.WindowLength double = []
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shCoefficients_destripe", string.empty, varargin);
         out = obj;
         [out.C, out.S] = shLowLevel.shDestripe(obj.C, obj.S, ...
             'MinOrder', opts.MinOrder, 'PolyOrder', opts.PolyOrder, ...
@@ -621,7 +626,7 @@ methods
     end
 
     % ----------------------------------------------------------- spectral
-    function spec = degreeRMS(obj, opts)
+    function spec = degreeRMS(obj, varargin)
         %DEGREERMS Degree variance/RMS/amplitude spectrum (+ error spectrum).
         %   Outputs
         %     spec       (1,1) struct   the degree spectrum, including
@@ -633,8 +638,11 @@ methods
         %             (renamed from N0 in v4.0.0)
         arguments
             obj
-            opts.Nmin (1,1) double = 0
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shCoefficients_degreeRMS", string.empty, varargin);
         args = {'R', obj.R, 'Nmin', opts.Nmin};
         if ~isempty(obj.sigmaC) && ~isempty(obj.sigmaS)
             args = [args, {'SigmaC', obj.sigmaC, 'SigmaS', obj.sigmaS}];
@@ -642,7 +650,7 @@ methods
         spec = shLowLevel.shDegreeRMS(obj.C, obj.S, args{:});
     end
 
-    function [n0, nInterp] = crossover(obj, opts)
+    function [n0, nInterp] = crossover(obj, varargin)
         %CROSSOVER Signal-vs-formal-error crossover degree.
         %   Outputs
         %     n0 (2)       (1,1) double  first degree with err >= signal (NaN if none)
@@ -658,8 +666,11 @@ methods
         %         crossover degree is defined against
         arguments
             obj
-            opts.Nmin (1,1) double = 2
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shCoefficients_crossover", string.empty, varargin);
         if isempty(obj.sigmaC) || isempty(obj.sigmaS)
             error('shCoefficients:crossover:noSigmas', ...
                 'crossover requires formal errors (sigmaC/sigmaS).');
@@ -667,7 +678,7 @@ methods
         [n0, nInterp] = shLowLevel.shSpectralCrossover(obj.degreeRMS(Nmin = opts.Nmin));
     end
 
-    function h = spectrum(obj, opts)
+    function h = spectrum(obj, varargin)
         %SPECTRUM Plot the degree-amplitude spectrum. h = obj.spectrum(...)
         %   The options are shLowLevel.plotSHSpectrum's, forwarded only when
         %   given, so its defaults apply.
@@ -686,19 +697,22 @@ methods
         %
         arguments
             obj
-            opts.Names
-            opts.Units
-            opts.Field
-            opts.Ax
-            opts.Kaula
-            opts.MarkCrossover
-            opts.Quantity
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_spectrum", ...
+            ["Names" "Units" "Field" "Ax" "Kaula" "MarkCrossover" "Quantity"], varargin);
+        data = dataArguments_shCoefficients_spectrum(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         h = shLowLevel.plotSHSpectrum(obj.degreeRMS, args{:});
     end
 
-    function h = triangle(obj, opts)
+    function h = triangle(obj, varargin)
         %TRIANGLE Plot the degree/order coefficient triangle. h = obj.triangle(...)
         %   The options are shLowLevel.plotSHCoeffTriangle's, forwarded only
         %   when given, so its defaults apply.
@@ -714,18 +728,22 @@ methods
         %
         arguments
             obj
-            opts.Nmax
-            opts.CLim
-            opts.Ax
-            opts.RefC
-            opts.RefS
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_triangle", ["Nmax" "CLim" "Ax" "RefC" "RefS"], varargin);
+        data = dataArguments_shCoefficients_triangle(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         h = shLowLevel.plotSHCoeffTriangle(obj.C, obj.S, args{:});
     end
 
     % ------------------------------------------------------------ spatial
-    function [grid, lat, lon] = synthesis(obj, latDeg, lonDeg, opts)
+    function [grid, lat, lon] = synthesis(obj, latDeg, lonDeg, varargin)
         %SYNTHESIS Spatial synthesis (geoid, gravity, potential, EWH).
         %   [GRID, LAT, LON] = obj.synthesis(LATDEG, LONDEG, Quantity=...,
         %   kn=..., Nmin=..., Nmax=..., UseCache=true).
@@ -785,25 +803,13 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Quantity (1,1) string = "geoid"
-            opts.kn double = []
-            opts.hn double = []
-            opts.Height (1,1) double = 0
-            opts.Surface (1,1) string ...
-                {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
-            opts.SemiMajorAxis (1,1) double = 6378137
-            opts.Nmin (1,1) double = 0
-            opts.Nmax (1,1) double = NaN
-            opts.RhoEarth (1,1) double = 5517
-            opts.RhoWater (1,1) double = 1000
-            opts.UseCache (1,1) logical = true
-            opts.Method (1,1) string ...
-                {mustBeMember(opts.Method, ["auto","direct","fft"])} = "auto"
-            opts.LatType (1,1) string ...
-                {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
-            opts.Flattening (1,1) double = 1/298.257223563
-            opts.MaxMemGB (1,1) double {mustBePositive} = 4
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_synthesis", ["kn" "hn"], varargin);
+        data = dataArguments_shCoefficients_synthesis(dataPairs{:});
         latOut = latDeg;        % the convention the CALLER asked for
         if opts.LatType == "geodetic"
             % map grids are usually geodetic; SH math needs geocentric
@@ -818,8 +824,8 @@ methods
             'MaxMemGB', opts.MaxMemGB, 'Height', opts.Height, ...
             'Surface', opts.Surface, 'SemiMajorAxis', opts.SemiMajorAxis, ...
             'Flattening', opts.Flattening};
-        if ~isempty(opts.kn), args = [args, {'kn', opts.kn}]; end
-        if ~isempty(opts.hn), args = [args, {'hn', opts.hn}]; end
+        if ~isempty(data.kn), args = [args, {'kn', data.kn}]; end
+        if ~isempty(data.hn), args = [args, {'hn', data.hn}]; end
         % cache only when the full Legendre stack fits the budget;
         % otherwise let shLowLevel.shSynthesis stream latitude bands (v2.2)
         fitsMem = (nmaxEff+1)^2 * numel(latDeg) * 8 <= opts.MaxMemGB * 2^30;
@@ -837,7 +843,7 @@ methods
         lat = latOut(:)';
     end
 
-    function out = toReference(obj, opts)
+    function out = toReference(obj, varargin)
         %TOREFERENCE Convert to another (GM, R) reference (exact).
         %   OUT = g.toReference(GM=3.986004418e14, R=6378137.0)
         %   re-expresses the coefficients via shLowLevel.rescaleGMR; the
@@ -853,9 +859,12 @@ methods
         %
         arguments
             obj
-            opts.GM (1,1) double = NaN
-            opts.R (1,1) double = NaN
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_toReference", string.empty, varargin);
         GM2 = opts.GM; if isnan(GM2), GM2 = obj.GM; end
         R2 = opts.R;   if isnan(R2),  R2 = obj.R;  end
         out = obj;
@@ -867,7 +876,7 @@ methods
             "rescaled to GM=%.10e, R=%.4f", GM2, R2);
     end
 
-    function out = subtractNormalField(obj, opts)
+    function out = subtractNormalField(obj, varargin)
         %SUBTRACTNORMALFIELD Remove the ellipsoidal normal field.
         %   OUT = g.subtractNormalField()            % WGS84
         %   OUT = g.subtractNormalField(System="GRS80")
@@ -911,14 +920,15 @@ methods
         %
         arguments
             obj
-            opts.System (1,1) string ...
-                {mustBeMember(opts.System, ["WGS84","GRS80"])} = "WGS84"
-            opts.GM (1,1) double = NaN
-            opts.SemiMajorAxis (1,1) double = NaN
-            opts.Flattening (1,1) double = NaN
-            opts.AngularVelocity (1,1) double = NaN
-            opts.a
-            opts.f
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_subtractNormalField", ["a" "f"], varargin);
+        data = dataArguments_shCoefficients_subtractNormalField(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if isfield(opts, 'a')
             error('shCoefficients:subtractNormalField:removedName', ...
@@ -946,7 +956,7 @@ methods
             infoN.GM, obj.GM, infoN.a, obj.R);
     end
 
-    function H = map(obj, latDeg, lonDeg, opts)
+    function H = map(obj, latDeg, lonDeg, varargin)
         %MAP Synthesize and draw in one call, through geoMap.
         %   H = g.map(-89:89, 0:359, Quantity=..., kn=...)
         %   builds the handover struct with g.toGrid and hands it to
@@ -1009,32 +1019,21 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Quantity (1,1) string = "ewh"
-            opts.kn double = []
-            opts.hn double = []
-            opts.Nmin (1,1) double = 0
-            opts.Nmax (1,1) double = NaN
-            opts.Height (1,1) double = 0
-            opts.RhoEarth (1,1) double = 5517
-            opts.RhoWater (1,1) double = 1000
-            opts.LatType (1,1) string ...
-                {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
-            opts.Flattening (1,1) double = 1/298.257223563
-            opts.Surface (1,1) string ...
-                {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
-            opts.SemiMajorAxis (1,1) double = 6378137
-            opts.CRS (1,1) string = "equirectangular"
-            opts.Basemap (1,1) struct = struct()
-            opts.GeoArgs cell = {}
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_map", ["kn" "hn" "Basemap" "GeoArgs"], varargin);
+        data = dataArguments_shCoefficients_map(dataPairs{:});
         shLowLevel.requireGeoMap();
         b = obj.toGrid(latDeg, lonDeg, Quantity = opts.Quantity, ...
-            kn = opts.kn, hn = opts.hn, Nmin = opts.Nmin, ...
+            kn = data.kn, hn = data.hn, Nmin = opts.Nmin, ...
             Nmax = opts.Nmax, Height = opts.Height, ...
             RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
             LatType = opts.LatType, Flattening = opts.Flattening, ...
             Surface = opts.Surface, SemiMajorAxis = opts.SemiMajorAxis);
-        bm = opts.Basemap;
+        bm = data.Basemap;
         if ~isfield(bm, 'CLim')
             a = shLowLevel.pctile(abs(b.Z(:)), 98);
             if a == 0, a = 1; end
@@ -1048,11 +1047,11 @@ methods
             bm.Divergent = (b.FieldKind == "anomaly");
         end
         G = geo.grid(b.lon, b.lat, b.Z, Source = b.Source, Units = b.Units);
-        % NOT "Basemap = bm, opts.GeoArgs{:}": MATLAB requires name=value
+        % NOT "Basemap = bm, data.GeoArgs{:}": MATLAB requires name=value
         % arguments to come last, so a cell expansion after one is a PARSE
         % error - and a parse error in a classdef takes the whole class
         % down, which is how one line failed forty unrelated tests.
-        args = [{'Basemap', bm}, opts.GeoArgs];
+        args = [{'Basemap', bm}, data.GeoArgs];
         H = geo.map(G, opts.CRS, args{:});
     end
 
@@ -1086,7 +1085,7 @@ methods
             "fan filtered (deg %g km, ord %g km)", rDegKm, rOrdKm);
     end
 
-    function [up, north, east] = deformation(obj, latDeg, lonDeg, opts)
+    function [up, north, east] = deformation(obj, latDeg, lonDeg, varargin)
         %DEFORMATION Elastic load deformation up/north/east [m].
         %   [UP, NORTH, EAST] = g.deformation(LAT, LON, kn=, hn=, ln=,
         %       Mode="grid"|"points", Nmin=1, LatType="geocentric")
@@ -1115,26 +1114,23 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.kn double
-            opts.hn double
-            opts.ln double
-            opts.Nmin (1,1) double = 1
-            opts.Mode (1,1) string ...
-                {mustBeMember(opts.Mode, ["grid","points"])} = "grid"
-            opts.LatType (1,1) string ...
-                {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
-            opts.Flattening (1,1) double = 1/298.257223563
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_deformation", ["kn" "hn" "ln"], varargin);
+        data = dataArguments_shCoefficients_deformation(dataPairs{:});
         if opts.LatType == "geodetic"
             latDeg = shLowLevel.geodetic2geocentric(latDeg, ...
                 Flattening = opts.Flattening);
         end
         [up, north, east] = shLowLevel.shSynthesisDeformation(obj.C, obj.S, ...
-            obj.R, latDeg, lonDeg, kn = opts.kn, hn = opts.hn, ...
-            ln = opts.ln, Nmin = opts.Nmin, Mode = opts.Mode);
+            obj.R, latDeg, lonDeg, kn = data.kn, hn = data.hn, ...
+            ln = data.ln, Nmin = opts.Nmin, Mode = opts.Mode);
     end
 
-    function [dq, info] = gradient(obj, latDeg, lonDeg, opts)
+    function [dq, info] = gradient(obj, latDeg, lonDeg, varargin)
         %GRADIENT North/east/up gradient of a synthesized quantity.
         %   [DQ, INFO] = g.gradient(LAT, LON, Quantity=...,
         %       Units=..., Mode=...) is the exact
@@ -1199,26 +1195,13 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Quantity (1,1) string = "geoid"
-            opts.kn double = []
-            opts.hn double = []
-            opts.Nmin (1,1) double = 0
-            opts.Nmax (1,1) double = NaN
-            opts.Height (1,1) double = 0
-            opts.Surface (1,1) string ...
-                {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
-            opts.SemiMajorAxis (1,1) double = 6378137
-            opts.RhoEarth (1,1) double = 5517
-            opts.RhoWater (1,1) double = 1000
-            opts.Mode (1,1) string ...
-                {mustBeMember(opts.Mode, ["grid","points"])} = "grid"
-            opts.Units (1,1) string ...
-                {mustBeMember(opts.Units, ["perMeter","perRadian"])} = "perMeter"
-            opts.MaxMemGB (1,1) double {mustBePositive} = 4
-            opts.LatType (1,1) string ...
-                {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
-            opts.Flattening (1,1) double = 1/298.257223563
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_gradient", ["kn" "hn"], varargin);
+        data = dataArguments_shCoefficients_gradient(dataPairs{:});
         latOut = latDeg;        % the convention the CALLER asked for
         if opts.LatType == "geodetic"
             latDeg = shLowLevel.geodetic2geocentric(latDeg, ...
@@ -1228,7 +1211,7 @@ methods
         if isnan(nmaxEff), nmaxEff = obj.nmax; end
         [dq, info] = shLowLevel.shSynthesisGradient(obj.C, obj.S, obj.GM, ...
             obj.R, latDeg, lonDeg, Quantity = opts.Quantity, ...
-            kn = opts.kn, hn = opts.hn, Nmin = opts.Nmin, Nmax = nmaxEff, ...
+            kn = data.kn, hn = data.hn, Nmin = opts.Nmin, Nmax = nmaxEff, ...
             Height = opts.Height, RhoEarth = opts.RhoEarth, ...
             RhoWater = opts.RhoWater, Mode = opts.Mode, ...
             Units = opts.Units, MaxMemGB = opts.MaxMemGB, ...
@@ -1241,7 +1224,7 @@ methods
         info.latType = opts.LatType;
     end
 
-    function b = toGrid(obj, latDeg, lonDeg, opts)
+    function b = toGrid(obj, latDeg, lonDeg, varargin)
         %TOGRID Synthesized field plus the metadata a map needs to draw it.
         %   B = g.toGrid(LAT, LON, Quantity=..., kn=...,
         %       LatType=...) synthesizes exactly as
@@ -1317,35 +1300,24 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Quantity (1,1) string = "ewh"
-            opts.kn double = []
-            opts.hn double = []
-            opts.Nmin (1,1) double = 0
-            opts.Nmax (1,1) double = NaN
-            opts.Height (1,1) double = 0
-            opts.RhoEarth (1,1) double = 5517
-            opts.RhoWater (1,1) double = 1000
-            opts.LatType (1,1) string ...
-                {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
-            opts.Flattening (1,1) double = 1/298.257223563
-            opts.Surface (1,1) string ...
-                {mustBeMember(opts.Surface, ["sphere","ellipsoid"])} = "sphere"
-            opts.SemiMajorAxis (1,1) double = 6378137
-            opts.Method (1,1) string ...
-                {mustBeMember(opts.Method, ["auto","direct","fft"])} = "auto"
-            opts.MaxMemGB (1,1) double {mustBePositive} = 4
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_toGrid", ["kn" "hn"], varargin);
+        data = dataArguments_shCoefficients_toGrid(dataPairs{:});
         nmaxEff = opts.Nmax;
         if isnan(nmaxEff), nmaxEff = obj.nmax; end
         [Z, lat, lon] = obj.synthesis(latDeg, lonDeg, ...
-            Quantity = opts.Quantity, kn = opts.kn, hn = opts.hn, ...
+            Quantity = opts.Quantity, kn = data.kn, hn = data.hn, ...
             Nmin = opts.Nmin, Nmax = nmaxEff, Height = opts.Height, ...
             RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
             LatType = opts.LatType, Flattening = opts.Flattening, ...
             Method = opts.Method, MaxMemGB = opts.MaxMemGB, ...
             Surface = opts.Surface, SemiMajorAxis = opts.SemiMajorAxis);
         [~, ~, units] = shLowLevel.kernelFactors(char(opts.Quantity), ...
-            nmaxEff, obj.GM, obj.R, kn = opts.kn, hn = opts.hn, ...
+            nmaxEff, obj.GM, obj.R, kn = data.kn, hn = data.hn, ...
             RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
         meta = struct('units', units, 'latType', opts.LatType, ...
             'quantity', opts.Quantity, 'productType', obj.productType, ...
@@ -1386,7 +1358,7 @@ methods
         avg = ts.basinAverage(B);
     end
 
-    function [sig, latDeg, lonDeg] = errorMap(obj, latDeg, lonDeg, opts)
+    function [sig, latDeg, lonDeg] = errorMap(obj, latDeg, lonDeg, varargin)
         %ERRORMAP Formal-error map of a synthesized quantity.
         %   SIG = g.errorMap(LAT, LON) is the pointwise 1-sigma of what
         %   g.synthesis returns on the grid LAT x LON, propagated from G's
@@ -1439,12 +1411,15 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Cov double = []
-            opts.Idx = []
-            opts.Quantity
-            opts.kn
-            opts.hn
-            opts.Height
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_errorMap", ["Cov" "Idx" "Quantity" "kn" "hn" "Height"], varargin);
+        data = dataArguments_shCoefficients_errorMap(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         idx = opts.Idx;
         if isempty(idx), idx = shLowLevel.shIndex(obj.nmax); end
@@ -1457,13 +1432,13 @@ methods
             end
             M = diag(shLowLevel.vecFromCS(obj.sigmaC, obj.sigmaS, idx) .^ 2);
         end
-        fwd = [namedargs2cell(rmfield(opts, ["Cov", "Idx"])), ...
+        fwd = [namedargs2cell(rmfield(opts, ["Cov", "Idx", "meta"])), ...
             {'GM', obj.GM, 'R', obj.R}];
         [sig, latDeg, lonDeg] = shLowLevel.errorMap(M, idx, latDeg, ...
             lonDeg, fwd{:});
     end
 
-    function val = synthesisPoints(obj, latDeg, lonDeg, r, opts)
+    function val = synthesisPoints(obj, latDeg, lonDeg, r, varargin)
         %SYNTHESISPOINTS Field values at scattered 3-D points.
         %   VAL = g.synthesisPoints(LAT, LON, RGEO) evaluates G pointwise at
         %   equal-length vectors of geocentric latitude and longitude [deg]
@@ -1499,18 +1474,23 @@ methods
             latDeg (:,1) double
             lonDeg (:,1) double
             r (:,1) double
-            opts.Quantity
-            opts.Nmin
-            opts.Method
-            opts.ClenshawFrom
-            opts.MaxMemGB
         end
-        fwd = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_synthesisPoints", ...
+            ["Quantity" "Nmin" "Method" "ClenshawFrom" "MaxMemGB"], varargin);
+        data = dataArguments_shCoefficients_synthesisPoints(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        fwd = namedargs2cell(rmfield(opts, "meta"));
         val = shLowLevel.synthesisPoints(obj.C, obj.S, obj.GM, obj.R, ...
             latDeg, lonDeg, r, fwd{:});
     end
 
-    function [comps, info] = gradientTensor(obj, latDeg, lonDeg, opts)
+    function [comps, info] = gradientTensor(obj, latDeg, lonDeg, varargin)
         %GRADIENTTENSOR Full gravity gradient tensor in the local NEU frame.
         %   [COMPS, INFO] = g.gradientTensor(LAT, LON) synthesizes the six
         %   independent components of the disturbing gravity gradient
@@ -1545,15 +1525,22 @@ methods
             obj
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Height
-            opts.Nmin
         end
-        fwd = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_gradientTensor", ["Height" "Nmin"], varargin);
+        data = dataArguments_shCoefficients_gradientTensor(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        fwd = namedargs2cell(rmfield(opts, "meta"));
         [comps, info] = shLowLevel.shSynthesisGradientTensor(obj.C, obj.S, ...
             obj.GM, obj.R, latDeg, lonDeg, fwd{:});
     end
 
-    function [out, info] = vdkApply(obj, N, sigM, opts)
+    function [out, info] = vdkApply(obj, N, sigM, varargin)
         %VDKAPPLY Apply the VDK decorrelation filter with a month's normals.
         %   [OUT, INFO] = g.vdkApply(N, SIGM) filters G with its own
         %   monthly normal-equation matrix N, xf = (N + alpha M) \ (N x)
@@ -1598,12 +1585,19 @@ methods
             obj
             N double
             sigM double
-            opts.Idx = []
-            opts.Alpha
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_vdkApply", ["Idx" "Alpha"], varargin);
+        data = dataArguments_shCoefficients_vdkApply(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         idx = opts.Idx;
         if isempty(idx), idx = shLowLevel.shIndex(obj.nmax, Nmin = 2); end
-        fwd = namedargs2cell(rmfield(opts, "Idx"));
+        fwd = namedargs2cell(rmfield(opts, ["Idx", "meta"]));
         x = shLowLevel.vecFromCS(obj.C, obj.S, idx);
         [xf, info] = shLowLevel.vdkApply(x, N, idx.n, sigM, fwd{:});
         [cf, sf] = shLowLevel.csFromVec(xf, idx);
@@ -1672,7 +1666,7 @@ methods
         out.history(end+1) = sprintf("gfct evaluated at %.4f", epoch);
     end
 
-    function write(obj, filename, opts)
+    function write(obj, filename, varargin)
         %WRITE Export to an ICGEM .gfc file (round-trip tested).
         %
         %
@@ -1699,11 +1693,11 @@ methods
         arguments
             obj
             filename {mustBeTextScalar}
-            opts.Comment (1,1) string = ""
-            opts.Sidecar (1,1) logical = true
-            opts.TideSystem (1,1) string {mustBeMember(opts.TideSystem, ...
-                ["", "tide_free", "zero_tide", "mean_tide", "unknown"])} = ""
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shCoefficients_write", string.empty, varargin);
         tide = obj.tideSystem;
         if opts.TideSystem ~= ""
             if tide ~= "unknown" && opts.TideSystem ~= tide
@@ -1743,7 +1737,7 @@ methods
         x = shLowLevel.vecFromCS(obj.C, obj.S, idx);
     end
 
-    function out = poleTideConvert(obj, opts)
+    function out = poleTideConvert(obj, varargin)
         %POLETIDECONVERT Move C21/S21 to another mean-pole convention.
         %   OUT = g.poleTideConvert(From = "IERS2010", To = "IERS2018") is
         %   shLowLevel.poleTideConvert(g, ...): it moves C21 and S21 from
@@ -1767,14 +1761,18 @@ methods
         %     g18 = g.poleTideConvert(From = "IERS2010", To = "IERS2018");
         arguments
             obj
-            opts.From
-            opts.To
-            opts.Mode
-            opts.SolidCoef
-            opts.OceanCoefC
-            opts.OceanCoefS
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_poleTideConvert", ...
+            ["From" "To" "Mode" "SolidCoef" "OceanCoefC" "OceanCoefS"], varargin);
+        data = dataArguments_shCoefficients_poleTideConvert(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         out = shLowLevel.poleTideConvert(obj, args{:});
     end
 
@@ -1805,7 +1803,7 @@ methods
         [a, rec] = shLowLevel.slepianProject(obj.C, obj.S, G, idx);
     end
 
-    function B = regionalBasis(obj, region, opts)
+    function B = regionalBasis(obj, varargin)
         %REGIONALBASIS A local basis for a region, at this field's degree.
         %   B = g.regionalBasis(REGION) is
         %   shLowLevel.regionalBasis(shLowLevel.shIndex(g.nmax), REGION):
@@ -1849,26 +1847,19 @@ methods
         %     a = g.regionalProject(B);
         arguments
             obj
-            region = []
-            opts.Nmin
-            opts.Type
-            opts.BufferKm
-            opts.Grid
-            opts.Level
-            opts.Kernel
-            opts.DegreeAmplitude
-            opts.Threshold
-            opts.NKeep
-            opts.CapRadiusKm
-            opts.kn
-            opts.Ocean
-            opts.hn
-            opts.SeaLevelTol
-            opts.SeaLevelMaxIter
-            opts.EigTol
-            opts.R
-            opts.OverSample
-            opts.BasinFile
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_regionalBasis", ...
+            ["Nmin", "Type", "BufferKm", "Grid", "Level", "Kernel", "DegreeAmplitude", ...
+             "Threshold", "NKeep", "CapRadiusKm", "kn", "Ocean", "hn", "SeaLevelTol", ...
+             "SeaLevelMaxIter", "EigTol", "R", "OverSample", "BasinFile"], varargin, 1);
+        region = leadingArguments_shCoefficients_regionalBasis(leading{:});
+        data = dataArguments_shCoefficients_regionalBasis(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if isfield(opts, 'Nmin')
             idx = shLowLevel.shIndex(obj.nmax, Nmin = opts.Nmin);
@@ -1876,7 +1867,7 @@ methods
         else
             idx = shLowLevel.shIndex(obj.nmax);
         end
-        args = namedargs2cell(opts);
+        args = namedargs2cell(rmfield(opts, "meta"));
         B = shLowLevel.regionalBasis(idx, region, args{:});
     end
 
@@ -1905,7 +1896,7 @@ methods
         [a, rec] = shLowLevel.regionalProject(obj.C, obj.S, B);
     end
 
-    function [rec, info] = regionalNEQ(obj, B, opts)
+    function [rec, info] = regionalNEQ(obj, B, varargin)
         %REGIONALNEQ This field as an observation in a regional basis.
         %   [REC, INFO] = g.regionalNEQ(B) is shLowLevel.regionalNEQ(B,
         %   "solution", ...) with this field's coefficients in B.idx order
@@ -1940,8 +1931,15 @@ methods
         arguments
             obj
             B (1,1) struct
-            opts.Cov double = []
-            opts.Name
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_regionalNEQ", ["Cov" "Name"], varargin);
+        data = dataArguments_shCoefficients_regionalNEQ(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         idx = B.idx;
         l = shLowLevel.vecFromCS(obj.C, obj.S, idx);
@@ -1955,12 +1953,12 @@ methods
             cov = shLowLevel.vecFromCS(obj.sigmaC, obj.sigmaS, idx) .^ 2;
         end
         opts = rmfield(opts, 'Cov');
-        args = namedargs2cell(opts);
+        args = namedargs2cell(rmfield(opts, "meta"));
         [rec, info] = shLowLevel.regionalNEQ(B, "solution", "Solution", l, ...
             "Cov", cov, args{:});
     end
 
-    function [b, info] = basinKernel(obj, region, opts)
+    function [b, info] = basinKernel(obj, region, varargin)
         %BASINKERNEL A basin kernel in the index basinAverage reads.
         %   [B, INFO] = g.basinKernel(REGION) is
         %   shLowLevel.basinKernel(shLowLevel.shIndex(g.nmax), REGION): the
@@ -1992,17 +1990,22 @@ methods
         arguments
             obj
             region
-            opts.BufferKm
-            opts.TaperKm
-            opts.R
-            opts.OverSample
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_basinKernel", ["BufferKm" "TaperKm" "R" "OverSample"], varargin);
+        data = dataArguments_shCoefficients_basinKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [b, info] = shLowLevel.basinKernel(shLowLevel.shIndex(obj.nmax), ...
             region, args{:});
     end
 
-    function [k, info] = sensitivityKernel(obj, region, opts)
+    function [k, info] = sensitivityKernel(obj, region, varargin)
         %SENSITIVITYKERNEL A tailored basin kernel in basinAverage's index.
         %   [K, INFO] = g.sensitivityKernel(REGION) is
         %   shLowLevel.sensitivityKernel(shLowLevel.shIndex(g.nmax), REGION):
@@ -2039,20 +2042,23 @@ methods
         arguments
             obj
             region
-            opts.Alpha
-            opts.Noise
-            opts.FarField
-            opts.BufferKm
-            opts.TaperKm
-            opts.R
-            opts.OverSample
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_sensitivityKernel", ...
+            ["Alpha" "Noise" "FarField" "BufferKm" "TaperKm" "R" "OverSample"], varargin);
+        data = dataArguments_shCoefficients_sensitivityKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         [k, info] = shLowLevel.sensitivityKernel( ...
             shLowLevel.shIndex(obj.nmax), region, args{:});
     end
 
-    function [W, info] = designFilter(obj, opts)
+    function [W, info] = designFilter(obj, varargin)
         %DESIGNFILTER A DDK-class filter built from this field's own errors.
         %   [W, INFO] = g.designFilter() is
         %   shLowLevel.designFilter(g.sigmaC, g.sigmaS): the Wiener-type
@@ -2092,15 +2098,16 @@ methods
         %     gF = g.applyDDK(W);
         arguments
             obj
-            opts.Alpha
-            opts.KaulaRMS
-            opts.DegVar
-            opts.Noise
-            opts.Signal
-            opts.Idx
-            opts.Nmin
-            opts.Name
-            opts.Kaula
+        end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_designFilter", ...
+            ["Alpha" "KaulaRMS" "DegVar" "Noise" "Signal" "Idx" "Nmin" "Name" "Kaula"], varargin);
+        data = dataArguments_shCoefficients_designFilter(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);
         end
         if isfield(opts, 'Kaula')
             error('shCoefficients:designFilter:removedName', ...
@@ -2109,11 +2116,11 @@ methods
         sc = obj.sigmaC; ss = obj.sigmaS;
         if isempty(sc), sc = nan(size(obj.C)); end
         if isempty(ss), ss = nan(size(obj.S)); end
-        args = namedargs2cell(opts);
+        args = namedargs2cell(rmfield(opts, "meta"));
         [W, info] = shLowLevel.designFilter(sc, ss, args{:});
     end
 
-    function out = mcPropagate(obj, fun, opts)
+    function out = mcPropagate(obj, fun, varargin)
         %MCPROPAGATE Monte-Carlo uncertainty of any functional of this field.
         %   OUT = g.mcPropagate(FUN) is shLowLevel.mcPropagate(FUN, g): it
         %   draws samples of G consistent with its formal sigmas (or with
@@ -2142,13 +2149,17 @@ methods
         arguments
             obj
             fun (1,1) function_handle
-            opts.N
-            opts.Cov
-            opts.Idx
-            opts.Seed
-            opts.KeepSamples
         end
-        args = namedargs2cell(opts);
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_mcPropagate", ["N" "Cov" "Idx" "Seed" "KeepSamples"], varargin);
+        data = dataArguments_shCoefficients_mcPropagate(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
+        args = namedargs2cell(rmfield(opts, "meta"));
         out = shLowLevel.mcPropagate(fun, obj, args{:});
     end
 
@@ -2182,7 +2193,7 @@ methods
 end
 
 methods (Static)
-    function obj = read(filename, opts)
+    function obj = read(filename, varargin)
         %READ Read an ICGEM .gfc/.gfct/.gfc.gz file into an shCoefficients.
         %   G = shCoefficients.read(FILE) parses product type and mid-epoch
         %   from standard GRACE L2 filenames (GSM/GAA/GAB/GAC/GAD-2_...);
@@ -2200,9 +2211,11 @@ methods (Static)
         %
         arguments
             filename {mustBeTextScalar}
-            opts.Epoch (1,1) double = NaN
-            opts.ProductType (1,1) string = ""
         end
+        arguments (Repeating)
+            varargin
+        end
+        opts = shLowLevel.internal.optionsEntry("shCoefficients_read", string.empty, varargin);
         m = shLowLevel.shReadGFC(char(filename));
         meta = shLowLevel.parseGraceFilename(filename);
         ep = opts.Epoch;
@@ -2258,7 +2271,7 @@ methods (Static)
             History = [like.history; "rebuilt from vector"]);
     end
 
-    function [obj, info] = analysis(grid, latDeg, lonDeg, nmax, opts)
+    function [obj, info] = analysis(grid, latDeg, lonDeg, nmax, varargin)
         %ANALYSIS Spherical harmonic analysis: gridded/scattered data ->
         %   Stokes coefficients (the inverse of synthesis).
         %
@@ -2321,24 +2334,13 @@ methods (Static)
             latDeg double
             lonDeg double
             nmax (1,1) double
-            opts.Quantity (1,1) string = "geoid"
-            opts.Method (1,1) string = "auto"
-            opts.Weights (1,1) string = "none"
-            opts.Kaula (1,1) double = 0
-            opts.NoiseSigma double = []
-            opts.kn double = []
-            opts.hn double = []
-            opts.RhoEarth (1,1) double = 5517
-            opts.RhoWater (1,1) double = 1000
-            opts.GM (1,1) double = 3.986004415e14
-            opts.R (1,1) double = 6378136.3
-            opts.Epoch (1,1) double = NaN
-            opts.Name (1,1) string = "analysis"
-            opts.LatType (1,1) string ...
-                {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
-            opts.Flattening (1,1) double = 1/298.257223563
-            opts.Fill (1,1) double = NaN
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shCoefficients_analysis", ["NoiseSigma" "kn" "hn"], varargin);
+        data = dataArguments_shCoefficients_analysis(dataPairs{:});
         nNaN = nnz(isnan(grid));
         if nNaN > 0
             if isnan(opts.Fill)
@@ -2355,10 +2357,10 @@ methods (Static)
         end
         [C, S, info] = shLowLevel.shAnalysisGrid(grid, latDeg, lonDeg, nmax, ...
             Method = opts.Method, Quantity = char(opts.Quantity), ...
-            GM = opts.GM, R = opts.R, kn = opts.kn, hn = opts.hn, ...
+            GM = opts.GM, R = opts.R, kn = data.kn, hn = data.hn, ...
             RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater, ...
             Weights = opts.Weights, Kaula = opts.Kaula, ...
-            NoiseSigma = opts.NoiseSigma);
+            NoiseSigma = data.NoiseSigma);
         obj = shCoefficients(C, S, GM = opts.GM, R = opts.R, ...
             Epoch = opts.Epoch, Name = opts.Name, ProductType = "analysis", ...
             History = sprintf("SH analysis (%s, %d points, residRMS %.3g)", ...
@@ -2443,5 +2445,276 @@ methods (Access = private)
             out.history(end+1) = "minus";
         end
     end
+end
+end
+
+function [C, S] = leadingArguments_shCoefficients(C, S)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    C double = 0
+    S double = 0
+end
+end
+
+function data = dataArguments_shCoefficients(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.SigmaC double = []
+    data.SigmaS double = []
+    data.Header struct = struct()
+    data.VariableTerms = []
+    data.History string = string.empty(0,1)
+end
+end
+
+function data = dataArguments_shCoefficients_compare(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.LatDeg
+    data.LonDeg
+    data.Quantity
+    data.kn
+    data.Mask
+    data.Names
+    data.Plot
+end
+end
+
+function Sval = leadingArguments_shCoefficients_setCoefficient(Sval)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    Sval (1,1) double = NaN
+end
+end
+
+function data = dataArguments_shCoefficients_setCoefficient(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.SigmaC (1,1) double = NaN
+    data.SigmaS (1,1) double = NaN
+end
+end
+
+function data = dataArguments_shCoefficients_spectrum(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Names
+    data.Units
+    data.Field
+    data.Ax
+    data.Kaula
+    data.MarkCrossover
+    data.Quantity
+end
+end
+
+function data = dataArguments_shCoefficients_triangle(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Nmax
+    data.CLim
+    data.Ax
+    data.RefC
+    data.RefS
+end
+end
+
+function data = dataArguments_shCoefficients_synthesis(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+end
+end
+
+function data = dataArguments_shCoefficients_subtractNormalField(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.a
+    data.f
+end
+end
+
+function data = dataArguments_shCoefficients_map(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+    data.Basemap (1,1) struct = struct()
+    data.GeoArgs cell = {}
+end
+end
+
+function data = dataArguments_shCoefficients_deformation(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double
+    data.hn double
+    data.ln double
+end
+end
+
+function data = dataArguments_shCoefficients_gradient(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+end
+end
+
+function data = dataArguments_shCoefficients_toGrid(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+end
+end
+
+function data = dataArguments_shCoefficients_errorMap(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Cov double = []
+    data.Idx = []
+    data.Quantity
+    data.kn
+    data.hn
+    data.Height
+end
+end
+
+function data = dataArguments_shCoefficients_synthesisPoints(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Quantity
+    data.Nmin
+    data.Method
+    data.ClenshawFrom
+    data.MaxMemGB
+end
+end
+
+function data = dataArguments_shCoefficients_gradientTensor(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Height
+    data.Nmin
+end
+end
+
+function data = dataArguments_shCoefficients_vdkApply(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Idx = []
+    data.Alpha
+end
+end
+
+function data = dataArguments_shCoefficients_poleTideConvert(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.From
+    data.To
+    data.Mode
+    data.SolidCoef
+    data.OceanCoefC
+    data.OceanCoefS
+end
+end
+
+function region = leadingArguments_shCoefficients_regionalBasis(region)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    region = []
+end
+end
+
+function data = dataArguments_shCoefficients_regionalBasis(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Nmin
+    data.Type
+    data.BufferKm
+    data.Grid
+    data.Level
+    data.Kernel
+    data.DegreeAmplitude
+    data.Threshold
+    data.NKeep
+    data.CapRadiusKm
+    data.kn
+    data.Ocean
+    data.hn
+    data.SeaLevelTol
+    data.SeaLevelMaxIter
+    data.EigTol
+    data.R
+    data.OverSample
+    data.BasinFile
+end
+end
+
+function data = dataArguments_shCoefficients_regionalNEQ(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Cov double = []
+    data.Name
+end
+end
+
+function data = dataArguments_shCoefficients_basinKernel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.BufferKm
+    data.TaperKm
+    data.R
+    data.OverSample
+end
+end
+
+function data = dataArguments_shCoefficients_sensitivityKernel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Alpha
+    data.Noise
+    data.FarField
+    data.BufferKm
+    data.TaperKm
+    data.R
+    data.OverSample
+end
+end
+
+function data = dataArguments_shCoefficients_designFilter(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Alpha
+    data.KaulaRMS
+    data.DegVar
+    data.Noise
+    data.Signal
+    data.Idx
+    data.Nmin
+    data.Name
+    data.Kaula
+end
+end
+
+function data = dataArguments_shCoefficients_mcPropagate(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.N
+    data.Cov
+    data.Idx
+    data.Seed
+    data.KeepSamples
+end
+end
+
+function data = dataArguments_shCoefficients_analysis(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.NoiseSigma double = []
+    data.kn double = []
+    data.hn double = []
 end
 end

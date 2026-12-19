@@ -1,4 +1,4 @@
-function [comps, info] = shSynthesisGradientTensor(C, S, GM, R, latDeg, lonDeg, opts)
+function [comps, info] = shSynthesisGradientTensor(C, S, GM, R, latDeg, lonDeg, varargin)
 %SHSYNTHESISGRADIENTTENSOR Full gravity gradient tensor in the local NEU frame.
 %
 %   [COMPS, INFO] = shLowLevel.shSynthesisGradientTensor(C, S, GM, R, LAT, LON,
@@ -58,9 +58,11 @@ arguments
     R (1,1) double
     latDeg (1,:) double
     lonDeg (1,:) double
-    opts.Height (1,1) double {mustBeNonnegative} = 250e3
-    opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("shSynthesisGradientTensor", string.empty, varargin);
 n1 = size(C, 1); nmax = n1 - 1;
 r = R + opts.Height;
 nn = (0:nmax)';

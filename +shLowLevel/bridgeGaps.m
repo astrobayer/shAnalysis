@@ -1,4 +1,4 @@
-function [out, info] = bridgeGaps(ref, bridge, opts)
+function [out, info] = bridgeGaps(ref, bridge, varargin)
 %BRIDGEGAPS Fill the months a series lacks from a second, noisier series.
 %   OUT = shLowLevel.bridgeGaps(REF, BRIDGE) fills every month that the
 %   reference series REF lacks within its own span, and that BRIDGE has,
@@ -101,10 +101,11 @@ function [out, info] = bridgeGaps(ref, bridge, opts)
 arguments
     ref (1,1) shSeries
     bridge (1,1) shSeries
-    opts.RadiusKm (1,1) double {mustBeNonnegative} = 750
-    opts.Tolerance (1,1) double {mustBePositive} = 0.05
-    opts.MinOverlap (1,1) double {mustBeInteger, mustBePositive} = 24
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("bridgeGaps", string.empty, varargin);
 if abs(ref.GM - bridge.GM) > 1e-9 * ref.GM || abs(ref.R - bridge.R) > 1e-9 * ref.R
     error('shLowLevel:bridgeGaps:constantsMismatch', ...
         ['GM and R differ (%.10g, %.10g against %.10g, %.10g): rescale ' ...

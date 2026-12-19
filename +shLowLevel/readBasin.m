@@ -1,4 +1,4 @@
-function [region, info] = readBasin(name, opts)
+function [region, info] = readBasin(name, varargin)
 %READBASIN A basin of a GravIS GeoJSON file as a region, by name.
 %
 %   [REGION, INFO] = shLowLevel.readBasin(NAME) finds the basin NAME in
@@ -79,8 +79,11 @@ function [region, info] = readBasin(name, opts)
 %   2026-10-20 (several names and the whole file: 2026-10-21, A33).
 arguments
     name string
-    opts.File (1,1) string = "basins_rivbas.json"
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("readBasin", string.empty, varargin);
 many = ~isscalar(name);
 name = name(:).';
 file = opts.File;

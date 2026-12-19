@@ -1,4 +1,4 @@
-function writeGrid(filename, grid, latDeg, lonDeg, opts)
+function writeGrid(filename, grid, latDeg, lonDeg, varargin)
 %WRITEGRID Export gridded fields to CF-style netCDF (base MATLAB).
 %
 %   shLowLevel.writeGrid('ewh.nc', GRID, LAT, LON, Name="lwe_thickness",
@@ -50,13 +50,12 @@ arguments
     grid double
     latDeg (:,1) double
     lonDeg (:,1) double
-    opts.Name (1,1) string = "field"
-    opts.Units (1,1) string = ""
-    opts.Epochs (:,1) double = []
-    opts.LatType (1,1) string = "geocentric"
-    opts.Description (1,1) string = ""
-    opts.Sidecar (1,1) logical = true
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("writeGrid", "Epochs", varargin);
+data = dataArguments_writeGrid(dataPairs{:});
 filename = char(filename);
 parent = fileparts(filename);
 if ~isempty(parent) && ~isfolder(parent)
@@ -69,11 +68,11 @@ assert(size(grid, 1) == nlat && size(grid, 2) == nlon, ...
     'shLowLevel:writeGrid:badSize', 'GRID must be nlat x nlon (x T).');
 % a time axis whenever there are epochs: a 2-D field given one epoch is
 % written with a time axis of length 1 (v5.23.4: its epoch was dropped)
-hasTime = T > 1 || ~isempty(opts.Epochs);
+hasTime = T > 1 || ~isempty(data.Epochs);
 if hasTime
-    assert(numel(opts.Epochs) == T, 'shLowLevel:writeGrid:badEpochs', ...
+    assert(numel(data.Epochs) == T, 'shLowLevel:writeGrid:badEpochs', ...
         'GRID has %d layer(s) and needs as many Epochs (got %d).', ...
-        T, numel(opts.Epochs));
+        T, numel(data.Epochs));
 end
 vn = char(opts.Name);
 nccreate(filename, 'lat', 'Dimensions', {'lat', nlat});
@@ -90,8 +89,8 @@ ncwriteatt(filename, 'lon', 'axis', 'X');
 if hasTime
     nccreate(filename, 'time', 'Dimensions', {'time', T});
     t0 = datetime(2002, 1, 1);
-    yy = floor(opts.Epochs);
-    frac = opts.Epochs - yy;
+    yy = floor(data.Epochs);
+    frac = data.Epochs - yy;
     dts = datetime(yy, 1, 1) + years(0) + ...
         days(frac .* days(datetime(yy + 1, 1, 1) - datetime(yy, 1, 1)));
     ncwrite(filename, 'time', days(dts - t0));
@@ -127,5 +126,12 @@ if opts.Sidecar
     writeSidecar(string(filename), struct('name', vn, ...
         'nlat', nlat, 'nlon', nlon, 'nEpochs', T, ...
         'units', char(opts.Units), 'latType', char(opts.LatType)));
+end
+end
+
+function data = dataArguments_writeGrid(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Epochs (:,1) double = []
 end
 end

@@ -1,4 +1,4 @@
-function [rep, h] = compareSolutions(g1, g2, opts)
+function [rep, h] = compareSolutions(g1, g2, varargin)
 %COMPARESOLUTIONS Full spectral + spatial comparison of two solutions.
 %
 %   REP = shLowLevel.compareSolutions(G1, G2) compares two shCoefficients on a
@@ -53,15 +53,12 @@ function [rep, h] = compareSolutions(g1, g2, opts)
 arguments
     g1 (1,1) shCoefficients
     g2 (1,1) shCoefficients
-    opts.LatDeg (1,:) double = -89:2:89
-    opts.LonDeg (1,:) double = 0:2:358
-    opts.Quantity (1,1) string = "geoid"
-    opts.kn double = []
-    opts.Mask = []
-    opts.Names (1,2) string = ["solution 1", "solution 2"]
-    opts.Plot (1,1) logical = false
 end
-% ---- common basis
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("compareSolutions", ["kn" "Mask"], varargin);
+data = dataArguments_compareSolutions(dataPairs{:});
 nmax = min(g1.nmax, g2.nmax);
 if g1.nmax > nmax, g1 = g1.truncate(nmax); end
 if g2.nmax > nmax, g2 = g2.truncate(nmax); end
@@ -84,10 +81,10 @@ if ~isempty(g1.sigmaC) && ~isempty(g2.sigmaC)
 end
 % ---- spatial
 A = g1.synthesis(opts.LatDeg, opts.LonDeg, Quantity = opts.Quantity, ...
-    kn = opts.kn);
+    kn = data.kn);
 B = g2.synthesis(opts.LatDeg, opts.LonDeg, Quantity = opts.Quantity, ...
-    kn = opts.kn);
-st = shLowLevel.spatialStats(A, B, opts.LatDeg, opts.LonDeg, Mask = opts.Mask);
+    kn = data.kn);
+st = shLowLevel.spatialStats(A, B, opts.LatDeg, opts.LonDeg, Mask = data.Mask);
 rep = struct('spectral', spec, 'spatial', st, 'chi2dof', chi2dof, ...
     'nmax', nmax, 'quantity', opts.Quantity, 'names', opts.Names, ...
     'rescaled', rescaled);
@@ -117,5 +114,13 @@ if opts.Plot
     semilogy(so.order, so.ordRMS, 'r.-'); grid on;
     xlabel('order m'); ylabel('order RMS of difference');
     title('difference per order (stripes/aliases)');
+end
+end
+
+function data = dataArguments_compareSolutions(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.Mask = []
 end
 end

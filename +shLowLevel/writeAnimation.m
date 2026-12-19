@@ -1,4 +1,4 @@
-function writeAnimation(ts, filename, opts)
+function writeAnimation(ts, filename, varargin)
 %WRITEANIMATION Export a series as a map animation, drawn by geoMap.
 %
 %   shLowLevel.writeAnimation(TS, 'ewh.avi', Quantity=...,
@@ -74,24 +74,17 @@ function writeAnimation(ts, filename, opts)
 arguments
     ts (1,1) shSeries
     filename (1,1) string
-    opts.Quantity (1,1) string = "ewh"
-    opts.kn double = []
-    opts.hn double = []
-    opts.lat (1,:) double = -89:2:89
-    opts.lon (1,:) double = 0:2:358
-    opts.LatType (1,1) string ...
-        {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geodetic"
-    opts.FrameRate (1,1) double {mustBePositive} = 4
-    opts.Sidecar (1,1) logical = true
-    opts.Size (1,2) double = [900 470]
-    opts.CRS (1,1) string = "equirectangular"
-    opts.Basemap (1,1) struct = struct()
-    opts.GeoArgs cell = {}
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "writeAnimation", ["kn" "hn" "Basemap" "GeoArgs"], varargin);
+data = dataArguments_writeAnimation(dataPairs{:});
 loc = shLowLevel.requireGeoMap();
 
 b = ts.toGrid(opts.lat, opts.lon, Quantity = opts.Quantity, ...
-    kn = opts.kn, hn = opts.hn, LatType = opts.LatType);
+    kn = data.kn, hn = data.hn, LatType = opts.LatType);
 T = size(b.Z, 3);
 
 % The colour limits are taken from the WHOLE stack, robustly - the 98th
@@ -99,7 +92,7 @@ T = size(b.Z, 3);
 % which outliers cannot drag. b.Zmin/b.Zmax are the true extremes and go
 % into the sidecar, so the figure's scale and the data's range are both
 % recorded and can be compared afterwards.
-bm = opts.Basemap;
+bm = data.Basemap;
 if ~isfield(bm, 'CLim')
     a = shLowLevel.pctile(abs(b.Z(:)), 98);
     if a == 0, a = 1; end
@@ -145,7 +138,7 @@ for k = 1:T
     % name=value must come last, so everything goes in one cell (see
     % shCoefficients.map for what mixing the two forms costs)
     args = [{'Parent', ax, 'Basemap', bm, 'Title', ...
-        sprintf('%s  %.3f', opts.Quantity, b.Epoch(k))}, opts.GeoArgs];
+        sprintf('%s  %.3f', opts.Quantity, b.Epoch(k))}, data.GeoArgs];
     geo.map(G, opts.CRS, args{:});
     settleFigure(fig);
     if isempty(pinned)
@@ -239,5 +232,15 @@ for it = 1:40
     last = p(3:4);
     if stable >= 5 && it >= 6, return; end
     pause(0.02);
+end
+end
+
+function data = dataArguments_writeAnimation(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+    data.Basemap (1,1) struct = struct()
+    data.GeoArgs cell = {}
 end
 end

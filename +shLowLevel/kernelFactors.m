@@ -1,4 +1,4 @@
-function [kernel, radialExp, units] = kernelFactors(quantity, nmax, GM, R, opts)
+function [kernel, radialExp, units] = kernelFactors(quantity, nmax, GM, R, varargin)
 %KERNELFACTORS Degree-dependent spectral factors for SH synthesis/analysis.
 %
 %   KERNEL = shLowLevel.kernelFactors(QUANTITY, NMAX, GM, R, kn=..., ...) returns
@@ -95,34 +95,30 @@ arguments
     nmax (1,1) double {mustBeInteger, mustBeNonnegative}
     GM (1,1) double
     R (1,1) double
-    opts.kn double = []
-    opts.hn double = []
-    opts.RhoEarth (1,1) double = 5517
-    opts.RhoWater (1,1) double = 1000
-    opts.Height (1,1) double {mustBeNonnegative} = 0
 end
-
-% Love-number contract (audit F-13/F-19): a short vector used to die as
-% MATLAB:badsubscript, and 1+kn = 0 (the CM-frame k1 = -1 convention,
-% present in GROOPS' own ak135 files) produced a silent Inf kernel.
-if ~isempty(opts.kn)
-    assert(numel(opts.kn) >= nmax + 1, 'shLowLevel:kernelFactors:knTooShort', ...
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("kernelFactors", ["kn" "hn"], varargin);
+data = dataArguments_kernelFactors(dataPairs{:});
+if ~isempty(data.kn)
+    assert(numel(data.kn) >= nmax + 1, 'shLowLevel:kernelFactors:knTooShort', ...
         'kn has %d entries but degrees 0..%d need %d (kn(1) is degree 0).', ...
-        numel(opts.kn), nmax, nmax + 1);
-    den = 1 + opts.kn(1:nmax+1);
+        numel(data.kn), nmax, nmax + 1);
+    den = 1 + data.kn(1:nmax+1);
     kb = find(~isfinite(den) | den == 0, 1);
     assert(isempty(kb), 'shLowLevel:kernelFactors:badLoveNumbers', ...
         ['1+kn = %g at degree %d - the load kernel divides by it. ' ...
          '(A CM-frame set with k1 = -1 cannot be used below degree 2.)'], ...
         den(max(kb,1)), kb - 1);
 end
-if ~isempty(opts.hn)
-    assert(numel(opts.hn) >= nmax + 1, 'shLowLevel:kernelFactors:hnTooShort', ...
-        'hn has %d entries but degrees 0..%d need %d.', numel(opts.hn), nmax, nmax + 1);
+if ~isempty(data.hn)
+    assert(numel(data.hn) >= nmax + 1, 'shLowLevel:kernelFactors:hnTooShort', ...
+        'hn has %d entries but degrees 0..%d need %d.', numel(data.hn), nmax, nmax + 1);
 end
 
 n = (0:nmax)';
-needKn = @(q) assert(~isempty(opts.kn), 'shLowLevel:kernelFactors:missingLoveNumbers', ...
+needKn = @(q) assert(~isempty(data.kn), 'shLowLevel:kernelFactors:missingLoveNumbers', ...
     ['%s requires degree-dependent load Love numbers k''_n.\n' ...
      'Pass them explicitly via ''kn'', e.g. from a validated ' ...
      'PREM/Wahr(1998) table.'], q);
@@ -148,24 +144,24 @@ switch lower(char(quantity))
     case 'ewh'
         needKn('EWH');
         kernel = (R * opts.RhoEarth) / (3 * opts.RhoWater) ...
-            * (2*n + 1) ./ (1 + opts.kn(1:nmax+1));
+            * (2*n + 1) ./ (1 + data.kn(1:nmax+1));
         units = "m";
     case 'surface_density'
         needKn('surface_density');
         kernel = (R * opts.RhoEarth) / 3 ...
-            * (2*n + 1) ./ (1 + opts.kn(1:nmax+1));
+            * (2*n + 1) ./ (1 + data.kn(1:nmax+1));
         units = "kg/m^2";
     case 'bottom_pressure'
         needKn('bottom_pressure');
         kernel = (GM/R^2) * (R * opts.RhoEarth) / 3 ...
-            * (2*n + 1) ./ (1 + opts.kn(1:nmax+1));
+            * (2*n + 1) ./ (1 + data.kn(1:nmax+1));
         units = "Pa";
     case 'deformation_up'
         needKn('deformation_up');
-        assert(~isempty(opts.hn), 'shLowLevel:kernelFactors:missingLoveNumbers', ...
+        assert(~isempty(data.hn), 'shLowLevel:kernelFactors:missingLoveNumbers', ...
             ['deformation_up requires load Love numbers h''_n in ' ...
              'addition to k''_n. Pass them explicitly via ''hn''.']);
-        kernel = R * opts.hn(1:nmax+1) ./ (1 + opts.kn(1:nmax+1));
+        kernel = R * data.hn(1:nmax+1) ./ (1 + data.kn(1:nmax+1));
         units = "m";
     otherwise
         error('shLowLevel:kernelFactors:badQuantity', 'Unknown quantity: %s', quantity);
@@ -195,5 +191,13 @@ if opts.Height > 0
              'gravity_gradient_rr); ''%s'' is a surface concept.'], q);
     end
     kernel = kernel .* (R/(R + opts.Height)).^radialExp;
+end
+end
+
+function data = dataArguments_kernelFactors(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
 end
 end

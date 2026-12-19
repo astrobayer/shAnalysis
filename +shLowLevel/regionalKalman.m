@@ -1,4 +1,4 @@
-function [ts, out] = regionalKalman(obsIn, B, opts)
+function [ts, out] = regionalKalman(obsIn, B, varargin)
 %REGIONALKALMAN Kalman-smoothed regional gravity field in a local basis.
 %
 %   [TS, OUT] = shLowLevel.regionalKalman(OBSIN, B, ModelSeries=TSM) is
@@ -362,29 +362,17 @@ function [ts, out] = regionalKalman(obsIn, B, opts)
 arguments
     obsIn
     B (1,1) struct
-    opts.ModelSeries (1,1) shSeries
-    opts.Order (1,1) double {mustBeInteger, mustBePositive} = 1
-    opts.Shrink (1,1) double {mustBeNonnegative} = 0
-    opts.Structure (1,1) string {mustBeMember(opts.Structure, ["full", "diagonal"])} = "full"
-    opts.CondFun = []
-    opts.QScale (:,1) double {mustBePositive} = 1
-    opts.QBlocks (:,1) double = []
-    opts.EstimateQScale (1,1) logical = false
-    opts.GroundNoise (1,1) double {mustBeNonnegative} = 0
-    opts.kn double = []
-    opts.Epochs (:,1) double = []
-    opts.Tolerance (1,1) double {mustBePositive} = 0.5/365.25
-    opts.NoiseCov double = []
-    opts.Climatology (1,1) logical = true
-    opts.FitClimatology (1,1) string {mustBeMember(opts.FitClimatology, ["observations", "filtered"])} = "observations"
-    opts.Lag (1,1) double {mustBeNonnegative} = Inf
-    opts.QC (1,1) string {mustBeMember(opts.QC, ["none", "flag", "reject"])} = "none"
-    opts.QCAlpha (1,1) double {mustBeInRange(opts.QCAlpha, 0, 1, "exclusive")} = 1e-3
-    opts.StoreCov (1,1) string {mustBeMember(opts.StoreCov, ["full", "matfile"])} = "full"
-    opts.AddNoiseCov double = []
-    opts.ProcessCov double = []
-    opts.StartCov double = []
-    opts.Background = []
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "regionalKalman", ...
+    ["ModelSeries", "CondFun", "kn", "Epochs", "NoiseCov", "AddNoiseCov", "ProcessCov", ...
+     "StartCov", "Background"], varargin);
+data = dataArguments_regionalKalman(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 hasBg = checkKalmanInputs(obsIn, B, opts);
 tsm = opts.ModelSeries;
@@ -586,7 +574,8 @@ end
 if opts.Climatology && opts.FitClimatology == "filtered"
     % A34: fit the climatology to a first pass without one (and
     % without the background, which is already removed)
-    o1 = opts;
+    % what the caller stated (the recursion completes its own defaults), no stamp
+    o1 = rmfield(opts, ["meta", opts.meta.assumed(~contains(opts.meta.assumed, "."))]);
     o1.Climatology = false;
     o1.FitClimatology = "observations";
     o1.Background = [];
@@ -879,5 +868,20 @@ for t = 1:numel(ep)
     end
     bC(:, :, t) = bg.Cs(:, :, k);
     bS(:, :, t) = bg.Ss(:, :, k);
+end
+end
+
+function data = dataArguments_regionalKalman(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.ModelSeries (1,1) shSeries
+    data.CondFun = []
+    data.kn double = []
+    data.Epochs (:,1) double = []
+    data.NoiseCov double = []
+    data.AddNoiseCov double = []
+    data.ProcessCov double = []
+    data.StartCov double = []
+    data.Background = []
 end
 end

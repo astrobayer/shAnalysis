@@ -1,4 +1,4 @@
-function idx = shIndex(Lmax, opts)
+function idx = shIndex(Lmax, varargin)
 %SHINDEX Canonical order-major index for SH coefficient vectors.
 %   idx = shLowLevel.shIndex(Lmax) builds the index table used by all shLowLevel
 %   functions: order-major ordering, C before S per (n,m), degrees
@@ -31,9 +31,11 @@ function idx = shIndex(Lmax, opts)
 
 arguments
     Lmax (1,1) double {mustBeInteger, mustBePositive}
-    opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 2
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("shIndex", string.empty, varargin);
 nMax = (Lmax + 1)^2;                 % upper bound, trimmed below
 n  = zeros(nMax, 1); m = zeros(nMax, 1); cs = zeros(nMax, 1);
 k = 0;

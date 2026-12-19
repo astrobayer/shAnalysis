@@ -1,4 +1,4 @@
-function [Y, w, grid] = synthesisMatrix(idx, opts)
+function [Y, w, grid] = synthesisMatrix(idx, varargin)
 %SYNTHESISMATRIX Dense SH synthesis matrix on a Gauss-Legendre grid.
 %
 %   [Y, W, GRID] = shLowLevel.synthesisMatrix(IDX) returns Y (Ngrid x P) with
@@ -41,11 +41,13 @@ function [Y, w, grid] = synthesisMatrix(idx, opts)
 
 arguments
     idx (1,1) struct
-    opts.NLat (1,1) double {mustBeInteger, mustBePositive} = idx.Lmax + 1
-    opts.NLon (1,1) double {mustBeInteger, mustBePositive} = 2*idx.Lmax + 2
-    opts.GridOnly (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("synthesisMatrix", string.empty, varargin);
+if isempty(opts.NLat), opts.NLat = idx.Lmax + 1; end      % derived from the data argument
+if isempty(opts.NLon), opts.NLon = 2*idx.Lmax + 2; end
 [tGL, wGL] = shLowLevel.gaussLegendre(opts.NLat);
 lat    = asin(tGL);                               % geocentric latitude [rad]
 lambda = (0:opts.NLon-1)' * (2*pi/opts.NLon);

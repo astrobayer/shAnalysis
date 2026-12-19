@@ -72,6 +72,24 @@ and a relative folder are refused (<code class="inline">...:pathNotAbsolute</cod
 <code class="inline">DataPool = ...</code> or the environment variable
 <code class="inline">DATAPOOL</code>; no function calls them to find its data.</p>
 
+<h2>The options of every function <span class="tag">v14.0.0</span></h2>
+<p>Every function and method takes its name-value options through one engine, the common one of
+the astrobayer toolboxes (ci-admin's options standard). Names are exact and case-sensitive; a
+misspelt or unknown name is refused with the nearest name as a hint
+(<code class="inline">shLowLevel:options:unknownName</code>), a value of the wrong class, size or
+range with <code class="inline">shLowLevel:options:badType</code>, <code class="inline">badSize</code>,
+<code class="inline">badRange</code>, <code class="inline">notAllowed</code> or
+<code class="inline">badValue</code>. <a href="ref/shLowLevel_optionSet.html">shLowLevel.optionSet</a>
+is the single point of access to them: it lists every option of a function with its default,
+completes a set and stamps it with a SHA-256 for a run record.</p>
+<pre>shLowLevel.optionSet("shSynthesis", "-doc")             % the table of the options
+o = shLowLevel.optionSet("shSynthesis", Quantity = "ewh"); % complete, check, stamp
+o.meta.hash                                               % for a run record</pre>
+<p>A class method's target is <code class="inline">Class_method</code>
+(<code class="inline">"shSeries_filter"</code>). What a function takes as data - series,
+coefficient matrices, masks, Love numbers, handles, and the names a method only hands on to the
+function it calls - is no option: it is passed by name as before and checked where it is used.</p>
+
 <h2>Removed options</h2>
 <p><b>13.0.0:</b> <code class="inline">SeriesFolder</code>, <code class="inline">MasconFile</code>,
 <code class="inline">GravisFolder</code> and <code class="inline">DDKFolder</code>, which set

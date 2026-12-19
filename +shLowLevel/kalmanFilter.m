@@ -1,4 +1,4 @@
-function filt = kalmanFilter(model, obs, opts)
+function filt = kalmanFilter(model, obs, varargin)
 %KALMANFILTER Forward Kalman filter for SH series (Kurtenbach/Kvas).
 %
 %   FILT = shLowLevel.kalmanFilter(MODEL, OBS) runs the forward Kalman
@@ -154,13 +154,11 @@ function filt = kalmanFilter(model, obs, opts)
 arguments
     model (1,1) struct
     obs (1,:) struct
-    opts.StoreCov (1,1) string {mustBeMember(opts.StoreCov, ["full","diag","matfile"])} = "full"
-    opts.Contribution (1,1) logical = true
-    opts.QC (1,1) string {mustBeMember(opts.QC, ["none","flag","reject"])} = "none"
-    opts.QCAlpha (1,1) double {mustBeInRange(opts.QCAlpha, 0, 1, "exclusive")} = 1e-3
-    opts.Likelihood (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("kalmanFilter", string.empty, varargin);
 P = model.P;
 p = model.order;
 Pc = p * P;
