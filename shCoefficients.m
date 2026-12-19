@@ -296,6 +296,9 @@ methods
             "shCoefficients_compare", ...
             ["LatDeg" "LonDeg" "Quantity" "kn" "Mask" "Names" "Plot"], varargin);
         data = dataArguments_shCoefficients_compare(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [rep, h] = shLowLevel.compareSolutions(obj, other, args{:});
     end
@@ -702,6 +705,9 @@ methods
             "shCoefficients_spectrum", ...
             ["Names" "Units" "Field" "Ax" "Kaula" "MarkCrossover" "Quantity"], varargin);
         data = dataArguments_shCoefficients_spectrum(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         h = shLowLevel.plotSHSpectrum(obj.degreeRMS, args{:});
     end
@@ -729,6 +735,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shCoefficients_triangle", ["Nmax" "CLim" "Ax" "RefC" "RefS"], varargin);
         data = dataArguments_shCoefficients_triangle(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         h = shLowLevel.plotSHCoeffTriangle(obj.C, obj.S, args{:});
     end
@@ -1473,6 +1482,9 @@ methods
             "shCoefficients_synthesisPoints", ...
             ["Quantity" "Nmin" "Method" "ClenshawFrom" "MaxMemGB"], varargin);
         data = dataArguments_shCoefficients_synthesisPoints(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         fwd = namedargs2cell(rmfield(opts, "meta"));
         val = shLowLevel.synthesisPoints(obj.C, obj.S, obj.GM, obj.R, ...
             latDeg, lonDeg, r, fwd{:});
@@ -1520,6 +1532,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shCoefficients_gradientTensor", ["Height" "Nmin"], varargin);
         data = dataArguments_shCoefficients_gradientTensor(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         fwd = namedargs2cell(rmfield(opts, "meta"));
         [comps, info] = shLowLevel.shSynthesisGradientTensor(obj.C, obj.S, ...
             obj.GM, obj.R, latDeg, lonDeg, fwd{:});
@@ -1754,6 +1769,9 @@ methods
             "shCoefficients_poleTideConvert", ...
             ["From" "To" "Mode" "SolidCoef" "OceanCoefC" "OceanCoefS"], varargin);
         data = dataArguments_shCoefficients_poleTideConvert(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         out = shLowLevel.poleTideConvert(obj, args{:});
     end
@@ -1979,6 +1997,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shCoefficients_basinKernel", ["BufferKm" "TaperKm" "R" "OverSample"], varargin);
         data = dataArguments_shCoefficients_basinKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [b, info] = shLowLevel.basinKernel(shLowLevel.shIndex(obj.nmax), ...
             region, args{:});
@@ -2029,6 +2050,9 @@ methods
             "shCoefficients_sensitivityKernel", ...
             ["Alpha" "Noise" "FarField" "BufferKm" "TaperKm" "R" "OverSample"], varargin);
         data = dataArguments_shCoefficients_sensitivityKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [k, info] = shLowLevel.sensitivityKernel( ...
             shLowLevel.shIndex(obj.nmax), region, args{:});
@@ -2132,6 +2156,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shCoefficients_mcPropagate", ["N" "Cov" "Idx" "Seed" "KeepSamples"], varargin);
         data = dataArguments_shCoefficients_mcPropagate(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         out = shLowLevel.mcPropagate(fun, obj, args{:});
     end

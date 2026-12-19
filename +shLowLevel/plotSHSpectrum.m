@@ -84,7 +84,7 @@ if ~((ischar(units) && isrow(units)) || (isstring(units) && isscalar(units))) ..
     error('shLowLevel:plotSHSpectrum:badUnits', ...
         'Units must be ''mm'' or ''m''; the amplitudes are scaled from metres.');
 end
-field = opts.Field;
+field = char(opts.Field);   % 14.0.0: the engine gives a string; '' as before
 
 if isempty(data.Ax)
     % MATLAB convention (like plot/imagesc): render into the CURRENT axes,
@@ -98,7 +98,7 @@ end
 
 % ---- quantity/domain resolution (v2.4.1)
 % back-compat: an explicit legacy 'field' wins over Quantity
-fieldExplicit = ~isempty(opts.Field);
+fieldExplicit = strlength(string(opts.Field)) > 0;
 qty = lower(char(opts.Quantity));
 dom = 'degree';
 if isfield(specs{1}, 'domain'), dom = specs{1}.domain; end

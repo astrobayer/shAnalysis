@@ -1024,6 +1024,9 @@ methods
             ["Names", "Tolerance", "Basin", "Idx", "LatDeg", "LonDeg", "Quantity", "kn", "Mask", ...
              "Plot"], varargin);
         data = dataArguments_shSeries_compare(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         if ~iscell(others), others = {others}; end
         args = namedargs2cell(rmfield(opts, "meta"));
         [rep, h] = shLowLevel.compareSeries([{obj}, others], args{:});
@@ -1804,6 +1807,9 @@ methods
              "StoreCov", "SecondSeries", "SecondSigma", "SecondScale", "SecondTolerance", ...
              "MinOverlap"], varargin);
         data = dataArguments_shSeries_kalman(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         fwd = namedargs2cell(rmfield(opts, "meta"));
         [out, info] = shLowLevel.kalmanChain(obj, fwd{:});
     end
@@ -1843,6 +1849,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shSeries_eof", ["NModes" "Center"], varargin);
         data = dataArguments_shSeries_eof(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         fwd = namedargs2cell(rmfield(opts, "meta"));
         [modes, pcs, varExplained, info] = shLowLevel.eofAnalysis(obj, fwd{:});
     end
@@ -2008,6 +2017,9 @@ methods
              "RhoEarth", "RhoWater", "Mode", "Units", "MaxMemGB", "LatType", ...
              "Flattening"], varargin);
         data = dataArguments_shSeries_gradient(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         fwd = namedargs2cell(rmfield(opts, "meta"));
         T = obj.nEpochs;
         g = obj.at(1);
@@ -2245,6 +2257,9 @@ methods
             "shSeries_poleTideConvert", ...
             ["From" "To" "Mode" "SolidCoef" "OceanCoefC" "OceanCoefS"], varargin);
         data = dataArguments_shSeries_poleTideConvert(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         out = obj;
         for k = 1:obj.nEpochs
@@ -2310,6 +2325,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shSeries_estimateDegree1", ["kn" "OceanModel" "LatDeg" "LonDeg" "Nmax"], varargin);
         data = dataArguments_shSeries_estimateDegree1(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [d1, info] = shLowLevel.estimateDegree1(obj, ocean, args{:});
     end
@@ -2354,6 +2372,9 @@ methods
             "shSeries_combineCenters", ...
             ["Tolerance" "AllowMissing" "Robust" "MaxIter" "Tol"], varargin);
         data = dataArguments_shSeries_combineCenters(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [tsComb, info] = shLowLevel.combineCenters([{obj}, others], args{:});
     end
@@ -2529,6 +2550,9 @@ methods
             ["Order", "Shrink", "Structure", "CondFun", "Climatology", "QScale", "GroundNoise", ...
              "kn"], varargin);
         data = dataArguments_shSeries_regionalProcessModel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [model, info] = shLowLevel.regionalProcessModel(obj, B, args{:});
     end
@@ -2607,6 +2631,9 @@ methods
              "Climatology", "FitClimatology", "Lag", "QC", "QCAlpha", "StoreCov", "Background", ...
              "ProcessCov", "StartCov", "AddNoiseCov"], varargin);
         data = dataArguments_shSeries_regionalKalman(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [tsK, info] = shLowLevel.regionalKalman(obj, B, args{:});
     end
@@ -2708,6 +2735,9 @@ methods
             "shSeries_maternCovariance", ...
             ["PracticalRangeKm" "Sigma" "kn" "OverSample" "MaxMemGB"], varargin);
         data = dataArguments_shSeries_maternCovariance(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [C, info] = shLowLevel.maternCovariance(shLowLevel.shIndex(obj.nmax), ...
             "GM", obj.GM, "R", obj.R, args{:});
@@ -2753,6 +2783,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shSeries_basinKernel", ["BufferKm" "TaperKm" "R" "OverSample"], varargin);
         data = dataArguments_shSeries_basinKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [b, info] = shLowLevel.basinKernel(shLowLevel.shIndex(obj.nmax), ...
             region, args{:});
@@ -2804,6 +2837,9 @@ methods
             "shSeries_sensitivityKernel", ...
             ["Alpha" "Noise" "FarField" "BufferKm" "TaperKm" "R" "OverSample"], varargin);
         data = dataArguments_shSeries_sensitivityKernel(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [k, info] = shLowLevel.sensitivityKernel( ...
             shLowLevel.shIndex(obj.nmax), region, args{:});
@@ -2841,6 +2877,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shSeries_signalVarianceKaula", "LRange", varargin);
         data = dataArguments_shSeries_signalVarianceKaula(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [ab, info] = shLowLevel.signalVarianceKaula(obj.Cs, obj.Ss, ...
             obj.epochs, args{:});
@@ -2884,6 +2923,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shSeries_basinScaling", ["Idx" "TYears" "PerMonth"], varargin);
         data = dataArguments_shSeries_basinScaling(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [k, info] = shLowLevel.basinScaling(op, b, obj, args{:});
     end
@@ -2926,6 +2968,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shSeries_buildCondFun", ["kn" "Psi0Km" "Regions" "NLat" "NLon" "Basis"], varargin);
         data = dataArguments_shSeries_buildCondFun(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [f, info] = shLowLevel.buildCondFun(shLowLevel.shIndex(obj.nmax), ...
             "GM", obj.GM, "R", obj.R, args{:});
@@ -2969,6 +3014,9 @@ methods
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
             "shSeries_bridgeGaps", ["RadiusKm" "Tolerance" "MinOverlap"], varargin);
         data = dataArguments_shSeries_bridgeGaps(dataPairs{:});
+        for dataName = string(fieldnames(data))'
+            opts.(dataName) = data.(dataName);   % handed on with the options
+        end
         args = namedargs2cell(rmfield(opts, "meta"));
         [out, info] = shLowLevel.bridgeGaps(obj, bridge, args{:});
     end

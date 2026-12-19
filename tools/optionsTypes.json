@@ -92,6 +92,10 @@
  "neqCombine": {
   "Weights": "data"
  },
+ "normalFieldCS": {
+  "a": "data",
+  "f": "data"
+ },
  "obpChain": {
   "kn": "data"
  },
@@ -129,6 +133,10 @@
  },
  "rotationExcitation": {
   "C20": "data",
+  "Earth": [
+   "string",
+   "struct"
+  ],
   "kn": "data"
  },
  "rtsSmoother": {

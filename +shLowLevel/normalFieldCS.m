@@ -69,11 +69,14 @@ end
 arguments (Repeating)
     varargin
 end
-opts = shLowLevel.internal.optionsEntry("normalFieldCS", string.empty, varargin);
-if ~isempty(opts.a)
+% a and f are removed names (11.0.0), declared only to refuse them with a pointed message:
+% data, so that any value of them reaches the refusal
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("normalFieldCS", ["a" "f"], varargin);
+data = dataArguments_normalFieldCS(dataPairs{:});
+if isfield(data, 'a')
     error('shLowLevel:normalFieldCS:removedName', 'a was removed in 11.0.0; use SemiMajorAxis.');
 end
-if ~isempty(opts.f)
+if isfield(data, 'f')
     error('shLowLevel:normalFieldCS:removedName', 'f was removed in 11.0.0; use Flattening.');
 end
 switch opts.System
@@ -106,4 +109,12 @@ for k = 1:floor(nmax/2)
 end
 info = struct('GM', d.GM, 'a', d.a, 'f', d.f, 'omega', d.omega, ...
     'J2', J2, 'e2', e2, 'm', m, 'q0', q0, 'system', opts.System);
+end
+
+function data = dataArguments_normalFieldCS(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.a
+    data.f
+end
 end
