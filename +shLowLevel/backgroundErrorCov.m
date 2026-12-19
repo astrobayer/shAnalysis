@@ -105,7 +105,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("backgroundErrorCov", ["Shrink"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("backgroundErrorCov", "Shrink", varargin);
 data = dataArguments_backgroundErrorCov(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);

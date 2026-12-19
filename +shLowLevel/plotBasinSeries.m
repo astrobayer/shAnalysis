@@ -32,7 +32,7 @@ arguments (Repeating)
     varargin
 end
 [opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
-    "plotBasinSeries", ["Ax"], varargin, 1);
+    "plotBasinSeries", "Ax", varargin, 1);
 sigma = leadingArguments_plotBasinSeries(leading{:});
 data = dataArguments_plotBasinSeries(dataPairs{:});
 if isempty(data.Ax), ax = gca; else, ax = data.Ax; end

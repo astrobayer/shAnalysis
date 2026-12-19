@@ -44,7 +44,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("taylorDiagram", ["Ax"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("taylorDiagram", "Ax", varargin);
 data = dataArguments_taylorDiagram(dataPairs{:});
 if numel(stds) ~= numel(corrs)
     error('shLowLevel:taylorDiagram:sizeMismatch', ...

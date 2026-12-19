@@ -105,7 +105,7 @@ arguments (Repeating)
     varargin
 end
 [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-    "fitDeterministicModel", ["Weights"], varargin);
+    "fitDeterministicModel", "Weights", varargin);
 data = dataArguments_fitDeterministicModel(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);

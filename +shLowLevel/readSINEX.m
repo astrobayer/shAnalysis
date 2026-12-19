@@ -113,7 +113,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("readSINEX", ["Idx"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("readSINEX", "Idx", varargin);
 data = dataArguments_readSINEX(dataPairs{:});
 [filename, isOk] = resolveDataFile(filename);
 if ~isOk

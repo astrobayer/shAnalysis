@@ -113,7 +113,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("neqClimatology", ["DeviationCov"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("neqClimatology", "DeviationCov", varargin);
 data = dataArguments_neqClimatology(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);

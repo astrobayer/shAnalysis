@@ -313,7 +313,7 @@ methods
             varargin
         end
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-            "shClimatology_amplitudeMap", ["kn"], varargin);
+            "shClimatology_amplitudeMap", "kn", varargin);
         data = dataArguments_shClimatology_amplitudeMap(dataPairs{:});
         if isnumeric(which)
             [gc, gs] = obj.periodic(which);
@@ -393,7 +393,7 @@ methods (Static)
             varargin
         end
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-            "shClimatology_fromCoef", ["CoefSigma"], varargin);
+            "shClimatology_fromCoef", "CoefSigma", varargin);
         data = dataArguments_shClimatology_fromCoef(dataPairs{:});
         K = numel(opts.Periods);
         assert(size(coef,1) == 6 + 2*K, 'shClimatology:fromCoef:badInput', ...

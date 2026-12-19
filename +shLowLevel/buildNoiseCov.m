@@ -72,7 +72,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("buildNoiseCov", ["FullCov"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("buildNoiseCov", "FullCov", varargin);
 data = dataArguments_buildNoiseCov(dataPairs{:});
 if strcmp(opts.Mode, 'full')
     assert(~isempty(data.FullCov) && isequal(size(data.FullCov), [idx.P idx.P]), ...

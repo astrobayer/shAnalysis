@@ -39,7 +39,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("shGaussianFilter", ["R"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("shGaussianFilter", "R", varargin);
 data = dataArguments_shGaussianFilter(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);

@@ -75,7 +75,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("basinScaling", ["Idx"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("basinScaling", "Idx", varargin);
 data = dataArguments_basinScaling(dataPairs{:});
 if isstruct(op) && isfield(op, 'idx')
     idx = op.idx; tY = op.tYears;

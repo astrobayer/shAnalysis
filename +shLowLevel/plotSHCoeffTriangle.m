@@ -40,7 +40,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+[~, dataPairs] = shLowLevel.internal.optionsEntry( ...
     "plotSHCoeffTriangle", ["Nmax" "CLim" "Ax" "RefC" "RefS"], varargin);
 data = dataArguments_plotSHCoeffTriangle(dataPairs{:});
 if isempty(data.Nmax), data.Nmax = size(C,1)-1; end

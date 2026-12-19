@@ -51,7 +51,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("spatialStats", ["Mask" "Weights"], varargin);
+[~, dataPairs] = shLowLevel.internal.optionsEntry("spatialStats", ["Mask" "Weights"], varargin);
 data = dataArguments_spatialStats(dataPairs{:});
 if ~isequal(size(A), size(B), [numel(latDeg), numel(lonDeg)])
     error('shLowLevel:spatialStats:sizeMismatch', ...

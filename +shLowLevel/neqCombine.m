@@ -120,7 +120,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("neqCombine", ["Weights"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("neqCombine", "Weights", varargin);
 data = dataArguments_neqCombine(dataPairs{:});
 K = numel(neqs);
 if K < 1

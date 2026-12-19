@@ -132,7 +132,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("hydroExtremeIndex", ["PrecipGrid"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("hydroExtremeIndex", "PrecipGrid", varargin);
 data = dataArguments_hydroExtremeIndex(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);

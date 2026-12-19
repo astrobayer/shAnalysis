@@ -115,7 +115,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs, leading] = shLowLevel.internal.optionsEntry("twsChain", ["kn"], varargin, 1);
+[opts, dataPairs, leading] = shLowLevel.internal.optionsEntry("twsChain", "kn", varargin, 1);
 gravisFolder = leadingArguments_twsChain(leading{:});
 data = dataArguments_twsChain(dataPairs{:});
 [fspec, msg] = shLowLevel.filterSpec(opts.Filter);

@@ -61,7 +61,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("shGaussianWeights", ["R"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("shGaussianWeights", "R", varargin);
 data = dataArguments_shGaussianWeights(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);

@@ -54,7 +54,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("writeGrid", ["Epochs"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("writeGrid", "Epochs", varargin);
 data = dataArguments_writeGrid(dataPairs{:});
 filename = char(filename);
 parent = fileparts(filename);

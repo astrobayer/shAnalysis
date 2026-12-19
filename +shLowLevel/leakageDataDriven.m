@@ -221,7 +221,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("leakageDataDriven", ["Mask"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("leakageDataDriven", "Mask", varargin);
 data = dataArguments_leakageDataDriven(dataPairs{:});
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';

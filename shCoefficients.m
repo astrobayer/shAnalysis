@@ -399,7 +399,7 @@ methods
         arguments (Repeating)
             varargin
         end
-        [opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+        [~, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
             "shCoefficients_setCoefficient", ["SigmaC" "SigmaS"], varargin, 1);
         Sval = leadingArguments_shCoefficients_setCoefficient(leading{:});
         data = dataArguments_shCoefficients_setCoefficient(dataPairs{:});

@@ -56,7 +56,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("writeFrames", ["SidecarExtra"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("writeFrames", "SidecarExtra", varargin);
 data = dataArguments_writeFrames(dataPairs{:});
 assert(ndims(frames) == 4 && size(frames, 3) == 3, ...
     'shLowLevel:writeFrames:badSize', ...

@@ -32,7 +32,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("plotCovariance", ["Ax"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("plotCovariance", "Ax", varargin);
 data = dataArguments_plotCovariance(dataPairs{:});
 if isempty(data.Ax), ax = gca; else, ax = data.Ax; end
 assert(isequal(size(M), [idx.P idx.P]), 'shLowLevel:plotCovariance:badSize', ...

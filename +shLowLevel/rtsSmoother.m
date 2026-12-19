@@ -87,7 +87,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("rtsSmoother", ["Functionals"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("rtsSmoother", "Functionals", varargin);
 data = dataArguments_rtsSmoother(dataPairs{:});
 useFile = filt.storeCov == "matfile";
 if filt.storeCov ~= "full" && ~useFile

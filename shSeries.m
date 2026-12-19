@@ -432,7 +432,7 @@ methods
             varargin
         end
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-            "shSeries_climatology", ["Weights"], varargin);
+            "shSeries_climatology", "Weights", varargin);
         data = dataArguments_shSeries_climatology(dataPairs{:});
         for dataName = string(fieldnames(data))'
             opts.(dataName) = data.(dataName);
@@ -904,7 +904,7 @@ methods
             varargin
         end
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-            "shSeries_removeGIA", ["Sigma"], varargin);
+            "shSeries_removeGIA", "Sigma", varargin);
         data = dataArguments_shSeries_removeGIA(dataPairs{:});
         if ~all(isfinite(obj.epochs))
             error('shSeries:removeGIA:noEpoch', ...
@@ -1593,7 +1593,7 @@ methods
             varargin
         end
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-            "shSeries_basinAverage", ["Op"], varargin);
+            "shSeries_basinAverage", "Op", varargin);
         data = dataArguments_shSeries_basinAverage(dataPairs{:});
         if opts.Deconvolve
             if isempty(fieldnames(data.Op))
@@ -1907,7 +1907,7 @@ methods
             varargin
         end
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-            "shSeries_write", ["FileNames"], varargin);
+            "shSeries_write", "FileNames", varargin);
         data = dataArguments_shSeries_write(dataPairs{:});
         if ~isfolder(folder)
             error('shSeries:write:noFolder', ...
@@ -2839,7 +2839,7 @@ methods
             varargin
         end
         [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
-            "shSeries_signalVarianceKaula", ["LRange"], varargin);
+            "shSeries_signalVarianceKaula", "LRange", varargin);
         data = dataArguments_shSeries_signalVarianceKaula(dataPairs{:});
         args = namedargs2cell(rmfield(opts, "meta"));
         [ab, info] = shLowLevel.signalVarianceKaula(obj.Cs, obj.Ss, ...

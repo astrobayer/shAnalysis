@@ -83,7 +83,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opts, dataPairs] = shLowLevel.internal.optionsEntry("bprCompare", ["G"], varargin);
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("bprCompare", "G", varargin);
 data = dataArguments_bprCompare(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);
