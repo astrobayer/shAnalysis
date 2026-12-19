@@ -2973,16 +2973,17 @@ verifyError(testCase, @() shLowLevel.oceanChain(tempdir), ...
 end
 
 function testNVCasingToleranceAndConvention(testCase)
-%TESTNVCASINGTOLERANCEANDCONVENTION v3.8.10 (roadmap item 6): both NV
-%   mechanisms tolerate any casing - this pins that tolerance so future
-%   refactorings cannot silently break it. Canonical spelling stays
-%   Capitalized for arguments-block NV, lowercase for legacy
-%   inputParser names and quantity strings.
+%TESTNVCASINGTOLERANCEANDCONVENTION v3.8.10 (roadmap item 6) pinned that
+%   every casing of an option name was tolerated. Since 14.0.0 the options
+%   engine takes the exact name only (ci-admin's options standard): a name
+%   in another case is refused and the message names the canonical one.
+%   Quantity strings keep their own case rules.
 idx = shLowLevel.shIndex(6, Nmin = 0);
 tri = [10 10; 10 20; 20 20];
-m1 = shLowLevel.evalMask(idx, tri, oversample = 1);   % lowercase
+verifyError(testCase, @() shLowLevel.evalMask(idx, tri, oversample = 1), ...
+    'shLowLevel:options:unknownName');                % another case: refused
 m2 = shLowLevel.evalMask(idx, tri, OverSample = 1);   % canonical
-verifyEqual(testCase, m1, m2);
+verifyEqual(testCase, size(m2, 2), 1);
 C = zeros(7); C(1, 1) = 1; S0 = zeros(7);
 g1 = shLowLevel.shSynthesis(C, S0, 1, 1, (0:5)', (0:5)', 'Quantity', 'geoid');
 g2 = shLowLevel.shSynthesis(C, S0, 1, 1, (0:5)', (0:5)', 'Quantity', 'geoid');
@@ -5041,7 +5042,7 @@ verifyGreaterThan(testCase, d.dLOD, 0);
 verifyEqual(testCase, i2.lodScale, info.lodScale / 2);
 % Omega (deprecated in 10.4.0) was removed in 11.0.0: MATLAB refuses it
 verifyError(testCase, @() shLowLevel.rotationExcitation(0, 0, kn = kn, ...
-    Omega = 7.292115e-5), 'MATLAB:TooManyInputs');
+    Omega = 7.292115e-5), 'shLowLevel:options:unknownName');
 % without C20 there is no axial term at all
 verifyEmpty(testCase, shLowLevel.rotationExcitation(0, 0, kn = kn).dLOD);
 end
@@ -9208,10 +9209,10 @@ f = shLowLevel.synthesisPoints(C0, S0, 1, 1, la, lo, ones(n, 1), Nmin = 0);
 Ca = shLowLevel.shAnalysisGrid(f, la, lo, 4, Quantity = "potential", GM = 1, R = 1);
 verifyError(testCase, @() shLowLevel.shAnalysisGrid(f, la, lo, 4, ...
     Quantity = "potential", GM = 1, R = 1, ChunkSize = 0.5), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badRange');
 verifyError(testCase, @() shLowLevel.shAnalysisGrid(f, la, lo, 4, ...
     Quantity = "potential", GM = 1, R = 1, ChunkSize = 1.5), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badRange');
 Cb = shLowLevel.shAnalysisGrid(f, la, lo, 4, Quantity = "potential", ...
     GM = 1, R = 1, ChunkSize = 37);
 verifyEqual(testCase, Cb, Ca, AbsTol = 1e-14);

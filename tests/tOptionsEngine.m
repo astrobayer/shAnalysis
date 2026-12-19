@@ -25,13 +25,12 @@ classdef tOptionsEngine < matlab.unittest.TestCase
 %   Updated:  2026-12-17
 %   Author:   Matthias Weigelt with support of Anthropic Claude
 %             (Claude Fable 5.2, 2026-12-17)
-%   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
     properties (Constant)
         % SHA-256 of optionsEngine.m, line ends normalised to LF, trailing
         % blank lines dropped. Changes ONLY together with the engine, in
         % every toolbox at once.
-        EngineSha256 = "a801652dfc5ca0cc0e22fbed64a0bb88714efe0a0f478af55b4b458a4964acba"
+        EngineSha256 = "d1a719507f316fb7e72ab71c72758031e8e77e4285ffbce334910b93f9f6cced"
     end
 
     properties
@@ -217,6 +216,16 @@ classdef tOptionsEngine < matlab.unittest.TestCase
             S.fields(end + 1, :) = {"Stride", [1 1], "double", [1 2], "Stride", {}};
             o = tc.Fn(S, "WorkDir", tc.Dir, "Stride", 3);
             tc.verifyEqual(o.Stride, [3 3]);
+        end
+
+        function tAnUnknownNameOfATargetWithoutOptionsIsRefused(tc)
+            % 1.3.3: a target with no option rows (a function whose names are all data)
+            % refuses an unknown name as unknownName, not with MATLAB's comparison error.
+            S.name = "empty";
+            S.fields = cell(0, 6);
+            tc.verifyError(@() tc.Fn(S, "Nope", 1), tc.Prefix + ":options:unknownName");
+            o = tc.Fn(S);
+            tc.verifyEqual(setdiff(string(fieldnames(o)), "meta"), strings(0, 1));
         end
 
         function tAnyShapeAdmitsAnNDArray(tc)

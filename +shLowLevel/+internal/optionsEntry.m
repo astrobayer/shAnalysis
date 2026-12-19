@@ -77,7 +77,6 @@ function [options, dataPairs, leading] = optionsEntry(target, dataNames, args, n
 %   entryOptions (lgdToolbox), leadingArguments (lgdToolbox) and
 %   stageArguments (routeB). Version 1.0.0; 1.1.0, 2026-12-18 21:40 UTC
 %   (Claude Opus 5.5): the defaults of a call without options are cached.
-%   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 
 persistent cache toolbox                  % toolbox.target -> defaults, or false
 if isempty(toolbox)

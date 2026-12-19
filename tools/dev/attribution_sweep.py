@@ -77,8 +77,15 @@ def process_html(path):
 def main():
     counts = {}
     skipped = []
+    # the options standard's carried files are pinned word for word (SHA-256): never edited
+    carried = {os.path.join("+shLowLevel", "private", "optionsEngine.m"),
+               os.path.join("+shLowLevel", "+internal", "optionsEntry.m"),
+               os.path.join("tests", "tOptionsEngine.m"),
+               os.path.join("tests", "tOptionsConformance.m")}
     for p in sorted(glob.glob(os.path.join(ROOT, "**", "*.m"),
                               recursive=True)):
+        if os.path.relpath(p, ROOT) in carried:
+            continue
         r = process_m(p)
         counts[r] = counts.get(r, 0) + 1
         if r.startswith("SKIP"):

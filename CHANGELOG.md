@@ -20,7 +20,7 @@ name-value options takes them through the engine every astrobayer toolbox carrie
 - `shLowLevel.optionSet`, the single point of access to the options: the list of targets
   (one per function, `Class_method` for a method), the table of a target's options
   (`"-doc"`), a completed, checked set stamped with a SHA-256 for a run record.
-- The carried suites `tests/tOptionsEngine.m` (41) and `tests/tOptionsConformance.m` (6)
+- The carried suites `tests/tOptionsEngine.m` (42) and `tests/tOptionsConformance.m` (6)
   run in the fast tier.
 
 ### Kept as data, not options

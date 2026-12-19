@@ -1203,7 +1203,7 @@ verifyEqual(testCase, src, "default");
 s = setup_shAnalysis(DryRun = true, Quiet = true, DataPool = pool);
 verifyEqual(testCase, s.locations(1), "SeriesFolder = " + want(1) + pathsep + op);
 verifyError(testCase, @() shLowLevel.dataLocation("DDKFolder", MustExist = true), ...
-    'MATLAB:TooManyInputs');                     % retired in v13.0.0
+    'shLowLevel:options:unknownName');                     % retired in v13.0.0
 verifyError(testCase, @() shLowLevel.dataLocation("TestDataFolder"), ...
     'MATLAB:validators:mustBeMember');           % retired in v8.0.0
 verifyError(testCase, @() shLowLevel.dataLocation("SeriesFolders"), ...
@@ -1454,7 +1454,7 @@ verifyTrue(testCase, max(abs(tsV.Cs(:) - tsU.Cs(:))) > 0);
 
 % 5. scalar validators still bite
 verifyError(testCase, @() ts.filter("tvANS", Shrinkage = [0.1 0.2]), ...
-    'MATLAB:validators:mustBeScalarOrEmpty');
+    'shLowLevel:options:badSize');
 
 % 6. the low-level entry point rejects banding off the block path -
 %    the forwarded option must not swallow that guard
@@ -2221,7 +2221,7 @@ verifyTrue(testCase, isgraphics(h), 'plotCovariance must return a handle');
 h2 = shLowLevel.plotCovariance(M, idx, Type = "covariance", BlockLines = false);
 verifyTrue(testCase, isgraphics(h2));
 verifyError(testCase, @() shLowLevel.plotCovariance(M, idx, Type = "nope"), ...
-    'MATLAB:validators:mustBeMember');
+    'shLowLevel:options:notAllowed');
 end
 
 function testCoefficientSpectrumAndTriangleReturnHandles(testCase)
@@ -2452,9 +2452,9 @@ verifyFalse(testCase, isequal(dir, cle), ...
     'direct and clenshaw returned identical bits: one path is not running');
 % the option surface itself
 verifyError(testCase, @() shLowLevel.synthesisPoints(C, S, GM, R, ...
-    la, lo, rr, Method = "fft"), 'MATLAB:validators:mustBeMember');
+    la, lo, rr, Method = "fft"), 'shLowLevel:options:notAllowed');
 verifyError(testCase, @() shLowLevel.synthesisPoints(C, S, GM, R, ...
-    la, lo, rr, ClenshawFrom = 0), 'MATLAB:validators:mustBePositive');
+    la, lo, rr, ClenshawFrom = 0), 'shLowLevel:options:badRange');
 end
 
 function testSynthesisPointsAutoIsClenshawByDefault(testCase)
@@ -2489,7 +2489,7 @@ end
 % forbids 0, which makes "auto is always clenshaw" a property of the
 % shipped surface and not merely of the numbers chosen above
 verifyError(testCase, @() shLowLevel.synthesisPoints(C, S, GM, R, ...
-    la, lo, rr, ClenshawFrom = 0), 'MATLAB:validators:mustBePositive');
+    la, lo, rr, ClenshawFrom = 0), 'shLowLevel:options:badRange');
 % and direct is still reachable - the fast default must not have retired
 % the bitwise path
 dir = shLowLevel.synthesisPoints(C, S, GM, R, la, lo, rr, ...
@@ -2697,7 +2697,7 @@ verifyError(testCase, @() shLowLevel.shSynthesisGradient(C, S, GM, R, 0:10:20, .
     0:10:20, Quantity = "geoid", Surface = "ellipsoid"), ...
     'shLowLevel:shSynthesisGradient:noRadialLaw');
 verifyError(testCase, @() shLowLevel.shSynthesis(C, S, GM, R, 0, 0, ...
-    Surface = "oblate"), 'MATLAB:validators:mustBeMember');
+    Surface = "oblate"), 'shLowLevel:options:notAllowed');
 verifyError(testCase, @() shLowLevel.shSynthesis(C, S, GM, R, 0, 0, ...
     Quantity = "potential", Surface = "ellipsoid", Height = -5), ...
     'MATLAB:validators:mustBeNonnegative');
@@ -2986,7 +2986,7 @@ verifyError(testCase, @() g.write(fullfile(d, "x.gfc"), TideSystem = "zero_tide"
 g.write(fullfile(d, "y.gfc"), TideSystem = "tide_free", Sidecar = false);
 verifyEqual(testCase, shCoefficients.read(fullfile(d, "y.gfc")).tideSystem, "tide_free");
 verifyError(testCase, @() ts.write(d, FileNames = "z_2005-01.gfc", TideSystem = "zero"), ...
-    'MATLAB:validators:mustBeMember');
+    'shLowLevel:options:notAllowed');
 end
 
 function testSeriesGradientStacksEpochs(testCase)
@@ -3412,7 +3412,7 @@ verifyTrue(testCase, isequal(a, b) && isequaln(ia, ib), ...
     'the default is not the method of deviation');
 verifyEqual(testCase, ia.method, "deviation");
 verifyError(testCase, @() shLowLevel.leakageDataDriven(g, lat, lon, ...
-    Mask = mask, Variant = "median"), 'MATLAB:validators:mustBeMember');
+    Mask = mask, Variant = "median"), 'shLowLevel:options:notAllowed');
 ts = wp7Series(8, 12, 89);
 kn = -0.3 * (1 - exp(-(0:8)' / 3));
 lat2 = linspace(-87, 87, 30);
@@ -5984,19 +5984,19 @@ function testShDestripeOptionValidation(testCase)
 %   positive integer.
 C = tril(ones(11)); S = tril(ones(11), -1);
 verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = 5.5), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badRange');
 verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = NaN), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badRange');
 verifyError(testCase, @() shLowLevel.shDestripe(C, S, MinOrder = -1), ...
-    'MATLAB:validators:mustBeNonnegative');
+    'shLowLevel:options:badRange');
 verifyError(testCase, @() shLowLevel.shDestripe(C, S, PolyOrder = 2.5), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badRange');
 verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = 0), ...
-    'MATLAB:validators:mustBePositive');
+    'shLowLevel:options:badRange');
 verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = -3), ...
-    'MATLAB:validators:mustBePositive');
+    'shLowLevel:options:badRange');
 verifyError(testCase, @() shLowLevel.shDestripe(C, S, WindowLength = 6.5), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badRange');
 end
 
 function testBuildCondFunBadGridID(testCase)
@@ -6030,9 +6030,9 @@ f = fullfile(d, 'ok.txt');
 drvAWriteText(f, sprintf('block 2 0 2 3\n1 0\n0 1\n'));
 verifyEqual(testCase, shLowLevel.readDDK(f, Nmax = NaN), shLowLevel.readDDK(f));
 verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = 2.5), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badValue');
 verifyError(testCase, @() shLowLevel.readDDK(f, Nmax = -1), ...
-    'MATLAB:validators:mustBeNonnegative');
+    'shLowLevel:options:badValue');
 W = shLowLevel.readDDK(f, Nmax = 2);
 verifyEqual(testCase, W.nmax, 2);
 fb = fullfile(d, 'rev.txt');
@@ -6187,7 +6187,7 @@ L = 8; kn = -0.05 * ones(L + 1, 1); kn(1) = 0; hn = -0.3 * ones(L + 1, 1);
 GM = 3.986004415e14; R = 6378136.3;
 C = 1e-9 * randn(L + 1); S = 1e-9 * randn(L + 1); C(1) = 0; S(:, 1) = 0;
 lat = -60:30:60; lon = 0:45:315;
-id = 'MATLAB:TooManyInputs';
+id = 'shLowLevel:options:unknownName';   % 14.0.0: the engine names the unknown option
 % kernelFactors: the new names reach the kernel
 kNew = shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn, RhoEarth = 5500, RhoWater = 1025);
 verifyNotEqual(testCase, kNew, shLowLevel.kernelFactors('ewh', L, GM, R, kn = kn));
@@ -6249,7 +6249,7 @@ verifyError(testCase, @() shLowLevel.normalFieldCS(8, a = 6378136), ...
 verifyError(testCase, @() shLowLevel.normalFieldCS(8, f = 1/298.25), ...
     'shLowLevel:normalFieldCS:removedName');
 verifyError(testCase, @() shLowLevel.normalFieldCS(8, omega = 7.2921e-5), ...
-    'MATLAB:TooManyInputs');
+    'shLowLevel:options:unknownName');
 % NaN still means "the System's value"
 [C0, i0] = shLowLevel.normalFieldCS(8, SemiMajorAxis = NaN);
 [CD, iD] = shLowLevel.normalFieldCS(8);
@@ -6279,7 +6279,7 @@ for q = ["disturbance", "anomaly"]
             Quantity = "gravity_" + q, Method = m);
         verifySize(testCase, vN, [3 1]);
         verifyError(testCase, @() shLowLevel.synthesisPoints(C, S, GM, R, la, lo, ...
-            r, Quantity = q, Method = m), 'MATLAB:validators:mustBeMember');
+            r, Quantity = q, Method = m), 'shLowLevel:options:notAllowed');
     end
 end
 end
@@ -6300,7 +6300,7 @@ for only = ["all", "estimate"]
     sN = shLowLevel.readSINEX(f, Idx = idx, Only = only);
     verifyEqual(testCase, sN.x, [2.0e-10; -4.84e-04; 1.0e-10]);   % IDX order
     verifyError(testCase, @() shLowLevel.readSINEX(f, Index = idx, Only = only), ...
-        'MATLAB:TooManyInputs');
+        'shLowLevel:options:unknownName');
 end
 end
 
@@ -6312,7 +6312,7 @@ neqs = [struct('N', A, 'b', [1; 2]), struct('N', B, 'b', [0.5; 1])];
 [~, oN] = shLowLevel.neqCombine(neqs, Weights = [1; 2], ReturnCov = true);
 verifyTrue(testCase, isfield(oN, 'Cx'));
 verifyError(testCase, @() shLowLevel.neqCombine(neqs, Weights = [1; 2], ...
-    Covariance = true), 'MATLAB:TooManyInputs');
+    Covariance = true), 'shLowLevel:options:unknownName');
 end
 
 function testWP27BackgroundErrorCovShrinkage(testCase)
@@ -6562,7 +6562,7 @@ function testWP27ClassRhoWaterRhoEarth(testCase)
 [g, ts, kn] = wp27ClassFixture();
 lat = -60:30:60; lon = 0:45:315;
 nv = {'RhoEarth', 5500, 'RhoWater', 1025};
-id = 'MATLAB:TooManyInputs';
+id = 'shLowLevel:options:unknownName';   % 14.0.0: the engine names the unknown option
 cases = {
     3, @(o) g.synthesis(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
     2, @(o) g.gradient(lat, lon, 'Quantity', "ewh", 'kn', kn, o{:})
@@ -6604,7 +6604,7 @@ verifyError(testCase, @() g.subtractNormalField(a = 6378136), ...
 verifyError(testCase, @() g.subtractNormalField(f = 1/298.25), ...
     'shCoefficients:subtractNormalField:removedName');
 verifyError(testCase, @() g.subtractNormalField(omega = 7.2921e-5), ...
-    'MATLAB:TooManyInputs');
+    'shLowLevel:options:unknownName');
 end
 
 function testWP27ClassDesignFilterKaulaRMS(testCase)
@@ -6629,7 +6629,7 @@ idx = shLowLevel.shIndex(g.nmax);
 M = diag(shLowLevel.vecFromCS(g.sigmaC, g.sigmaS, idx) .^ 2) * 2;
 sN = g.errorMap(lat, lon, Cov = M, Idx = idx, Quantity = "ewh", kn = kn);
 verifyNotEqual(testCase, sN, g.errorMap(lat, lon, Quantity = "ewh", kn = kn));
-id = 'MATLAB:TooManyInputs';
+id = 'shLowLevel:options:unknownName';   % 14.0.0: the engine names the unknown option
 verifyError(testCase, @() g.errorMap(lat, lon, Covariance = M, Idx = idx, ...
     Quantity = "ewh", kn = kn), id);
 verifyError(testCase, @() g.errorMap(lat, lon, Cov = M, Index = idx, ...
@@ -6720,11 +6720,11 @@ ms = ["DSI", "WSDI", "StorageDeficit"];
 for k = 1:3
     Z{k} = shLowLevel.hydroExtremeIndex(x, ep, Method = ms(k));
     verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Mode = ms(k)), ...
-        'MATLAB:TooManyInputs');
+        'shLowLevel:options:unknownName');
 end
 verifyNotEqual(testCase, Z{1}, Z{3});
 verifyError(testCase, @() shLowLevel.hydroExtremeIndex(x, ep, Method = "SPI"), ...
-    'MATLAB:validators:mustBeMember');
+    'shLowLevel:options:notAllowed');
 end
 
 function testWP28LeakageDataDrivenMethodIsVariant(testCase)
@@ -6746,7 +6746,7 @@ for v = ["deviation", "scale"]
     [~, in] = shLowLevel.leakageDataDriven(g, lat, lon, Mask = mask, Variant = v);
     verifyEqual(testCase, in.method, v);
     verifyError(testCase, @() shLowLevel.leakageDataDriven(g, lat, lon, ...
-        Mask = mask, Method = v), 'MATLAB:TooManyInputs');
+        Mask = mask, Method = v), 'shLowLevel:options:unknownName');
 end
 end
 
@@ -6776,7 +6776,7 @@ dP = tempname;
 verifyError(testCase, @() shLowLevel.downloadData("icgem", row, base{:}, ...
     Dest = dP, Pause = 0), 'shLowLevel:downloadData:removedName');
 verifyError(testCase, @() shLowLevel.downloadData("icgem", row, base{:}, ...
-    Dest = dP, Retries = 0), 'MATLAB:TooManyInputs');
+    Dest = dP, Retries = 0), 'shLowLevel:options:unknownName');
 verifyFalse(testCase, isfolder(dP), 'a refused call must not create Dest');
 end
 
@@ -6789,7 +6789,7 @@ c = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
 a = fullfile(d, 'a.bin'); b = fullfile(d, 'b.bin');
 writematrix(1, a, 'FileType', 'text');
 verifyError(testCase, @() shLowLevel.safeMove(a, b, Pause = 0.1), ...
-    'MATLAB:TooManyInputs');
+    'shLowLevel:options:unknownName');
 verifyTrue(testCase, isfile(a) && ~isfile(b));
 shLowLevel.safeMove(a, b, BaseDelay = 0.1);
 verifyTrue(testCase, isfile(b) && ~isfile(a));
@@ -6806,7 +6806,7 @@ spec = struct('degree', n, 'degAmplitude', 1e-3 ./ (n + 1));
 verifyError(testCase, @() shLowLevel.plotSHSpectrum(spec, ...
     Ax = axes('Parent', fig), Units = "cm"), 'shLowLevel:plotSHSpectrum:badUnits');
 verifyError(testCase, @() shLowLevel.plotSHSpectrum(spec, ...
-    Ax = axes('Parent', fig), Units = 3), 'shLowLevel:plotSHSpectrum:badUnits');
+    Ax = axes('Parent', fig), Units = 3), 'shLowLevel:options:badType');
 for u = {'mm', 'm', "MM", 'M'}
     ax = axes('Parent', fig);
     shLowLevel.plotSHSpectrum(spec, Ax = ax, Units = u{1});
@@ -6857,7 +6857,7 @@ verifyEqual(testCase, ancestor(hs(1), 'axes'), ax);
 ax2 = axes('Parent', fig);
 verifyTrue(testCase, isgraphics(g.triangle(Ax = ax2, Nmax = 5)));
 verifyError(testCase, @() g.spectrum(Ax = ax, Colour = "r"), ...
-    'MATLAB:TooManyInputs');
+    'shLowLevel:options:unknownName');
 end
 
 function testWP28SeriesMatchToleranceDeprecated(testCase)
@@ -6870,14 +6870,14 @@ idx = shLowLevel.shIndex(4);
 b = ones(idx.P, 1);
 rNew = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx, Tolerance = 0.03);
 verifyError(testCase, @() shLowLevel.compareSeries({tsA, tsB}, ...
-    Basin = b, Idx = idx, MatchTolerance = 0.03), 'MATLAB:TooManyInputs');
+    Basin = b, Idx = idx, MatchTolerance = 0.03), 'shLowLevel:options:unknownName');
 rDef = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx);
 rDef2 = shLowLevel.compareSeries({tsA, tsB}, Basin = b, Idx = idx, Tolerance = 0.02);
 verifyEqual(testCase, rDef, rDef2, 'the default Tolerance is 0.02 yr');
 cNew = tsA.compare(tsB, Basin = b, Idx = idx, Tolerance = 0.03);
 verifyEqual(testCase, cNew, rNew, 'ts.compare is not the lane');
 verifyError(testCase, @() tsA.compare(tsB, Basin = b, Idx = idx, ...
-    MatchTolerance = 0.03), 'MATLAB:TooManyInputs');
+    MatchTolerance = 0.03), 'shLowLevel:options:unknownName');
 end
 
 function testWP28SeriesCompareDeclaredOptions(testCase)
@@ -6908,12 +6908,12 @@ args = {'ModelSeries', tsModel, 'SecondSeries', tsSec, 'MinOverlap', 12, ...
 [aN, rN] = shLowLevel.kalmanChain(tsObs, args{:}, SecondSigma = sig);
 verifyEqual(testCase, rN.second.sigma, [0; 0; 1e-11; 1e-11]);
 verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, args{:}, ...
-    SecondNoise = sig), 'MATLAB:TooManyInputs');
+    SecondNoise = sig), 'shLowLevel:options:unknownName');
 [bN, iN] = tsObs.kalman(args{:}, SecondSigma = sig);
 verifyEqual(testCase, bN, aN);
 verifyEqual(testCase, iN, rN);
 verifyError(testCase, @() tsObs.kalman(args{:}, SecondNoise = sig), ...
-    'MATLAB:TooManyInputs');
+    'shLowLevel:options:unknownName');
 verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, args{:}, ...
     SecondSigma = [1 2 3]), 'shLowLevel:kalmanChain:badSecondNoise');
 end
@@ -7027,7 +7027,7 @@ for v = ["deviation", "scale"]
     [~, iN] = ts.leakageDataDriven(lat, lon, a{:}, Variant = v);
     verifyEqual(testCase, iN.method, v);
     verifyError(testCase, @() ts.leakageDataDriven(lat, lon, a{:}, Method = v), ...
-        'MATLAB:TooManyInputs');
+        'shLowLevel:options:unknownName');
 end
 end
 
@@ -7282,9 +7282,9 @@ verifyEqual(testCase, shLowLevel.readDDK(W, Nmax = []), shLowLevel.readDDK(W));
 W2 = shLowLevel.readDDK(W, Nmax = 2);
 verifyEqual(testCase, W2.nmax, 2);
 verifyError(testCase, @() shLowLevel.readDDK(W, Nmax = 2.5), ...
-    'MATLAB:validators:mustBeInteger');
+    'shLowLevel:options:badValue');
 verifyError(testCase, @() shLowLevel.readDDK(W, Nmax = -1), ...
-    'MATLAB:validators:mustBeNonnegative');
+    'shLowLevel:options:badValue');
 f = [tempname, '.txt'];
 fid = fopen(f, 'w');
 fprintf(fid, '%d %.4f %.4f %.4f\n', [(0:5); -0.3 * (0:5); -0.5 * (0:5); 0.1 * (0:5)]);
@@ -7630,7 +7630,7 @@ end
 function testV11NormalFieldOmegaUnknown(testCase)
 %TESTV11NORMALFIELDOMEGAUNKNOWN normalFieldCS omega is no prefix: MATLAB refuses it.
 verifyError(testCase, @() shLowLevel.normalFieldCS(8, omega = 7.2921e-5), ...
-    'MATLAB:TooManyInputs');
+    'shLowLevel:options:unknownName');
 end
 
 function testV11BprCompareG(testCase)
