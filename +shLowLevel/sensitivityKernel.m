@@ -1,4 +1,4 @@
-function [k, info] = sensitivityKernel(idx, region, opts)
+function [k, info] = sensitivityKernel(idx, region, varargin)
 %SENSITIVITYKERNEL Basin kernel with an explicit leakage/noise trade-off.
 %
 %   [K, INFO] = shLowLevel.sensitivityKernel(IDX, REGION) builds an
@@ -104,14 +104,13 @@ function [k, info] = sensitivityKernel(idx, region, opts)
 arguments
     idx (1,1) struct
     region
-    opts.Alpha (1,1) double {mustBeNonnegative} = 1
-    opts.Noise double = []
-    opts.FarField double = []
-    opts.BufferKm (1,1) double = 0
-    opts.TaperKm (1,1) double {mustBeNonnegative} = 0
-    opts.R (1,1) double = 6378136.3
-    opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "sensitivityKernel", ["Noise" "FarField"], varargin);
+data = dataArguments_sensitivityKernel(dataPairs{:});
 [kExact, bInfo] = shLowLevel.basinKernel(idx, region, ...
     BufferKm = opts.BufferKm, TaperKm = opts.TaperKm, R = opts.R, ...
     OverSample = opts.OverSample);
@@ -119,10 +118,10 @@ kExact = kExact(:);
 P = numel(kExact);
 
 % far-field weighting: diagonal, one weight per coefficient
-if isempty(opts.FarField)
+if isempty(data.FarField)
     mVec = 1 ./ (idx.n(:) + 1);
 else
-    mVec = opts.FarField(:);
+    mVec = data.FarField(:);
     assert(numel(mVec) == P, 'shLowLevel:sensitivityKernel:badFarField', ...
         'FarField must have %d entries (idx.P).', P);
 end
@@ -131,19 +130,19 @@ assert(all(mVec >= 0), 'shLowLevel:sensitivityKernel:badFarField', ...
 
 % noise: full covariance, sigma vector, or a degree-dependent default
 Nfull = [];
-if isempty(opts.Noise)
+if isempty(data.Noise)
     % GRACE-like error growth; the SHAPE is what matters here, since
     % Alpha absorbs any overall scale
     nVec = (1 + (idx.n(:) / 8).^3).^2;
-elseif isvector(opts.Noise)
-    assert(numel(opts.Noise) == P, 'shLowLevel:sensitivityKernel:badNoise', ...
+elseif isvector(data.Noise)
+    assert(numel(data.Noise) == P, 'shLowLevel:sensitivityKernel:badNoise', ...
         'A Noise vector must have %d entries (idx.P).', P);
-    nVec = opts.Noise(:).^2;
+    nVec = data.Noise(:).^2;
 else
-    assert(isequal(size(opts.Noise), [P P]), ...
+    assert(isequal(size(data.Noise), [P P]), ...
         'shLowLevel:sensitivityKernel:badNoise', ...
         'A Noise matrix must be %d x %d (idx.P).', P, P);
-    Nfull = (opts.Noise + opts.Noise.') / 2;      % symmetrise
+    Nfull = (data.Noise + data.Noise.') / 2;      % symmetrise
     nVec = diag(Nfull);
 end
 
@@ -182,4 +181,12 @@ else
 end
 info = struct('leakage', leakage, 'noise', noise, 'alpha', opts.Alpha, ...
     'kExact', kExact, 'areaFraction', bInfo.areaFraction, 'gain', gain);
+end
+
+function data = dataArguments_sensitivityKernel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Noise double = []
+    data.FarField double = []
+end
 end

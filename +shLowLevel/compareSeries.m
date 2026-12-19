@@ -1,4 +1,4 @@
-function [rep, h] = compareSeries(tsList, opts)
+function [rep, h] = compareSeries(tsList, varargin)
 %COMPARESERIES Temporal + component comparison of N solution series.
 %
 %   REP = shLowLevel.compareSeries({TS1, TS2, ...}) compares N >= 2 shSeries
@@ -90,16 +90,15 @@ function [rep, h] = compareSeries(tsList, opts)
 %   2026-08-08 (v2.6.0).
 arguments
     tsList (1,:) cell
-    opts.Names string = strings(1, 0)
-    opts.Tolerance (1,1) double = 0.02
-    opts.Basin double = []
-    opts.Idx = []
-    opts.LatDeg (1,:) double = -88:4:88
-    opts.LonDeg (1,:) double = 0:6:354
-    opts.Quantity (1,1) string = "geoid"
-    opts.kn double = []
-    opts.Mask = []
-    opts.Plot (1,1) logical = false
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "compareSeries", ["Basin" "Idx" "kn" "Mask"], varargin);
+data = dataArguments_compareSeries(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 N = numel(tsList);
 if N < 2
@@ -302,4 +301,14 @@ for k = 2:N
 end
 hold off; grid on; xlabel('epoch [yr]'); ylabel('|y_k - y_{ref}|');
 title('difference series');
+end
+
+function data = dataArguments_compareSeries(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Basin double = []
+    data.Idx = []
+    data.kn double = []
+    data.Mask = []
+end
 end

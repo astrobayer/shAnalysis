@@ -1,5 +1,42 @@
 # Changelog
 
+## [14.0.0] - 2026-12-19 - Every option through the common options engine
+
+A MAJOR release (Matthias, 2026-12-18: "I want every public function to be switched to the
+options engine" and "one scheme for all"): every function and class method that takes
+name-value options takes them through the engine every astrobayer toolbox carries
+(ci-admin `docs/OPTIONS_STANDARD.md`). Calls with exact names keep working unchanged.
+
+### Changed (breaking)
+- Option names are exact and case-sensitive. A name MATLAB used to match by case or by a
+  prefix (`quantity`, `Quant`) is refused with `shLowLevel:options:unknownName`, which names
+  the nearest option.
+- A value the schema refuses raises `shLowLevel:options:badType`, `badSize`, `badRange`,
+  `notAllowed` or `badValue` instead of MATLAB's `MATLAB:validators:*` (the documented
+  identifiers of the functions are unchanged).
+  `shLowLevel:downloadData:badUpdate` is now `shLowLevel:options:badValue`.
+
+### Added
+- `shLowLevel.optionSet`, the single point of access to the options: the list of targets
+  (one per function, `Class_method` for a method), the table of a target's options
+  (`"-doc"`), a completed, checked set stamped with a SHA-256 for a run record.
+- The carried suites `tests/tOptionsEngine.m` (41) and `tests/tOptionsConformance.m` (6)
+  run in the fast tier.
+
+### Kept as data, not options
+What a function takes by name but that is data - series, coefficient stacks, covariance
+matrices, masks, Love numbers, handles, objects, and the names a class method only hands on
+to the function it calls - is passed as before and checked where it is used; it is not in
+`optionSet` (`tools/optionsTypes.json` lists these decisions). The removed names (`a`, `f`,
+`R`, `Shrink`, `G`, `Pause`, `Kaula`) are still refused with their pointed messages.
+
+### Repository checks
+- `tools/options_source.py` puts the old declarations back for the checks that read
+  arguments blocks (help, doc sync, casing, API, option values): they see every option as
+  before, and a test holds the restored names equal to the schema's.
+- `error_id_audit`, `doc_sync_audit`, `no_map_renderer`, `class_surface_audit` know the
+  engine's prefix, the schema file and the front.
+
 ## [13.0.1] - 2026-12-12 - The common repository layout
 
 A PATCH: the file layout every astrobayer toolbox shares (ci-admin

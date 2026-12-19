@@ -1,4 +1,4 @@
-function [C, S, info] = shAnalysisGrid(grid, latDeg, lonDeg, nmax, opts)
+function [C, S, info] = shAnalysisGrid(grid, latDeg, lonDeg, nmax, varargin)
 %SHANALYSISGRID Spherical harmonic analysis: estimate Stokes coefficients
 %   from gridded or scattered data (the inverse of shLowLevel.shSynthesis).
 %
@@ -121,21 +121,15 @@ arguments
     latDeg double
     lonDeg double
     nmax (1,1) double {mustBeInteger, mustBeNonnegative}
-    opts.Method (1,1) string {mustBeMember(opts.Method, ["auto","rings","ls"])} = "auto"
-    opts.Quantity {mustBeTextScalar} = 'geoid'
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.kn double = []
-    opts.hn double = []
-    opts.RhoEarth (1,1) double = 5517
-    opts.RhoWater (1,1) double = 1000
-    opts.Weights (1,1) string {mustBeMember(opts.Weights, ["none","coslat"])} = "none"
-    opts.Kaula (1,1) double {mustBeNonnegative} = 0
-    opts.NoiseSigma double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
-    opts.ChunkSize (1,1) double {mustBeInteger, mustBePositive} = 2000
-    opts.LatType (1,1) string ...
-        {mustBeMember(opts.LatType, ["geocentric","geodetic"])} = "geocentric"
-    opts.Flattening (1,1) double = 1/298.257223563
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "shAnalysisGrid", ["kn" "hn" "NoiseSigma"], varargin);
+data = dataArguments_shAnalysisGrid(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if opts.LatType == "geodetic"
     % user grids (maps, mascons) are typically geodetic; the estimation
@@ -384,5 +378,14 @@ if kaula > 0
     x = o.Nq \ (o.Ae' * b);
 else
     x = o.Ae \ b;
+end
+end
+
+function data = dataArguments_shAnalysisGrid(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+    data.NoiseSigma double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
 end
 end

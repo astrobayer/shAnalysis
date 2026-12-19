@@ -1,4 +1,4 @@
-function [out, rep] = twsChain(folder, gravisFolder, opts)
+function [out, rep] = twsChain(folder, varargin)
 %TWSCHAIN The validated GravIS terrestrial-water-storage basin chain.
 %
 %   [OUT, REP] = shLowLevel.twsChain(FOLDER, GRAVISFOLDER, kn=KN)
@@ -111,27 +111,18 @@ function [out, rep] = twsChain(folder, gravisFolder, opts)
 %   2026-08-12 (v3.8.8).
 arguments
     folder (1,1) string
-    gravisFolder (1,1) string = ""
-    opts.kn double = []
-    opts.BasinFile (1,1) string = "basins_rivbas.json"
-    opts.Basins string = strings(0, 1)
-    opts.Filter = "DDK3"
-    opts.DDKFolder (1,1) string = ""
-    opts.GIAFile (1,1) string = "GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz"
-    opts.SpanEnd (1,1) double = Inf
-    opts.GridStep (1,1) double {mustBePositive} = 1
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.Quiet (1,1) logical = false
-    opts.GravisFolder (1,1) string = ""
 end
-% the Filter spec is read FIRST, by the one parser of the vocabulary,
-% so a malformed spec fails before any data is touched (A25)
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs, leading] = shLowLevel.internal.optionsEntry("twsChain", ["kn"], varargin, 1);
+gravisFolder = leadingArguments_twsChain(leading{:});
+data = dataArguments_twsChain(dataPairs{:});
 [fspec, msg] = shLowLevel.filterSpec(opts.Filter);
 if msg ~= ""
     error('shLowLevel:twsChain:badFilter', '%s', msg);
 end
-if isempty(opts.kn)
+if isempty(data.kn)
     error('shLowLevel:twsChain:noKn', ...
         ['Load Love numbers are required (kn=). The chain will not ' ...
          'assume a reference frame for you - see readLoveNumbers.']);
@@ -241,10 +232,10 @@ for k = 1:K
     for t = 1:T
         if isempty(P)
             [E, ~, ~, P] = shLowLevel.shSynthesis(Cs(:,:,t), Ss(:,:,t), ...
-                opts.GM, opts.R, latB, lonB, 'Quantity','ewh','kn',opts.kn,'Nmin',0);
+                opts.GM, opts.R, latB, lonB, 'Quantity','ewh','kn',data.kn,'Nmin',0);
         else
             E = shLowLevel.shSynthesis(Cs(:,:,t), Ss(:,:,t), opts.GM, ...
-                opts.R, latB, lonB, 'Quantity','ewh','kn',opts.kn,'Nmin',0,'P',P);
+                opts.R, latB, lonB, 'Quantity','ewh','kn',data.kn,'Nmin',0,'P',P);
         end
         series(k, t) = sum(E(mkB) .* wB(mkB)) / sum(wB(mkB)) * 100;
     end
@@ -267,4 +258,18 @@ out = struct('name', want(:), 'epochs', ep, 'series', series, ...
     'annualPhaseDay', mod(phase / (2 * pi) * 365.25, 365.25));
 rep = struct('steps', steps, 'filter', filtName, 'l2b', l2b, ...
     'version', shLowLevel.version(), 'created', string(datetime('now')));
+end
+
+function gravisFolder = leadingArguments_twsChain(gravisFolder)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    gravisFolder (1,1) string = ""
+end
+end
+
+function data = dataArguments_twsChain(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+end
 end

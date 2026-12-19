@@ -1,4 +1,4 @@
-function [f, info] = buildCondFun(idx, opts)
+function [f, info] = buildCondFun(idx, varargin)
 %BUILDCONDFUN Covariance conditioner in the EWH domain (Kvas 2019, 2.4).
 %
 %   [F, INFO] = shLowLevel.buildCondFun(IDX, kn=KN) builds the CondFun
@@ -125,14 +125,15 @@ function [f, info] = buildCondFun(idx, opts)
 
 arguments
     idx (1,1) struct
-    opts.kn double {mustBeNonempty}
-    opts.Psi0Km (1,1) double {mustBePositive} = Inf
-    opts.Regions = []
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.NLat double = []
-    opts.NLon double = []
-    opts.Basis = []
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "buildCondFun", ["kn" "Regions" "Basis"], varargin);
+data = dataArguments_buildCondFun(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 hasBasis = ~(isnumeric(opts.Basis) && isempty(opts.Basis));
 if hasBasis
@@ -227,5 +228,14 @@ if isfinite(opts.Psi0Km)
     cosPsi = sin(la.') .* sin(la) + cos(la.') .* cos(la) .* cos(lo.' - lo);
     psiKm = acos(min(max(cosPsi, -1), 1)) * opts.R / 1000;
     W = W .* exp(-psiKm / opts.Psi0Km);        % PD kernel on the sphere
+end
+end
+
+function data = dataArguments_buildCondFun(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double {mustBeNonempty}
+    data.Regions = []
+    data.Basis = []
 end
 end

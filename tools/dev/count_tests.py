@@ -31,6 +31,9 @@ from help_audit import struct_field_names               # noqa: E402
 
 METHOD = re.compile(r"^\s*function\s+(?:\[[^\]]*\]\s*=\s*)?(test|bench)\w*\s*"
                     r"\(([^)]*)\)", re.M)
+# the carried class suites of the options standard (14.0.0): t<Name>(tc) methods of
+# their methods (Test) blocks
+CLASS_METHOD = re.compile(r"^\s*function\s+(t)[A-Z]\w*\s*\((tc)\)", re.M)
 ENTRY = re.compile(r"^function\s+tests\s*=\s*\w+", re.M)
 PARAM_BLOCK = re.compile(r"properties\s*\(\s*TestParameter\s*\)(.*?)^end",
                          re.M | re.S)
@@ -62,7 +65,8 @@ def count_file(path):
         src = fh.read()
     params = parameters(src)
     methods, runs = 0, 0
-    for m in METHOD.finditer(src):
+    pattern = CLASS_METHOD if re.search(r"^classdef\s+tOptions", src, re.M) else METHOD
+    for m in pattern.finditer(src):
         methods += 1
         n = 1
         for arg in (a.strip() for a in m.group(2).split(",")):
@@ -86,7 +90,7 @@ def main(argv):
     root = os.path.dirname(os.path.dirname(here))               # repo root
     tests = args[0] if args else os.path.join(root, "tests")
     files = sorted(f for f in os.listdir(tests)
-                   if f.startswith("test") and f.endswith(".m"))
+                   if (f.startswith("test") or f.startswith("tOptions")) and f.endswith(".m"))
     if not files:
         print("count_tests: no test files in %s" % tests)
         return 1

@@ -1,4 +1,4 @@
-function writeGFC(filename, C, S, GM, R, opts)
+function writeGFC(filename, C, S, GM, R, varargin)
 %WRITEGFC Write Stokes coefficients to an ICGEM ASCII .gfc file.
 %
 %   shLowLevel.writeGFC(FILENAME, C, S, GM, R) writes a static ICGEM-format
@@ -43,20 +43,18 @@ arguments
     S double
     GM (1,1) double {mustBePositive}
     R (1,1) double {mustBePositive}
-    opts.SigmaC double = []
-    opts.SigmaS double = []
-    opts.ModelName {mustBeTextScalar} = "shAnalysis_export"
-    opts.TideSystem {mustBeTextScalar} = "unknown"
-    opts.Comment {mustBeTextScalar} = ""
-    opts.Sidecar (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("writeGFC", ["SigmaC" "SigmaS"], varargin);
+data = dataArguments_writeGFC(dataPairs{:});
 nmax = size(C, 1) - 1;
 assert(isequal(size(C), size(S)) && size(C,1) == size(C,2), ...
     'shLowLevel:writeGFC:badInput', 'C and S must be square and equally sized.');
 
-hasSigma = ~isempty(opts.SigmaC) && ~isempty(opts.SigmaS);
-sC = opts.SigmaC; sS = opts.SigmaS;
+hasSigma = ~isempty(data.SigmaC) && ~isempty(data.SigmaS);
+sC = data.SigmaC; sS = data.SigmaS;
 if ~hasSigma, sC = zeros(size(C)); sS = zeros(size(S)); end
 sC(isnan(sC)) = 0; sS(isnan(sS)) = 0;
 
@@ -90,5 +88,13 @@ if opts.Sidecar
     writeSidecar(string(filename), struct('nmax', nmax, ...
         'GM', GM, 'R', R, 'modelName', char(opts.ModelName), ...
         'tideSystem', char(opts.TideSystem)));
+end
+end
+
+function data = dataArguments_writeGFC(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.SigmaC double = []
+    data.SigmaS double = []
 end
 end

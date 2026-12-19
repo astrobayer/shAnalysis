@@ -109,7 +109,7 @@ class TestCounting(unittest.TestCase):
         self.assertEqual(c["runs"], c["methods"])
 
 
-EXPECTED_RUNS = 689          # 13.0.0: 686 + testReadersTakeAbsolutePathsOnly, testDownloadDataNeedsADataPool, testRunTestIsTheOneTestEntryPoint (Contract); 12.3.2: 684 + testEveryTierPrefixMatchesATest, testSharedStateWritersRunSerially (Contract); 12.3.1: 683 + testDownloadCheckICGEMWholeCatalogue (Robustness); 12.3.0: 680 + testDownloadCheckFixedNames, testDownloadCheckICGEMSeries, testDownloadCheckITSGFolders (Robustness); 12.2.1: 679 + testDownloadICGEMSeriesByName (Robustness); 12.2.0: 677 - testDownloadGAXFromAFileList + testDownloadGAXPerReleaseSeries, testDownloadICGEMSeriesUpdateNew, testSeriesFilesSingleFileWinsOverMember (Robustness); 12.1.0: 676 + testDownloadITSGProducts (Robustness); 12.0.0: 674 + testFromFolderReadsSeveralFoldersFirstWins (Contract) + testDownloadITSGIntoTheServerLayout (Robustness); 11.0.0: 659 + 15 testContract testV11* (removed names: physics 7, data 2, classes 5; gridHandover badMeta 1); 10.7.0: 647 + 12 testU107* (C-018 4, C-019 5, C-021 3); 10.6.1: 646 + testKalmanChainFilterOnlyStoresAnyWay; WP28: 617 + 29 testContract testWP28* (misc 7, series 8 + 1 integration, chains 6, valid 7); WP27: 594 + 23 testContract testWP27* (opts 9, fields 8, classes 6)
+EXPECTED_RUNS = 736          # 14.0.0: 689 + tOptionsEngine 41 + tOptionsConformance 6 (the carried suites of the options standard); 13.0.0: 686 + testReadersTakeAbsolutePathsOnly, testDownloadDataNeedsADataPool, testRunTestIsTheOneTestEntryPoint (Contract); 12.3.2: 684 + testEveryTierPrefixMatchesATest, testSharedStateWritersRunSerially (Contract); 12.3.1: 683 + testDownloadCheckICGEMWholeCatalogue (Robustness); 12.3.0: 680 + testDownloadCheckFixedNames, testDownloadCheckICGEMSeries, testDownloadCheckITSGFolders (Robustness); 12.2.1: 679 + testDownloadICGEMSeriesByName (Robustness); 12.2.0: 677 - testDownloadGAXFromAFileList + testDownloadGAXPerReleaseSeries, testDownloadICGEMSeriesUpdateNew, testSeriesFilesSingleFileWinsOverMember (Robustness); 12.1.0: 676 + testDownloadITSGProducts (Robustness); 12.0.0: 674 + testFromFolderReadsSeveralFoldersFirstWins (Contract) + testDownloadITSGIntoTheServerLayout (Robustness); 11.0.0: 659 + 15 testContract testV11* (removed names: physics 7, data 2, classes 5; gridHandover badMeta 1); 10.7.0: 647 + 12 testU107* (C-018 4, C-019 5, C-021 3); 10.6.1: 646 + testKalmanChainFilterOnlyStoresAnyWay; WP28: 617 + 29 testContract testWP28* (misc 7, series 8 + 1 integration, chains 6, valid 7); WP27: 594 + 23 testContract testWP27* (opts 9, fields 8, classes 6)
                              # WP21: 577 + 11 testCorrectness (21a-21e 1 each,
                              #   21f 1, Low N 5)
                              # WP20: 553 + 24 (16 testContract: 20a 9, 20b 5,
@@ -148,7 +148,7 @@ class TestRepository(unittest.TestCase):
         tests = os.path.join(ROOT, "tests")
         total = sum(ct.count_file(os.path.join(tests, f))["runs"]
                     for f in os.listdir(tests)
-                    if f.startswith("test") and f.endswith(".m"))
+                    if (f.startswith("test") or f.startswith("tOptions")) and f.endswith(".m"))
         self.assertEqual(total, EXPECTED_RUNS)
 
     def test_mismatch_is_a_finding(self):

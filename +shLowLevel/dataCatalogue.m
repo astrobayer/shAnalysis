@@ -1,4 +1,4 @@
-function [C, lines] = dataCatalogue(opts)
+function [C, lines] = dataCatalogue(varargin)
 %DATACATALOGUE Every product shAnalysis reads: where to get it and where it goes.
 %
 %   C = shLowLevel.dataCatalogue() returns one row per product of
@@ -73,9 +73,10 @@ function [C, lines] = dataCatalogue(opts)
 %   2026-12-09 (v12.1.1); GAX per release series 2026-12-10 (v12.2.0);
 %   no pool looked up, by Claude (Fable 5.2), 2026-12-11 14:40 UTC
 %   (v13.0.0).
-arguments
-    opts.DataPool (1,1) string = ""
+arguments (Repeating)
+    varargin
 end
+opts = shLowLevel.internal.optionsEntry("dataCatalogue", string.empty, varargin);
 pool = opts.DataPool;
 if strlength(pool) > 0 && ~isAbsPath(pool)
     error('shLowLevel:dataCatalogue:pathNotAbsolute', ...

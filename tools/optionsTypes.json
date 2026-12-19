@@ -1,0 +1,562 @@
+{
+ "antarcticaChain": {
+  "OceanMask": "data",
+  "kn": "data"
+ },
+ "buildCondFun": {
+  "Basis": "data",
+  "kn": "data"
+ },
+ "buildNoiseCov": {
+  "FullCov": "data"
+ },
+ "compareSeries": {
+  "Basin": "data",
+  "kn": "data"
+ },
+ "compareSolutions": {
+  "Mask": "data",
+  "kn": "data"
+ },
+ "designFilter": {
+  "DegVar": "data",
+  "Idx": "data",
+  "Noise": "data",
+  "Signal": "data"
+ },
+ "downloadData": {
+  "Update": [
+   "logical",
+   "double",
+   "string"
+  ]
+ },
+ "errorMap": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "estimateDegree1": {
+  "OceanModel": "data",
+  "kn": "data"
+ },
+ "estimateVAR": {
+  "Sigma0Add": "data"
+ },
+ "fitDeterministicModel": {
+  "Weights": "data"
+ },
+ "greenlandChain": {
+  "TrendGrid": "data",
+  "kn": "data"
+ },
+ "gridScaling": {
+  "Filter": [
+   "string",
+   "struct"
+  ]
+ },
+ "hydroExtremeIndex": {
+  "PrecipGrid": "data"
+ },
+ "kalmanChain": {
+  "Epochs": "data",
+  "NeqWeights": "data",
+  "NoiseCov": "data"
+ },
+ "kernelFactors": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "leakageCorrect": {
+  "Filter": [
+   "string",
+   "struct"
+  ]
+ },
+ "leakageDataDriven": {
+  "Filter": [
+   "string",
+   "struct"
+  ],
+  "Mask": "data"
+ },
+ "maternCovariance": {
+  "kn": "data"
+ },
+ "mcPropagate": {
+  "Cov": "data"
+ },
+ "neqClimatology": {
+  "DeviationCov": "data"
+ },
+ "neqCombine": {
+  "Weights": "data"
+ },
+ "obpChain": {
+  "kn": "data"
+ },
+ "oceanChain": {
+  "kn": "data"
+ },
+ "regionalBasis": {
+  "DegreeAmplitude": "data",
+  "hn": "data",
+  "kn": "data"
+ },
+ "regionalKalman": {
+  "AddNoiseCov": "data",
+  "Epochs": "data",
+  "NoiseCov": "data",
+  "ProcessCov": "data",
+  "StartCov": "data",
+  "kn": "data"
+ },
+ "regionalNEQ": {
+  "Combine": "data",
+  "Cov": "data",
+  "Direction": "data",
+  "LatDeg": "data",
+  "LonDeg": "data",
+  "PositionA": "data",
+  "PositionB": "data",
+  "Solution": "data",
+  "Valid": "data",
+  "Values": "data",
+  "kn": "data"
+ },
+ "regionalProcessModel": {
+  "kn": "data"
+ },
+ "rotationExcitation": {
+  "C20": "data",
+  "kn": "data"
+ },
+ "rtsSmoother": {
+  "Functionals": "data"
+ },
+ "seaLevelFingerprint": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "sensitivityKernel": {
+  "FarField": "data",
+  "Noise": "data"
+ },
+ "shAnalysisGrid": {
+  "NoiseSigma": "data",
+  "hn": "data",
+  "kn": "data"
+ },
+ "shClimatology_amplitudeMap": {
+  "kn": "data"
+ },
+ "shClimatology_fromCoef": {
+  "CoefSigma": "data"
+ },
+ "shCoefficients": {
+  "History": "data",
+  "SigmaC": "data",
+  "SigmaS": "data"
+ },
+ "shCoefficients_analysis": {
+  "NoiseSigma": "data",
+  "hn": "data",
+  "kn": "data"
+ },
+ "shCoefficients_basinKernel": {
+  "BufferKm": "data",
+  "OverSample": "data",
+  "R": "data",
+  "TaperKm": "data"
+ },
+ "shCoefficients_compare": {
+  "LatDeg": "data",
+  "LonDeg": "data",
+  "Mask": "data",
+  "Names": "data",
+  "Plot": "data",
+  "Quantity": "data",
+  "kn": "data"
+ },
+ "shCoefficients_deformation": {
+  "hn": "data",
+  "kn": "data",
+  "ln": "data"
+ },
+ "shCoefficients_designFilter": {
+  "Alpha": "data",
+  "DegVar": "data",
+  "Idx": "data",
+  "Kaula": "data",
+  "KaulaRMS": "data",
+  "Name": "data",
+  "Nmin": "data",
+  "Noise": "data",
+  "Signal": "data"
+ },
+ "shCoefficients_errorMap": {
+  "Cov": "data",
+  "Idx": "data"
+ },
+ "shCoefficients_gradient": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "shCoefficients_gradientTensor": {
+  "Height": "data",
+  "Nmin": "data"
+ },
+ "shCoefficients_map": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "shCoefficients_mcPropagate": {
+  "Cov": "data",
+  "Idx": "data",
+  "KeepSamples": "data",
+  "N": "data",
+  "Seed": "data"
+ },
+ "shCoefficients_poleTideConvert": {
+  "From": "data",
+  "Mode": "data",
+  "OceanCoefC": "data",
+  "OceanCoefS": "data",
+  "SolidCoef": "data",
+  "To": "data"
+ },
+ "shCoefficients_regionalBasis": {
+  "BasinFile": "data",
+  "BufferKm": "data",
+  "CapRadiusKm": "data",
+  "DegreeAmplitude": "data",
+  "EigTol": "data",
+  "Grid": "data",
+  "Kernel": "data",
+  "Level": "data",
+  "NKeep": "data",
+  "Nmin": "data",
+  "Ocean": "data",
+  "OverSample": "data",
+  "R": "data",
+  "SeaLevelMaxIter": "data",
+  "SeaLevelTol": "data",
+  "Threshold": "data",
+  "Type": "data",
+  "hn": "data",
+  "kn": "data"
+ },
+ "shCoefficients_regionalNEQ": {
+  "Cov": "data"
+ },
+ "shCoefficients_sensitivityKernel": {
+  "Alpha": "data",
+  "BufferKm": "data",
+  "FarField": "data",
+  "Noise": "data",
+  "OverSample": "data",
+  "R": "data",
+  "TaperKm": "data"
+ },
+ "shCoefficients_setCoefficient": {
+  "SigmaC": "data",
+  "SigmaS": "data"
+ },
+ "shCoefficients_spectrum": {
+  "Ax": "data",
+  "Field": "data",
+  "Kaula": "data",
+  "MarkCrossover": "data",
+  "Names": "data",
+  "Quantity": "data",
+  "Units": "data"
+ },
+ "shCoefficients_synthesis": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "shCoefficients_synthesisPoints": {
+  "ClenshawFrom": "data",
+  "MaxMemGB": "data",
+  "Method": "data",
+  "Nmin": "data",
+  "Quantity": "data"
+ },
+ "shCoefficients_toGrid": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "shCoefficients_triangle": {
+  "Ax": "data",
+  "CLim": "data",
+  "Nmax": "data",
+  "RefC": "data",
+  "RefS": "data"
+ },
+ "shCoefficients_vdkApply": {
+  "Idx": "data"
+ },
+ "shDegreeRMS": {
+  "SigmaC": "data",
+  "SigmaS": "data"
+ },
+ "shOrderRMS": {
+  "SigmaC": "data",
+  "SigmaS": "data"
+ },
+ "shSeries": {
+  "Epochs": "data",
+  "History": "data",
+  "Names": "data",
+  "SigmaCs": "data",
+  "SigmaSs": "data",
+  "Ss": "data"
+ },
+ "shSeries_backgroundErrorCov": {
+  "Nmin": "data",
+  "RemoveMean": "data",
+  "Shrink": "data",
+  "Shrinkage": "data",
+  "Split": "data",
+  "Structure": "data",
+  "Tolerance": "data"
+ },
+ "shSeries_basinKernel": {
+  "BufferKm": "data",
+  "OverSample": "data",
+  "R": "data",
+  "TaperKm": "data"
+ },
+ "shSeries_basinScaling": {
+  "Idx": "data",
+  "PerMonth": "data",
+  "TYears": "data"
+ },
+ "shSeries_bridgeGaps": {
+  "MinOverlap": "data",
+  "RadiusKm": "data",
+  "Tolerance": "data"
+ },
+ "shSeries_buildCondFun": {
+  "Basis": "data",
+  "NLat": "data",
+  "NLon": "data",
+  "Psi0Km": "data",
+  "Regions": "data",
+  "kn": "data"
+ },
+ "shSeries_climatology": {
+  "Weights": "data"
+ },
+ "shSeries_combineCenters": {
+  "AllowMissing": "data",
+  "MaxIter": "data",
+  "Robust": "data",
+  "Tol": "data",
+  "Tolerance": "data"
+ },
+ "shSeries_compare": {
+  "Basin": "data",
+  "Idx": "data",
+  "LatDeg": "data",
+  "LonDeg": "data",
+  "Mask": "data",
+  "Names": "data",
+  "Plot": "data",
+  "Quantity": "data",
+  "Tolerance": "data",
+  "kn": "data"
+ },
+ "shSeries_eof": {
+  "Center": "data",
+  "NModes": "data"
+ },
+ "shSeries_estimateDegree1": {
+  "LatDeg": "data",
+  "LonDeg": "data",
+  "Nmax": "data",
+  "OceanModel": "data",
+  "kn": "data"
+ },
+ "shSeries_excitation": {
+  "TN14": "data"
+ },
+ "shSeries_filter": {
+  "Constraints": "data",
+  "NoiseCov": "data"
+ },
+ "shSeries_gradient": {
+  "Flattening": "data",
+  "Height": "data",
+  "LatType": "data",
+  "MaxMemGB": "data",
+  "Mode": "data",
+  "Nmax": "data",
+  "Nmin": "data",
+  "Quantity": "data",
+  "RhoEarth": "data",
+  "RhoWater": "data",
+  "SemiMajorAxis": "data",
+  "Surface": "data",
+  "Units": "data",
+  "hn": "data",
+  "kn": "data"
+ },
+ "shSeries_kalman": {
+  "Climatology": "data",
+  "CondFun": "data",
+  "Epochs": "data",
+  "FitClimatology": "data",
+  "MinOverlap": "data",
+  "ModelSeries": "data",
+  "NoiseCov": "data",
+  "Order": "data",
+  "QC": "data",
+  "QCAlpha": "data",
+  "SecondScale": "data",
+  "SecondSeries": "data",
+  "SecondSigma": "data",
+  "SecondTolerance": "data",
+  "Shrink": "data",
+  "Smoother": "data",
+  "StoreCov": "data",
+  "Structure": "data",
+  "Tolerance": "data"
+ },
+ "shSeries_leakageCorrect": {
+  "kn": "data"
+ },
+ "shSeries_leakageDataDriven": {
+  "kn": "data"
+ },
+ "shSeries_maternCovariance": {
+  "MaxMemGB": "data",
+  "OverSample": "data",
+  "PracticalRangeKm": "data",
+  "Sigma": "data",
+  "kn": "data"
+ },
+ "shSeries_poleTideConvert": {
+  "From": "data",
+  "Mode": "data",
+  "OceanCoefC": "data",
+  "OceanCoefS": "data",
+  "SolidCoef": "data",
+  "To": "data"
+ },
+ "shSeries_regionalBasis": {
+  "BasinFile": "data",
+  "BufferKm": "data",
+  "CapRadiusKm": "data",
+  "DegreeAmplitude": "data",
+  "EigTol": "data",
+  "Grid": "data",
+  "Kernel": "data",
+  "Level": "data",
+  "NKeep": "data",
+  "Nmin": "data",
+  "Ocean": "data",
+  "OverSample": "data",
+  "R": "data",
+  "SeaLevelMaxIter": "data",
+  "SeaLevelTol": "data",
+  "Threshold": "data",
+  "Type": "data",
+  "hn": "data",
+  "kn": "data"
+ },
+ "shSeries_regionalKalman": {
+  "AddNoiseCov": "data",
+  "Background": "data",
+  "Climatology": "data",
+  "CondFun": "data",
+  "Epochs": "data",
+  "EstimateQScale": "data",
+  "FitClimatology": "data",
+  "GroundNoise": "data",
+  "Lag": "data",
+  "ModelSeries": "data",
+  "NoiseCov": "data",
+  "Order": "data",
+  "ProcessCov": "data",
+  "QBlocks": "data",
+  "QC": "data",
+  "QCAlpha": "data",
+  "QScale": "data",
+  "Shrink": "data",
+  "StartCov": "data",
+  "StoreCov": "data",
+  "Structure": "data",
+  "Tolerance": "data",
+  "kn": "data"
+ },
+ "shSeries_regionalProcessModel": {
+  "Climatology": "data",
+  "CondFun": "data",
+  "GroundNoise": "data",
+  "Order": "data",
+  "QScale": "data",
+  "Shrink": "data",
+  "Structure": "data",
+  "kn": "data"
+ },
+ "shSeries_sensitivityKernel": {
+  "Alpha": "data",
+  "BufferKm": "data",
+  "FarField": "data",
+  "Noise": "data",
+  "OverSample": "data",
+  "R": "data",
+  "TaperKm": "data"
+ },
+ "shSeries_signalVarianceKaula": {
+  "LRange": "data"
+ },
+ "shSeries_toGrid": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "shSeries_write": {
+  "FileNames": "data"
+ },
+ "shSynthesis": {
+  "kn": "data"
+ },
+ "shSynthesisDeformation": {
+  "hn": "data",
+  "kn": "data",
+  "ln": "data"
+ },
+ "shSynthesisGradient": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "spatialStats": {
+  "Mask": "data",
+  "Weights": "data"
+ },
+ "standardChain": {
+  "Filter": [
+   "string",
+   "struct"
+  ]
+ },
+ "twsChain": {
+  "Filter": [
+   "string",
+   "struct"
+  ],
+  "kn": "data"
+ },
+ "writeAnimation": {
+  "hn": "data",
+  "kn": "data"
+ },
+ "writeGFC": {
+  "SigmaC": "data",
+  "SigmaS": "data"
+ },
+ "writeGrid": {
+  "Epochs": "data"
+ }
+}

@@ -1,4 +1,4 @@
-function [mask, grid] = evalMask(idx, region, opts)
+function [mask, grid] = evalMask(idx, region, varargin)
 %EVALMASK Evaluate a region definition on the toolbox quadrature grid.
 %
 %   [MASK, GRID] = shLowLevel.evalMask(IDX, REGION) evaluates REGION on the
@@ -46,16 +46,11 @@ function [mask, grid] = evalMask(idx, region, opts)
 arguments
     idx (1,1) struct
     region
-    opts.BufferKm (1,1) double = 0
-    opts.R (1,1) double = 6378136.3
-    opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
 end
-% OverSample refines the quadrature grid (v2.2.1): the Gauss rule is
-% exact for the band-limited Y products at any NLat >= Lmax+1, but a
-% region INDICATOR is not band-limited - its staircase quantization on
-% the default Lmax+1 rings reaches ~18% of a small cap's area. Factor 2
-% is the accuracy/cost default; callers must pass the SAME factor to
-% their own synthesisMatrix call (basinKernel/slepianBasis do).
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("evalMask", string.empty, varargin);
 [~, ~, grid] = shLowLevel.synthesisMatrix(idx, ...
     NLat = opts.OverSample * (idx.Lmax + 1), ...
     NLon = opts.OverSample * (2 * idx.Lmax + 2), GridOnly = true);

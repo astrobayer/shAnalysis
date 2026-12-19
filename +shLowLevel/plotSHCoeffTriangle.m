@@ -1,4 +1,4 @@
-function h = plotSHCoeffTriangle(C, S, opts)
+function h = plotSHCoeffTriangle(C, S, varargin)
 %PLOTSHCOEFFTRIANGLE Coefficient-triangle diagnostic plot.
 %
 %   PLOTSHCOEFFTRIANGLE(C, S) shows |Snm| (left half) and |Cnm| (right
@@ -36,29 +36,31 @@ function h = plotSHCoeffTriangle(C, S, opts)
 arguments
     C double
     S double
-    opts.Nmax = size(C,1)-1
-    opts.CLim = []
-    opts.Ax = []
-    opts.RefC = []
-    opts.RefS = []
 end
-nmax = opts.Nmax;
-diffMode = ~isempty(opts.RefC);
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "plotSHCoeffTriangle", ["Nmax" "CLim" "Ax" "RefC" "RefS"], varargin);
+data = dataArguments_plotSHCoeffTriangle(dataPairs{:});
+if isempty(data.Nmax), data.Nmax = size(C,1)-1; end
+nmax = data.Nmax;
+diffMode = ~isempty(data.RefC);
 if diffMode
-    assert(~isempty(opts.RefS), 'shLowLevel:plotSHCoeffTriangle:needRefS', ...
+    assert(~isempty(data.RefS), 'shLowLevel:plotSHCoeffTriangle:needRefS', ...
         'RefC requires RefS.');
-    C = C - opts.RefC(1:size(C,1), 1:size(C,2));
-    S = S - opts.RefS(1:size(S,1), 1:size(S,2));
+    C = C - data.RefC(1:size(C,1), 1:size(C,2));
+    S = S - data.RefS(1:size(S,1), 1:size(S,2));
 end
 
-if isempty(opts.Ax)
+if isempty(data.Ax)
     % MATLAB convention (like plot/imagesc): render into the CURRENT axes,
     % creating a figure only if none exists. Unconditional 'figure' broke
     % subplot workflows: demo figure 2 prepared subplot(1,2,1), triangle
     % opened a fresh window, and the prepared axes stayed empty (v2.2.2).
     ax = gca;
 else
-    ax = opts.Ax;
+    ax = data.Ax;
 end
 
 if diffMode
@@ -102,8 +104,8 @@ else
     cb = colorbar(ax);
     cb.Label.String = 'log_{10}|coefficient|';
 end
-if ~isempty(opts.CLim)
-    caxis(ax, opts.CLim); %#ok<CAXIS>
+if ~isempty(data.CLim)
+    caxis(ax, data.CLim); %#ok<CAXIS>
 end
 xlabel(ax, '\leftarrow order m (S_{nm})      order m (C_{nm}) \rightarrow');
 ylabel(ax, 'degree n');
@@ -114,4 +116,15 @@ else
 end
 h = ax;
 
+end
+
+function data = dataArguments_plotSHCoeffTriangle(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Nmax = []    % filled from the positional arguments after the call
+    data.CLim = []
+    data.Ax = []
+    data.RefC = []
+    data.RefS = []
+end
 end

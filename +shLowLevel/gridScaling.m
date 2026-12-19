@@ -1,4 +1,4 @@
-function [k, info] = gridScaling(model, latDeg, lonDeg, opts)
+function [k, info] = gridScaling(model, latDeg, lonDeg, varargin)
 %GRIDSCALING Per-pixel leakage/attenuation scaling factors from a model.
 %
 %   [K, INFO] = shLowLevel.gridScaling(MODEL, LATDEG, LONDEG, Filter = ...)
@@ -116,16 +116,11 @@ arguments
     model double
     latDeg double
     lonDeg double
-    opts.Filter = "gauss300"
-    opts.Nmax (1,1) double = NaN
-    opts.MinSignal (1,1) double {mustBeNonnegative} = 1e-3
-    opts.Clip double = []
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.Quiet (1,1) logical = false
-    opts.Algorithm (1,1) string ...
-        {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("gridScaling", string.empty, varargin);
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
 nLat = numel(latDeg);

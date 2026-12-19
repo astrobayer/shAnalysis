@@ -1,4 +1,4 @@
-function [ab, info] = signalVarianceKaula(Cs, Ss, epochs, opts)
+function [ab, info] = signalVarianceKaula(Cs, Ss, epochs, varargin)
 %SIGNALVARIANCEKAULA Cyclostationary Kaula signal variance (VDK input).
 %
 %   [AB, INFO] = shLowLevel.signalVarianceKaula(CS, SS, EPOCHS)
@@ -64,8 +64,11 @@ arguments
     Cs (:,:,:) double
     Ss (:,:,:) double
     epochs (:,1) double
-    opts.LRange (1,2) double = [10, 60]
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("signalVarianceKaula", string.empty, varargin);
 if ~all(isfinite(Cs), 'all') || ~all(isfinite(Ss), 'all') || ...
         ~all(isfinite(epochs))
     error('shLowLevel:signalVarianceKaula:notFinite', ...

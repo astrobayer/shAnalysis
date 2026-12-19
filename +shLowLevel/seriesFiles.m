@@ -1,4 +1,4 @@
-function [files, archive] = seriesFiles(folder, opts)
+function [files, archive] = seriesFiles(folder, varargin)
 %SERIESFILES The files of a series folder, the members of its archives included.
 %
 %   FILES = shLowLevel.seriesFiles(FOLDER) returns the full paths of the
@@ -82,9 +82,11 @@ function [files, archive] = seriesFiles(folder, opts)
 %   (v13.0.0).
 arguments
     folder (1,:) string {mustBeNonempty}
-    opts.Pattern (1,1) string = "*.gfc*"
-    opts.DataPool (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("seriesFiles", string.empty, varargin);
 for fo = [folder, opts.DataPool(strlength(opts.DataPool) > 0)]
     if ~isAbsPath(fo)
         error('shLowLevel:seriesFiles:pathNotAbsolute', ...

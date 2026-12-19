@@ -1,4 +1,4 @@
-function out = readSHM(filename, opts)
+function out = readSHM(filename, varargin)
 %READSHM Read a GRAVIS/GRACE SHM file (GRCOF2 fields, GRDOTA rates).
 %
 %   OUT = shLowLevel.readSHM(FILENAME) reads the spherical-harmonic
@@ -79,8 +79,11 @@ function out = readSHM(filename, opts)
 %   Opus 5.5), 2026-12-11 (v13.0.0).
 arguments
     filename {mustBeTextScalar}
-    opts.Nmax double {mustBeScalarOrEmpty} = NaN
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("readSHM", string.empty, varargin);
 [filename, isOk] = resolveDataFile(filename);
 if ~isOk
     error('shLowLevel:readSHM:pathNotAbsolute', ...

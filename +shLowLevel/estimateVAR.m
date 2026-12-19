@@ -1,4 +1,4 @@
-function model = estimateVAR(X, opts)
+function model = estimateVAR(X, varargin)
 %ESTIMATEVAR Empirical VAR(p) process model from an SH state series.
 %
 %   MODEL = shLowLevel.estimateVAR(X) estimates the stochastic process
@@ -147,14 +147,16 @@ function model = estimateVAR(X, opts)
 
 arguments
     X (:,:) double {mustBeNonempty}
-    opts.Order (1,1) double {mustBeInteger, mustBePositive} = 1
-    opts.Shrink (1,1) double {mustBeNonnegative} = 0
-    opts.CondFun = []
-    opts.Structure (1,1) string {mustBeMember(opts.Structure, ["full","diagonal","orderblock"])} = "full"
-    opts.Blocks cell = {}
-    opts.Sigma0Add double = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "estimateVAR", ["CondFun" "Blocks" "Sigma0Add"], varargin);
+data = dataArguments_estimateVAR(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
+end
 if ~all(isfinite(X), 'all')
     error('shLowLevel:estimateVAR:notFinite', ...
         'X holds NaN or Inf (state rows %s) - drop or fill gap epochs first.', ...
@@ -334,4 +336,13 @@ for i = 1:p
     end
 end
 Sc = (Sc + Sc.') / 2;
+end
+
+function data = dataArguments_estimateVAR(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CondFun = []
+    data.Blocks cell = {}
+    data.Sigma0Add double = []
+end
 end

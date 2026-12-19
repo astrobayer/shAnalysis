@@ -1,4 +1,4 @@
-function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, opts)
+function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, varargin)
 %LEAKAGECORRECT Iterative forward modelling of filter leakage/attenuation.
 %
 %   [MCORR, INFO] = shLowLevel.leakageCorrect(GRID, LATDEG, LONDEG,
@@ -233,21 +233,13 @@ arguments
     grid double
     latDeg double
     lonDeg double
-    opts.Filter = "gauss300"
-    opts.Mask = []
-    opts.Nmax (1,1) double = NaN
-    opts.Gain (1,1) double {mustBePositive} = 1
-    opts.NoiseLevel (1,1) double {mustBeNonnegative} = 0
-    opts.ResidualRegion = []
-    opts.Tau (1,1) double {mustBePositive} = 1.2
-    opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 200
-    opts.Tol (1,1) double {mustBePositive} = 1e-4
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.Quiet (1,1) logical = false
-    opts.Algorithm (1,1) string ...
-        {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "leakageCorrect", ["Mask" "ResidualRegion"], varargin);
+data = dataArguments_leakageCorrect(dataPairs{:});
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
 assert(isequal(size(grid), [numel(latDeg), numel(lonDeg)]), ...
@@ -260,7 +252,7 @@ if ~isfinite(nmax)
 end
 assert(nmax >= 2, 'shLowLevel:leakageCorrect:badNmax', ...
     'The grid supports nmax = %d; give at least 3 latitudes.', nmax);
-mask = opts.Mask;
+mask = data.Mask;
 useMask = ~isempty(mask);
 if useMask
     assert(isequal(size(mask), size(grid)), ...
@@ -282,7 +274,7 @@ end
 % principle silently never fires. Measured on the GravIS Greenland case:
 % residual 0.0085 globally against 0.0008 near the mask and a noise
 % level of 0.0024.
-resReg = opts.ResidualRegion;
+resReg = data.ResidualRegion;
 if isempty(resReg)
     resReg = mask;                     % [] when unmasked -> global
 else
@@ -432,4 +424,12 @@ end
 % ------------------------------------------------------------- helpers
 function v = rmsOver(F, sel)
 v = sqrt(mean(F(sel).^2));
+end
+
+function data = dataArguments_leakageCorrect(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Mask = []
+    data.ResidualRegion = []
+end
 end

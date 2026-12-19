@@ -1,4 +1,4 @@
-function [Z, info] = hydroExtremeIndex(X, epochs, opts)
+function [Z, info] = hydroExtremeIndex(X, epochs, varargin)
 %HYDROEXTREMEINDEX Flood/drought indices per grid cell or basin.
 %
 %   [Z, INFO] = shLowLevel.hydroExtremeIndex(X, EPOCHS) turns a TWS
@@ -128,17 +128,14 @@ function [Z, info] = hydroExtremeIndex(X, epochs, opts)
 arguments
     X double
     epochs (:,1) double
-    opts.Method (1,1) string ...
-        {mustBeMember(opts.Method, ["DSI", "WSDI", "StorageDeficit"])} = "DSI"
-    opts.Detrend (1,1) string ...
-        {mustBeMember(opts.Detrend, ["linear", "none", "default"])} = "default"
-    opts.Sigma (1,1) string ...
-        {mustBeMember(opts.Sigma, ["std", "robust"])} = "std"
-    opts.MinYears (1,1) double {mustBePositive} = 5
-    opts.PrecipGrid double = []
-    opts.Climatology (1,1) string ...
-        {mustBeMember(opts.Climatology, ["auto", "monthly", "doy"])} = "auto"
-    opts.WindowDays (1,1) double {mustBePositive} = 31
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("hydroExtremeIndex", ["PrecipGrid"], varargin);
+data = dataArguments_hydroExtremeIndex(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 T = numel(epochs);
 sz = size(X);
@@ -351,5 +348,12 @@ if how == "robust"
     sg = 1.4826 * median(abs(V - median(V, 2, 'omitnan')), 2, 'omitnan');
 else
     sg = std(V, 0, 2, 'omitnan');
+end
+end
+
+function data = dataArguments_hydroExtremeIndex(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.PrecipGrid double = []
 end
 end

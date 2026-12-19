@@ -1,4 +1,4 @@
-function spec = shDegreeRMS(C, S, opts)
+function spec = shDegreeRMS(C, S, varargin)
 %SHDEGREERMS Spectral (degree-domain) analysis of spherical harmonic coefficients.
 %
 %   SPEC = SHDEGREERMS(C, S) computes, per degree n = 0..nmax:
@@ -46,11 +46,12 @@ function spec = shDegreeRMS(C, S, opts)
 arguments
     C double
     S double
-    opts.R (1,1) double = 6378136.3
-    opts.Nmin (1,1) double = 0
-    opts.SigmaC double = []
-    opts.SigmaS double = []
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("shDegreeRMS", ["SigmaC" "SigmaS"], varargin);
+data = dataArguments_shDegreeRMS(dataPairs{:});
 R = opts.R;
 n0 = opts.Nmin;
 
@@ -76,8 +77,8 @@ spec.cumAmplitude = R .* spec.cumRMS;
 spec.R = R;
 spec.domain = 'degree';                              % v2.4.1
 
-if ~isempty(opts.SigmaC) && ~isempty(opts.SigmaS)
-    sC = opts.SigmaC; sS = opts.SigmaS;
+if ~isempty(data.SigmaC) && ~isempty(data.SigmaS)
+    sC = data.SigmaC; sS = data.SigmaS;
     sC(isnan(sC)) = 0; sS(isnan(sS)) = 0;
     if n0 > 0
         sC(1:n0,:) = 0; sS(1:n0,:) = 0;
@@ -91,4 +92,12 @@ if ~isempty(opts.SigmaC) && ~isempty(opts.SigmaS)
     spec.errAmplitude = R .* spec.errRMS;
 end
 
+end
+
+function data = dataArguments_shDegreeRMS(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.SigmaC double = []
+    data.SigmaS double = []
+end
 end

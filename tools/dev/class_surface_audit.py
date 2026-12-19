@@ -76,6 +76,9 @@ _CHAIN = ("a validated chain: it takes a FOLDER and returns a product (a "
           "(Matthias, 2026-09-10)")
 
 EXCEPTIONS = {
+    # 14.0.0: the options front of every function (ci-admin's options standard);
+    # a class method takes its options by name, as every function does
+    "optionSet": _PLUMBING,
     "safeMove": _PLUMBING,
     "dataCatalogue": _DATA,
     # 13.0.0: optional helpers a script calls to BUILD the absolute paths

@@ -61,6 +61,9 @@ import subprocess
 import zlib
 import re
 import sys
+import os as _osrc_os, sys as _osrc_sys
+_osrc_sys.path.insert(0, _osrc_os.path.join(_osrc_os.path.dirname(_osrc_os.path.abspath(__file__))))
+from options_source import read_lines, read_text  # the options as declared (14.0.0)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "+shLowLevel")
@@ -178,22 +181,20 @@ def entities():
     out = {}
     for f in sorted(os.listdir(PKG)):
         if f.endswith(".m"):
-            e = parse_one(open(os.path.join(PKG, f), encoding="utf-8",
-                               errors="replace").readlines(), 0)
+            e = parse_one(read_lines(os.path.join(PKG, f)), 0)
             if e:
                 out["shLowLevel." + e["name"]] = e
     for f in ROOT_FUNCS:
         p = os.path.join(ROOT, f)
         if os.path.isfile(p):
-            e = parse_one(open(p, encoding="utf-8",
-                               errors="replace").readlines(), 0)
+            e = parse_one(read_lines(p), 0)
             if e:
                 out[e["name"]] = e
     for cls in CLASSES:
         p = os.path.join(ROOT, cls)
         if not os.path.isfile(p):
             continue
-        lines = open(p, encoding="utf-8", errors="replace").readlines()
+        lines = read_lines(p)
         i, seen = 0, set()
         while i < len(lines):
             mb = re.match(r"^(\s*)methods\b(.*)$", lines[i])
@@ -647,6 +648,10 @@ def raised_identifiers():
                              if not ln.strip().startswith("%"))
             for m in IDLIT.finditer(code):
                 (prefix if m.group(2) else whole).add(m.group(1))
+    if os.path.isfile(os.path.join(PKG, "private", "optionsEngine.m")):
+        # 14.0.0: the options engine raises shLowLevel:options:<kind> under the prefix the
+        # entry hands it (ci-admin docs/OPTIONS_STANDARD.md)
+        prefix.add("shLowLevel:options:")
     return whole, prefix
 
 

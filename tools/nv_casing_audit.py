@@ -48,6 +48,9 @@ import os
 import re
 import sys
 import collections
+import os as _osrc_os, sys as _osrc_sys
+_osrc_sys.path.insert(0, _osrc_os.path.join(_osrc_os.path.dirname(_osrc_os.path.abspath(__file__))))
+from options_source import read_lines, read_text  # the options as declared (14.0.0)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP_DIRS = {".git", "html", "docs", "test_data"}
@@ -208,8 +211,7 @@ def walk(root):
                 continue
             full = os.path.join(dirpath, fn)
             rel = os.path.relpath(full, root).replace(os.sep, "/")
-            with open(full, encoding="utf-8", errors="replace") as fh:
-                yield rel, fh.read()
+            yield rel, read_text(full)
 
 
 PARSER_USE = re.compile(r"\binputParser\s*[;(]|\badd(?:Parameter|Optional"

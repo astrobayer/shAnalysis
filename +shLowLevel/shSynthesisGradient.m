@@ -1,4 +1,4 @@
-function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, opts)
+function [dq, info] = shSynthesisGradient(C, S, GM, R, latDeg, lonDeg, varargin)
 %SHSYNTHESISGRADIENT North/east/up gradient of any synthesized quantity.
 %
 %   [DQ, INFO] = shLowLevel.shSynthesisGradient(C, S, GM, R, LAT, LON,
@@ -179,23 +179,12 @@ arguments
     R (1,1) double {mustBePositive}
     latDeg (1,:) double {mustBeInRange(latDeg, -90, 90)}
     lonDeg (1,:) double
-    opts.Quantity (1,1) string = "geoid"
-    opts.kn double = []
-    opts.hn double = []
-    opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 0
-    opts.Nmax (1,1) double = NaN
-    opts.Height (1,1) double {mustBeNonnegative} = 0
-    opts.Surface (1,1) string {mustBeMember(opts.Surface, ["sphere", "ellipsoid"])} = "sphere"
-    opts.SemiMajorAxis (1,1) double {mustBePositive} = 6378137
-    opts.Flattening (1,1) double {mustBeNonnegative, mustBeLessThan(opts.Flattening, 1)} = 1/298.257223563
-    opts.RhoEarth (1,1) double = 5517
-    opts.RhoWater (1,1) double = 1000
-    opts.Mode (1,1) string {mustBeMember(opts.Mode, ["grid", "points"])} = "grid"
-    opts.Units (1,1) string ...
-        {mustBeMember(opts.Units, ["perMeter", "perRadian"])} = "perMeter"
-    opts.MaxMemGB (1,1) double {mustBePositive} = 4
 end
-
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("shSynthesisGradient", ["kn" "hn"], varargin);
+data = dataArguments_shSynthesisGradient(dataPairs{:});
 assert(isequal(size(C), size(S)) && size(C, 1) == size(C, 2), ...
     'shLowLevel:shSynthesisGradient:badInput', 'C and S must be equally sized square matrices.');
 nmax = opts.Nmax;
@@ -221,7 +210,7 @@ else
     hK = opts.Height;
 end
 [f, radialExp] = shLowLevel.kernelFactors(char(opts.Quantity), nmax, GM, R, ...
-    kn = opts.kn, hn = opts.hn, Height = hK, ...
+    kn = data.kn, hn = data.hn, Height = hK, ...
     RhoEarth = opts.RhoEarth, RhoWater = opts.RhoWater);
 if opts.Nmin > 0
     f(1:min(opts.Nmin, N1)) = 0;
@@ -341,4 +330,12 @@ info = struct('quantity', opts.Quantity, 'units', opts.Units, 'r', r, ...
     'surface', opts.Surface, ...
     'nmin', opts.Nmin, 'nmax', nmax, 'hasUp', hasUp, ...
     'lat', latDeg(:)', 'latType', "geocentric", 'lon', lonDeg(:)');
+end
+
+function data = dataArguments_shSynthesisGradient(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
+end
 end

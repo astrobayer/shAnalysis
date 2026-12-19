@@ -271,7 +271,7 @@ methods
             lbl + " sin", 6 + 2*k);
     end
 
-    function [A, lat, lon, phase] = amplitudeMap(obj, which, latDeg, lonDeg, opts)
+    function [A, lat, lon, phase] = amplitudeMap(obj, which, latDeg, lonDeg, varargin)
         %AMPLITUDEMAP Pointwise seasonal amplitude (and phase) map.
         %   [A, LAT, LON, PHASE] = clim.amplitudeMap(WHICH, LATDEG, LONDEG)
         %   [A, LAT, LON, PHASE] = clim.amplitudeMap(..., Quantity = Q, kn = KN)
@@ -308,9 +308,13 @@ methods
             which (1,1)   % "annual" | "semiannual" | integer k (extra period)
             latDeg (1,:) double
             lonDeg (1,:) double
-            opts.Quantity (1,1) string = "geoid"
-            opts.kn double = []
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shClimatology_amplitudeMap", ["kn"], varargin);
+        data = dataArguments_shClimatology_amplitudeMap(dataPairs{:});
         if isnumeric(which)
             [gc, gs] = obj.periodic(which);
         elseif string(which) == "annual"
@@ -322,7 +326,7 @@ methods
                 'which must be "annual", "semiannual" or an extra-period index.');
         end
         args = {latDeg, lonDeg, 'Quantity', opts.Quantity};
-        if ~isempty(opts.kn), args = [args, {'kn', opts.kn}]; end
+        if ~isempty(data.kn), args = [args, {'kn', data.kn}]; end
         [fc, lat, lon] = gc.synthesis(args{:});
         fs = gs.synthesis(args{:});
         A = sqrt(fc.^2 + fs.^2);
@@ -357,7 +361,7 @@ methods
 end
 
 methods (Static)
-    function obj = fromCoef(coef, t0, series, opts)
+    function obj = fromCoef(coef, t0, series, varargin)
         %FROMCOEF Build from shLowLevel.fitDeterministicModel output (internal).
         %   OBJ = shClimatology.fromCoef(COEF, T0, SERIES, Periods=[],
         %   CoefSigma=[]) with COEF (6+2K) x (2*Nc) over the flattened
@@ -384,9 +388,13 @@ methods (Static)
             coef double
             t0 (1,1) double
             series (1,1) shSeries
-            opts.Periods (1,:) double = double.empty(1,0)
-            opts.CoefSigma double = []
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+            "shClimatology_fromCoef", ["CoefSigma"], varargin);
+        data = dataArguments_shClimatology_fromCoef(dataPairs{:});
         K = numel(opts.Periods);
         assert(size(coef,1) == 6 + 2*K, 'shClimatology:fromCoef:badInput', ...
             'coef must have %d rows for %d extra periods.', 6+2*K, K);
@@ -411,7 +419,7 @@ methods (Static)
                 obj.extraSinS(:,:,k) = reshape(coef(rs, Nc+1:end), n1, n1);
             end
         end
-        obj.coefSigma = opts.CoefSigma;
+        obj.coefSigma = data.CoefSigma;
         obj.history = [series.history; ...
             sprintf("climatology fitted (t0=%.4f, T=%d epochs, %d extra periods)", ...
                 t0, series.nEpochs, K)];
@@ -433,5 +441,19 @@ methods (Access = private)
         end
         g = shCoefficients(C, S, args{:});
     end
+end
+end
+
+function data = dataArguments_shClimatology_amplitudeMap(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+end
+end
+
+function data = dataArguments_shClimatology_fromCoef(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CoefSigma double = []
 end
 end

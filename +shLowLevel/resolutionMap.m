@@ -1,4 +1,4 @@
-function res = resolutionMap(op, t, latDeg, lonDeg, opts)
+function res = resolutionMap(op, t, latDeg, lonDeg, varargin)
 %RESOLUTIONMAP Filter-kernel half-widths: per-point, per-azimuth resolution.
 %
 %   RES = shLowLevel.resolutionMap(OP, T, LATDEG, LONDEG) evaluates, for each
@@ -49,12 +49,11 @@ arguments
     t (1,1) double {mustBeInteger, mustBePositive}
     latDeg (:,1) double
     lonDeg (:,1) double
-    opts.NAz (1,1) double = 8
-    opts.PsiMax (1,1) double = 20
-    opts.NPsi (1,1) double = 120
-    opts.RadiusKm (1,1) double {mustBePositive} = 6371
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("resolutionMap", string.empty, varargin);
 idx = op.idx;
 R   = opts.RadiusKm;
 az  = (0:opts.NAz-1) * (360/opts.NAz);

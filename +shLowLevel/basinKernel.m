@@ -1,4 +1,4 @@
-function [b, info] = basinKernel(idx, region, opts)
+function [b, info] = basinKernel(idx, region, varargin)
 %BASINKERNEL Band-limited basin kernel(s) from a region definition.
 %
 %   [B, INFO] = shLowLevel.basinKernel(IDX, REGION) builds the SH coefficient
@@ -50,11 +50,11 @@ function [b, info] = basinKernel(idx, region, opts)
 arguments
     idx (1,1) struct
     region
-    opts.BufferKm (1,1) double = 0
-    opts.TaperKm (1,1) double {mustBeNonnegative} = 0
-    opts.R (1,1) double = 6378136.3
-    opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("basinKernel", string.empty, varargin);
 [mask, ~] = shLowLevel.evalMask(idx, region, BufferKm = opts.BufferKm, ...
     R = opts.R, OverSample = opts.OverSample);
 [Y, w] = shLowLevel.synthesisMatrix(idx, ...

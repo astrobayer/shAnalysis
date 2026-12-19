@@ -2416,7 +2416,7 @@ verifyEqual(tc, regexprep(g, '^.*[\\/]', ''), nm);
 verifyEmpty(tc, dir(fullfile(char(dst), 'GSM-2_*.gfc')), ...
     'a single file the new archive holds was kept');
 verifyError(tc, @() shLowLevel.downloadData("icgem", row, o{:}, ...
-    Update = "yes"), 'shLowLevel:downloadData:badUpdate');
+    Update = "yes"), 'shLowLevel:options:badValue');
 end
 
 function testDownloadICGEMSeriesByName(tc)

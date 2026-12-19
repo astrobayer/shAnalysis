@@ -1,4 +1,4 @@
-function h = plotSHSpectrum(specs, opts)
+function h = plotSHSpectrum(specs, varargin)
 %PLOTSHSPECTRUM Degree-amplitude spectrum plot (linear x, log y).
 %
 %   PLOTSHSPECTRUM(SPEC) plots SPEC.degree vs SPEC.degAmplitude (from
@@ -61,19 +61,15 @@ function h = plotSHSpectrum(specs, opts)
 
 arguments
     specs
-    opts.Names = {}
-    opts.Units = 'mm'
     % '' is the sentinel for "not supplied": an arguments block has no
     % equivalent of inputParser's UsingDefaults, and Field is a legacy
     % override that only applies when the caller names it explicitly.
-    opts.Field = ''
-    opts.Ax = []
-    opts.Kaula = []
-    opts.MarkCrossover = false
-    opts.Quantity = 'amplitude'
 end
-% one spectrum or many: normalise AFTER the arguments block, which must
-% be the first statement in the function
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("plotSHSpectrum", ["Names" "Ax"], varargin);
+data = dataArguments_plotSHSpectrum(dataPairs{:});
 if isstruct(specs)
     % a struct array is several spectra, as a cell array is (v5.23.4:
     % it was wrapped as ONE cell and failed on s.(field) * scale)
@@ -81,7 +77,7 @@ if isstruct(specs)
 elseif ~iscell(specs)
     specs = {specs};
 end
-names = opts.Names;
+names = data.Names;
 units = opts.Units;
 if ~((ischar(units) && isrow(units)) || (isstring(units) && isscalar(units))) ...
         || ~any(strcmpi(units, ["mm", "m"]))
@@ -90,14 +86,14 @@ if ~((ischar(units) && isrow(units)) || (isstring(units) && isscalar(units))) ..
 end
 field = opts.Field;
 
-if isempty(opts.Ax)
+if isempty(data.Ax)
     % MATLAB convention (like plot/imagesc): render into the CURRENT axes,
     % creating a figure only if none exists. Unconditional 'figure' broke
     % subplot workflows: demo figure 2 prepared subplot(1,2,1), triangle
     % opened a fresh window, and the prepared axes stayed empty (v2.2.2).
     ax = gca;
 else
-    ax = opts.Ax;
+    ax = data.Ax;
 end
 
 % ---- quantity/domain resolution (v2.4.1)
@@ -212,4 +208,12 @@ end
 title(ax, 'Spectral (degree-domain) analysis');
 hold(ax, 'off');
 
+end
+
+function data = dataArguments_plotSHSpectrum(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Names = {}
+    data.Ax = []
+end
 end

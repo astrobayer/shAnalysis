@@ -1,4 +1,4 @@
-function [circ, noiseR, info] = eofSeparate(resid, w, opts)
+function [circ, noiseR, info] = eofSeparate(resid, w, varargin)
 %EOFSEPARATE Separate coherent modes from noise in a residual stack.
 %
 %   [CIRC, NOISER, INFO] = shLowLevel.eofSeparate(RESID, W) splits a
@@ -68,9 +68,11 @@ function [circ, noiseR, info] = eofSeparate(resid, w, opts)
 arguments
     resid (:,:) double
     w (:,1) double {mustBePositive, mustBeFinite}
-    opts.NKeep double {mustBeScalarOrEmpty} = []
-    opts.MaxModes (1,1) double {mustBePositive, mustBeInteger} = 10
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("eofSeparate", string.empty, varargin);
 [Q, T] = size(resid);
 if numel(w) ~= Q
     error('shLowLevel:eofSeparate:badSize', ...

@@ -1,4 +1,4 @@
-function out = makeTutorials(opts)
+function out = makeTutorials(varargin)
 %MAKETUTORIALS Generate Live Script tutorials from the demo registry.
 %
 %   OUT = shLowLevel.makeTutorials() writes one tutorial per demo case
@@ -56,12 +56,10 @@ function out = makeTutorials(opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-08-11 (v3.8.0).
-arguments
-    opts.Dest (1,1) string = ""
-    opts.Cases (1,:) string = "all"
-    opts.Convert (1,1) logical = true
-    opts.Quiet (1,1) logical = false
+arguments (Repeating)
+    varargin
 end
+opts = shLowLevel.internal.optionsEntry("makeTutorials", string.empty, varargin);
 v = shLowLevel.version();
 dest = opts.Dest;
 if strlength(dest) == 0

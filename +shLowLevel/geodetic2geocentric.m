@@ -1,4 +1,4 @@
-function latGC = geodetic2geocentric(latGD, opts)
+function latGC = geodetic2geocentric(latGD, varargin)
 %GEODETIC2GEOCENTRIC Convert geodetic to geocentric latitude.
 %
 %   LATGC = shLowLevel.geodetic2geocentric(LATGD) converts geodetic (ellipsoidal)
@@ -22,8 +22,11 @@ function latGC = geodetic2geocentric(latGD, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
     latGD double
-    opts.Flattening (1,1) double {mustBePositive} = 1/298.257223563
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("geodetic2geocentric", string.empty, varargin);
 latGC = atand((1 - opts.Flattening)^2 .* tand(latGD));
 pole = abs(abs(latGD) - 90) < 1e-12;
 latGC(pole) = latGD(pole);                       % tand(90) guard

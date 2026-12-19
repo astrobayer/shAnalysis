@@ -1,4 +1,4 @@
-function [p, source] = dataLocation(name, opts)
+function [p, source] = dataLocation(name, varargin)
 %DATALOCATION Where a product is in a data pool, by its name in the pool layout.
 %
 %   P = shLowLevel.dataLocation(NAME) is an OPTIONAL helper
@@ -63,8 +63,11 @@ function [p, source] = dataLocation(name, opts)
 arguments
     name (1,1) string {mustBeMember(name, ["SeriesFolder", "MasconFile", ...
         "GravisFolder", "DDKFolder"])}
-    opts.DataPool (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("dataLocation", string.empty, varargin);
 switch name
     case "SeriesFolder", sub = ["series", "itsg"];
     case "MasconFile",   sub = "mascon";

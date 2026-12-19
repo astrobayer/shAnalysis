@@ -1,4 +1,4 @@
-function [d1, info] = estimateDegree1(ts, ocean, opts)
+function [d1, info] = estimateDegree1(ts, ocean, varargin)
 %ESTIMATEDEGREE1 Geocentre coefficients from GRACE itself (Swenson et al. 2008).
 %
 %   [D1, INFO] = shLowLevel.estimateDegree1(TS, OCEAN) estimates the
@@ -137,13 +137,14 @@ function [d1, info] = estimateDegree1(ts, ocean, opts)
 arguments
     ts (1,1) shSeries
     ocean
-    opts.kn double = []
-    opts.OceanModel double = []
-    opts.LatDeg (1,:) double = -89:2:89
-    opts.LonDeg (1,:) double = 0:2:358
-    opts.Nmax (1,1) double = NaN
 end
-assert(~isempty(opts.kn), 'shLowLevel:estimateDegree1:noLoveNumbers', ...
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "estimateDegree1", ["kn" "OceanModel"], varargin);
+data = dataArguments_estimateDegree1(dataPairs{:});
+assert(~isempty(data.kn), 'shLowLevel:estimateDegree1:noLoveNumbers', ...
     ['Love numbers are required: kn = ... . The degree-1 value is ' ...
      'frame dependent (CE/CF/CM) and this toolbox never assumes one. ' ...
      'See shLowLevel.readLoveNumbers for the frame conversion.']);
@@ -165,7 +166,7 @@ assert(any(isOc(:)), 'shLowLevel:estimateDegree1:emptyOcean', ...
     'The ocean mask selects no points.');
 
 T = ts.nEpochs;
-mdl = opts.OceanModel;
+mdl = data.OceanModel;
 hasModel = ~isempty(mdl);
 if hasModel
     if ismatrix(mdl)
@@ -181,7 +182,7 @@ if hasModel
 end
 
 % the three degree-1 surface-mass patterns, in EWH metres
-B = degree1Basis(lat, lon, opts.kn, ts.R);
+B = degree1Basis(lat, lon, data.kn, ts.R);
 w = cosd(LA);
 % A CONSTANT column goes with the three patterns. The ocean residual
 % generally contains a degree-0 (total mass) component - the observed
@@ -205,7 +206,7 @@ C10 = zeros(T, 1); C11 = zeros(T, 1); S11 = zeros(T, 1);
 cnd = zeros(T, 1); rms = zeros(T, 1);
 for k = 1:T
     g = ts.at(k);
-    obs = g.synthesis(lat, lon, Quantity = "ewh", kn = opts.kn, ...
+    obs = g.synthesis(lat, lon, Quantity = "ewh", kn = data.kn, ...
         Nmin = 2, Nmax = nmax);
     if hasModel
         d = mdl(:, :, k) - obs;
@@ -275,4 +276,12 @@ P11 = sqrt(3) * sin(th);
 B = {kf * P10 .* ones(size(lam)), ...
      kf * P11 .* cos(lam), ...
      kf * P11 .* sin(lam)};
+end
+
+function data = dataArguments_estimateDegree1(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.OceanModel double = []
+end
 end

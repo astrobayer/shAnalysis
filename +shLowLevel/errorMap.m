@@ -1,4 +1,4 @@
-function [sig, latDeg, lonDeg] = errorMap(M, idx, latDeg, lonDeg, opts)
+function [sig, latDeg, lonDeg] = errorMap(M, idx, latDeg, lonDeg, varargin)
 %ERRORMAP Analytic formal-error maps from a full coefficient covariance.
 %
 %   [SIG, LAT, LON] = shLowLevel.errorMap(M, IDX, LAT, LON, Quantity="ewh",
@@ -33,13 +33,12 @@ arguments
     idx (1,1) struct
     latDeg (1,:) double
     lonDeg (1,:) double
-    opts.Quantity (1,1) string = "geoid"
-    opts.kn double = []
-    opts.hn double = []
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.Height (1,1) double = 0
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("errorMap", ["kn" "hn"], varargin);
+data = dataArguments_errorMap(dataPairs{:});
 P = idx.P;
 assert(isequal(size(M), [P P]), 'shLowLevel:errorMap:badSize', ...
     'M must be P x P for the supplied idx (P = %d).', P);
@@ -53,7 +52,7 @@ if flag ~= 0
 end
 nmax = idx.Lmax;
 kernel = shLowLevel.kernelFactors(opts.Quantity, nmax, opts.GM, opts.R, ...
-    kn = opts.kn, hn = opts.hn, Height = opts.Height);
+    kn = data.kn, hn = data.hn, Height = opts.Height);
 latRad = deg2rad(latDeg(:)');
 lonRad = deg2rad(lonDeg(:)');
 nlat = numel(latRad); nlon = numel(lonRad);
@@ -71,5 +70,13 @@ for k = 1:nlat
     A(isC, :) = base(isC) .* cosML(idx.m(isC) + 1, :);
     A(~isC, :) = base(~isC) .* sinML(idx.m(~isC) + 1, :);
     sig(k, :) = sqrt(sum((L' * A).^2, 1));
+end
+end
+
+function data = dataArguments_errorMap(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.hn double = []
 end
 end

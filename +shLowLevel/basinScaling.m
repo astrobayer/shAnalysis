@@ -1,4 +1,4 @@
-function [k, info] = basinScaling(op, b, tsModel, opts)
+function [k, info] = basinScaling(op, b, tsModel, varargin)
 %BASINSCALING Leakage/attenuation scaling factors by forward modelling.
 %
 %   [K, INFO] = shLowLevel.basinScaling(OP, B, TSMODEL) estimates the classic
@@ -71,26 +71,28 @@ arguments
     op
     b (:,1) double
     tsModel (1,1) shSeries
-    opts.Idx struct = struct()
-    opts.TYears (1,:) double = []
-    opts.PerMonth (1,1) logical = false
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("basinScaling", ["Idx"], varargin);
+data = dataArguments_basinScaling(dataPairs{:});
 if isstruct(op) && isfield(op, 'idx')
     idx = op.idx; tY = op.tYears;
     applyOp = @(x, t) shLowLevel.opApply(op, x, t);
 elseif isnumeric(op)
-    assert(isfield(opts.Idx, 'P') && ~isempty(opts.TYears), ...
+    assert(isfield(data.Idx, 'P') && ~isempty(opts.TYears), ...
         'shLowLevel:basinScaling:needIdx', ...
         'Matrix operators need Idx= and TYears=.');
-    idx = opts.Idx; tY = opts.TYears;
+    idx = data.Idx; tY = opts.TYears;
     assert(isequal(size(op), [idx.P idx.P]), 'shLowLevel:basinScaling:badOp', ...
         'Matrix operator must be P x P.');
     applyOp = @(x, t) op * x;
 elseif isa(op, 'function_handle')
-    assert(isfield(opts.Idx, 'P') && ~isempty(opts.TYears), ...
+    assert(isfield(data.Idx, 'P') && ~isempty(opts.TYears), ...
         'shLowLevel:basinScaling:needIdx', ...
         'Handle operators need Idx= and TYears=.');
-    idx = opts.Idx; tY = opts.TYears;
+    idx = data.Idx; tY = opts.TYears;
     applyOp = op;
 else
     error('shLowLevel:basinScaling:badOp', ...
@@ -125,5 +127,12 @@ info = struct('sigmaK', sigmaK, 'matched', matched, ...
     'aTrue', aTrue, 'aFilt', aFilt, 'nMatched', nnz(matched));
 if opts.PerMonth
     info.kMonthly = aTrue ./ aFilt;
+end
+end
+
+function data = dataArguments_basinScaling(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Idx struct = struct()
 end
 end

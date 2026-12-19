@@ -190,6 +190,12 @@ def documented_in(src):
 # chain is not bounded by a class file. A private helper reached by two
 # public files must have its identifiers owned by both, which the owner
 # rule then refuses: shared helpers raise nothing (insideToolbox, normPath).
+# The options standard's files (ci-admin docs/OPTIONS_STANDARD.md): the engine is carried
+# word for word and raises <toolbox>:options:* under a prefix it is handed, and the schema
+# file's validators only give the engine a message. Neither owns an identifier here.
+OPTIONS_FILES = {"optionsEngine.m", "optionsSchemas.m"}
+
+
 def private_graph(pkg=None):
     """{private name: (code, {private names it calls})}."""
     pkg = PKG if pkg is None else pkg
@@ -197,7 +203,7 @@ def private_graph(pkg=None):
     codes = {}
     if os.path.isdir(priv):
         for f in sorted(os.listdir(priv)):
-            if f.endswith(".m"):
+            if f.endswith(".m") and f not in OPTIONS_FILES:
                 codes[f[:-2]] = code_of(os.path.join(priv, f))[1]
     return {n: (c, calls_of(c, codes, n)) for n, c in codes.items()}
 
@@ -349,6 +355,9 @@ def raisable():
             for fn in parse_class(path):
                 ids |= fn["raises"]
     prefixes |= (lits - ids)
+    if os.path.isfile(os.path.join(PKG, "private", "optionsEngine.m")):
+        # the engine raises shLowLevel:options:<kind> under the prefix the entry hands it
+        prefixes.add("shLowLevel:options")
     return ids, prefixes
 
 
@@ -380,7 +389,7 @@ def toolbox_raised():
     priv = os.path.join(PKG, "private")
     if os.path.isdir(priv):
         sources += [os.path.join(priv, f) for f in sorted(os.listdir(priv))
-                    if f.endswith(".m")]
+                    if f.endswith(".m") and f not in OPTIONS_FILES]
     for path in sources:
         if os.path.isfile(path):
             ids |= raised_in(code_of(path)[1])[0]
@@ -555,6 +564,11 @@ def main(argv=None):
         for i in sorted(doc - ids):
             # a documented id under a runtime-built prefix is exactly what
             # that prefix asks for; it cannot be matched to a raise site
+            # the options engine raises shLowLevel:options:<kind> for a function that
+            # takes its options through it (ci-admin docs/OPTIONS_STANDARD.md)
+            if i.startswith("shLowLevel:options:") and ("internal.optionsEntry(" in code
+                                                      or stem == "optionSet"):
+                continue
             if not any(i.startswith(pre) for pre in prefixes):
                 probs.append("%s.m documents %s but never raises it"
                              % (stem, i))

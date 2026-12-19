@@ -1,4 +1,4 @@
-function [files, info] = downloadData(product, selection, opts)
+function [files, info] = downloadData(product, varargin)
 %DOWNLOADDATA Download or update GRACE/GRACE-FO data in the data pool.
 %
 %   The one function of shAnalysis that touches the network (v9.1.0).
@@ -470,8 +470,8 @@ function [files, info] = downloadData(product, selection, opts)
 %         v12.2.0: listed on none of their pages)
 %     shLowLevel:downloadData:tooManyFailures
 %         warning - "gax": MaxFailures reached, the product stopped
-%     shLowLevel:downloadData:badUpdate
-%         Update is not false, true or "new"
+%     shLowLevel:options:badValue
+%         Update is not false, true or "new" (the options engine; since 14.0.0)
 %     shLowLevel:downloadData:badGravISItem
 %         "gravis": an item other than aux, basins, tws, obp, ais, gis
 %     shLowLevel:downloadData:noGravISFiles
@@ -526,35 +526,16 @@ arguments
     product (1,1) string {mustBeMember(product, ...
         ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers", ...
         "mascon", "all"])}
-    selection = []
-    opts.List (1,1) logical = false
-    opts.Check (1,1) logical = false
-    opts.Dest (1,1) string = ""
-    opts.DataPool (1,1) string = ""
-    opts.Update (1,1) {mustBeUpdate} = false
-    opts.Quiet (1,1) logical = false
-    opts.Timeout (1,1) double = NaN
-    opts.Proxy (1,1) string = ""
-    opts.BaseURL (1,1) string = ""
-    opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
-    opts.BaseDelay (1,1) double {mustBePositive}
-    opts.Nmax (1,1) double = NaN
-    opts.Daily (1,1) logical = false
-    opts.Product (1,:) string {mustBeNonempty, mustBeMember(opts.Product, ...
-        ["monthly", "daily", "sinex", "background", "all"])} = "monthly"
-    opts.Release (1,1) string = ""
-    opts.TN14 (1,1) logical = true
-    opts.Mode (1,1) string {mustBeMember(opts.Mode, ...
-        ["auto", "archive", "files"])} = "auto"
-    opts.Files (1,1) string = "*.gfc*"
-    opts.Catalogue table = table()
-    opts.FileList table = table()
-    opts.PauseSec (1,1) double = NaN
-    opts.RateLimitRetries (1,1) double {mustBeInteger, mustBeNonnegative} = 3
-    opts.MaxFailures (1,1) double {mustBePositive} = 5
-    opts.GAXSeries (1,:) string = ["01_GRACE/GFZ/GFZ Release 06", ...
-        "01_GRACE/GFZ/GFZ Release 06.3 (GFO)"]
-    opts.Pause
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+    "downloadData", ["Catalogue" "FileList" "Pause"], varargin, 1);
+selection = leadingArguments_downloadData(leading{:});
+data = dataArguments_downloadData(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 if isfield(opts, 'Pause')
     error('shLowLevel:downloadData:removedName', ...
@@ -1040,13 +1021,18 @@ tf = (isstring(v) && all(strlength(v) == 0)) || (islogical(v) && ~any(v)) ...
     || (istable(v) && isempty(v));
 end
 
-function mustBeUpdate(v)
-%MUSTBEUPDATE Update is false, true or "new".
-ok = (islogical(v) || isnumeric(v)) && isscalar(v) && any(v == [0 1]);
-ok = ok || ((isstring(v) && isscalar(v)) || (ischar(v) && isrow(v))) ...
-    && strcmpi(string(v), "new");
-if ~ok
-    error('shLowLevel:downloadData:badUpdate', ...
-        'Update is false, true or "new".');
+function selection = leadingArguments_downloadData(selection)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    selection = []
+end
+end
+
+function data = dataArguments_downloadData(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Catalogue table = table()
+    data.FileList table = table()
+    data.Pause
 end
 end

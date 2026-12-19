@@ -1,4 +1,4 @@
-function h = taylorDiagram(refStd, stds, corrs, opts)
+function h = taylorDiagram(refStd, stds, corrs, varargin)
 %TAYLORDIAGRAM Taylor diagram (std / correlation / centered RMSD).
 %
 %   H = shLowLevel.taylorDiagram(REFSTD, STDS, CORRS) draws the standard
@@ -40,11 +40,12 @@ arguments
     refStd (1,1) double {mustBePositive}
     stds (1,:) double
     corrs (1,:) double
-    opts.Labels string = strings(1, 0)
-    opts.Title (1,1) string = "Taylor diagram"
-    opts.Normalize (1,1) logical = false
-    opts.Ax = []
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("taylorDiagram", ["Ax"], varargin);
+data = dataArguments_taylorDiagram(dataPairs{:});
 if numel(stds) ~= numel(corrs)
     error('shLowLevel:taylorDiagram:sizeMismatch', ...
         'STDS and CORRS must have the same length.');
@@ -52,7 +53,7 @@ end
 s = stds; r0 = refStd;
 if opts.Normalize, s = s / refStd; r0 = 1; end
 rmax = 1.35 * max([r0, s(:)']);
-if isempty(opts.Ax), h = gca; else, h = opts.Ax; end
+if isempty(data.Ax), h = gca; else, h = data.Ax; end
 hold(h, 'on'); axis(h, 'equal');
 % std arcs
 th = linspace(0, pi/2, 90);
@@ -88,4 +89,11 @@ xlim(h, [0 1.12*rmax]); ylim(h, [0 1.12*rmax]);
 xlabel(h, 'standard deviation'); title(h, opts.Title);
 text(h, 0.72*rmax, 1.05*rmax, 'correlation', 'FontSize', 8);
 hold(h, 'off');
+end
+
+function data = dataArguments_taylorDiagram(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ax = []
+end
 end

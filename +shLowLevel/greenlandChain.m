@@ -1,4 +1,4 @@
-function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
+function [gt, rep] = greenlandChain(folder, varargin)
 %GREENLANDCHAIN The validated GravIS Greenland ice-trend chain, one call.
 %
 %   [GT, REP] = shLowLevel.greenlandChain(FOLDER, GRAVISFOLDER, kn=KN)
@@ -87,25 +87,17 @@ function [gt, rep] = greenlandChain(folder, gravisFolder, opts)
 %   2026-08-12 (v3.8.8).
 arguments
     folder (1,1) string
-    gravisFolder (1,1) string = ""
-    opts.kn double = []
-    opts.BasinFile (1,1) string = "basins_GIS.json"
-    opts.NeighbourBoxes double = [60 84 232 300; 63 67 335 347; 76 81 10 34]
-    opts.GIAFile (1,1) string = "GRAVIS-2B_COSTG_0200_GIA_ICE-6G_D_VM5a_0001.gz"
-    opts.Filter (1,1) string = "gauss445"
-    opts.SpanEnd (1,1) double = 2023.099
-    opts.GridStep (1,1) double {mustBePositive} = 1
-    opts.NoiseLevel (1,1) double = NaN
-    opts.OceanMask = []
-    opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 400
-    opts.TrendGrid = []
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.Quiet (1,1) logical = false
-    opts.GravisFolder (1,1) string = ""
 end
-% GravisFolder= is the positional GRAVISFOLDER by name (D-001, v10.6.0);
-% the engine takes the folder positionally, so the option leaves OPTS
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
+    "greenlandChain", ["kn" "OceanMask" "TrendGrid"], varargin, 1);
+gravisFolder = leadingArguments_greenlandChain(leading{:});
+data = dataArguments_greenlandChain(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
+end
 if strlength(opts.GravisFolder) > 0
     if strlength(gravisFolder) > 0 && gravisFolder ~= opts.GravisFolder
         error('shLowLevel:greenlandChain:twoGravisFolders', ...
@@ -116,4 +108,20 @@ if strlength(opts.GravisFolder) > 0
 end
 opts = rmfield(opts, 'GravisFolder');
 [gt, rep] = shLowLevel.gravisRegionChain("greenland", folder, gravisFolder, opts);
+end
+
+function gravisFolder = leadingArguments_greenlandChain(gravisFolder)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    gravisFolder (1,1) string = ""
+end
+end
+
+function data = dataArguments_greenlandChain(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double = []
+    data.OceanMask = []
+    data.TrendGrid = []
+end
 end

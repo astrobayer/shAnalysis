@@ -1,4 +1,4 @@
-function [pool, source] = dataPool(opts)
+function [pool, source] = dataPool(varargin)
 %DATAPOOL The data-pool root: the DataPool argument, else the variable DATAPOOL.
 %
 %   P = shLowLevel.dataPool() is an OPTIONAL helper for scripts and for
@@ -51,10 +51,10 @@ function [pool, source] = dataPool(opts)
 %   2026-11-28 (v7.0.0); the old variable removed 2026-11-30 (v9.0.0);
 %   the preference removed, absolute paths only, by Claude (Fable 5.2),
 %   2026-12-11 14:40 UTC (v13.0.0).
-arguments
-    opts.DataPool (1,1) string = ""
-    opts.Probe (1,1) logical = false
+arguments (Repeating)
+    varargin
 end
+opts = shLowLevel.internal.optionsEntry("dataPool", string.empty, varargin);
 pool = ""; source = "";
 if strlength(opts.DataPool) > 0
     pool = opts.DataPool; source = "argument";

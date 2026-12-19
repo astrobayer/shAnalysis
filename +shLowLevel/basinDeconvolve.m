@@ -1,4 +1,4 @@
-function [avgHat, out] = basinDeconvolve(B, op, opts)
+function [avgHat, out] = basinDeconvolve(B, op, varargin)
 %BASINDECONVOLVE Unbiased basin averages by exact operator deconvolution.
 %   [avgHat, out] = shLowLevel.basinDeconvolve(B, op) removes filter attenuation
 %   and inter-basin leakage from basin averages, exploiting that W_t is a
@@ -77,9 +77,11 @@ function [avgHat, out] = basinDeconvolve(B, op, opts)
 arguments
     B double
     op (1,1) struct
-    opts.Ridge (1,1) double {mustBeNonnegative} = 0
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("basinDeconvolve", string.empty, varargin);
 K = size(B, 2);
 T = numel(op.tYears);
 BtB  = B' * B;

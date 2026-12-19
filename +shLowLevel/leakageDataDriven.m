@@ -1,4 +1,4 @@
-function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, opts)
+function [fHat, info] = leakageDataDriven(gridSeries, latDeg, lonDeg, varargin)
 %LEAKAGEDATADRIVEN Model-free leakage/damage correction of a catchment mean.
 %   FHAT = shLowLevel.leakageDataDriven(GRIDSERIES, LATDEG, LONDEG,
 %   Mask = R, Filter = F) repairs the catchment average of a FILTERED
@@ -217,16 +217,12 @@ arguments
     gridSeries double
     latDeg double
     lonDeg double
-    opts.Mask double = []
-    opts.Filter = "gauss300"
-    opts.Nmax (1,1) double = NaN
-    opts.Variant (1,1) string {mustBeMember(opts.Variant, ...
-        ["deviation", "scale"])} = "deviation"
-    opts.GM (1,1) double = 3.986004415e14
-    opts.R (1,1) double = 6378136.3
-    opts.Algorithm (1,1) string ...
-        {mustBeMember(opts.Algorithm, ["auto","operator","chain"])} = "auto"
 end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("leakageDataDriven", ["Mask"], varargin);
+data = dataArguments_leakageDataDriven(dataPairs{:});
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
 nLat = numel(latDeg);
@@ -250,7 +246,7 @@ assert(all(isfinite(gridSeries), 'all'), ...
      'steps are least squares over the whole series and cannot skip an ' ...
      'epoch - fill or drop the gaps first.'], nnz(~isfinite(gridSeries)));
 
-mask = opts.Mask;
+mask = data.Mask;
 assert(~isempty(mask) && isequal(size(mask), [nLat, nLon]), ...
     'shLowLevel:leakageDataDriven:badMask', ...
     'Mask is required and must be nLat x nLon (%d x %d).', nLat, nLon);
@@ -406,4 +402,11 @@ function r = amplitudeRatio(target, source)
 A = [ones(numel(source), 1), source(:)];
 c = A \ target(:);
 r = c(2);
+end
+
+function data = dataArguments_leakageDataDriven(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Mask double = []
+end
 end

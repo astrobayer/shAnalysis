@@ -1,4 +1,4 @@
-function [clim, info] = neqClimatology(neqs, opts)
+function [clim, info] = neqClimatology(neqs, varargin)
 %NEQCLIMATOLOGY Climatology estimated from every month's normal equation.
 %
 %   CLIM = shLowLevel.neqClimatology(NEQS) estimates the six climatology
@@ -109,16 +109,15 @@ function [clim, info] = neqClimatology(neqs, opts)
 %   2026-10-23 (WP9 9b).
 arguments
     neqs
-    opts.Nmax double = []
-    opts.DeviationCov double = []
-    opts.T0 (1,1) double = NaN
-    opts.GM (1,1) double {mustBePositive} = 3.986004415e14
-    opts.R (1,1) double {mustBePositive} = 6378136.3
-    opts.Pattern (1,1) string = "*.snx*"
-    opts.MaxMemGB (1,1) double {mustBePositive} = 8
 end
-
-% ---- the months
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("neqClimatology", ["DeviationCov"], varargin);
+data = dataArguments_neqClimatology(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
+end
 [Ns, bs, ep, idx, opts.Nmax] = readMonths(neqs, opts);
 T = numel(ep);
 if ~isempty(idx)                % an empty list of SINEX files leaves no index
@@ -306,5 +305,12 @@ for p = paths(:).'
     else
         files(end + 1, 1) = p; %#ok<AGROW>
     end
+end
+end
+
+function data = dataArguments_neqClimatology(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.DeviationCov double = []
 end
 end

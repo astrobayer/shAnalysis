@@ -1,4 +1,4 @@
-function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, opts)
+function [S, grid, info] = seaLevelFingerprint(loadRegion, ocean, idx, varargin)
 %SEALEVELFINGERPRINT Elastic sea-level fingerprint (sea-level equation).
 %
 %   [S, GRID, INFO] = shLowLevel.seaLevelFingerprint(LOADREGION, OCEAN, IDX,
@@ -81,15 +81,14 @@ arguments
     loadRegion
     ocean
     idx (1,1) struct
-    opts.kn double
-    opts.hn double
-    opts.LoadValue (1,1) double = 1
-    opts.RhoWater (1,1) double = 1000
-    opts.RhoEarth (1,1) double = 5517
-    opts.R (1,1) double = 6378136.3
-    opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
-    opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 50
-    opts.Tol (1,1) double = 1e-8
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("seaLevelFingerprint", ["kn" "hn"], varargin);
+data = dataArguments_seaLevelFingerprint(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 assert(idx.minDegree == 0, 'shLowLevel:seaLevelFingerprint:badIndex', ...
     'idx must use Nmin = 0 (mass conservation needs degrees 0-1).');
@@ -146,4 +145,12 @@ S2D = reshape(S, numel(grid.lonDeg), numel(grid.latDeg))';
 info = struct('iterations', it, 'dS', dS, 'massResidual', massRes, ...
     'eustatic', eust, 'kappa', kap, 'areaFractionOcean', Aoc, ...
     'S2D', S2D, 'converged', conv);
+end
+
+function data = dataArguments_seaLevelFingerprint(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double
+    data.hn double
+end
 end

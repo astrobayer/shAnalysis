@@ -1,4 +1,4 @@
-function [Xf, op, info] = tvANSFilter(X, tYears, idx, opts)
+function [Xf, op, info] = tvANSFilter(X, tYears, idx, varargin)
 %TVANSFILTER Time-variable anisotropic Wiener filtering of a SH series.
 %
 %   [XF, OP, INFO] = shLowLevel.tvANSFilter(X, TYEARS, IDX) runs the tvANS chain
@@ -134,20 +134,14 @@ arguments
     X double
     tYears (:,1) double
     idx (1,1) struct
-    opts.NoiseCov double = []
-    opts.Constraints double = []
-    opts.SignalMode {mustBeMember(opts.SignalMode, ...
-        {'isotropic','inhomogeneous'})} = 'isotropic'
-    opts.NIterSignal (1,1) double = 3
-    opts.Robust (1,1) logical = false
-    opts.Shrinkage (1,1) double = 0.1
-    opts.VCEMinDegree (1,1) double = round(2/3 * idx.Lmax)
-    opts.VCEBands (1,:) double = []  % order-band edges, e.g. [0 16 33 61]:
                                      % per-band monthly VCE factors
                                      % (block path only, v2.2)
-    opts.Blocks {mustBeMember(opts.Blocks, {'auto','on','off'})} = 'auto'
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("tvANSFilter", string.empty, varargin);
+if isempty(opts.VCEMinDegree), opts.VCEMinDegree = round(2/3 * idx.Lmax); end   % derived from idx
 P = idx.P; T = numel(tYears);
 assert(isequal(size(X), [P T]), 'shLowLevel:tvANSFilter:badSize', ...
     'X must be P x T in idx ordering.');

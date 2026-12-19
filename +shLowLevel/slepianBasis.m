@@ -1,4 +1,4 @@
-function [G, lam, info] = slepianBasis(idx, region, opts)
+function [G, lam, info] = slepianBasis(idx, region, varargin)
 %SLEPIANBASIS Spatially concentrated (Slepian) basis for a region.
 %
 %   [G, LAM, INFO] = shLowLevel.slepianBasis(IDX, REGION) solves the spherical
@@ -64,11 +64,11 @@ function [G, lam, info] = slepianBasis(idx, region, opts)
 arguments
     idx (1,1) struct
     region
-    opts.NKeep double = []
-    opts.BufferKm (1,1) double = 0
-    opts.R (1,1) double = 6378136.3
-    opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("slepianBasis", string.empty, varargin);
 [mask, ~] = shLowLevel.evalMask(idx, region, BufferKm = opts.BufferKm, ...
     R = opts.R, OverSample = opts.OverSample);
 [Y, w] = shLowLevel.synthesisMatrix(idx, ...

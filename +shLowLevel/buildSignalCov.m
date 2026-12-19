@@ -1,4 +1,4 @@
-function [S, info] = buildSignalCov(Xres, noiseCov, idx, opts)
+function [S, info] = buildSignalCov(Xres, noiseCov, idx, varargin)
 %BUILDSIGNALCOV Iterative, data-driven signal covariance.
 %   [S, info] = shLowLevel.buildSignalCov(Xres, noiseCov, idx) estimates the
 %   signal covariance from the residual series itself - no hydrology prior.
@@ -62,12 +62,11 @@ arguments
     Xres double
     noiseCov   % (P,P) double, or block struct from buildNoiseCov(Assemble='blocks')
     idx (1,1) struct
-    opts.Mode {mustBeMember(opts.Mode, {'isotropic','inhomogeneous'})} = 'isotropic'
-    opts.NIter (1,1) double {mustBeInteger, mustBePositive} = 3
-    opts.FloorRel (1,1) double = 1e-8
-    opts.MapSmooth (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("buildSignalCov", string.empty, varargin);
 P = idx.P;
 assert(size(Xres,1) == P, 'shLowLevel:buildSignalCov:sizeMismatch', ...
     'Xres must be P x T.');

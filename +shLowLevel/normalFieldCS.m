@@ -1,4 +1,4 @@
-function [Cn, info] = normalFieldCS(nmax, opts)
+function [Cn, info] = normalFieldCS(nmax, varargin)
 %NORMALFIELDCS Even zonal harmonics of an ellipsoidal normal field.
 %
 %   [CN, INFO] = shLowLevel.normalFieldCS(NMAX, System="WGS84") returns the
@@ -65,19 +65,15 @@ function [Cn, info] = normalFieldCS(nmax, opts)
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5).
 arguments
     nmax (1,1) double {mustBeInteger, mustBeNonnegative}
-    opts.System (1,1) string ...
-        {mustBeMember(opts.System, ["WGS84","GRS80"])} = "WGS84"
-    opts.GM (1,1) double = NaN
-    opts.SemiMajorAxis (1,1) double = NaN
-    opts.Flattening (1,1) double = NaN
-    opts.AngularVelocity (1,1) double = NaN
-    opts.a
-    opts.f
 end
-if isfield(opts, 'a')
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("normalFieldCS", string.empty, varargin);
+if ~isempty(opts.a)
     error('shLowLevel:normalFieldCS:removedName', 'a was removed in 11.0.0; use SemiMajorAxis.');
 end
-if isfield(opts, 'f')
+if ~isempty(opts.f)
     error('shLowLevel:normalFieldCS:removedName', 'f was removed in 11.0.0; use Flattening.');
 end
 switch opts.System

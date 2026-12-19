@@ -1,4 +1,4 @@
-function [up, north, east] = shSynthesisDeformation(C, S, R, latDeg, lonDeg, opts)
+function [up, north, east] = shSynthesisDeformation(C, S, R, latDeg, lonDeg, varargin)
 %SHSYNTHESISDEFORMATION Elastic load deformation: up / north / east.
 %
 %   [UP, NORTH, EAST] = shLowLevel.shSynthesisDeformation(C, S, R, LAT, LON,
@@ -69,11 +69,15 @@ arguments
     R (1,1) double {mustBePositive}
     latDeg (1,:) double
     lonDeg (1,:) double
-    opts.kn double
-    opts.hn double
-    opts.ln double
-    opts.Nmin (1,1) double {mustBeInteger, mustBeNonnegative} = 1
-    opts.Mode (1,1) string {mustBeMember(opts.Mode, ["grid","points"])} = "grid"
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "shSynthesisDeformation", ["kn" "hn" "ln"], varargin);
+data = dataArguments_shSynthesisDeformation(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 n1 = size(C, 1);
 nmax = n1 - 1;
@@ -156,5 +160,14 @@ else
             east(k, :) = (Ae * (-(m .* sinML)) + Be * (m .* cosML)) / cl;
         end
     end
+end
+end
+
+function data = dataArguments_shSynthesisDeformation(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.kn double
+    data.hn double
+    data.ln double
 end
 end

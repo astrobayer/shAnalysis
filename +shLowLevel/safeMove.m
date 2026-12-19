@@ -1,4 +1,4 @@
-function n = safeMove(src, dst, opts)
+function n = safeMove(src, dst, varargin)
 %SAFEMOVE Move a file into place, retrying while a scanner still holds it.
 %
 %   SAFEMOVE(SRC, DST) renames SRC to DST, overwriting DST, and retries
@@ -61,9 +61,11 @@ function n = safeMove(src, dst, opts)
 arguments
     src (1,1) string
     dst (1,1) string
-    opts.Retries (1,1) double {mustBeInteger, mustBeNonnegative} = 5
-    opts.BaseDelay (1,1) double {mustBeNonnegative} = 0.25
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("safeMove", string.empty, varargin);
 if ~isfile(src)
     error('shLowLevel:safeMove:noSource', ...
         'safeMove: source does not exist: %s', src);

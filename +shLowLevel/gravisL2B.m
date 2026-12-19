@@ -1,4 +1,4 @@
-function [ts, rep] = gravisL2B(folder, gravisFolder, opts)
+function [ts, rep] = gravisL2B(folder, varargin)
 %GRAVISL2B Build a GravIS-Level-2B-equivalent series from monthly fields.
 %
 %   [TS, REP] = shLowLevel.gravisL2B(FOLDER, GRAVISFOLDER) reproduces the
@@ -93,21 +93,12 @@ function [ts, rep] = gravisL2B(folder, gravisFolder, opts)
 %   2026-08-12 (v3.8.8).
 arguments
     folder (1,1) string
-    gravisFolder (1,1) string = ""
-    opts.GravisFolder (1,1) string = ""
-    opts.LowDegreeFile (1,1) string = "GRAVIS-2B_COSTG_0200_GRACE+SLR_LOW_DEGREES_0001.dat"
-    opts.GeocenterFile (1,1) string = "GRAVIS-2B_COSTG_0200_GEOCENTER_0001.dat"
-    opts.MeanFile (1,1) string = "GRAVIS-2B_COSTG_0200_MEAN_2002095-2020091_NFIL_0001.gz"
-    opts.GIAFile (1,1) string = ""
-    opts.GIAEpoch (1,1) double = 2011
-    opts.Nmax (1,1) double {mustBeInteger, mustBePositive} = 90
-    opts.Pattern (1,1) string = "GSM-2_*.gfc*"
-    opts.Tolerance (1,1) double {mustBePositive} = 2e-3
-    opts.OnMissing (1,1) string {mustBeMember(opts.OnMissing, ["drop","error"])} = "drop"
-    opts.SpanEnd (1,1) double = Inf
-    opts.Quiet (1,1) logical = false
 end
-% GravisFolder= is the positional GRAVISFOLDER by name (D-001, v10.6.0)
+arguments (Repeating)
+    varargin
+end
+[opts, ~, leading] = shLowLevel.internal.optionsEntry("gravisL2B", string.empty, varargin, 1);
+gravisFolder = leadingArguments_gravisL2B(leading{:});
 if strlength(opts.GravisFolder) > 0
     if strlength(gravisFolder) > 0 && gravisFolder ~= opts.GravisFolder
         error('shLowLevel:gravisL2B:twoGravisFolders', ...
@@ -223,5 +214,12 @@ M = readmatrix(fp, FileType = 'text', CommentStyle = '#');
 if size(M, 2) < ncol
     error('shLowLevel:gravisL2B:badTable', ...
         '%s has %d columns, expected >= %d.', fp, size(M,2), ncol);
+end
+end
+
+function gravisFolder = leadingArguments_gravisL2B(gravisFolder)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    gravisFolder (1,1) string = ""
 end
 end

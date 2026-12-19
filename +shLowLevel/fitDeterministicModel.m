@@ -1,4 +1,4 @@
-function [model, Xres, coef, A, coefSigma, resVar, ar1] = fitDeterministicModel(X, tYears, opts)
+function [model, Xres, coef, A, coefSigma, resVar, ar1] = fitDeterministicModel(X, tYears, varargin)
 %FITDETERMINISTICMODEL Bias/trend/(semi-)annual (+extra periods) per SH coefficient.
 %
 %   [MODEL, XRES, COEF, A, COEFSIGMA, RESVAR, AR1] =
@@ -95,21 +95,21 @@ function [model, Xres, coef, A, coefSigma, resVar, ar1] = fitDeterministicModel(
 arguments
     X double
     tYears (:,1) double
-    opts.Robust (1,1) logical = false
-    opts.HuberK (1,1) double = 1.5
-    opts.MaxIter (1,1) double = 10
-    opts.T0 (1,1) double = NaN
-    opts.Periods (1,:) double {mustBePositive} = double.empty(1,0)
-    opts.Weights (:,1) double = []
-    opts.ARCorrect (1,1) logical = false
-    opts.Breaks (1,:) double = double.empty(1,0)  % hinge epochs (v2.4):
                                      % appends max(0, t - tb) columns -
                                      % continuous piecewise-linear trend.
                                      % NOT passed through climatology
                                      % (fixed schema); use
                                      % shSeries.trendBreaks.
 end
-
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "fitDeterministicModel", ["Weights"], varargin);
+data = dataArguments_fitDeterministicModel(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
+end
 T = numel(tYears);
 assert(size(X,2) == T, 'shLowLevel:fitDeterministicModel:sizeMismatch', ...
     'X must be P x T with T = numel(tYears).');
@@ -269,4 +269,11 @@ for k = 1:ncol
 end
 s2 = rss ./ (nPos - Ni(:)' * G);
 sig = sqrt((K * G) .* s2);
+end
+
+function data = dataArguments_fitDeterministicModel(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Weights (:,1) double = []
+end
 end

@@ -1,4 +1,4 @@
-function W = readDDK(source, opts)
+function W = readDDK(source, varargin)
 %READDDK Load a DDK (Kusche) anisotropic decorrelation filter.
 %
 %   W = shLowLevel.readDDK(SOURCE) loads a DDK filter into the toolbox's
@@ -117,9 +117,11 @@ function W = readDDK(source, opts)
 %   14:40 UTC (v13.0.0).
 arguments
     source
-    opts.Nmax double {mustBeScalarOrEmpty, mustBeNmaxOrNone} = []
-    opts.DDKFolder (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("readDDK", string.empty, varargin);
 if isscalar(opts.Nmax) && isnan(opts.Nmax)
     opts.Nmax = [];                    % NaN: no truncation, like []
 end
@@ -359,11 +361,4 @@ for iblk = 1:nblocks
 end
 assert(idx0 == pval1, 'shLowLevel:readDDK:badBinary', ...
     'Pack vector not fully consumed (%d of %d).', idx0, pval1);
-end
-
-function mustBeNmaxOrNone(nmax)
-%MUSTBENMAXORNONE [] or NaN (no truncation), else a non-negative integer.
-if isempty(nmax) || isnan(nmax), return; end
-mustBeInteger(nmax);
-mustBeNonnegative(nmax);
 end

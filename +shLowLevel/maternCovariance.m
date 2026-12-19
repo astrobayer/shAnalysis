@@ -1,4 +1,4 @@
-function [C, info] = maternCovariance(idx, opts)
+function [C, info] = maternCovariance(idx, varargin)
 %MATERNCOVARIANCE Non-stationary SPDE-Matern prior covariance of SH coefficients.
 %
 %   C = shLowLevel.maternCovariance(IDX, PracticalRangeKm = RHO, Sigma = S)
@@ -113,13 +113,15 @@ function [C, info] = maternCovariance(idx, opts)
 %   2026-11-06 (WP9 9g).
 arguments
     idx (1,1) struct
-    opts.PracticalRangeKm
-    opts.Sigma = 1
-    opts.kn double = []
-    opts.GM (1,1) double {mustBePositive} = 3.986004415e14
-    opts.R (1,1) double {mustBePositive} = 6378136.3
-    opts.OverSample (1,1) double {mustBeInteger, mustBePositive} = 2
-    opts.MaxMemGB (1,1) double {mustBePositive} = 8
+end
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
+    "maternCovariance", ["PracticalRangeKm" "Sigma" "kn"], varargin);
+data = dataArguments_maternCovariance(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opts.(dataName) = data.(dataName);
 end
 L = idx.Lmax;
 idx0 = shLowLevel.shIndex(L, Nmin = 0);
@@ -202,5 +204,14 @@ elseif isnumeric(f) && isscalar(f)
     v = repmat(double(f), numel(lat), 1);
 else
     v = NaN(numel(lat), 1);
+end
+end
+
+function data = dataArguments_maternCovariance(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.PracticalRangeKm
+    data.Sigma = 1
+    data.kn double = []
 end
 end

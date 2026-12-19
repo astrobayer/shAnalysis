@@ -1,4 +1,4 @@
-function [x, out] = neqCombine(neqs, opts)
+function [x, out] = neqCombine(neqs, varargin)
 %NEQCOMBINE VCE-weighted combination on the normal-equation level.
 %
 %   [X, OUT] = shLowLevel.neqCombine(NEQS) combines K normal equations
@@ -116,20 +116,20 @@ function [x, out] = neqCombine(neqs, opts)
 
 arguments
     neqs (1,:) struct
-    opts.Weights (:,1) double = []
-    opts.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 20
-    opts.Tol (1,1) double {mustBePositive} = 1e-6
-    opts.ReturnCov (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+[opts, dataPairs] = shLowLevel.internal.optionsEntry("neqCombine", ["Weights"], varargin);
+data = dataArguments_neqCombine(dataPairs{:});
 K = numel(neqs);
 if K < 1
     error('shLowLevel:neqCombine:empty', 'Need at least one contribution.');
 end
-fixed = ~isempty(opts.Weights);
-if fixed && numel(opts.Weights) ~= K
+fixed = ~isempty(data.Weights);
+if fixed && numel(data.Weights) ~= K
     error('shLowLevel:neqCombine:badWeights', ...
-        'Weights has %d entries for %d contributions.', numel(opts.Weights), K);
+        'Weights has %d entries for %d contributions.', numel(data.Weights), K);
 end
 
 % ---- normalize contributions to N, b (, ltpl, nobs)
@@ -145,7 +145,7 @@ end
 
 % ---- iterate
 if fixed
-    s2 = 1 ./ opts.Weights;
+    s2 = 1 ./ data.Weights;
     nIter = 1; converged = true;
     red = NaN(K, 1);
 else
@@ -239,5 +239,12 @@ for nIter = 1:maxIter
         s2 = s2new; converged = true; break
     end
     s2 = s2new;
+end
+end
+
+function data = dataArguments_neqCombine(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Weights (:,1) double = []
 end
 end
