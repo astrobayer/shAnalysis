@@ -61,7 +61,11 @@
  "kalmanChain": {
   "Epochs": "data",
   "NeqWeights": "data",
-  "NoiseCov": "data"
+  "NoiseCov": "data",
+  "SecondSigma": [
+   "string",
+   "double"
+  ]
  },
  "kernelFactors": {
   "hn": "data",
@@ -444,6 +448,12 @@
   "Sigma": "data",
   "kn": "data"
  },
+ "shSeries_mean": {
+  "Range": [
+   "double",
+   "datetime"
+  ]
+ },
  "shSeries_poleTideConvert": {
   "From": "data",
   "Mode": "data",
@@ -507,6 +517,12 @@
   "Shrink": "data",
   "Structure": "data",
   "kn": "data"
+ },
+ "shSeries_select": {
+  "Range": [
+   "double",
+   "datetime"
+  ]
  },
  "shSeries_sensitivityKernel": {
   "Alpha": "data",

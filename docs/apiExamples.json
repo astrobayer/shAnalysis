@@ -186,7 +186,7 @@
  },
  {
   "name": "shCoefficients.spectrum",
-  "example": "g.spectrum(Kaula = true, MarkCrossover = true);",
+  "example": "g.spectrum(Kaula = 1e-5, MarkCrossover = true);",
   "run": true
  },
  {
@@ -441,7 +441,7 @@
  },
  {
   "name": "shLowLevel.plotSHSpectrum",
-  "example": "spec = shLowLevel.shDegreeRMS(g.C, g.S);\nshLowLevel.plotSHSpectrum(spec, Kaula = true, MarkCrossover = true);",
+  "example": "spec = shLowLevel.shDegreeRMS(g.C, g.S);\nshLowLevel.plotSHSpectrum(spec, Kaula = 1e-5, MarkCrossover = true);",
   "run": true
  },
  {
@@ -561,7 +561,7 @@
  },
  {
   "name": "shLowLevel.shSpectralCrossover",
-  "example": "spec = shLowLevel.shDegreeRMS(g.C, g.S, 'sigmaC', g.sigmaC, 'sigmaS', g.sigmaS);\nnc = shLowLevel.shSpectralCrossover(spec);   % signal/error crossover degree",
+  "example": "spec = shLowLevel.shDegreeRMS(g.C, g.S, SigmaC = g.sigmaC, SigmaS = g.sigmaS);\nnc = shLowLevel.shSpectralCrossover(spec);   % signal/error crossover degree",
   "run": true
  },
  {

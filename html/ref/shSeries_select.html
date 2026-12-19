@@ -21,7 +21,7 @@
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>obj</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">the object the method is called on</td></tr><tr><td><code>which</code></td><td>n x 1</td><td>-</td><td><code>[]</code></td><td class="desc">logical | double  mask, index list, or [tMin tMax]; omit it when passing Range</td></tr></table>
 <h2>Name-Value Arguments</h2>
-<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>Range</code></td><td>n x m</td><td>double</td><td><code>-</code></td><td class="desc">(1 x 2) double decimal years, or a 1 x 2 datetime; mutually exclusive with WHICH</td></tr></table>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>Range</code></td><td>n x m</td><td>-</td><td><code>-</code></td><td class="desc">(1 x 2) double decimal years, or a 1 x 2 datetime; mutually exclusive with WHICH</td></tr></table>
 <h2>Output Arguments</h2>
 <table><tr><th>Name</th><th>Description</th></tr><tr><td><code>out</code></td><td class="desc">(1 x 1) <a href="shSeries.html"><code>shSeries</code></a>   the selected epochs, in the order given; the operation is appended to the history (immutable value-class pattern)</td></tr></table>
 <h2>Error Identifiers</h2>

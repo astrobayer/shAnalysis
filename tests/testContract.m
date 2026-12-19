@@ -2365,11 +2365,11 @@ lat = -60:30:60;  lon = 0:60:300;
 g1 = shLowLevel.shSynthesis(C, S, GM, R, lat, lon, Quantity = 'geoid', ...
     Nmin = 0, Nmax = L, Method = 'direct');
 verifyEqual(testCase, size(g1), [numel(lat) numel(lon)]);
-% case-insensitive matching means the pre-4.0.0 spelling still lands on
-% the same option - the same numbers, not merely a working call
-g1old = shLowLevel.shSynthesis(C, S, GM, R, lat, lon, quantity = 'geoid', ...
-    nmin = 0, nmax = L, method = 'direct');
-verifyEqual(testCase, g1old, g1);
+% since 14.0.0 (the common options engine) a name matches in its own casing
+% only: the pre-4.0.0 spelling is refused, with the spelling to use
+verifyError(testCase, @() shLowLevel.shSynthesis(C, S, GM, R, lat, lon, ...
+    quantity = 'geoid', nmin = 0, nmax = L, method = 'direct'), ...
+    'shLowLevel:options:unknownName');
 
 % shDegreeRMS: R / Nmin / SigmaC / SigmaS
 sC = abs(C) * 0.1;  sS = abs(S) * 0.1;
@@ -2819,9 +2819,9 @@ B = tsObs.regionalBasis(@(la, lo) double(la > 50));
 verifyTrue(testCase, isequaln(a1, a2) && isequaln(o1, o2), ...
     'ts.regionalKalman does not forward FitClimatology');
 verifyError(testCase, @() shLowLevel.kalmanChain(tsObs, ModelSeries = tsModel, ...
-    FitClimatology = "model"), 'MATLAB:validators:mustBeMember');
+    FitClimatology = "model"), 'shLowLevel:options:notAllowed');
 verifyError(testCase, @() shLowLevel.regionalKalman(tsObs, B, ModelSeries = tsModel, ...
-    FitClimatology = "model"), 'MATLAB:validators:mustBeMember');
+    FitClimatology = "model"), 'shLowLevel:options:notAllowed');
 end
 
 function testKalmanSecondSeriesRouteAndGuards(testCase)
@@ -3443,7 +3443,7 @@ E = struct('M', 6.0e24, 'R', 6.4e6, 'C', 8.0e37, 'A', 7.97e37);
 kn = [0; 0.027; -0.301];
 c = [1; 2; 3] * 1e-10;
 verifyError(testCase, @() shLowLevel.rotationExcitation(c, c, kn = kn, ...
-    Earth = 42), 'shLowLevel:rotationExcitation:noEarth');
+    Earth = 42), 'shLowLevel:options:badType');
 verifyError(testCase, @() shLowLevel.rotationExcitation(c, c, kn = kn, ...
     Earth = "IERS1996"), 'shLowLevel:rotationExcitation:badEarth');
 verifyError(testCase, @() shLowLevel.rotationExcitation(c, c, kn = kn, ...
@@ -5471,7 +5471,7 @@ verifyNumElements(testCase, iTN.failed, 1);
 verifyTrue(testCase, contains(iTN.failed, "shLowLevel:downloadData:httpFailed") ...
     && contains(iTN.failed, "after 1 attempts"), iTN.failed);
 verifyError(testCase, @() shLowLevel.downloadData("tn", MaxTries = 0, DataPool = d), ...
-    'MATLAB:validators:mustBePositive');
+    'shLowLevel:options:badRange');
 end
 
 % ------------------------------------------- the excerpt record (8.0.0)

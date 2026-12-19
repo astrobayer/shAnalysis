@@ -117,8 +117,8 @@ function [chi, info] = rotationExcitation(C21, S21, varargin)
 %
 %   Error identifiers
 %     shLowLevel:rotationExcitation:noEarth
-%         Earth is neither a convention name nor a struct with M, R, C
-%         and A
+%         Earth is a struct without M, R, C and A (anything that is
+%         neither text nor a struct: shLowLevel:options:badType, 14.0.0)
 %     shLowLevel:rotationExcitation:badEarth
 %         the convention is unknown, a constant is not a positive finite
 %         scalar, or C does not exceed A
@@ -154,6 +154,8 @@ function [chi, info] = rotationExcitation(C21, S21, varargin)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5),
 %   2026-09-10 (v5.10.0; IERS 2010 constants and dLOD v5.11.0).
+%   Error identifiers revised 2026-12-19 03:05 UTC with Claude Opus 5.5 (14.0.0:
+%   the type of Earth is the options engine's).
 arguments
     C21 (:,1) double
     S21 (:,1) double

@@ -17,7 +17,7 @@
 <p>PLOTSHSPECTRUM(SPEC) plots SPEC.degree vs SPEC.degAmplitude (from SHDEGREERMS) on a log y-axis over a linear degree axis, in mm geoid-height-equivalent.</p>
 <h2>Examples</h2>
 <details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>spec = shLowLevel.shDegreeRMS(g.C, g.S);
-shLowLevel.plotSHSpectrum(spec, Kaula = true, MarkCrossover = true);</code></pre></div></details>
+shLowLevel.plotSHSpectrum(spec, Kaula = 1e-5, MarkCrossover = true);</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>specs</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">struct, struct array or cell array of structs  spectrum struct(s) from <a href="shLowLevel_shDegreeRMS.html"><code>shLowLevel.shDegreeRMS</code></a>; several are overlaid</td></tr></table>
 <h2>Name-Value Arguments</h2>

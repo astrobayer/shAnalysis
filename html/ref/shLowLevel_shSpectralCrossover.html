@@ -16,7 +16,7 @@
 <h2>Description</h2>
 <p>signal (degree-amplitude) spectrum -- a standard guide for choosing a truncation degree or Gaussian filter radius.</p>
 <h2>Examples</h2>
-<details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>spec = shLowLevel.shDegreeRMS(g.C, g.S, &#x27;sigmaC&#x27;, g.sigmaC, &#x27;sigmaS&#x27;, g.sigmaS);
+<details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>spec = shLowLevel.shDegreeRMS(g.C, g.S, SigmaC = g.sigmaC, SigmaS = g.sigmaS);
 nc = shLowLevel.shSpectralCrossover(spec);   % signal/error crossover degree</code></pre></div></details>
 <h2>Input Arguments</h2>
 <table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>spec</code></td><td>1 x 1</td><td>struct</td><td><code>required</code></td><td class="desc">struct  from <a href="shLowLevel_shDegreeRMS.html"><code>shLowLevel.shDegreeRMS</code></a> called with SigmaC/SigmaS; fields degree, degAmplitude, errAmplitude are read</td></tr></table>
