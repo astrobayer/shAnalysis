@@ -83,6 +83,9 @@ function [ts, rep] = standardChain(folder, varargin)
 %                          addDegree1 apply - so an epoch in an interior
 %                          gap of a table (TN-13 has none for
 %                          2017-07..2018-05) is dropped too (v5.23.4)
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet (false)        suppress progress output
 %
 %   Outputs
@@ -156,6 +159,8 @@ arguments (Repeating)
 end
 [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
     "standardChain", ["Reference" "GIA"], varargin);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 data = dataArguments_standardChain(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opts.(dataName) = data.(dataName);
@@ -194,7 +199,7 @@ files = strings(1, 0);
 f = shLowLevel.seriesFiles(folder, Pattern = opts.Pattern);
 if ~isempty(f), files = reshape(regexprep(f, '^.*[\\/]', ''), 1, []); end
 steps(end+1) = sprintf("read %d epochs (nmax %d)", ts.nEpochs, ts.nmax);
-if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+if ~opts.Quiet, say('  %s\n', steps(end)); end
 % ---- 2. TN-14
 if opts.TN14
     [ts, steps] = applyCorrectionTable(ts, steps, "TN-14", opts.TN14File, ...
@@ -208,15 +213,15 @@ end
 % ---- 4. the static reference (v6.4.0), then GIA
 if ~isempty(opts.Reference)
     [ts, steps(end+1)] = subtractReference(ts, opts.Reference, f);
-    if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+    if ~opts.Quiet, say('  %s\n', steps(end)); end
 end
 if ~isempty(opts.GIA)
     [ts, steps(end+1)] = subtractGiaTrend(ts, opts.GIA, opts.GIAEpoch);
-    if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+    if ~opts.Quiet, say('  %s\n', steps(end)); end
 end
 % ---- 5. filter (the spec was read before step 1)
 [ts, steps(end+1)] = applyFilterSpec(ts, fspec, opts.DDKFolder);
-if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+if ~opts.Quiet, say('  %s\n', steps(end)); end
 rep = struct('files', files, 'steps', steps, 'nmax', ts.nmax, ...
     'epochs', ts.epochs, 'version', shLowLevel.version(), ...
     'created', string(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')));
@@ -265,6 +270,8 @@ end
 function [ts, steps] = applyCorrectionTable(ts, steps, kind, file, defaultName, opts)
 %APPLYCORRECTIONTABLE Read the TN-14 (C20/C30) or TN-13 (degree 1) table, drop
 %   the epochs it does not reach, apply it, and record both in STEPS.
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 if ~isfile(file)
     if kind == "TN-14"
         error('shLowLevel:standardChain:noTN14', ...
@@ -286,7 +293,7 @@ end
 if nDrop > 0
     steps(end+1) = sprintf("dropped %d epoch(s) without a %s record (table %.3f..%.3f)", ...
         nDrop, kind, min(tab.epochs), max(tab.epochs));
-    if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+    if ~opts.Quiet, say('  %s\n', steps(end)); end
 end
 if kind == "TN-14"
     ts = ts.applyTN14(tab, Tolerance = opts.Tolerance);
@@ -295,7 +302,7 @@ else
     ts = ts.addDegree1(tab, Tolerance = opts.Tolerance);
     steps(end+1) = "degree-1 " + opts.Degree1 + " (" + string(file) + ")";
 end
-if ~opts.Quiet, fprintf('  %s\n', steps(end)); end
+if ~opts.Quiet, say('  %s\n', steps(end)); end
 end
 
 function [ts, step] = subtractGiaTrend(ts, gia, t0)

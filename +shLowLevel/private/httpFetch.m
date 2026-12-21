@@ -36,7 +36,11 @@ arguments
     opts.Quiet (1,1) logical = true
     opts.Stream (1,1) logical = false
     opts.Head (1,1) logical = false
+    opts.FileID (1,1) double = -1
+    opts.ShowOnScreen (1,1) logical = true
 end
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 if opts.Head, opts.WebsaveFallback = false; end
 import matlab.net.http.RequestMessage
 import matlab.net.http.HTTPOptions
@@ -84,7 +88,7 @@ for attempt = 1:opts.MaxTries
                 BaseDelay = opts.BaseDelay, MaxDelay = opts.MaxDelay);
             if attempt < opts.MaxTries
                 if ~opts.Quiet
-                    fprintf('  httpFetch: HTTP %d, retry %d/%d in %.1f s\n', ...
+                    say('  httpFetch: HTTP %d, retry %d/%d in %.1f s\n', ...
                         code, attempt, opts.MaxTries, w);
                 end
                 pause(w); waited = waited + w;

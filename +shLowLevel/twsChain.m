@@ -47,6 +47,9 @@ function [out, rep] = twsChain(folder, varargin)
 %     SpanEnd    (Inf)  the TWS validation uses the full record
 %     GridStep   (1)    basin-box synthesis step [deg]
 %     GM         (3.986004415e14), R (6378136.3)
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet      (false)
 %     GravisFolder ("")  the GravIS aux folder as a name-value argument,
 %                as obpChain and oceanChain take it (v10.6.0); the same
@@ -116,6 +119,8 @@ arguments (Repeating)
     varargin
 end
 [opts, dataPairs, leading] = shLowLevel.internal.optionsEntry("twsChain", "kn", varargin, 1);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 gravisFolder = leadingArguments_twsChain(leading{:});
 data = dataArguments_twsChain(dataPairs{:});
 [fspec, msg] = shLowLevel.filterSpec(opts.Filter);
@@ -142,7 +147,8 @@ end
 steps = strings(1, 0);
 % ---- corrected series (GIA on by default: guide V8)
 [ts, l2b] = shLowLevel.gravisL2B(folder, gravisFolder, ...
-    GIAFile = opts.GIAFile, SpanEnd = opts.SpanEnd, Quiet = opts.Quiet);
+    GIAFile = opts.GIAFile, SpanEnd = opts.SpanEnd, Quiet = opts.Quiet, ...
+    FileID = opts.FileID, ShowOnScreen = opts.ShowOnScreen);
 ep = ts.epochs(:); T = ts.nEpochs; nmax = ts.nmax;
 % ---- filter (the spec was read before the data)
 Cs = ts.Cs; Ss = ts.Ss; filtName = "custom W";
@@ -249,7 +255,7 @@ amplitude = hypot(X(:, 3), X(:, 4));
 phase = atan2(X(:, 4), X(:, 3));
 if ~opts.Quiet
     for k = 1:K
-        fprintf('  %-28s trend %+6.2f cm/yr  amp %5.1f cm\n', ...
+        say('  %-28s trend %+6.2f cm/yr  amp %5.1f cm\n', ...
             want(k), trend(k), amplitude(k));
     end
 end

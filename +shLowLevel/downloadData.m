@@ -235,6 +235,9 @@ function [files, info] = downloadData(product, varargin)
 %                      and "gax" fetch the files the server lists that
 %                      the folder lacks, and leave the rest (the other
 %                      products: as false)
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet (false)    (1,1) logical  no progress output and no summary
 %     Timeout (NaN)    (1,1) double  [s] per request; NaN is the product's
 %                      own: 60 for "itsg", "tn" and "loveNumbers", 120 for
@@ -532,6 +535,8 @@ arguments (Repeating)
 end
 [opts, dataPairs, leading] = shLowLevel.internal.optionsEntry( ...
     "downloadData", ["Catalogue" "FileList" "Pause"], varargin, 1);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 selection = leadingArguments_downloadData(leading{:});
 data = dataArguments_downloadData(dataPairs{:});
 for dataName = string(fieldnames(data))'
@@ -771,12 +776,12 @@ switch product
         info = mergeLaneReport(info, r, r.source);
 end
 if opts.Check
-    [files, info] = checkReport(product, chk, info, opts.Quiet);
+    [files, info] = checkReport(product, chk, info, opts);
     return
 end
 files = reshape(string(files), 1, []);
 if ~opts.Quiet
-    fprintf(['downloadData %s: %d fetched, %d updated, %d present, ' ...
+    say(['downloadData %s: %d fetched, %d updated, %d present, ' ...
         '%d failed, %d not offered -> %s\n'], product, ...
         numel(info.fetched), numel(info.updated), numel(info.skipped), ...
         numel(info.failed), numel(info.missing), info.dest);
@@ -830,6 +835,8 @@ function [files, info] = downloadAll(selection, opts, info)
 %DOWNLOADALL Every product with its default selection, into the pool.
 %   One product failing does not stop the others: its error is caught and
 %   reported in info.failed as "<product> (<identifier>): <message>".
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 allP = ["itsg", "icgem", "tn", "ddk", "gax", "gravis", "loveNumbers", "mascon"];
 prods = allP;
 if ~isempty(selection), prods = reshape(string(selection), 1, []); end
@@ -860,11 +867,11 @@ if strlength(opts.BaseURL) > 0 && ~isfolder(opts.BaseURL)
 end
 info.dest = shLowLevel.dataFolder(DataPool = opts.DataPool);
 if ~opts.Quiet
-    fprintf(['downloadData all -> %s\n  %s\n  Files already present are ' ...
+    say(['downloadData all -> %s\n  %s\n  Files already present are ' ...
         'skipped; TN-13/14 and the GravIS correction tables are refreshed.\n'], ...
         info.dest, strjoin(prods, ", "));
     if any(prods == "icgem")
-        fprintf(['  "icgem" takes every series of the ICGEM catalogue, by ' ...
+        say(['  "icgem" takes every series of the ICGEM catalogue, by ' ...
             'far the largest part; see downloadData("icgem", List = true).\n']);
     end
 end
@@ -916,7 +923,7 @@ for c = calls
         info.failed(end+1) = c.product + " (" + string(err.identifier) + "): " ...
             + err.message;
         if ~opts.Quiet
-            fprintf('  [fail] %s: %s\n', c.product, err.identifier);
+            say('  [fail] %s: %s\n', c.product, err.identifier);
         end
         continue
     end
@@ -934,18 +941,18 @@ info.parts = parts;
 info.source = opts.BaseURL;
 if opts.Check
     info.check = checkSummary(files);
-    if ~opts.Quiet, printSummary("all", info.check); end
+    if ~opts.Quiet, printSummary("all", info.check, opts); end
     return
 end
 if ~opts.Quiet
-    fprintf(['downloadData all: %d fetched, %d updated, %d present, ' ...
+    say(['downloadData all: %d fetched, %d updated, %d present, ' ...
         '%d failed, %d not offered -> %s\n'], numel(info.fetched), ...
         numel(info.updated), numel(info.skipped), numel(info.failed), ...
         numel(info.missing), info.dest);
 end
 end
 
-function [T, info] = checkReport(product, chk, info, quiet)
+function [T, info] = checkReport(product, chk, info, opts)
 %CHECKREPORT The Check = true answer (v12.3.0): one row per file, the
 %   product in front, and the summary per set in info.check.
 T = emptyReport();
@@ -955,7 +962,7 @@ if ~isempty(chk)
     T = [T; R(:, T.Properties.VariableNames)];
 end
 info.check = checkSummary(T);
-if ~quiet, printSummary(product, info.check); end
+if ~opts.Quiet, printSummary(product, info.check, opts); end
 end
 
 function T = emptyReport()
@@ -982,15 +989,17 @@ for k = 1:numel(st)
 end
 end
 
-function printSummary(product, S)
+function printSummary(product, S, opts)
 %PRINTSUMMARY One line per set and a total.
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 for k = 1:height(S)
-    fprintf(['  %-40s %4d present, %4d missing, %3d stale, %3d extra, ' ...
+    say(['  %-40s %4d present, %4d missing, %3d stale, %3d extra, ' ...
         '%3d not offered, %3d unchecked\n'], S.product(k) + " " + S.set(k), ...
         S.present(k), S.missing(k), S.stale(k), S.extra(k), ...
         S.notOffered(k), S.unchecked(k));
 end
-fprintf(['downloadData %s, Check: %d present, %d missing, %d stale, ' ...
+say(['downloadData %s, Check: %d present, %d missing, %d stale, ' ...
     '%d extra, %d not offered, %d unchecked (nothing downloaded)\n'], ...
     product, sum(S.present), sum(S.missing), sum(S.stale), sum(S.extra), ...
     sum(S.notOffered), sum(S.unchecked));

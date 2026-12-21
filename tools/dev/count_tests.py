@@ -65,7 +65,7 @@ def count_file(path):
         src = fh.read()
     params = parameters(src)
     methods, runs = 0, 0
-    pattern = CLASS_METHOD if re.search(r"^classdef\s+tOptions", src, re.M) else METHOD
+    pattern = CLASS_METHOD if re.search(r"^classdef\s+t(Options|Logbook)", src, re.M) else METHOD
     for m in pattern.finditer(src):
         methods += 1
         n = 1
@@ -90,7 +90,7 @@ def main(argv):
     root = os.path.dirname(os.path.dirname(here))               # repo root
     tests = args[0] if args else os.path.join(root, "tests")
     files = sorted(f for f in os.listdir(tests)
-                   if (f.startswith("test") or f.startswith("tOptions")) and f.endswith(".m"))
+                   if (f.startswith("test") or f.startswith("tOptions") or f.startswith("tLogbook")) and f.endswith(".m"))
     if not files:
         print("count_tests: no test files in %s" % tests)
         return 1

@@ -81,7 +81,9 @@ def main():
     carried = {os.path.join("+shLowLevel", "private", "optionsEngine.m"),
                os.path.join("+shLowLevel", "+internal", "optionsEntry.m"),
                os.path.join("tests", "tOptionsEngine.m"),
-               os.path.join("tests", "tOptionsConformance.m")}
+               os.path.join("tests", "tOptionsConformance.m"),
+               os.path.join("+shLowLevel", "+internal", "logbook.m"),
+               os.path.join("tests", "tLogbook.m")}
     for p in sorted(glob.glob(os.path.join(ROOT, "**", "*.m"),
                               recursive=True)):
         if os.path.relpath(p, ROOT) in carried:

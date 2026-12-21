@@ -52,7 +52,11 @@ arguments
     opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
+    opts.FileID (1,1) double = -1
+    opts.ShowOnScreen (1,1) logical = true
 end
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 daily = opts.Sampling == "daily";
 listed = any(opts.Sampling == ["sinex", "background"]);
 if isnan(opts.Nmax)
@@ -108,7 +112,7 @@ if daily && ~opts.Quiet
         nd = nd + eomday(str2double(extractBefore(m, 5)), ...
             str2double(extractAfter(m, 5)));
     end
-    fprintf('  daily product: up to %d files (~%.0f MB)\n', nd, nd*0.083);
+    say('  daily product: up to %d files (~%.0f MB)\n', nd, nd*0.083);
 end
 for m = mm
     y = str2double(extractBefore(m, 5));
@@ -153,13 +157,13 @@ for m = mm
                 % a server gap is expected and is not a failure
                 missing(end+1) = tag; %#ok<AGROW>
                 if ~opts.Quiet && ~daily
-                    fprintf('  missing %s (gap or dropout)\n', m);
+                    say('  missing %s (gap or dropout)\n', m);
                 end
         end
     end
 end
 if daily && ~opts.Quiet && ~isempty(missing)
-    fprintf('  %d days missing on the server (gaps/dropouts)\n', ...
+    say('  %d days missing on the server (gaps/dropouts)\n', ...
         numel(missing));
 end
 info = struct('fetched', fetched, 'updated', updated, 'skipped', skipped, ...
@@ -254,6 +258,8 @@ function [files, info] = fetchListed(months, opts, hopt, base, localBase, ...
 %   for gzip magic (or, unpacked, not to be an HTML page), not read: one
 %   is ~0.46 GB, and readSINEX reads it where it is used; a background
 %   file is read with shReadGFC.
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 if opts.Sampling == "sinex"
     leaf = {'normals_SINEX', sprintf('monthly_n%d', opts.Nmax)};
     keep = '\.snx(\.gz)?$';
@@ -296,7 +302,7 @@ for rr = rels
 end
 if ~opts.Quiet
     for u = unlisted
-        fprintf('  %s not listed: %s\n', leafURL, u);
+        say('  %s not listed: %s\n', leafURL, u);
     end
 end
 if isAll
@@ -318,7 +324,7 @@ for m = mm
     if isempty(sel)
         missing(end+1) = m; %#ok<AGROW>
         if ~opts.Quiet
-            fprintf('  missing %s %s (not listed)\n', opts.Sampling, m);
+            say('  missing %s %s (not listed)\n', opts.Sampling, m);
         end
         continue
     end
@@ -350,7 +356,7 @@ for m = mm
             otherwise
                 missing(end+1) = m; %#ok<AGROW>
                 if ~opts.Quiet
-                    fprintf('  missing %s %s (%s)\n', opts.Sampling, m, r.entry);
+                    say('  missing %s %s (%s)\n', opts.Sampling, m, r.entry);
                 end
         end
     end

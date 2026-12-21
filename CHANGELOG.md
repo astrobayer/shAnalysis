@@ -1,5 +1,30 @@
 # Changelog
 
+## [14.1.0] - 2026-12-21 - Every message through the common logbook
+
+A MINOR release (Matthias, 2026-12-21: "Adopt for all messaging in all repos the attached
+function for messaging. fileID and showOnScreen become Options in every function that prints
+messages on the screen"; ci-admin `docs/OPTIONS_STANDARD.md` R8).
+
+### Added
+- `shLowLevel.internal.logbook(msg, fileID, showOnScreen)`, carried word for word from
+  ci-admin `options/` (1.0.0, pinned by `tests/tLogbook.m` and `tests/tOptionsConformance.m`
+  1.3.0): writes a message to a file identifier (`-1`: none) and, unless told not to, to the
+  screen. Every message of the package goes through it.
+- The options `FileID` (default -1) and `ShowOnScreen` (default true) in every function that
+  prints: `downloadData` (and every download lane, down to `httpFetch`), `gravisL2B`,
+  `gridScaling`, `leakageCorrect`, `makeTutorials`, `obpChain`, `oceanChain`, `standardChain`,
+  `twsChain`, `antarcticaChain`, `greenlandChain` (through `gravisRegionChain`), `version`
+  (new options target: it prints when called without an output), `setup_shAnalysis` and
+  `runTest_shAnalysis`. The chains hand both to `gravisL2B`. `Quiet` and `Verbose` still say
+  whether a function speaks; `FileID` and `ShowOnScreen` say where.
+
+### Changed
+- `optionSet`'s printed option table goes through the logbook. The `disp` methods of
+  `shCoefficients`, `shSeries` and `shClimatology` print themselves (MATLAB calls them with the
+  object alone) and are exempted in `tests/optionsExempt.txt`. Defaults unchanged: a call that
+  names neither option prints as before.
+
 ## [14.0.2] - 2026-12-19 - The version test reads the tree under test
 
 ### Fixed

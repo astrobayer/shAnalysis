@@ -68,6 +68,9 @@ function summary = setup_shAnalysis(opts)
 %                         instructions only - zero side effects
 %     Quiet (false)       (1,1) logical  suppress the printed output (the
 %                         warnings stay)
+%     FileID (-1)         (1,1) double   file identifier from fopen the
+%                         messages also go to (-1: none; R8, logbook)
+%     ShowOnScreen (true) (1,1) logical  print the messages on screen
 %     SeriesFolder ([])  REMOVED (v13.0.0): raises shAnalysis:setup:optionRemoved
 %     MasconFile ([])  REMOVED (v13.0.0): raises shAnalysis:setup:optionRemoved
 %     GravisFolder ([])  REMOVED (v13.0.0): raises shAnalysis:setup:optionRemoved
@@ -154,6 +157,8 @@ arguments
     opts.DataPool (1,1) string = ""
     opts.DryRun (1,1) logical = false
     opts.Quiet (1,1) logical = false
+    opts.FileID (1,1) double {mustBeInteger} = -1   % R8: the messages' sink
+    opts.ShowOnScreen (1,1) logical = true
     % removed in v13.0.0: the setup stores no data location
     opts.SeriesFolder = []
     opts.MasconFile = []
@@ -177,6 +182,8 @@ arguments
     opts.MovePool = []
     opts.Permanent = []
 end
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 rejectRemovedOptions(opts);
 root = string(fileparts(mfilename('fullpath')));
 checkDataPool(opts.DataPool, root);
@@ -218,9 +225,9 @@ end
 if ~opts.Quiet
     head = "setup_shAnalysis";
     if opts.DryRun, head = head + " DRY RUN"; end
-    fprintf('%s - planned actions (MATLAB R2021a or newer, no toolbox; this is %s):\n', ...
+    say('%s - planned actions (MATLAB R2021a or newer, no toolbox; this is %s):\n', ...
         head, version('-release'));
-    fprintf('  %s\n', plan);
+    say('  %s\n', plan);
 end
 
 % ---------------------------------------------------------------- path
@@ -244,21 +251,21 @@ if ~opts.DryRun
         end
     end
     if ~opts.Quiet
-        fprintf('shAnalysis %s\n', summary.pathAction);
+        say('shAnalysis %s\n', summary.pathAction);
     end
 end
 
 % -------------------------------------------- the optional dependency
 summary.optional = describeOptional();
 if ~opts.Quiet
-    fprintf('%s\n', summary.optional);
+    say('%s\n', summary.optional);
 end
 
 % ---------------------------------------------------------------- docs
 if opts.Docs && ~opts.DryRun
     try
         builddocsearchdb(char(fullfile(root, 'html')));
-        if ~opts.Quiet, fprintf('help-browser search index built.\n'); end
+        if ~opts.Quiet, say('help-browser search index built.\n'); end
     catch err
         warning('shAnalysis:setup:docsFailed', ...
             'builddocsearchdb failed: %s', err.message);
@@ -278,12 +285,12 @@ if strlength(opts.DataPool) > 0
 end
 clear back
 if ~opts.Quiet
-    fprintf('%s\n', summary.data);
+    say('%s\n', summary.data);
     if ~isempty(summary.locations)
-        fprintf('In this pool (shLowLevel.dataLocation(NAME, DataPool = POOL)):\n');
-        fprintf('  %s\n', summary.locations);
+        say('In this pool (shLowLevel.dataLocation(NAME, DataPool = POOL)):\n');
+        say('  %s\n', summary.locations);
     end
-    fprintf(['Every reader takes an absolute folder, and a file by its absolute path or a bare name on the MATLAB path; ' ...
+    say(['Every reader takes an absolute folder, and a file by its absolute path or a bare name on the MATLAB path; ' ...
         'run the tests with runTest_shAnalysis.\n']);
 end
 end
