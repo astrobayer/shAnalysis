@@ -1,4 +1,4 @@
-function v = version()
+function v = version(varargin)
 %VERSION Toolbox metadata: name, version, date, root path, provenance.
 %
 %   V = shLowLevel.version() returns the toolbox metadata as a struct. The
@@ -6,6 +6,14 @@ function v = version()
 %   toolbox convention line "% Version x.y.z ... dd-Mmm-yyyy"), so
 %   there is a single source of truth also honoured by MATLAB's own
 %   ver('shAnalysis'). Called without an output, prints a summary.
+%
+%   shLowLevel.version(Name = Value) prints that summary through
+%   shLowLevel.internal.logbook (ci-admin R8), where the options say.
+%
+%   Options
+%     FileID (-1)  (1 x 1) double  file identifier from fopen the summary
+%             also goes to (-1: none)
+%     ShowOnScreen (true)  (1 x 1) logical  print the summary on screen
 %
 %   Outputs
 %     v          (1,1) struct  fields:
@@ -21,6 +29,10 @@ function v = version()
 %
 %   Developed by Matthias Weigelt with the help of Claude (Fable 5),
 %   2026-08-08 (v2.5.1).
+arguments (Repeating)
+    varargin
+end
+opts = shLowLevel.internal.optionsEntry("version", string.empty, varargin);
 root = fileparts(fileparts(mfilename('fullpath')));
 cf = fullfile(root, 'Contents.m');
 verStr = "unknown"; datStr = "unknown";
@@ -36,8 +48,8 @@ out = struct('Name', "shAnalysis", 'Version', verStr, 'Date', datStr, ...
     'Root', string(root), 'Provenance', ...
     "Developed by Matthias Weigelt with the help of Claude");
 if nargout == 0
-    fprintf('%s %s (%s)\n  root: %s\n  %s\n', out.Name, out.Version, ...
-        out.Date, out.Root, out.Provenance);
+    shLowLevel.internal.logbook(sprintf('%s %s (%s)\n  root: %s\n  %s\n', out.Name, ...
+        out.Version, out.Date, out.Root, out.Provenance), opts.FileID, opts.ShowOnScreen);
 else
     v = out;
 end

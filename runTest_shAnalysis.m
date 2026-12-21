@@ -58,6 +58,10 @@ function results = runTest_shAnalysis(tier, opts)
 %                       1 when the run is over
 %     LogFile ("")      text  the log file; "" is
 %                       tests/runTest_shAnalysis_results.txt
+%     FileID (-1)       (1,1) double  file identifier from fopen the messages
+%                       also go to (-1: none; R8, shLowLevel.internal.logbook)
+%     ShowOnScreen (true) (1,1) logical  print the messages on screen (the
+%                       log of LogFile is a diary: it holds what is shown)
 %     Parallel ("auto") (1,1) string  "auto" | "off": "auto" uses a pool
 %                       where the Parallel Computing Toolbox is installed
 %                       and licensed, and runs serially otherwise; "off"
@@ -100,6 +104,8 @@ arguments
     opts.LogFile {mustBeTextScalar} = ""
     opts.Parallel (1,1) string {mustBeMember(opts.Parallel, ...
         ["auto", "off"])} = "auto"
+    opts.FileID (1,1) double {mustBeInteger} = -1   % R8: the messages' sink
+    opts.ShowOnScreen (1,1) logical = true
 end
 if ~any(tier == ["fast", "deep"])
     error('shAnalysis:runTest:badTier', ...
@@ -140,6 +146,8 @@ end
 here = cd(root);                         % setup resolves by its own folder
 setup_shAnalysis(Save = false, Docs = false, Quiet = true);
 cd(here);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), opts.FileID, ...
+    opts.ShowOnScreen);                              % R8
 addpath(fullfile(root, 'tests'));
 
 logFile = char(opts.LogFile);
@@ -150,17 +158,18 @@ if isfile(logFile), delete(logFile); end
 diary(logFile);
 cleanupDiary = onCleanup(@() diary('off'));
 v = shLowLevel.version();
-fprintf('%s v%s test run, tier %s - %s\n', v.Name, v.Version, tier, ...
+say('%s v%s test run, tier %s - %s\n', v.Name, v.Version, tier, ...
     char(datetime('now', Format = 'yyyy-MM-dd HH:mm:ss')));
-fprintf('MATLAB %s on %s\n', version, computer);
+say('MATLAB %s on %s\n', version, computer);
 if tier == "deep"
     dp = getenv('DATAPOOL');
     if isempty(dp), dp = '(none: the realdata tests are filtered)'; end
-    fprintf('data pool for the realdata tests: %s\n', dp);
+    say('data pool for the realdata tests: %s\n', dp);
 end
 
 suites = {'testCorrectness', 'testContract', 'testRobustness', ...
-    'testScience', 'tOptionsEngine', 'tOptionsConformance'};   % 14.0.0: the options standard
+    'testScience', 'tOptionsEngine', 'tOptionsConformance', ...
+    'tLogbook'};   % 14.0.0: the options standard; 14.1.0: the logbook (R8)
 if tier == "deep"
     suites{end+1} = 'testPerformance';
 end
@@ -190,34 +199,34 @@ if useParallel(opts)
         shxRunOnPool("close");           % the speed tier has the machine
     end
 else
-    results = runSerially(suites, shared);
+    results = runSerially(suites, shared, opts);
 end
-results = [results, runSerially(suites, speed)];
+results = [results, runSerially(suites, speed, opts)];
 wall = toc(clock0);
 
-fprintf('\n================ summary ================\n');
-fprintf('  tier:   %s\n', tier);
-fprintf('  total:  %d\n  passed: %d\n  failed: %d\n  incomplete: %d\n', ...
+say('\n================ summary ================\n');
+say('  tier:   %s\n', tier);
+say('  total:  %d\n  passed: %d\n  failed: %d\n  incomplete: %d\n', ...
     numel(results), nnz([results.Passed]), nnz([results.Failed]), ...
     nnz([results.Incomplete]));
-fprintf('  wall:   %.1f s (test time %.1f s)\n', wall, sum([results.Duration]));
+say('  wall:   %.1f s (test time %.1f s)\n', wall, sum([results.Duration]));
 if any([results.Failed])
-    fprintf('  FAILED tests:\n');
-    fprintf('    %s\n', results([results.Failed]).Name);
+    say('  FAILED tests:\n');
+    say('    %s\n', results([results.Failed]).Name);
 end
 
 % compact per-test table at the end of the log (robust against console
 % truncation: the file always holds the complete run)
-fprintf('\n---- per-test results ----\n');
+say('\n---- per-test results ----\n');
 for k = 1:numel(results)
     if results(k).Failed, st = 'FAIL';
     elseif results(k).Incomplete, st = 'INC ';
     else, st = 'ok  ';
     end
-    fprintf('%s  %7.2fs  %s\n', st, results(k).Duration, results(k).Name);
+    say('%s  %7.2fs  %s\n', st, results(k).Duration, results(k).Name);
 end
 diary('off');
-fprintf('\nFull log written to:\n  %s\n', logFile);
+say('\nFull log written to:\n  %s\n', logFile);
 clear restore                            % the path and DATAPOOL as found
 if opts.Exit
     exit(double(any([results.Failed])));
@@ -225,12 +234,13 @@ end
 end
 
 % =========================================================================
-function results = runSerially(suites, selected)
+function results = runSerially(suites, selected, opts)
 %RUNSERIALLY Run each suite's selected tests in this session, in order.
 results = matlab.unittest.TestResult.empty;
 for k = 1:numel(suites)
     if isempty(selected{k}), continue; end
-    fprintf('\n=== %s ===\n', suites{k});
+    shLowLevel.internal.logbook(sprintf('\n=== %s ===\n', suites{k}), opts.FileID, ...
+        opts.ShowOnScreen);
     results = [results, run(selected{k})]; %#ok<AGROW>
 end
 end

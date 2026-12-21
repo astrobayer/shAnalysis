@@ -115,6 +115,9 @@ function [mCorr, info] = leakageCorrect(grid, latDeg, lonDeg, varargin)
 %             result does not depend on them; they exist so an unusual
 %             pair can be matched to the data
 %     R (6378136.3)  reference radius [m], see GM
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet (false)  suppress the per-run summary
 %     Algorithm ("auto")  how the chain is applied: "auto" | "operator" |
 %             "chain". "chain" runs shAnalysisGrid -> filter ->
@@ -239,6 +242,8 @@ arguments (Repeating)
 end
 [opts, dataPairs] = shLowLevel.internal.optionsEntry( ...
     "leakageCorrect", ["Mask" "ResidualRegion"], varargin);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 data = dataArguments_leakageCorrect(dataPairs{:});
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
@@ -411,10 +416,10 @@ if opts.NoiseLevel == 0
 end
 if ~opts.Quiet
     if converged
-        fprintf(['leakageCorrect: converged in %d iterations ' ...
+        say(['leakageCorrect: converged in %d iterations ' ...
                  '(step %.2e, residual %.2e)\n'], k, step(end), hist(end));
     else
-        fprintf(['leakageCorrect: STOPPED at MaxIter = %d with step ' ...
+        say(['leakageCorrect: STOPPED at MaxIter = %d with step ' ...
                  '%.2e > Tol = %.1e - raise MaxIter or Gain\n'], ...
                 k, step(end), opts.Tol);
     end

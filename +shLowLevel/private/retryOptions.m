@@ -15,7 +15,7 @@ function c = retryOptions(opts)
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-12-05 (v10.4.4).
 c = {};
-for nm = ["MaxTries", "BaseDelay"]
+for nm = ["MaxTries", "BaseDelay", "FileID", "ShowOnScreen"]   % R8: the messages' sink
     if isfield(opts, nm) && ~isempty(opts.(nm))   % 14.0.0: the engine gives every option
         c = [c, {char(nm), opts.(nm)}]; %#ok<AGROW>
     end

@@ -58,6 +58,9 @@ function [gt, rep] = greenlandChain(folder, varargin)
 %                   REP (fields trendGrid, lat, lon, sigTrend) - skips
 %                   the synthesis/fit stage for sensitivity studies
 %     GM            (3.986004415e14), R (6378136.3)
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet         (false)
 %     GravisFolder  ("")  the GravIS aux folder as a name-value argument,
 %                   as obpChain and oceanChain take it (v10.6.0); the

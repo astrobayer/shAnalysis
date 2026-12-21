@@ -57,6 +57,8 @@ function r = fetchVerifySwap(src, fp, name, verify, mirror, hopt, opts)
 %
 %   Developed by Matthias Weigelt with the help of Claude (Opus 5.5),
 %   2026-12-05 (v10.7.0); check mode 2026-12-10 (v12.3.0).
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 fp = string(fp); name = string(name);
 r = struct('status', "", 'entry', "", 'mirrorMissing', false, ...
     'refreshFailed', false, 'warning', "", 'check', []);
@@ -71,7 +73,7 @@ if present && ~opts.Update
     return
 end
 if ~opts.Quiet
-    fprintf('  %s %s ...\n', ternary(present, 'updating', 'fetching'), name);
+    say('  %s %s ...\n', ternary(present, 'updating', 'fetching'), name);
 end
 tmpf = fp + ".part";
 ok = false; failId = ""; failMsg = "";

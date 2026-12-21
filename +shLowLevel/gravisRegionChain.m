@@ -91,7 +91,13 @@ if isempty(opts.kn)
          'assume a reference frame for you - see readLoveNumbers.']);
 end
 steps = strings(1, 0);
-say = @(s) fprintf('  %s\n', s);
+% R8: the messages go through the logbook, to the sink the caller's options name
+% (antarcticaChain and greenlandChain pass theirs; a hand-built struct may omit it)
+fileID = -1;
+if isfield(opts, "FileID"), fileID = opts.FileID; end
+onScreen = true;
+if isfield(opts, "ShowOnScreen"), onScreen = opts.ShowOnScreen; end
+say = @(s) shLowLevel.internal.logbook(sprintf('  %s\n', s), fileID, onScreen);
 if opts.Quiet, say = @(s) []; end
 % ---- basin polygons (GeoJSON -> readBasin regions -> masks, A33)
 if strlength(gravisFolder) == 0
@@ -113,7 +119,8 @@ if ~isempty(opts.TrendGrid)
     steps(end+1) = "reused a precomputed trend grid (TrendGrid=)";
 else
     [ts, l2b] = shLowLevel.gravisL2B(folder, gravisFolder, ...
-        GIAFile = opts.GIAFile, SpanEnd = opts.SpanEnd, Quiet = opts.Quiet);
+        GIAFile = opts.GIAFile, SpanEnd = opts.SpanEnd, Quiet = opts.Quiet, ...
+        FileID = fileID, ShowOnScreen = onScreen);
     ep = ts.epochs(:); T = ts.nEpochs; nmax = ts.nmax;
     lat = (-90 + opts.GridStep/2 : opts.GridStep : 90)';
     lon = (opts.GridStep/2 : opts.GridStep : 360)';

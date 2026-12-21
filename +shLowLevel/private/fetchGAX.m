@@ -44,7 +44,11 @@ arguments
     opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
     opts.BaseDelay (1,1) double {mustBePositive}
     opts.DataFolder (1,1) string = ""   % <pool>/GravityField, from downloadData (v13.0.0)
+    opts.FileID (1,1) double = -1
+    opts.ShowOnScreen (1,1) logical = true
 end
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 bad = setdiff(upper(opts.Products), ["GAA","GAB","GAC","GAD"]);
 if ~isempty(bad)
     error('shLowLevel:downloadData:badProduct', ...
@@ -63,7 +67,7 @@ end
 mode = opts.Mode;
 if ~isempty(opts.FileList) && mode == "auto", mode = "files"; end
 hopt = {};
-for n = ["MaxTries", "BaseDelay"]
+for n = ["MaxTries", "BaseDelay", "FileID", "ShowOnScreen"]
     if isfield(opts, n), hopt = [hopt, {char(n), opts.(n)}]; end %#ok<AGROW>
 end
 if opts.Check
@@ -83,7 +87,7 @@ if opts.Check
             for k = 1:numel(c), c(k).set = s + " " + p; end
             chk = [chk, num2cell(c)]; %#ok<AGROW>
             if ~opts.Quiet
-                fprintf('%s %s: checked\n', s, p);
+                say('%s %s: checked\n', s, p);
             end
             if r.limited, break; end
         end
@@ -146,7 +150,7 @@ for s = opts.Series
         end
         parts(end+1) = part; %#ok<AGROW>
         if ~opts.Quiet
-            fprintf('%s %s: %s\n', s, p, ternary(part.failed == "", ...
+            say('%s %s: %s\n', s, p, ternary(part.failed == "", ...
                 part.mode, part.failed));
         end
     end

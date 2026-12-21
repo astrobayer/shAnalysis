@@ -47,6 +47,9 @@ function [k, info] = gridScaling(model, latDeg, lonDeg, varargin)
 %             result does not depend on them; they exist so an unusual
 %             pair can be matched to the data
 %     R (6378136.3)  reference radius [m], see GM
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet (false)  suppress the coverage summary
 %     Algorithm ("auto")  how the chain is applied to each epoch: "auto" |
 %             "operator" | "chain". "chain" runs shAnalysisGrid -> filter
@@ -121,6 +124,8 @@ arguments (Repeating)
     varargin
 end
 opts = shLowLevel.internal.optionsEntry("gridScaling", string.empty, varargin);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 latDeg = latDeg(:).';
 lonDeg = lonDeg(:).';
 nLat = numel(latDeg);
@@ -204,7 +209,7 @@ info = struct('covered', nnz(fin) / numel(k), ...
     'clipped', nClip, 'nmax', nmax, ...
     'filter', fname, 'algorithm', algorithm, 'nEpochs', T);
 if ~opts.Quiet
-    fprintf(['gridScaling: k median %.3f (range %.3f..%.3f) over the ' ...
+    say(['gridScaling: k median %.3f (range %.3f..%.3f) over the ' ...
              '%d pixels the model gives mass to; %.1f%% of the grid has ' ...
              'a finite k, %d epochs\n'], info.kMedian, info.kMin, ...
             info.kMax, info.onSignal, 100 * info.covered, T);

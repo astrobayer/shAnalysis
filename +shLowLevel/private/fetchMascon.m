@@ -39,6 +39,8 @@ arguments
     opts.Check (1,1) logical = false
     opts.MaxTries (1,1) double
     opts.BaseDelay (1,1) double
+    opts.FileID (1,1) double = -1
+    opts.ShowOnScreen (1,1) logical = true
 end
 bad = names(~endsWith(names, ".nc") | contains(names, ["/", "\"]));
 if ~isempty(bad)

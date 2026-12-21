@@ -34,6 +34,8 @@ arguments
     opts.BaseDelay
     opts.Stream
     opts.Head (1,1) logical = false
+    opts.FileID (1,1) double = -1
+    opts.ShowOnScreen (1,1) logical = true
 end
 if strlength(opts.Proxy) == 0
     % Retry-After-aware path (v3.8.9): matlab.net.http exposes the

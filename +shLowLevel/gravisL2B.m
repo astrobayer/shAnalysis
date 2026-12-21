@@ -49,6 +49,9 @@ function [ts, rep] = gravisL2B(folder, varargin)
 %                    years, mid-month epochs; the 0.05 yr slack keeps
 %                    the month whose mid-epoch lies just past SpanEnd);
 %                    the published ice trends pin 2023.099 (guide V3)
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet         (false)
 %
 %   Outputs
@@ -98,6 +101,8 @@ arguments (Repeating)
     varargin
 end
 [opts, ~, leading] = shLowLevel.internal.optionsEntry("gravisL2B", string.empty, varargin, 1);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 gravisFolder = leadingArguments_gravisL2B(leading{:});
 if strlength(opts.GravisFolder) > 0
     if strlength(gravisFolder) > 0 && gravisFolder ~= opts.GravisFolder
@@ -192,7 +197,7 @@ if strlength(opts.GIAFile) > 0
         opts.GIAFile, opts.GIAEpoch);
 end
 ts = shSeries(Cs, Ss = Ss, Epochs = ep);
-if ~opts.Quiet, fprintf('  %s\n', steps); end
+if ~opts.Quiet, say('  %s\n', steps); end
 rep = struct('steps', steps, 'epochs', ep, 'nDropped', nnz(~covered), ...
     'begins', begF, 'nmax', nmax, 'version', shLowLevel.version(), ...
     'created', string(datetime('now')));

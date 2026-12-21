@@ -45,6 +45,8 @@ arguments
     opts.FileList table = table()
     opts.MaxTries (1,1) double {mustBeInteger, mustBePositive}
     opts.BaseDelay (1,1) double {mustBePositive}
+    opts.FileID (1,1) double = -1
+    opts.ShowOnScreen (1,1) logical = true
 end
 if opts.Check
     % v12.3.0: compare series folders with their listings, download nothing
@@ -91,6 +93,8 @@ function [file, info] = checkSelections(model, opts)
 %   listed: one request per series would run into the rate limit) - and
 %   each folder under series/ that no catalogue series names, as "extra"
 %   (v12.3.1; 12.3.0 reported the held series only).
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 absent = table(); T = table();
 if istable(model) && ismember('zip', model.Properties.VariableNames)
     rows = model;
@@ -130,7 +134,7 @@ for k = 1:height(rows)
             "not asked after the rate limit"); %#ok<AGROW>
         continue
     end
-    if ~opts.Quiet, fprintf('  checking %s ...\n', label); end
+    if ~opts.Quiet, say('  checking %s ...\n', label); end
     try
         F = seriesListing(row, opts);
     catch err
@@ -200,19 +204,21 @@ end
 function [file, info] = fetchSelections(model, opts)
 %FETCHSELECTIONS Several models in one call (catalogue rows, "all", or a list
 %   of names): each through fetchICGEM, a failure reported and skipped.
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 if isempty(opts.Catalogue), T = listICGEM(Type = opts.Type); else, T = opts.Catalogue; end
 rows = selectRows(model, T);
 K = height(rows);
 hopt = retryOptions(opts);
 if ~opts.Quiet
-    fprintf(['fetching %d ICGEM models (large fields exceed 100 MB ' ...
+    say(['fetching %d ICGEM models (large fields exceed 100 MB ' ...
         'each;\npresent files are skipped, so an interrupted run ' ...
         'simply resumes)\n'], K);
 end
 fileC = repmat({strings(1, 0)}, 1, K);
 infos = cell(1, K); failed = strings(1, 0);
 for k = 1:K
-    if ~opts.Quiet, fprintf('[%d/%d] ', k, K); end
+    if ~opts.Quiet, say('[%d/%d] ', k, K); end
     try
         [fk, infos{k}] = fetchICGEM(rows(k, :), hopt{:}, ...
             Dest = opts.Dest, DataFolder = opts.DataFolder, ...
@@ -251,16 +257,16 @@ for k = 1:K
             'updated', false, 'failed', true, 'mode', "", ...
             'fetched', strings(1, 0), 'refreshed', strings(1, 0), 'limited', false);
         if ~opts.Quiet
-            fprintf('  FAILED %s (%s)\n', nm, err.message);
+            say('  FAILED %s (%s)\n', nm, err.message);
         end
     end
 end
 info = [infos{:}];
 file = [fileC{:}];
 if ~opts.Quiet
-    fprintf('done: %d of %d selections ok (%d files), %d failed.\n', ...
+    say('done: %d of %d selections ok (%d files), %d failed.\n', ...
         K - numel(failed), K, numel(file), numel(failed));
-    if ~isempty(failed), fprintf('  %s\n', failed); end
+    if ~isempty(failed), say('  %s\n', failed); end
 end
 end
 
@@ -332,6 +338,8 @@ end
 function [file, info] = fetchModel(row, opts)
 %FETCHMODEL One static-catalogue model into Dest (or the pool's static
 %   folder): skipped when present, verified before the swap.
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 dest = opts.Dest;
 if strlength(dest) == 0
     dest = string(fullfile(opts.DataFolder, 'static'));
@@ -347,7 +355,7 @@ if present && ~opts.Update
     return
 end
 if ~opts.Quiet
-    fprintf('  %s %s from ICGEM (large models can take minutes)...\n', ...
+    say('  %s %s from ICGEM (large models can take minutes)...\n', ...
         ternary(present, 'updating', 'fetching'), string([base, ext]));
 end
 tDl = tic;
@@ -377,7 +385,7 @@ info.updated = present;
 info.failed = false;
 if ~opts.Quiet
     d = dir(char(file));
-    fprintf('  done: %.1f MB in %.0f s\n', d.bytes / 1e6, toc(tDl));
+    say('  done: %.1f MB in %.0f s\n', d.bytes / 1e6, toc(tDl));
 end
 end
 
@@ -385,6 +393,8 @@ function name = fetchWithBackoff(url, tmpf, opts)
 % download with 429/timeout backoff; local paths copy (mirror/testing).
 % NAME: the file's upstream name - the server's (Content-Disposition) or
 % the local file's - "" when the server gives none
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 if isfile(url)
     copyfile(char(url), char(tmpf));
     [~, b, e] = fileparts(char(url));
@@ -409,7 +419,7 @@ while true
         end
         wsec = backoff(min(attempt, numel(backoff)));
         if ~opts.Quiet
-            fprintf(['  rate-limited by ICGEM - waiting %d s, ' ...
+            say(['  rate-limited by ICGEM - waiting %d s, ' ...
                 'then retry %d/%d\n'], wsec, attempt, opts.Retries);
         end
         pause(wsec);
@@ -437,6 +447,8 @@ function [files, info] = fetchSeries(row, opts)
 % the archive instead (one request beats many). A row may carry
 % `filter`, a url segment (GAX: "GAX_products/GAD/") that selects the
 % row's files on the page of row.path.
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 dest = seriesDest(row, opts);
 if ~isfolder(dest), mkdir(dest); end
 info = struct('url', row.url, 'skipped', false, 'updated', false, ...
@@ -451,7 +463,7 @@ if ~isempty(have) && ~opts.Update && ~incomplete && ~opts.New && opts.Mode ~= "f
     files = reshape(have, 1, []); info.skipped = true;
     info.mode = "present";
     if ~opts.Quiet
-        fprintf('  %s: %d files present, skipped\n', row.series, numel(have));
+        say('  %s: %d files present, skipped\n', row.series, numel(have));
     end
     return
 end
@@ -469,12 +481,12 @@ if incremental
         files = reshape(listF(), 1, []); info.skipped = true;
         info.mode = "present";
         if ~opts.Quiet
-            fprintf('  %s: up to date, %d files listed\n', row.series, height(F));
+            say('  %s: up to date, %d files listed\n', row.series, height(F));
         end
         return
     end
     if ~opts.Quiet
-        fprintf('  %s: %d of %d listed files missing\n', row.series, ...
+        say('  %s: %d of %d listed files missing\n', row.series, ...
             nnz(missing), height(F));
     end
 end
@@ -499,7 +511,7 @@ if useArchive
         return
     end
     if ~opts.Quiet
-        fprintf(['  archive failed (%s) - falling back to ' ...
+        say(['  archive failed (%s) - falling back to ' ...
             'file-by-file\n'], errA.message);
     end
 end
@@ -528,7 +540,7 @@ for j = 1:height(F)
     end
     requested = true;
     if ~opts.Quiet
-        fprintf('  [%d/%d] %s\n', j, height(F), F.name(j));
+        say('  [%d/%d] %s\n', j, height(F), F.name(j));
     end
     tmpf = [fp '.part'];
     try
@@ -547,7 +559,7 @@ for j = 1:height(F)
         info.failed = true;
         nFail = nFail + 1;
         if ~opts.Quiet
-            fprintf('  FAILED %s (%s)\n', F.name(j), err.message);
+            say('  FAILED %s (%s)\n', F.name(j), err.message);
         end
         if isRateLimited(err)
             % still refused after its Retries: every further request
@@ -571,7 +583,7 @@ end
 if ~info.failed && isfile(marker), delete(marker); end
 info.skipped = nFetched == 0 && ~info.failed;
 if ~opts.Quiet
-    fprintf('  series %s: %d fetched, %d present, failed: %d\n', ...
+    say('  series %s: %d fetched, %d present, failed: %d\n', ...
         row.series, nFetched, nSkip, info.failed);
 end
 end
@@ -581,6 +593,8 @@ function [ok, files, info, errA] = archivePath(row, dest, opts, info, listF, mar
 %   downloaded; a single file the new archive holds is then removed, so
 %   no epoch is read twice. OK false: ERRA says why, the folder is as it
 %   was.
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 ok = false; files = strings(1, 0); errA = [];
 tmpf = fullfile(char(dest), 'series.zip.part');
 zf = ""; old = "";
@@ -595,7 +609,7 @@ for k = 1:numel(loose)
 end
 try
     if ~opts.Quiet
-        fprintf(['  fetching series archive %s in one request ' ...
+        say(['  fetching series archive %s in one request ' ...
             '(can be hundreds of MB)...\n'], row.series);
     end
     tDl = tic;
@@ -637,7 +651,7 @@ try
     if isfile(marker), delete(marker); end
     info.mode = "archive";
     if ~opts.Quiet
-        fprintf('  done: %d members in %.0f s\n', numel(m), toc(tDl));
+        say('  done: %d members in %.0f s\n', numel(m), toc(tDl));
     end
     ok = true;
 catch errA

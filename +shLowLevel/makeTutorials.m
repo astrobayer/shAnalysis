@@ -29,6 +29,9 @@ function out = makeTutorials(varargin)
 %             failure is reported and the .m files are kept: those are
 %             the useful artefact either way, and they are the ones
 %             worth putting under version control
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet (false)  suppress progress output
 %
 %   Outputs
@@ -60,6 +63,8 @@ arguments (Repeating)
     varargin
 end
 opts = shLowLevel.internal.optionsEntry("makeTutorials", string.empty, varargin);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 v = shLowLevel.version();
 dest = opts.Dest;
 if strlength(dest) == 0
@@ -111,11 +116,11 @@ for k = 1:numel(sel)
         end
     end
     if ~opts.Quiet
-        fprintf('  %s  %s\n', r.id, name);
+        say('  %s  %s\n', r.id, name);
     end
 end
 if ~opts.Quiet
-    fprintf('%d tutorial(s) in %s%s\n', numel(files), dest, ...
+    say('%d tutorial(s) in %s%s\n', numel(files), dest, ...
         ternary(~isempty(mlx), sprintf(' (+%d .mlx)', numel(mlx)), ""));
 end
 out = struct('files', files, 'mlx', mlx, 'dest', string(dest), ...

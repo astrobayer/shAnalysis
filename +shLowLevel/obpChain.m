@@ -56,6 +56,9 @@ function [out, rep] = obpChain(folder, varargin)
 %                        the sibling chains; R is also the radius of the
 %                        pixel areas of oceanMeanOBP (v10.6.0; the
 %                        defaults are the values used before)
+%     FileID (-1)  file identifier from fopen the messages also go to (-1: none);
+%         they go through shLowLevel.internal.logbook (R8)
+%     ShowOnScreen (true)  print the messages on screen
 %     Quiet (false)      (1 x 1) suppress progress output: gravisL2B's
 %                        stages, then this chain's own, one per line.
 %                        Changed in 11.0.0: before, the default was true
@@ -123,6 +126,8 @@ arguments (Repeating)
     varargin
 end
 [opts, dataPairs] = shLowLevel.internal.optionsEntry("obpChain", ["kn" "OceanMask"], varargin);
+say = @(varargin) shLowLevel.internal.logbook(sprintf(varargin{:}), ...
+    opts.FileID, opts.ShowOnScreen);                 % R8
 data = dataArguments_obpChain(dataPairs{:});
 [fspec, msg] = shLowLevel.filterSpec(opts.Filter, Allowed = ["none", "gauss"]);
 if msg ~= ""
@@ -153,7 +158,7 @@ R = opts.R; GM = opts.GM;           % the literals before v10.6.0
 % ---- corrected series (shared core)
 % Quiet reaches gravisL2B too (v5.23.4), which prints its own stages
 l2bArgs = {'GIAEpoch', opts.GIAEpoch, 'GIAFile', opts.GIAFile, ...
-    'Quiet', opts.Quiet};
+    'Quiet', opts.Quiet, 'FileID', opts.FileID, 'ShowOnScreen', opts.ShowOnScreen};
 if ~isempty(opts.SpanEnd), l2bArgs = [l2bArgs, {'SpanEnd', opts.SpanEnd}]; end
 [ts, repL] = shLowLevel.gravisL2B(folder, opts.GravisFolder, l2bArgs{:});
 ep = ts.epochs(:); T = numel(ep);
@@ -211,7 +216,7 @@ out = struct('grid', G, 'lat', lat, 'lon', lon, 'epochs', ep, ...
     'refMean', refMean, 'oceanMeanOBP', omOBP);
 rep = struct('steps', steps, 'version', shLowLevel.version(), ...
     'nEpochs', T, 'nGadRestored', nGad, 'nRefEpochs', nnz(inRef));
-if ~opts.Quiet, fprintf('  %s\n', steps(nL2B+1:end)); end
+if ~opts.Quiet, say('  %s\n', steps(nL2B+1:end)); end
 end
 
 function data = dataArguments_obpChain(data)
