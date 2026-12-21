@@ -1980,6 +1980,7 @@ state; nothing is deleted.
   read by a tool and stays, the second left the list). PATCH: no function
   changes.
 
+- 2026-12-21 — **Records-only commits skip MATLAB** (no release). CI only, no version change: the pull-request job `local` runs on ci-actions v3.1.0 with `records-only: HANDOVER.md, docs/dev/RECORD.md` and `actions: read` (the owner, 2026-12-19: "Do 1 to 5", item 2; the runner group admits v3.1.0 since 2026-12-21). A commit that changes only these files since MATLAB last ran green on the pull request runs the static script and skips MATLAB; the job still reports. No MATLAB test reads them; CHANGELOG.md is not among them, since `testVersionMetadataIsConsistent` reads it. Piloted in gracefoReading #11: its HANDOVER-only commit ran in 45 s, both MATLAB steps skipped.
 - 2026-12-19 — **14.0.2: the version test reads the tree under test** (Matthias,
   2026-12-19: "Do 1 to 5", item 4 of the suggestions). `testVersionMetadataIsConsistent` took
   the product name and version from `ver('shAnalysis')`, which searches the whole path: on
