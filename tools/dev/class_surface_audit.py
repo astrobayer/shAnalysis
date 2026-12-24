@@ -76,6 +76,10 @@ _CHAIN = ("a validated chain: it takes a FOLDER and returns a product (a "
           "(Matthias, 2026-09-10)")
 
 EXCEPTIONS = {
+    # 14.2.0: factors per degree for the geometry of a satellite pair, which no
+    # class holds; a caller multiplies them with degreeRMS's degAmplitude
+    "degreeToRanging": ("a conversion factor of a satellite pair's geometry, not "
+                        "of a field: multiply with degreeRMS().degAmplitude"),
     # 14.0.0: the options front of every function (ci-admin's options standard);
     # a class method takes its options by name, as every function does
     "optionSet": _PLUMBING,

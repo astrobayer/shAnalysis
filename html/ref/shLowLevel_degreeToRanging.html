@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shLowLevel.degreeToRanging &mdash; shAnalysis</title>
+<link rel="stylesheet" href="../shAnalysis.css">
+</head>
+<body>
+<div class="page">
+<nav class="crumb"><a href="../shAnalysis.html">shAnalysis</a> &rsaquo; <a href="index.html">Reference</a> &rsaquo; shLowLevel.degreeToRanging</nav>
+<h1>shLowLevel.degreeToRanging</h1>
+<p class="h1line">Size of one degree of the field in the ranging of a satellite pair.</p>
+<h2>Syntax</h2>
+<div class="syntax"><code>[T, info] = shLowLevel.degreeToRanging(n, r, separation, GM, R)</code></div>
+<h2>Description</h2>
+<p>T = shLowLevel.degreeToRanging(N, RSAT, SEPARATION, GM, R) returns, per degree, the factors that turn a geoid height amplitude [m] (per degree, as in the degAmplitude of <a href="shLowLevel_shDegreeRMS.html"><code>shLowLevel.shDegreeRMS</code></a>) into the RMS it causes along the orbit of two satellites following each other: in the range, the range-rate and the range acceleration. It answers whether a difference between two fields, or a formal error, is above the noise of the ranging.</p>
+<h2>Examples</h2>
+<details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>T = shLowLevel.degreeToRanging(2:96, 6873.7e3, 183e3, GM, R);   % m/s of range-rate per m of geoid</code></pre></div></details>
+<h2>Input Arguments</h2>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>n</code></td><td>: x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  degrees, integers &gt;= 1</td></tr><tr><td><code>r</code></td><td>1 x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  orbit radius RSAT [m], &gt; R</td></tr><tr><td><code>separation</code></td><td>1 x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  distance of the satellites [m] GM, R       (1,1) double  [m^3/s^2], [m]</td></tr><tr><td><code>GM</code></td><td>1 x 1</td><td>double</td><td><code>required</code></td><td class="desc">gravitational constant times Earth mass [m^3/s^2] (default 3.986004415e14, overridable)</td></tr><tr><td><code>R</code></td><td>1 x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  orbit radius RSAT [m], &gt; R</td></tr></table>
+<h2>Name-Value Arguments</h2>
+<p class="none">None.</p>
+<h2>Output Arguments</h2>
+<table><tr><th>Name</th><th>Description</th></tr><tr><td><code>T</code></td><td class="desc">(numel(n),4) table  degree, range [m/m], rangeRate [(m/s)/m], rangeAcceleration [(m/s^2)/m]</td></tr><tr><td><code>info</code></td><td class="desc">(1,1) struct  velocity [m/s], period [s] (the revolution), angle [rad] (psi), frequency (numel(n),1) [Hz], n/period</td></tr></table>
+<h2>Error Identifiers</h2>
+<table><tr><th>Identifier</th><th>Raised when</th></tr><tr><td><code>shLowLevel:degreeToRanging:badDegree</code></td><td class="desc">a degree is not an integer &gt;= 1</td></tr><tr><td><code>shLowLevel:degreeToRanging:badGeometry</code></td><td class="desc">RSAT is not above R, or SEPARATION is not in (0, 2 RSAT)</td></tr></table>
+<h2>Version History</h2>
+<p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
+<h2>See Also</h2>
+<ul class="seealso"><li><a href="shLowLevel_shDegreeRMS.html"><code>shLowLevel.shDegreeRMS</code></a></li></ul>
+<p class="prov">shAnalysis v14.2.0 (24-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+</div>
+</body>
+</html>

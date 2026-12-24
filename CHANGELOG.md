@@ -1,5 +1,18 @@
 # Changelog
 
+## [14.2.0] - 2026-12-24 - A degree of the field as range-rate
+
+A MINOR release (Matthias, 2026-12-24: "I would also like to learn how you express degree
+residuals in terms of range or range-rate").
+
+### Added
+- `shLowLevel.degreeToRanging(n, r, separation, GM, R)`: the RMS range, range-rate and range
+  acceleration that one metre of geoid height at a degree causes between two satellites following
+  each other - the potential difference by the addition theorem, the velocity by the energy
+  integral. With it the degree amplitudes of `degreeRMS` or a formal error can be held against
+  the noise of a K-band or laser ranging. Checked against the variational partials of a GRACE-FO
+  day: 0.95 of the formula above 3 cycles per revolution (median, degrees 10 to 96).
+
 ## [14.1.0] - 2026-12-21 - Every message through the common logbook
 
 A MINOR release (Matthias, 2026-12-21: "Adopt for all messaging in all repos the attached

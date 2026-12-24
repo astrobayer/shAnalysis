@@ -38,6 +38,7 @@
     <tocitem target="shSynthesis.html">shSynthesis (grid and point synthesis)</tocitem>
     <tocitem target="ref/shLowLevel_shAnalysisGrid.html">shAnalysisGrid (SH analysis)</tocitem>
     <tocitem target="legendreALF.html">legendreALF / legendreALFDeriv</tocitem>
+    <tocitem target="degreeToRanging.html">degreeToRanging</tocitem>
     <tocitem target="ref/shLowLevel_shSynthesisDeformation.html">Load deformation (up/north/east)</tocitem>
     <tocitem target="ref/shLowLevel_shSynthesisGradient.html">NEU gradient of a quantity</tocitem>
     <tocitem target="mapBridge.html">Handover to a map toolbox (toGrid)</tocitem>

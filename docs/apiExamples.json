@@ -295,6 +295,11 @@
   "run": true
  },
  {
+  "name": "shLowLevel.degreeToRanging",
+  "example": "T = shLowLevel.degreeToRanging(2:96, 6873.7e3, 183e3, GM, R);   % m/s of range-rate per m of geoid",
+  "run": true
+ },
+ {
   "name": "shLowLevel.designFilter",
   "example": "    W = shLowLevel.designFilter(g.sigmaC, g.sigmaS, Alpha = 1);\n    gF = g.applyDDK(W);                % apply like any DDK",
   "run": true

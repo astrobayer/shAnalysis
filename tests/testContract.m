@@ -8025,3 +8025,19 @@ verifyEqual(testCase, numel(regexp(strip(fullfile(root, '+shLowLevel', ...
     'dataPool.m')), 'getenv\(''(\w+)''\)', 'tokens')), 2, ...
     'dataPool reads DATAPOOL, twice, and nothing else');
 end
+
+function testU142DegreeToRangingRefusals(testCase)
+%TESTU142DEGREETORANGINGREFUSALS 14.2.0: degreeToRanging refuses degrees that
+%   are not integers >= 1 and a pair that cannot be, and keeps the order.
+f = @(n, r, s) shLowLevel.degreeToRanging(n, r, s, 3.986004415e14, 6378136.3);
+for n = {0, 2.5, NaN, [3 -1]}
+    verifyError(testCase, @() f(n{1}, 6.87e6, 2e5), 'shLowLevel:degreeToRanging:badDegree');
+end
+verifyError(testCase, @() f(2, 6.3e6, 2e5), 'shLowLevel:degreeToRanging:badGeometry');
+verifyError(testCase, @() f(2, 6.87e6, 0), 'shLowLevel:degreeToRanging:badGeometry');
+verifyError(testCase, @() f(2, 6.87e6, 2e7), 'shLowLevel:degreeToRanging:badGeometry');
+T = f([5 2 5], 6.87e6, 2e5);
+verifyEqual(testCase, T.degree, [5; 2; 5]);
+verifyEqual(testCase, T.rangeRate(1), T.rangeRate(3));
+verifyEqual(testCase, f(1, 6.87e6, 2e5).degree, 1);
+end
