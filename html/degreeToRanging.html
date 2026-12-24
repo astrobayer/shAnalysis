@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>degreeToRanging</title>
+<link rel="stylesheet" href="shAnalysis.css">
+</head>
+<body><div class="content">
+<span class="tag">Core / Spectral analysis</span>
+<h1>degreeToRanging</h1>
+<p>Express one degree of a gravity field, or of the difference of two fields, as range, range-rate and range acceleration between two satellites following each other.</p>
+<h2>Syntax</h2>
+<pre>T = shLowLevel.degreeToRanging(n, r, separation, GM, R)
+[T, info] = shLowLevel.degreeToRanging(n, r, separation, GM, R)</pre>
+<h2>Description</h2>
+<p>A degree amplitude in millimetres of geoid does not say whether a K-band or laser ranging instrument can see it. This function gives the factor per degree: metres per second of range-rate for one metre of geoid height, and the same for range and range acceleration.</p>
+<h2>How it works</h2>
+<p><b>1. From geoid to potential at the satellite.</b> A degree n with the geoid amplitude d<sub>n</sub> has at the orbit radius r the RMS potential</p>
+<pre>V_n = GM/R^2 * (R/r)^(n+1) * d_n</pre>
+<p>The factor (R/r)<sup>n+1</sup> is the attenuation with height. At 495 km it is 0.80 for degree 2 and 0.10 for degree 30.</p>
+<p><b>2. From one satellite to the difference between two.</b> The pair sees the potential difference of two points an angle &psi; apart. By the addition theorem its RMS is</p>
+<pre>dV_n = V_n * sqrt( 2 (1 - P_n(cos psi)) )</pre>
+<p>For low degrees this is small, because both satellites see nearly the same. It grows with n until the separation is half a wavelength.</p>
+<p><b>3. From potential difference to range-rate.</b> Energy is conserved along the orbit: where the potential is higher, the satellite is faster. For two satellites on one orbit with the speed v this gives</p>
+<pre>v * drho/dt = dV        ->        rangeRate_n = dV_n / v</pre>
+<p><b>4. Range and range acceleration.</b> Degree n reaches up to n cycles per revolution, f<sub>n</sub> = n / T<sub>rev</sub>. At that frequency</p>
+<pre>range_n = rangeRate_n / (2 pi f_n),      rangeAcceleration_n = rangeRate_n * 2 pi f_n</pre>
+<p>The same frequency tells where in a ranging spectrum to look for a degree: degree 60 of GRACE-FO is at 10.6 mHz.</p>
+<h2>Input Arguments</h2>
+<table><tr><th>Argument</th><th>Description</th></tr><tr><td><code class='inline'>n</code></td><td>Degrees, integers from 1.</td></tr><tr><td><code class='inline'>r</code></td><td>Orbit radius in m, above R.</td></tr><tr><td><code class='inline'>separation</code></td><td>Distance of the satellites in m.</td></tr><tr><td><code class='inline'>GM, R</code></td><td>Constants of the field, m<sup>3</sup>/s<sup>2</sup> and m.</td></tr></table>
+<h2>Output Arguments</h2>
+<table><tr><th>Argument</th><th>Description</th></tr><tr><td><code class='inline'>T</code></td><td>Table with one row per degree: degree, range (m/m), rangeRate ((m/s)/m), rangeAcceleration ((m/s<sup>2</sup>)/m).</td></tr><tr><td><code class='inline'>info</code></td><td>Speed, period, the angle &psi; and the frequencies f<sub>n</sub>.</td></tr></table>
+<h2>Examples</h2>
+<h3>A difference of two monthly fields as range-rate</h3><pre>s = (a - b).degreeRMS(Nmin = 2);                        % a, b shCoefficients
+[T, info] = shLowLevel.degreeToRanging(s.degree(3:end), 6873.7e3, 183.1e3, a.GM, a.R);
+rate = s.degAmplitude(3:end) .* T.rangeRate;            % m/s RMS per degree
+semilogy(info.frequency * 1e3, rate * 1e9); xlabel('mHz'); ylabel('nm/s')</pre>
+<p>GRACE-FO, January 2020. The signal is the COST-G field minus a static field; the difference is one single solution minus COST-G. The last column is the K-band noise of that month in a band of one cycle per revolution at the degree's frequency, sqrt(S(f<sub>n</sub>)/T<sub>rev</sub>).</p>
+<table><tr><th>Degree</th><th>f (mHz)</th><th>Factor (1/s)</th><th>Signal (&micro;m geoid)</th><th>Signal (nm/s)</th><th>Difference (&micro;m geoid)</th><th>Difference (nm/s)</th><th>KBR noise (nm/s)</th></tr>
+<tr><td>5</td><td>0.88</td><td>8.5e-5</td><td>980</td><td>83.0</td><td>66</td><td>5.6</td><td>9.6</td></tr>
+<tr><td>10</td><td>1.76</td><td>1.1e-4</td><td>499</td><td>55.5</td><td>31</td><td>3.5</td><td>9.5</td></tr>
+<tr><td>20</td><td>3.53</td><td>1.0e-4</td><td>148</td><td>15.1</td><td>52</td><td>5.3</td><td>3.4</td></tr>
+<tr><td>30</td><td>5.29</td><td>7.1e-5</td><td>102</td><td>7.3</td><td>41</td><td>3.0</td><td>1.3</td></tr>
+<tr><td>40</td><td>7.05</td><td>4.4e-5</td><td>95</td><td>4.2</td><td>54</td><td>2.4</td><td>0.7</td></tr>
+<tr><td>60</td><td>10.58</td><td>1.4e-5</td><td>169</td><td>2.4</td><td>194</td><td>2.7</td><td>0.6</td></tr></table>
+<p>In geoid height the difference grows with the degree. In range-rate it is nearly flat, 2 to 6 nm/s: that is the size of the errors the instrument would have to resolve.</p>
+<h2>Accuracy</h2>
+<p>Steps 1 and 2 are exact, step 3 is an approximation. It was compared with the partial derivatives of the variational equations for one GRACE-FO day (2020-01-05), after the initial states and the accelerometer calibration had been estimated. Above three cycles per revolution the RMS per degree is 0.95 of the formula, as the median over the degrees 10 to 96. Below that the orbit itself responds: resonant orders build up range-rates several times larger than the formula says.</p>
+<p>The range and the range acceleration use the upper frequency of the degree. The degrees up to about 30 have most of their power there; higher degrees spread over all frequencies below it.</p>
+<h2>See Also</h2>
+<p class="seealso"><a href='ref/shLowLevel_shDegreeRMS.html'>shDegreeRMS</a> <a href='ref/shLowLevel_kernelFactors.html'>kernelFactors</a> <a href='ref/shLowLevel_diffSpectrum.html'>diffSpectrum</a></p>
+</div><p class="provenance">Developed by Matthias Weigelt with the help of Claude (Opus 5.6).</p>
+</body></html>

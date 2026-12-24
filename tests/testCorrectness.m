@@ -10464,3 +10464,34 @@ verifyEqual(testCase, rep.epochs(:), [meta.epoch]');
 verifyEqual(testCase, ts.epochs(:), [meta.epoch]');
 verifyEqual(testCase, (rep.begins(:) + [meta.epochStop]') / 2, rep.epochs(:));
 end
+
+function testU142DegreeToRangingAgainstTheAdditionTheorem(testCase)
+%TESTU142DEGREETORANGINGAGAINSTTHEADDITIONTHEOREM 14.2.0: the factors of
+%   degreeToRanging against mpmath (40 digits, the formula of its help with
+%   the Legendre polynomials) and against the harmonics themselves: the mean
+%   square over the 2n+1 unit coefficients of Y_nm(P) - Y_nm(Q), P and Q two
+%   points an angle psi apart, is 2 (1 - P_n(cos psi)).
+GM = 3.986004415e14; R = 6378136.3; r = 6873.7e3; s = 183.1e3;
+[T, info] = shLowLevel.degreeToRanging([2; 30; 96], r, s, GM, R);
+% 1e-11: the recursion of 1 - P_n holds 3.4e-13 to degree 180 (mpmath), times margin
+verifyEqual(testCase, T.rangeRate, [4.7424867245275189e-5; 7.1177522221237677e-5; ...
+    1.3338012706037607e-6], RelTol = 1e-11);
+verifyEqual(testCase, info.period, 5671.4856955615347, RelTol = 1e-14);
+w = 2 * pi * [2; 30; 96] / info.period;
+verifyEqual(testCase, T.range .* w, T.rangeRate, RelTol = 1e-14);
+verifyEqual(testCase, T.rangeAcceleration ./ w, T.rangeRate, RelTol = 1e-14);
+% two points psi apart in a slanted direction
+nmax = 40;
+a = [0.3; -0.5; 0.8]; a = a / norm(a);
+b = cross(a, [0.2; 1; 0.1]); b = b / norm(b);
+q = [a, a * cos(info.angle) + b * sin(info.angle)];
+idx = shLowLevel.shIndex(nmax);
+Y = shLowLevel.ylm(asin(q(3, :).'), atan2(q(2, :), q(1, :)).', idx);
+deg = (1:nmax).';
+dif = sqrt(accumarray(idx.n(:) + 1, (Y(1, :) - Y(2, :)).^2.') ./ (2 * (0:nmax).' + 1));
+g = shLowLevel.degreeToRanging(deg, r, s, GM, R);
+% 1e-9: the difference of two harmonics of size sqrt(2n+1) loses 1/psi^2 = 1.4e3 of 1e-15
+% at the lowest degrees, squared and summed
+verifyEqual(testCase, g.rangeRate, (GM / R^2) / info.velocity * (R / r).^(deg + 1) .* ...
+    dif(2:end), RelTol = 1e-9);
+end
