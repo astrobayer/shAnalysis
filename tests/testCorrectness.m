@@ -10485,7 +10485,7 @@ nmax = 40;
 a = [0.3; -0.5; 0.8]; a = a / norm(a);
 b = cross(a, [0.2; 1; 0.1]); b = b / norm(b);
 q = [a, a * cos(info.angle) + b * sin(info.angle)];
-idx = shLowLevel.shIndex(nmax);
+idx = shLowLevel.shIndex(nmax, Nmin = 1);
 Y = shLowLevel.ylm(asin(q(3, :).'), atan2(q(2, :), q(1, :)).', idx);
 deg = (1:nmax).';
 dif = sqrt(accumarray(idx.n(:) + 1, (Y(1, :) - Y(2, :)).^2.') ./ (2 * (0:nmax).' + 1));
