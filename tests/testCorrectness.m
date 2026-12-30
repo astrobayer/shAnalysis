@@ -10541,7 +10541,7 @@ function testWriteSINEXRoundTrip(testCase)
 %   found again from the a priori values, the matrix and the right-hand side
 %   as they stand in the file (the reader skips the last two).
 rng(14, 'twister');
-idx = shLowLevel.shIndex(2, 6);
+idx = shLowLevel.shIndex(6, Nmin = 2);
 Q = numel(idx.n);
 A = randn(200, Q) * 1e11; l = randn(200, 1);
 N = A.' * A; rhs = A.' * l;
