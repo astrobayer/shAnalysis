@@ -10570,7 +10570,7 @@ end
 lines = readlines(fullfile(d, 'a.snx'));
 verifyLessThanOrEqual(testCase, max(strlength(lines)), 80);
 column = @(name) str2double(extractBetween(lines( ...
-    find(lines == "+SOLUTION/" + name) + 1 + (1:Q)), 47, 67));
+    find(lines == "+SOLUTION/" + name) + 1 + (1:Q)), 48, 68));
 % 1e-10: cond(N) of about 1e2 on 1e-14, with room for the small coefficients
 verifyEqual(testCase, column("APRIORI") + s.M \ column("NORMAL_EQUATION_VECTOR"), neq.x, ...
     AbsTol = 1e-10 * max(abs(neq.x)));
