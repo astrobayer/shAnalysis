@@ -1,5 +1,15 @@
 # Changelog
 
+## [14.3.0] - 2026-12-30 - Normal equations as SINEX
+
+A MINOR release (Matthias, 2026-12-30, on normal matrix and vector of routeB's monthly solutions
+as SINEX: "Yes to both").
+
+### Added
+- `shLowLevel.writeSINEX(filename, neq, GM, R)`: estimate, a priori values, normal matrix, right-hand
+  side and statistics of a gravity-field solution as SINEX 2.02, in the layout of the ITSG-Grace
+  normal equations. `shLowLevel.readSINEX` reads the file back; a name ending in `.gz` compresses it.
+
 ## [14.2.0] - 2026-12-24 - A degree of the field as range-rate
 
 A MINOR release (Matthias, 2026-12-24: "I would also like to learn how you express degree

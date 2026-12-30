@@ -80,6 +80,9 @@ EXCEPTIONS = {
     # class holds; a caller multiplies them with degreeRMS's degAmplitude
     "degreeToRanging": ("a conversion factor of a satellite pair's geometry, not "
                         "of a field: multiply with degreeRMS().degAmplitude"),
+    # 14.3.0: normal equations are no field; no class holds them (as readSINEX)
+    "writeSINEX": ("writes normal equations, which no class holds: the caller, a "
+                   "gravity-field solution, has them"),
     # 14.0.0: the options front of every function (ci-admin's options standard);
     # a class method takes its options by name, as every function does
     "optionSet": _PLUMBING,

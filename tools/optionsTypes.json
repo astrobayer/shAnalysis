@@ -580,6 +580,9 @@
   "SigmaC": "data",
   "SigmaS": "data"
  },
+ "writeSINEX": {
+  "Span": "data"
+ },
  "writeGrid": {
   "Epochs": "data"
  }

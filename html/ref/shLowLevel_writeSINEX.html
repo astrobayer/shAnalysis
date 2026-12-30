@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shLowLevel.writeSINEX &mdash; shAnalysis</title>
+<link rel="stylesheet" href="../shAnalysis.css">
+</head>
+<body>
+<div class="page">
+<nav class="crumb"><a href="../shAnalysis.html">shAnalysis</a> &rsaquo; <a href="index.html">Reference</a> &rsaquo; shLowLevel.writeSINEX</nav>
+<h1>shLowLevel.writeSINEX</h1>
+<p class="h1line">Write the normal equations of a gravity-field solution as SINEX.</p>
+<h2>Syntax</h2>
+<div class="syntax"><code>shLowLevel.writeSINEX(filename, neq, GM, R)</code><code>shLowLevel.writeSINEX(filename, neq, GM, R, ModelName=&quot;shAnalysis_export&quot;, TideSystem=&quot;unknown&quot;, Agency=&quot;---&quot;, ...)</code></div>
+<h2>Description</h2>
+<p>shLowLevel.writeSINEX(FILENAME, NEQ, GM, R) writes a SINEX 2.02 file with the blocks FILE/REFERENCE, FILE/COMMENT, SOLUTION/STATISTICS, SOLUTION/ESTIMATE, SOLUTION/APRIORI, SOLUTION/NORMAL_EQUATION_VECTOR and SOLUTION/NORMAL_EQUATION_MATRIX U, in the layout of the ITSG-Grace normal equations (TU Graz): parameters CN and SN, the degree under CODE, the order under SOLN, the conventions (GM, R, tide system) as key and value in FILE/COMMENT. <a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a> reads it back.</p>
+<h2>Examples</h2>
+<details class="example"><summary>From the help block</summary><div><pre><code>    neq = struct(&#x27;n&#x27;, [2; 2; 2], &#x27;m&#x27;, [0; 1; 1], &#x27;cs&#x27;, [0; 0; 1], ...
+        &#x27;x&#x27;, [-4.8e-4; 1e-10; 2e-10], &#x27;sig&#x27;, [1; 1; 1] * 1e-12, ...
+        &#x27;x0&#x27;, [-4.8e-4; 0; 0], &#x27;N&#x27;, eye(3) * 1e24, ...
+        &#x27;rhs&#x27;, [0; 1e14; 2e14], &#x27;lPl&#x27;, 6e4, &#x27;nobs&#x27;, 1000);
+    f = fullfile(tempdir, &quot;small.snx&quot;);
+    shLowLevel.writeSINEX(f, neq, 3.986004415e14, 6378136.3, ...
+        TideSystem = &quot;zero_tide&quot;);
+    back = shLowLevel.readSINEX(f);</code></pre></div></details><details class="example"><summary>Runnable (docs/apiExamples.json)</summary><div><pre><code>shLowLevel.writeSINEX(&quot;/data/field_2020-01.snx.gz&quot;, neq, g.GM, g.R, TideSystem = &quot;zero_tide&quot;);   % neq: n, m, cs, x, sig, x0, N, rhs, lPl, nobs</code></pre></div></details>
+<h2>Input Arguments</h2>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>filename</code></td><td>n x m</td><td>-</td><td><code>required</code></td><td class="desc">char/string  absolute path of the file, *.snx or *.snx.gz; its folder must exist, a file there is overwritten</td></tr><tr><td><code>neq</code></td><td>1 x 1</td><td>struct</td><td><code>required</code></td><td class="desc">struct  the normal equations, in one order of the parameters: n, m, cs   (Q x 1) double  degree, order, 0 for C, 1 for S (as <a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a> returns them) x, sig     (Q x 1) double  estimate and formal sigma x0         (Q x 1) double  a priori values N          (Q x Q) double  normal matrix, symmetric rhs        (Q x 1) double  right-hand side n for x - x0 lPl        (1,1) double  weighted square sum of O - C nobs       (1,1) double  number of observations; the degrees of freedom are written as nobs - Q</td></tr><tr><td><code>GM</code></td><td>1 x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  [m^3/s^2]</td></tr><tr><td><code>R</code></td><td>1 x 1</td><td>double</td><td><code>required</code></td><td class="desc">double  [m]</td></tr></table>
+<h2>Name-Value Arguments</h2>
+<table><tr><th>Name</th><th>Size</th><th>Type</th><th>Default</th><th>Description</th></tr><tr><td><code>ModelName</code></td><td>1 x 1</td><td>string</td><td><code>&quot;shAnalysis_export&quot;</code></td><td class="desc">string  modelname, and DESCRIPTION</td></tr><tr><td><code>TideSystem</code></td><td>1 x 1</td><td>string</td><td><code>&quot;unknown&quot;</code></td><td class="desc">string  tide_system (&quot;zero_tide&quot;, ...)</td></tr><tr><td><code>Agency</code></td><td>1 x 1</td><td>string</td><td><code>&quot;---&quot;</code></td><td class="desc">string  the header&#x27;s agency code, three characters</td></tr><tr><td><code>Contact</code></td><td>1 x 1</td><td>string</td><td><code>-</code></td><td class="desc">string  CONTACT in FILE/REFERENCE; &quot;&quot; writes none</td></tr><tr><td><code>Software</code></td><td>1 x 1</td><td>string</td><td><code>&quot;shAnalysis&quot;</code></td><td class="desc">string  SOFTWARE in FILE/REFERENCE</td></tr><tr><td><code>Comment</code></td><td>1 x 1</td><td>string</td><td><code>-</code></td><td class="desc">(1,:) string  lines written first in FILE/COMMENT, up to 79 characters each (longer ones are broken at blanks)</td></tr><tr><td><code>Span</code></td><td>n x m</td><td>datetime</td><td><code>NaT(1, 0)</code></td><td class="desc">) (1,2) datetime  begin and end of the data; it also gives the reference epoch, its middle. The default, empty, writes 00:000:00000, which means &quot;unknown&quot;</td></tr></table>
+<h2>Output Arguments</h2>
+<p class="none">None.</p>
+<h2>Error Identifiers</h2>
+<table><tr><th>Identifier</th><th>Raised when</th></tr><tr><td><code>shLowLevel:writeSINEX:badInput</code></td><td class="desc">a field of NEQ is missing, of another size or not finite, or a degree and order do not belong together</td></tr><tr><td><code>shLowLevel:writeSINEX:notSymmetric</code></td><td class="desc">N differs from its transpose by more than rounding</td></tr><tr><td><code>shLowLevel:writeSINEX:badOption</code></td><td class="desc">Span is not two ascending times, or Agency not three characters</td></tr><tr><td><code>shLowLevel:writeSINEX:cannotOpen</code></td><td class="desc">the file cannot be opened for writing (is the folder there?)</td></tr></table>
+<h2>Version History</h2>
+<p>Releases are described in <a href="../../CHANGELOG.md">CHANGELOG.md</a>, which is the authority. Per-entity history is not reproduced here: matching entity names against the changelog reaches 74&ndash;81&nbsp;% depending on how loosely it matches, below the bar set for the measurement, so a per-page history would be part guess.</p>
+<h2>See Also</h2>
+<ul class="seealso"><li><a href="shLowLevel_readSINEX.html"><code>shLowLevel.readSINEX</code></a></li><li><a href="shLowLevel_neqCombine.html"><code>shLowLevel.neqCombine</code></a></li></ul>
+<p class="prov">shAnalysis v14.3.0 (30-Dec-2026) &mdash; page generated from the help block by <code>tools/dev/make_refpages.py</code>. Developed by Matthias Weigelt with the help of Claude (Fable 5).</p>
+</div>
+</body>
+</html>

@@ -3441,7 +3441,7 @@ _CATS = [
   ["shReadGFC", "shEvalGFCT", "readTN13", "readTN14", "readSINEX",
    "readDDK", "readMascon", "readSHM", "readGrid", "readLoveNumbers",
    "dataFolder", "dataLocation", "dataCatalogue", "shippedGravisFolder", "testDataDir", "ddkNames",
-   "parseGraceFilename", "icgemDate2Year", "writeGFC", "writeGrid",
+   "parseGraceFilename", "icgemDate2Year", "writeGFC", "writeGrid", "writeSINEX",
    "writeAnimation", "writeFrames", "gridHandover", "requireGeoMap"]),
  ("Legendre, spectral tools &amp; indexing",
   ["legendreALF", "legendreALFDeriv", "legendreCached", "ylm", "shIndex",
