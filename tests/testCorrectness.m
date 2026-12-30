@@ -10495,3 +10495,106 @@ g = shLowLevel.degreeToRanging(deg, r, s, GM, R);
 verifyEqual(testCase, g.rangeRate, (GM / R^2) / info.velocity * (R / r).^(deg + 1) .* ...
     dif(2:end), RelTol = 1e-9);
 end
+
+function testWriteSINEXHasTheLayoutOfITSG(testCase)
+%TESTWRITESINEXHASTHELAYOUTOFITSG the lines are ITSG's, character by character.
+%   Oracle: lines of ITSG-Grace_operational_n96_2020-01.snx (TU Graz), its
+%   first parameters with the values and the matrix elements they carry.
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+f = fullfile(d, 'itsg.snx');
+N = diag([7.32826284543771e+21 1e21 1e21 1e21]);
+N(1, 2:4) = [-4.60900091224811e+18 3.52588486977864e+20 5.69752151427320e+19];
+N = triu(N) + triu(N, 1).';
+neq = struct('n', [2; 2; 2; 2], 'm', [0; 1; 1; 2], 'cs', [0; 0; 1; 0], ...
+    'x', [-4.84169672771587e-04; -5.01587547972482e-10; 1.52563967382843e-09; 0], ...
+    'sig', [1.1505e-11; 2.3338e-12; 2.4395e-12; 0], ...
+    'x0', [-4.84169679549234e-04; -5.03684742661892e-10; 1.49111950351356e-09; 0], ...
+    'N', N, 'rhs', [3.63822287217296e+11; -2.71211855547207e+11; 6.16596915450812e+12; 0], ...
+    'lPl', 6.168019963622940e+05, 'nobs', 630834);
+shLowLevel.writeSINEX(f, neq, 3.986004415e14, 6378136.3, Agency = "TUG", ...
+    Span = [datetime(2020, 1, 1) datetime(2020, 2, 1)], TideSystem = "zero_tide");
+lines = readlines(f);
+want = [ ...
+    " tide_system            zero_tide"
+    " NUMBER OF OBSERVATIONS                         630834"
+    " WEIGHTED SQUARE SUM OF O-C      6.168019963622940e+05"
+    "     1 CN        2 --    0 20:016:43200 ---- 2 -4.84169672771587e-04  1.1505e-11"
+    "     3 SN        2 --    1 20:016:43200 ---- 2  1.52563967382843e-09  2.4395e-12"
+    "     2 CN        2 --    1 20:016:43200 ---- 2 -5.03684742661892e-10  0.0000e+00"
+    "     3 SN        2 --    1 20:016:43200 ---- 2  6.16596915450812e+12"
+    "+SOLUTION/NORMAL_EQUATION_MATRIX U"
+    "     1     1  7.32826284543771e+21 -4.60900091224811e+18  3.52588486977864e+20"
+    "     1     4  5.69752151427320e+19"
+    "-SOLUTION/NORMAL_EQUATION_MATRIX U"];
+for w = want.'
+    verifyEqual(testCase, nnz(lines == w), 1, w);
+end
+verifyTrue(testCase, startsWith(lines(1), "%=SNX 2.02 TUG ") && ...
+    endsWith(lines(1), " TUG 20:001:00000 20:032:00000 C 00004 2"), lines(1));
+verifyEqual(testCase, lines(find(lines ~= "", 1, 'last')), "%ENDSNX");
+end
+
+function testWriteSINEXRoundTrip(testCase)
+%TESTWRITESINEXROUNDTRIP readSINEX gives back what was written, plain and compressed.
+%   Oracle: the equations of a small least-squares problem; the estimate is
+%   found again from the a priori values, the matrix and the right-hand side
+%   as they stand in the file (the reader skips the last two).
+rng(14, 'twister');
+idx = shLowLevel.shIndex(2, 6);
+Q = numel(idx.n);
+A = randn(200, Q) * 1e11; l = randn(200, 1);
+N = A.' * A; rhs = A.' * l;
+x0 = randn(Q, 1) * 1e-9;
+neq = struct('n', idx.n(:), 'm', idx.m(:), 'cs', idx.cs(:), 'x', x0 + N \ rhs, ...
+    'sig', sqrt(diag(inv(N))), 'x0', x0, 'N', N, 'rhs', rhs, 'lPl', l.' * l, 'nobs', 200);
+d = tempname; mkdir(d);
+cl = onCleanup(@() rmIfFolder(d));
+span = [datetime(2020, 1, 1) datetime(2020, 2, 1)];
+for f = string(fullfile(d, {'a.snx', 'b.snx.gz'}))
+    shLowLevel.writeSINEX(f, neq, 3.986004415e14, 6378136.3, Span = span, ...
+        TideSystem = "zero_tide", Comment = join(repmat("word", 1, 40)));
+    s = shLowLevel.readSINEX(f);
+    verifyEqual(testCase, [s.n s.m s.cs], [neq.n neq.m neq.cs], f);
+    verifyEqual(testCase, s.kind, 'NEQ');
+    % 1e-14: 15 digits in the file; 1e-4: the sigmas' five
+    verifyEqual(testCase, s.x, neq.x, RelTol = 1e-14);
+    verifyEqual(testCase, s.M, N, RelTol = 1e-14, AbsTol = 1e-14 * max(N, [], 'all'));
+    verifyEqual(testCase, s.sig, neq.sig, RelTol = 1e-4);
+    verifyEqual(testCase, [s.GM s.R], [3.986004415e14 6378136.3]);
+    verifyEqual(testCase, s.tideSystem, "zero_tide");
+    verifyEqual(testCase, [s.stats.nobs s.stats.nunk s.stats.dof], [200 Q 200 - Q]);
+    verifyEqual(testCase, s.stats.wsos, neq.lPl, RelTol = 1e-14);
+    verifyEqual(testCase, s.epoch, 2020 + 15.5 / 366, AbsTol = 1e-12);
+end
+lines = readlines(fullfile(d, 'a.snx'));
+verifyLessThanOrEqual(testCase, max(strlength(lines)), 80);
+column = @(name) str2double(extractBetween(lines( ...
+    find(lines == "+SOLUTION/" + name) + 1 + (1:Q)), 47, 67));
+% 1e-10: cond(N) of about 1e2 on 1e-14, with room for the small coefficients
+verifyEqual(testCase, column("APRIORI") + s.M \ column("NORMAL_EQUATION_VECTOR"), neq.x, ...
+    AbsTol = 1e-10 * max(abs(neq.x)));
+verifyEmpty(testCase, dir(fullfile(d, 'b.snx')));
+end
+
+function testWriteSINEXRefusesBrokenEquations(testCase)
+%TESTWRITESINEXREFUSESBROKENEQUATIONS every documented refusal.
+neq = struct('n', [2; 2], 'm', [1; 1], 'cs', [0; 1], 'x', [1; 1], 'sig', [1; 1], ...
+    'x0', [0; 0], 'N', eye(2), 'rhs', [1; 1], 'lPl', 3, 'nobs', 9);
+f = [tempname '.snx'];
+w = @(q, varargin) shLowLevel.writeSINEX(f, q, 1, 1, varargin{:});
+id = 'shLowLevel:writeSINEX:badInput';
+verifyError(testCase, @() w(rmfield(neq, 'x0')), id);
+for c = {'rhs', [1; NaN]; 'N', eye(3); 'm', [0; 0]; 'm', [3; 1]; 'lPl', [1 1]}.'
+    bad = neq; bad.(c{1}) = c{2};
+    verifyError(testCase, @() w(bad), id, c{1});
+end
+bad = neq; bad.N(1, 2) = 1e-3;
+verifyError(testCase, @() w(bad), 'shLowLevel:writeSINEX:notSymmetric');
+verifyError(testCase, @() w(neq, Agency = "ABCD"), 'shLowLevel:writeSINEX:badOption');
+verifyError(testCase, @() w(neq, Span = datetime(2020, 1, 1)), ...
+    'shLowLevel:writeSINEX:badOption');
+verifyFalse(testCase, isfile(f));
+verifyError(testCase, @() shLowLevel.writeSINEX(fullfile(tempname, 'no', 'a.snx'), neq, 1, 1), ...
+    'shLowLevel:writeSINEX:cannotOpen');
+end

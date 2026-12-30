@@ -650,6 +650,11 @@
   "run": true
  },
  {
+  "name": "shLowLevel.writeSINEX",
+  "example": "shLowLevel.writeSINEX(\"/data/field_2020-01.snx.gz\", neq, g.GM, g.R, TideSystem = \"zero_tide\");   % neq: n, m, cs, x, sig, x0, N, rhs, lPl, nobs",
+  "run": false
+ },
+ {
   "name": "shLowLevel.writeGrid",
   "example": "shLowLevel.writeGrid(\"ewh.nc\", grid, lat, lon);   % netCDF/geotiff/ascii",
   "run": true
