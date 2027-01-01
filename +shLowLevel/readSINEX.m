@@ -135,6 +135,7 @@ if ~isfile(filename)
 end
 if endsWith(filename, '.gz')
     tmp = tempname; mkdir(tmp);
+    cleanup = onCleanup(@() rmdir(tmp, 's')); %#ok<NASGU>  the unpacked file goes with the call
     files = gunzip(filename, tmp);
     filename = files{1};
 end

@@ -1,5 +1,16 @@
 # Changelog
 
+## [14.3.1] - 2027-01-01 - Unpacked files are deleted
+
+A PATCH release (Matthias, 2027-01-01: "The harddisk was filled which should not happen").
+
+### Fixed
+- `shLowLevel.readSINEX` (full mode) and `shLowLevel.readTN13` left the unpacked copy of every
+  `.gz` file they read in the temporary folder. 488 such folders were found on one computer; the
+  largest file, the normal equations of a month to degree 96, had 1.17 GB. The copy is now deleted
+  when the function ends, with an error too. Folders of earlier versions stay until they are deleted
+  by hand: `tp*` in `tempdir`.
+
 ## [14.3.0] - 2026-12-30 - Normal equations as SINEX
 
 A MINOR release (Matthias, 2026-12-30, on normal matrix and vector of routeB's monthly solutions

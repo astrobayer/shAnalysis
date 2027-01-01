@@ -10575,6 +10575,12 @@ column = @(name) str2double(extractBetween(lines( ...
 verifyEqual(testCase, column("APRIORI") + s.M \ column("NORMAL_EQUATION_VECTOR"), neq.x, ...
     AbsTol = 1e-10 * max(abs(neq.x)));
 verifyEmpty(testCase, dir(fullfile(d, 'b.snx')));
+% nothing stays in the temporary folder: a name of its own, so that another session cannot matter
+[~, own] = fileparts(tempname);
+f = fullfile(d, [own '.snx.gz']);
+shLowLevel.writeSINEX(f, neq, 3.986004415e14, 6378136.3, Span = span);
+shLowLevel.readSINEX(f);
+verifyEmpty(testCase, dir(fullfile(tempdir, '*', [own '.snx'])));
 end
 
 function testWriteSINEXRefusesBrokenEquations(testCase)

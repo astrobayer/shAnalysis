@@ -562,12 +562,16 @@ f = fullfile(tc.TestData.dataDir, 'TN-13_GEOC_GFZ_RL06_3.txt');
 verifyTrue(tc, isfile(f), 'real TN-13 file not present');
 tmp = tempname; mkdir(tmp);
 cleanup = onCleanup(@() rmIfFolder(tmp)); %#ok<NASGU>
-gz = gzip(f, tmp);
+[~, own] = fileparts(tempname);                  % a name no other session has
+copyfile(f, fullfile(tmp, [own '.txt']));
+gz = gzip(fullfile(tmp, [own '.txt']), tmp);
+delete(fullfile(tmp, [own '.txt']));
 tn  = shLowLevel.readTN13(f);
 tnZ = shLowLevel.readTN13(gz{1});
 verifyEqual(tc, tnZ.epochs, tn.epochs, 'AbsTol', 0);
 verifyEqual(tc, tnZ.C10, tn.C10, 'AbsTol', 0);
 verifyEqual(tc, tnZ.S11, tn.S11, 'AbsTol', 0);
+verifyEmpty(tc, dir(fullfile(tempdir, '*', [own '.txt'])));   % the unpacked file is gone
 end
 
 function testUserSuppliedSINEXFiles(tc)
